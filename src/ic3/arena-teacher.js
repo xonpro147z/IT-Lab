@@ -113,7 +113,7 @@ function renderSetup() {
       let pool;
       if (src.startsWith('S:')) { const s = sets.find((x) => x.id === src.slice(2)); pool = s.qs.map((q) => ({ ...q })); }
       else { const [lv, dm] = src.split('-'); pool = (lv === 'L1' ? ctx.L1 : ctx.L2).filter((q) => !dm || 'D' + q.d === dm); }
-      if (simple) { const p2 = pool.filter((q) => q.t === 'one' || q.t === 'multi' || q.t === 'yesno'); if (p2.length >= Math.min(n, 5)) pool = p2; }
+      if (simple) { const p2 = pool.filter((q) => q.t === 'one' || q.t === 'multi' || q.t === 'yesno' || q.t === 'drop'); if (p2.length >= Math.min(n, 5)) pool = p2; }
       if (!pool.length) return toast('Nguồn này chưa có câu hỏi.');
       const qs = shuffle(pool).slice(0, n).map((q) => { const x = { ...q }; delete x._set; delete x._base; delete x.okm; delete x.nom; return x; });
       try { ST = await T.arena('create', { title: $('#arTitle').value, qs, time: +$('#arTime').value }); render(); }
@@ -132,10 +132,12 @@ async function cloudCard() {
       <p class="muted">Mỗi phòng thầy cô tạo sẽ mở cả trong mạng LAN lẫn qua Internet (Firebase: <code>${esc(info.host)}</code>). Học sinh ở nhà nhập cùng mã phòng là vào được.</p></div></div>
       ${info.src === 'user' ? `<div class="arcl-share"><b>Mã kết nối cho máy học sinh</b> <small class="muted">(mỗi máy học sinh chỉ cần dán một lần: Đảo IC3 → Đấu trường → "🌐 Cài kết nối Internet")</small>
       <div class="arcl-code"><input class="field" readonly value="${esc(info.share)}" id="arShare"><button class="btn" id="arCopy">Sao chép</button></div></div>` : '<p class="muted">Kết nối đã được cài sẵn trong bản cài TinHocLab này – máy học sinh không cần làm gì thêm.</p>'}
+      ${info.src === 'user' ? `<label class="arcl-w"><input type="checkbox" id="arWorld" ${info.world ? 'checked' : ''}> Cho học sinh ở nhà <b>gặp nhau trên Đảo IC3</b> qua Internet <small class="muted">(mỗi đảo tối đa 12 bạn; tắt nếu muốn tiết kiệm dung lượng miễn phí – sau khi đổi, gửi lại mã kết nối mới cho học sinh)</small></label>` : ''}
       <div class="arcl-btns"><button class="btn ghost" id="arTest">Kiểm tra kết nối</button>${info.src === 'user' ? '<button class="btn ghost" id="arOff">Tắt thi qua Internet</button>' : ''}</div>`;
     $('#arCopy') && ($('#arCopy').onclick = () => { navigator.clipboard.writeText(info.share); toast('Đã sao chép mã kết nối'); });
     $('#arTest').onclick = async () => { $('#arTest').disabled = true; const r = await IC().cloudTest(); $('#arTest').disabled = false; toast(r.ok ? '✅ Kết nối Firebase tốt' : '⚠️ ' + r.msg); };
     $('#arOff') && ($('#arOff').onclick = async () => { await IC().cloudClear(); cloudCard(); });
+    $('#arWorld') && ($('#arWorld').onchange = async (e) => { await IC().cloudWorld(e.target.checked); cloudCard(); toast(e.target.checked ? 'Đã bật gặp nhau qua Internet' : 'Đã tắt gặp nhau qua Internet'); });
     return;
   }
   box.innerHTML = `<div class="arcl-h"><span class="arcl-ico">🌐</span><div><h3>Thi qua Internet <span class="muted" style="font-weight:600">– miễn phí, không bắt buộc</span></h3>

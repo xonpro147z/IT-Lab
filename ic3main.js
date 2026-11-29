@@ -5,9 +5,9 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { TeacherServer, StudentClient, lanIPs } = require('./lan');
-const { CloudConfig, CloudTeacher, CloudStudent, testConfig, parseConfig, niceErr, RULES } = require('./cloud');
+const { CloudConfig, CloudTeacher, CloudStudent, CloudWorld, testConfig, parseConfig, niceErr, RULES } = require('./cloud');
 
-let teacher, student, authed = false, cloudConf, cloudT, cloudS, via = null, viaCode = null;
+let teacher, student, authed = false, cloudConf, cloudT, cloudS, cloudW, via = null, viaCode = null;
 // ---- đọc .docx (zip) không cần thư viện ngoài ----
 function unzipEntry(buf, want) {
   const zlib = require('zlib');
@@ -53,12 +53,13 @@ function init() {
   cloudConf = new CloudConfig(dir, path.join(__dirname, 'cloud.json'));
   cloudT = new CloudTeacher(cloudConf, teacher);
   cloudS = new CloudStudent(cloudConf, dir);
+  cloudW = new CloudWorld(cloudConf, dir);
 
   // ----- học sinh -----
   ipcMain.handle('ic3:status', () => student.status());
   ipcMain.handle('ic3:submit', (_e, r) => student.submit(r));
   ipcMain.handle('ic3:hello', (_e, p) => student.hello(p));
-  ipcMain.handle('ic3:leaderboard', async (_e, { cls, period }) => { try { return { ok: true, rows: await student.leaderboard(cls, period) }; } catch (e) { return { ok: false, error: String(e.message) }; } });
+  ipcMain.handle('ic3:leaderboard', async (_e, { cls, period, kind }) => { try { return { ok: true, rows: await student.leaderboard(cls, period, kind) }; } catch (e) { return { ok: false, error: String(e.message) }; } });
   ipcMain.handle('ic3:sets', async () => {
     const r = await student.fetchSets();
     const sets = r.sets.map((x) => ({ ...x, base: fileURL(r.dir) }));
@@ -97,6 +98,13 @@ function init() {
   ipcMain.handle('ic3:cloud:test', async () => { const c = cloudConf.get(); return c ? testConfig(c, path.join(dir, 'cloud-auth.json')) : { ok: false, msg: 'Chưa cài.' }; });
   ipcMain.handle('ic3:cloud:clear', () => { cloudConf.clear(); return cloudConf.info(); });
   ipcMain.handle('ic3:cloud:rules', () => JSON.stringify(RULES, null, 2));
+  ipcMain.handle('ic3:cloud:world', (_e, on) => cloudConf.setWorld(on));
+  // Đảo IC3: thấy các bạn cùng lớp – ưu tiên LAN, không có thì qua Internet (nếu thầy cô bật)
+  ipcMain.handle('ic3:world:sync', async (_e, d) => {
+    if (student.status().connected) { const r = await student.worldSync(d); if (r && r.ok) { if (cloudW.s) cloudW.leave(); return r; } }
+    if (cloudConf.get()) return cloudW.sync(d);
+    return { ok: false, via: 'off' };
+  });
 
   // ----- giáo viên -----
   ipcMain.handle('ic3:t:hasPassword', () => ({ has: !!teacher.cfg.pass, rec: !!teacher.cfg.rec }));

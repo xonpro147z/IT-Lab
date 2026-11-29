@@ -114,7 +114,7 @@ class TeacherServer {
     if (a === undefined || a === null) return false;
     try {
       switch (q.t) {
-        case 'one': return a === q.a;
+        case 'one': case 'drop': return a === q.a;
         case 'multi': return Array.isArray(a) && a.length === q.a.length && q.a.every((x) => a.includes(x));
         case 'yesno': case 'match': return Array.isArray(a) && a.length === q.a.length && a.every((x, i) => x === q.a[i]);
         case 'order': return Array.isArray(a) && a.length === q.items.length && a.every((x, i) => x === i);
@@ -204,6 +204,30 @@ class TeacherServer {
     const A = this.arena, rank = this.arenaRanked().indexOf(p) + 1;
     return { pid: p.pid, score: p.score, rank, streak: p.streak, correct: p.correct, answered: !!p.answers[A.qi], last: A.phase === 'reveal' || A.phase === 'end' ? (p.answers[A.qi] ? { ok: p.answers[A.qi].ok, pts: p.answers[A.qi].pts } : { ok: false, pts: 0, none: true }) : null };
   }
+  // ---------- Đảo IC3: các bạn cùng lớp thấy nhau ----------
+  worldSync(d) {
+    if (!d || typeof d.id !== 'string' || !d.st) return { ok: false };
+    const now = Date.now(), room = String(d.c || '').toUpperCase().slice(0, 12) || '?';
+    this.world = this.world || new Map(); this.inbox = this.inbox || new Map();
+    if (!this.world.has(room)) this.world.set(room, new Map());
+    const R = this.world.get(room), id = d.id.slice(0, 40);
+    const p = R.get(id) || { lv: 0 };
+    p.n = String(d.n || '').slice(0, 50); p.st = d.st; p.t = now;
+    if (d.L && typeof d.L === 'object') { p.L = d.L; p.lv = now; }
+    R.set(id, p);
+    for (const ev of Array.isArray(d.ev) ? d.ev.slice(0, 10) : []) {
+      if (!ev || typeof ev.to !== 'string') continue;
+      const q = this.inbox.get(ev.to) || []; q.push({ from: id, n: p.n, type: String(ev.type).slice(0, 12), data: ev.data, at: now }); this.inbox.set(ev.to, q.slice(-20));
+    }
+    const known = d.known || {}, players = [];
+    for (const [oid, o] of R) {
+      if (now - o.t > 10000) { R.delete(oid); continue; }
+      if (oid === id || !o.L) continue;
+      players.push({ id: oid, n: o.n, st: o.st, lv: o.lv, L: known[oid] === o.lv ? undefined : o.L });
+    }
+    const ev = (this.inbox.get(id) || []).filter((e) => now - e.at < 15000); this.inbox.delete(id);
+    return { ok: true, via: 'lan', players, ev };
+  }
   saveCfg() { writeJSON(path.join(this.dir, 'teacher.json'), this.cfg); }
   get running() { return !!this.server; }
   info() { return { running: this.running, port: HTTP_PORT, ips: lanIPs().map((x) => x.address), room: this.cfg.room, teacher: this.cfg.teacher, count: this.results.length, online: [...this.online.values()].filter((s) => Date.now() - s.at < 60000) }; }
@@ -221,10 +245,15 @@ class TeacherServer {
     this.onEvent('result', rec);
     return rec;
   }
-  leaderboard(cls, period) {
+  leaderboard(cls, period, kind) {
     const wk = weekKey(Date.now());
     const map = new Map();
+    if (kind === 'typing') { // xếp hạng gõ phím: tốc độ tốt nhất (từ/phút), cùng độ chính xác
+      for (const r of this.results) { if (r.mode !== 'typing' || (cls && r.class !== cls) || (period === 'week' && weekKey(r.at) !== wk)) continue; const k = r.name.toLowerCase() + '|' + r.class, e = map.get(k); if (!e || r.score > e.wpm || (r.score === e.wpm && r.correct > e.acc)) map.set(k, { name: r.name, class: r.class, wpm: r.score, acc: r.correct, at: r.at }); }
+      return [...map.values()].sort((a, b) => b.wpm - a.wpm || b.acc - a.acc).slice(0, 50);
+    }
     for (const r of this.results) {
+      if (r.mode === 'typing') continue; // kết quả gõ phím có bảng riêng
       if (cls && r.class !== cls) continue;
       if (period === 'week' && weekKey(r.at) !== wk) continue;
       const k = r.name.toLowerCase() + '|' + r.class;
@@ -278,7 +307,13 @@ class TeacherServer {
       req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } json(200, u.pathname.endsWith('join') ? this.arenaJoin(d, ip) : this.arenaAnswer(d)); });
       return;
     }
-    if (req.method === 'GET' && u.pathname === '/api/leaderboard') return json(200, { ok: true, rows: this.leaderboard((u.searchParams.get('class') || '').toUpperCase(), u.searchParams.get('period')) });
+    if (req.method === 'POST' && u.pathname === '/api/world') {
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 3e4) req.destroy(); });
+      req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } json(200, this.worldSync(d)); });
+      return;
+    }
+    if (req.method === 'GET' && u.pathname === '/api/leaderboard') return json(200, { ok: true, rows: this.leaderboard((u.searchParams.get('class') || '').toUpperCase(), u.searchParams.get('period'), u.searchParams.get('kind')) });
     if (req.method === 'POST' && (u.pathname === '/api/result' || u.pathname === '/api/hello')) {
       let body = '';
       req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
@@ -389,8 +424,9 @@ class StudentClient {
   async arenaJoin(d) { try { return { ...(await this.request('POST', '/api/arena/join', d, 5000)), base: this.arenaBase() }; } catch (e) { return { ok: false, msg: this.teacher ? 'Không kết nối được máy giáo viên.' : 'Chưa kết nối máy giáo viên. Hãy kiểm tra mạng LAN của phòng máy.', net: true }; } }
   async arenaState(code, pid) { try { return { ...(await this.request('GET', `/api/arena/state?code=${encodeURIComponent(code)}&pid=${encodeURIComponent(pid)}`, null, 3000)), base: this.arenaBase() }; } catch { return { ok: false, net: true, msg: 'Mất kết nối máy giáo viên…' }; } }
   async arenaAnswer(d) { try { return await this.request('POST', '/api/arena/answer', d, 4000); } catch { return { ok: false, net: true, msg: 'Mất kết nối, đang thử lại…' }; } }
+  async worldSync(d) { try { return await this.request('POST', '/api/world', d, 2500); } catch { return { ok: false, via: 'off' }; } }
   async hello(p) { try { await this.request('POST', '/api/hello', p, 2500); } catch {} }
-  async leaderboard(cls, period) { const r = await this.request('GET', `/api/leaderboard?class=${encodeURIComponent(cls || '')}&period=${period || 'all'}`); return r.rows || []; }
+  async leaderboard(cls, period, kind) { const r = await this.request('GET', `/api/leaderboard?class=${encodeURIComponent(cls || '')}&period=${period || 'all'}&kind=${kind || 'xp'}`); return r.rows || []; }
 }
 
 module.exports = { TeacherServer, StudentClient, lanIPs, HTTP_PORT, UDP_PORT, weekKey, sniff };

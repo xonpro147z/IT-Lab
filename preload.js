@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('desktop', {
     status: () => ipcRenderer.invoke('ic3:status'),
     submit: (r) => ipcRenderer.invoke('ic3:submit', r),
     hello: (p) => ipcRenderer.invoke('ic3:hello', p),
-    leaderboard: (cls, period) => ipcRenderer.invoke('ic3:leaderboard', { cls, period }),
+    leaderboard: (cls, period, kind) => ipcRenderer.invoke('ic3:leaderboard', { cls, period, kind }),
     setHost: (h) => ipcRenderer.invoke('ic3:setHost', h),
     sets: () => ipcRenderer.invoke('ic3:sets'),
     exportOutbox: (items) => ipcRenderer.invoke('ic3:exportOutbox', items),
@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld('desktop', {
     cloudTest: () => ipcRenderer.invoke('ic3:cloud:test'),
     cloudClear: () => ipcRenderer.invoke('ic3:cloud:clear'),
     cloudRules: () => ipcRenderer.invoke('ic3:cloud:rules'),
+    cloudWorld: (on) => ipcRenderer.invoke('ic3:cloud:world', on),
+    worldSync: (d) => ipcRenderer.invoke('ic3:world:sync', d),
     onStudent: (cb) => ipcRenderer.on('ic3:student', (_e, d) => cb(d)),
     t: {
       hasPassword: () => ipcRenderer.invoke('ic3:t:hasPassword'),

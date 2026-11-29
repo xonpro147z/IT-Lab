@@ -330,6 +330,8 @@ async function finishQuiz() {
   me.xp += S.xp; me.st.tests++; if (score === 1000) me.st.perfect++; if (exam && score >= PASS) me.st.passes++;
   me.st.maxCombo = Math.max(me.st.maxCombo, S.maxCombo);
   if (S.key !== 'NOTEBOOK') me.best[S.key] = Math.max(me.best[S.key] || 0, score);
+  // điểm bài KIỂM TRA cao nhất trong ngày (dùng để mở khoá trò chơi ở Phòng tin học trên Đảo IC3)
+  if (exam && total >= 5) { const d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; me.examDay = me.examDay || {}; me.examDay[k] = Math.max(me.examDay[k] || 0, score); for (const x of Object.keys(me.examDay)) if (x < k && Object.keys(me.examDay).length > 30) delete me.examDay[x]; }
   touchStreak();
   const newBadges = checkBadges(); save();
   const L1v = levelInfo(me.xp).lv;
@@ -376,7 +378,7 @@ function viewResult(R) {
 }
 // ================= THỬ THÁCH 60 GIÂY =================
 function viewChallenge() {
-  const pool = shuffle(BANK[curLevel].filter((q) => q.t === 'one' || q.t === 'yesno' || q.t === 'hot' || q.t === 'multi'));
+  const pool = shuffle(BANK[curLevel].filter((q) => q.t === 'one' || q.t === 'yesno' || q.t === 'hot' || q.t === 'multi' || q.t === 'drop'));
   const C = { left: 60, pts: 0, combo: 0, maxCombo: 0, answered: 0, correct: 0, i: 0, t0: Date.now() };
   activity = 'Đang chơi Thử thách 60 giây';
   app.innerHTML = `<div class="chal"><div class="chalbar"><button class="btn sm ghost" id="quit">✕</button><div class="bigtime" id="ct">60</div><div style="flex:1"><div class="prog"><i id="cbar" style="width:100%"></i></div></div><div class="score" id="cs">0</div></div>

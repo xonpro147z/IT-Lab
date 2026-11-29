@@ -6,7 +6,7 @@ let C; // ngữ cảnh từ teacher.js: { T, toast, sure, esc, $ }
 let lib = null, view = 'list', editId = null, openQ = -1, saveTm = null, importState = null;
 const rid = (p) => p + Math.random().toString(16).slice(2, 10);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-const TYPES = [['one', '◉ Một đáp án'], ['multi', '☑ Nhiều đáp án'], ['yesno', '✓✗ Đúng / Sai'], ['match', '⇄ Ghép nối kéo thả'], ['order', '↕ Sắp xếp thứ tự'], ['hot', '🎯 Bấm vào hình']];
+const TYPES = [['one', '◉ Một đáp án'], ['multi', '☑ Nhiều đáp án'], ['yesno', '✓✗ Đúng / Sai'], ['match', '⇄ Ghép nối kéo thả'], ['order', '↕ Sắp xếp thứ tự'], ['hot', '🎯 Bấm vào hình'], ['drop', '▾ Chọn từ thả xuống']];
 const TNAME = Object.fromEntries(TYPES);
 const pane = () => C.$('#pane');
 
@@ -31,6 +31,7 @@ function newSet(title, qs = []) { return { id: rid('s'), title: title || 'Đề 
 function blankQ(t) {
   const q = { id: rid('g'), t, q: '', e: '' };
   if (t === 'one') Object.assign(q, { o: ['', '', '', ''], a: 0 });
+  if (t === 'drop') Object.assign(q, { q: 'Câu có chỗ trống ____ để chọn từ.', o: ['', '', '', ''], a: 0 });
   if (t === 'multi') Object.assign(q, { o: ['', '', '', ''], a: [0, 1], n: 2 });
   if (t === 'yesno') Object.assign(q, { s: ['', ''], a: [true, false] });
   if (t === 'match') Object.assign(q, { L: ['', '', ''], R: ['', '', ''], a: [0, 1, 2] });
@@ -42,6 +43,7 @@ function blankQ(t) {
 function convertQ(q, t) {
   const n = blankQ(t); n.id = q.id; n.q = q.q; n.e = q.e; if (q.media) n.media = q.media; if (q.okm) n.okm = q.okm; if (q.nom) n.nom = q.nom;
   const texts = q.o || q.s || q.items || q.L || [];
+  if (t === 'drop') { n.q = q.q || n.q; if (texts.length >= 2) n.o = texts.slice(); n.a = Array.isArray(q.a) ? q.a[0] || 0 : typeof q.a === 'number' ? q.a : 0; }
   if (t === 'one' || t === 'multi') { if (texts.length >= 2) n.o = texts.slice(); if (t === 'one') n.a = Array.isArray(q.a) ? q.a[0] || 0 : typeof q.a === 'number' ? q.a : 0; else { n.a = Array.isArray(q.a) ? q.a.slice() : typeof q.a === 'number' ? [q.a] : [0]; n.n = n.a.length; } }
   if (t === 'yesno' && texts.length) { n.s = texts.slice(); n.a = n.s.map(() => true); }
   if (t === 'order' && texts.length >= 2) n.items = texts.slice();
@@ -52,7 +54,8 @@ function convertQ(q, t) {
 export function problems(q) {
   const p = [], empty = (a) => !a || a.some((x) => !String(x).trim());
   if (!String(q.q || '').trim()) p.push('Chưa có nội dung câu hỏi');
-  if (q.t === 'one' || q.t === 'multi') { if (q.o.length < 2) p.push('Cần ít nhất 2 phương án'); if (empty(q.o)) p.push('Có phương án đang trống'); }
+  if (q.t === 'drop' && !/_{3,}|…{2,}|\.{5,}/.test(q.q || '')) p.push('Câu hỏi cần có chỗ trống “____” để đặt ô thả xuống');
+  if (q.t === 'one' || q.t === 'multi' || q.t === 'drop') { if (q.o.length < 2) p.push('Cần ít nhất 2 phương án'); if (empty(q.o)) p.push('Có phương án đang trống'); }
   if (q.t === 'multi' && q.a.length < 2) p.push('Dạng nhiều đáp án cần ít nhất 2 đáp án đúng');
   if (q.t === 'yesno') { if (!q.s.length) p.push('Cần ít nhất 1 ý'); if (empty(q.s)) p.push('Có ý đang trống'); }
   if (q.t === 'match') { if (q.L.length < 2) p.push('Cần ít nhất 2 cặp'); if (empty(q.L) || empty(q.R)) p.push('Có ô ghép đang trống'); if (new Set(q.R).size !== q.R.length) p.push('Hai vế phải trùng nhau'); }
@@ -266,13 +269,13 @@ function answerEditor(q, changed, redraw) {
     if (arr.length < max) { const b = h(`<button class="btn sm ghost addrow">＋ ${addLabel}</button>`); b.onclick = () => { onAdd(); changed(); redraw(); }; box.appendChild(b); }
   };
   const del = (fn) => { const b = h('<button class="rx" title="Xoá dòng">✕</button>'); b.onclick = () => { fn(); changed(); redraw(); }; return b; };
-  if (q.t === 'one' || q.t === 'multi') {
-    rows(q.t === 'one' ? 'Phương án – bấm vòng tròn để chọn đáp án đúng' : 'Phương án – tích các đáp án đúng (học sinh phải chọn đủ)', q.o, (k) => {
-      const on = q.t === 'one' ? q.a === k : q.a.includes(k);
-      const r = h(`<div class="arow"><button class="pick ${q.t} ${on ? 'on' : ''}">${on ? '✓' : ''}</button><span class="let">${String.fromCharCode(65 + k)}</span><input class="field" value="${C.esc(q.o[k])}" placeholder="Phương án ${String.fromCharCode(65 + k)}"></div>`);
-      r.querySelector('.pick').onclick = () => { if (q.t === 'one') q.a = k; else { const s = new Set(q.a); s.has(k) ? s.delete(k) : s.add(k); q.a = [...s].sort(); q.n = q.a.length; } changed(); redraw(); };
+  if (q.t === 'one' || q.t === 'multi' || q.t === 'drop') {
+    rows(q.t === 'drop' ? 'Các từ trong ô thả xuống – bấm vòng tròn để chọn từ đúng (viết ____ trong câu hỏi ở chỗ cần điền)' : q.t === 'one' ? 'Phương án – bấm vòng tròn để chọn đáp án đúng' : 'Phương án – tích các đáp án đúng (học sinh phải chọn đủ)', q.o, (k) => {
+      const one = q.t !== 'multi', on = one ? q.a === k : q.a.includes(k);
+      const r = h(`<div class="arow"><button class="pick ${one ? 'one' : q.t} ${on ? 'on' : ''}">${on ? '✓' : ''}</button><span class="let">${String.fromCharCode(65 + k)}</span><input class="field" value="${C.esc(q.o[k])}" placeholder="Phương án ${String.fromCharCode(65 + k)}"></div>`);
+      r.querySelector('.pick').onclick = () => { if (one) q.a = k; else { const s = new Set(q.a); s.has(k) ? s.delete(k) : s.add(k); q.a = [...s].sort(); q.n = q.a.length; } changed(); redraw(); };
       r.querySelector('input').oninput = (e) => { q.o[k] = e.target.value; changed(); };
-      if (q.o.length > 2) r.appendChild(del(() => { q.o.splice(k, 1); if (q.t === 'one') q.a = q.a === k ? 0 : q.a > k ? q.a - 1 : q.a; else { q.a = q.a.filter((x) => x !== k).map((x) => (x > k ? x - 1 : x)); q.n = q.a.length; } }));
+      if (q.o.length > 2) r.appendChild(del(() => { q.o.splice(k, 1); if (one) q.a = q.a === k ? 0 : q.a > k ? q.a - 1 : q.a; else { q.a = q.a.filter((x) => x !== k).map((x) => (x > k ? x - 1 : x)); q.n = q.a.length; } }));
       return r;
     }, 'Thêm phương án', () => q.o.push(''));
   }
@@ -353,6 +356,7 @@ function drawImport() {
       <div><b>Một / nhiều đáp án</b>: phương án <code>A.</code> <code>B.</code> <code>C.</code>… (có thể nhiều phương án trên một dòng). Đáp án ghi <code>Đáp án: B</code> hoặc <code>Đáp án: A, C</code>, hoặc <b>in đậm</b> phương án đúng.</div>
       <div><b>Đúng/Sai</b>: các ý <code>a)</code> <code>b)</code> <code>c)</code>, đáp án <code>Đáp án: a-Đ, b-S, c-Đ</code> hoặc cuối ý ghi <code>(Đ)</code> / <code>(S)</code>.</div>
       <div><b>Ghép nối</b>: mỗi dòng <code>Vế trái = Vế phải</code>; hoặc cột <code>1. 2. 3.</code> và cột <code>a. b. c.</code> kèm <code>Đáp án: 1-b, 2-c, 3-a</code>.</div>
+      <div><b>Đánh dấu đáp án bằng màu</b>: tô <b style="color:#d70015">màu đỏ</b> (hoặc in đậm) phương án đúng – như các bộ đề IC3 thường dùng. Bảng 2 cột <code>Ý | ĐÚNG/SAI</code> hoặc <code>Ý | CÓ/KHÔNG</code> → câu Đúng/Sai; bảng <code>Bước 1 | …</code> → sắp xếp; bảng <code>Mô tả | Đáp án</code> → ghép nối kéo thả; câu có chỗ trống <code>____</code> → chọn từ thả xuống. Ảnh trong đề được cắt kèm câu hỏi.</div>
       <div><b>Sắp xếp</b>: ghi “Sắp xếp…” trong câu hỏi, liệt kê các bước theo đúng thứ tự (hoặc ghi <code>Đáp án: 3, 1, 2</code>).</div>
       <div><b>Bảng đáp án cuối đề</b> kiểu <code>ĐÁP ÁN: 1.B 2.C 3.A</code> cũng được. Có thể ghi rõ dạng câu bằng nhãn <code>[Nhiều đáp án]</code> <code>[Đúng/Sai]</code> <code>[Ghép nối]</code> <code>[Sắp xếp]</code>. Dòng <code>Giải thích:</code> là tuỳ chọn.</div>
     </div><p class="muted" style="font-size:13px">PDF dạng ảnh chụp/scan không đọc được chữ. Word tự đánh số (danh sách tự động) có thể mất số “Câu 1” – khi đó hãy Lưu thành PDF rồi nhập. Câu “bấm vào hình” và ảnh minh hoạ thêm sau trong trình soạn đề.</p>
@@ -389,8 +393,9 @@ function finishImport(ex, name) {
 }
 function ansSummary(q) {
   if (q.t === 'one') return String.fromCharCode(65 + q.a);
+  if (q.t === 'drop') return '▾ ' + (q.o[q.a] || '');
   if (q.t === 'multi') return q.a.map((x) => String.fromCharCode(65 + x)).join(', ');
-  if (q.t === 'yesno') return q.a.map((v, k) => `${String.fromCharCode(97 + k)}-${v ? 'Đ' : 'S'}`).join(' ');
+  if (q.t === 'yesno') return q.a.map((v, k) => `${String.fromCharCode(97 + k)}-${v ? (q.lab ? 'Có' : 'Đ') : q.lab ? 'Không' : 'S'}`).join(' ');
   if (q.t === 'match') return q.L.map((l, k) => `${l} → ${q.R[q.a[k]]}`).join('; ');
   if (q.t === 'order') return q.items.join(' → ');
   return '';
@@ -407,7 +412,7 @@ function drawReview() {
   const t = tb.querySelector('table');
   R.forEach((r, k) => {
     const tr = h(r.skip ? `<tr class="skip"><td></td><td>${r.num}</td><td>—</td><td>${C.esc(r.q || '')}</td><td class="muted">⏭ ${C.esc(r.why)}</td></tr>`
-      : `<tr class="${r.warn.length ? 'warn' : ''}"><td><input type="checkbox" ${r.use ? 'checked' : ''}></td><td>${r.num}</td><td><span class="tbadge t-${r.q.t}">${TNAME[r.q.t]}</span></td><td>${C.esc(r.q.q)}${r.q.o ? `<div class="muted" style="font-size:12.5px">${r.q.o.map((o, i) => String.fromCharCode(65 + i) + '. ' + C.esc(o)).join(' · ')}</div>` : r.q.s ? `<div class="muted" style="font-size:12.5px">${r.q.s.map((o, i) => String.fromCharCode(97 + i) + ') ' + C.esc(o)).join(' · ')}</div>` : ''}${r.warn.length ? `<div class="warnline">⚠ ${r.warn.map(C.esc).join(' · ')}</div>` : ''}</td><td>${C.esc(ansSummary(r.q))}</td></tr>`);
+      : `<tr class="${r.warn.length ? 'warn' : ''}"><td><input type="checkbox" ${r.use ? 'checked' : ''}></td><td>${r.num}</td><td><span class="tbadge t-${r.q.t}">${TNAME[r.q.t]}</span></td><td>${C.esc(r.q.q)}${r.q._img ? `<div><img src="${r.q._img}" style="max-height:70px;max-width:220px;border-radius:6px;margin-top:4px;border:1px solid #ddd"></div>` : ''}${r.q.o ? `<div class="muted" style="font-size:12.5px">${r.q.o.map((o, i) => String.fromCharCode(65 + i) + '. ' + C.esc(o)).join(' · ')}</div>` : r.q.s ? `<div class="muted" style="font-size:12.5px">${r.q.s.map((o, i) => String.fromCharCode(97 + i) + ') ' + C.esc(o)).join(' · ')}</div>` : ''}${r.warn.length ? `<div class="warnline">⚠ ${r.warn.map(C.esc).join(' · ')}</div>` : ''}</td><td>${C.esc(ansSummary(r.q))}</td></tr>`);
     const cb = tr.querySelector('input'); if (cb) cb.onchange = () => { r.use = cb.checked; C.$('#mk').textContent = `Tạo đề (${R.filter((x) => x.use).length} câu) ›`; };
     t.appendChild(tr);
   });
@@ -417,6 +422,8 @@ function drawReview() {
   C.$('#mk').onclick = async () => {
     const qs = R.filter((r) => r.use).map((r) => ({ id: rid('g'), ...r.q }));
     if (!qs.length) return C.toast('Hãy chọn ít nhất một câu');
+    // lưu ảnh minh hoạ cắt từ PDF vào thư viện media
+    for (const q of qs) if (q._img) { const m = await saveUrl(q._img); if (m) q.media = m; delete q._img; }
     const s = newSet(C.$('#nm').value.trim() || importState.name, qs);
     lib.sets.unshift(s); await C.T.putSet(s); importState = null;
     view = 'edit'; editId = s.id; openQ = qs.findIndex((q) => problems(q).length); drawEdit();

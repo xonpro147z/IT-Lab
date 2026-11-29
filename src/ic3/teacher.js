@@ -99,8 +99,9 @@ async function forgot(rec) {
 
 async function main() {
   $('#logout').hidden = false; $('#logout').onclick = lock;
-  info = await T.info(); results = await T.results(); await loadCustomQs();
+  info = await T.info(); results = (await T.results()).filter((r) => r.mode !== 'typing'); await loadCustomQs();
   T.onEvent((e) => {
+    if (e.type === 'result' && e.data && e.data.mode === 'typing') return; // điểm gõ phím chỉ dùng cho Bảng vàng
     if (e.type === 'result') { results.push(e.data); newIds.add(e.data.id); if (e.data.mode !== 'arena') toast(`📥 ${e.data.name} (${e.data.class}) vừa nộp: ${e.data.score}/1000`); if (tab === 'results' || tab === 'stats') draw(); }
     if (e.type === 'arena') { onArenaEvent(e.data); return; }
     if (e.type === 'online') { info.online = e.data; if (tab === 'online') draw(); drawSrv(); }
@@ -244,6 +245,6 @@ function paneSettings() {
     if (r.ok) { ['o', 'n', 'n2'].forEach((k) => ($('#' + k).value = '')); cpm('✅ Đã đổi mật khẩu. Lần sau mở khoá bằng mật khẩu mới.', true); toast('✅ Đã đổi mật khẩu'); } else cpm(r.msg);
   };
   $('#rec').onclick = () => showRecovery(false);
-  $('#imp').onclick = async () => { const n = await T.importFiles(); results = await T.results(); toast(`Đã nhập ${n} kết quả`); draw(); };
-  $('#clr').onclick = async () => { const ids = filtered().map((x) => x.id); if (!ids.length || !(await sure('Xoá kết quả đang lọc?', `Xoá vĩnh viễn ${ids.length} kết quả. Không thể hoàn tác.`, 'Xoá', true))) return; await T.del(ids); results = await T.results(); draw(); };
+  $('#imp').onclick = async () => { const n = await T.importFiles(); results = (await T.results()).filter((r) => r.mode !== 'typing'); toast(`Đã nhập ${n} kết quả`); draw(); };
+  $('#clr').onclick = async () => { const ids = filtered().map((x) => x.id); if (!ids.length || !(await sure('Xoá kết quả đang lọc?', `Xoá vĩnh viễn ${ids.length} kết quả. Không thể hoàn tác.`, 'Xoá', true))) return; await T.del(ids); results = (await T.results()).filter((r) => r.mode !== 'typing'); draw(); };
 }

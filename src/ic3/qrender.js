@@ -35,7 +35,7 @@ export function showMeme(list, base, ok, ms = 3500, tag) {
   return true;
 }
 
-export const TYPE_LABEL = { one: 'Chọn 1 đáp án', multi: 'Chọn nhiều đáp án', yesno: 'Chọn Đúng hoặc Sai cho từng ý', match: 'Kéo thả để ghép nối', order: 'Kéo thả để sắp xếp thứ tự', hot: 'Bấm vào vị trí đúng trên hình' };
+export const TYPE_LABEL = { one: 'Chọn 1 đáp án', multi: 'Chọn nhiều đáp án', yesno: 'Chọn Đúng hoặc Sai cho từng ý', match: 'Kéo thả để ghép nối', order: 'Kéo thả để sắp xếp thứ tự', hot: 'Bấm vào vị trí đúng trên hình', drop: 'Chọn từ thích hợp trong ô thả xuống' };
 export function qText(q) { return esc(q.q).replace(/\n/g, '<br>').replace(/\((Chọn \d)\)/, '<em>($1)</em>'); }
 export function renderQ(q, st, onChange) {
   // st: trạng thái lưu cho câu (perm, ans)
@@ -57,10 +57,21 @@ export function renderQ(q, st, onChange) {
     st.reveal = () => wrap.querySelectorAll('.opt').forEach((b) => { const oi = +b.dataset.oi; const correct = q.t === 'one' ? q.a === oi : q.a.includes(oi); const chosen = q.t === 'one' ? st.ans === oi : st.ans.includes(oi); b.classList.toggle('right', correct); b.classList.toggle('wrong', chosen && !correct); b.classList.remove('sel'); });
     paint(); box.appendChild(wrap);
   }
+  if (q.t === 'drop') { // câu có chỗ trống: chọn từ trong danh sách thả xuống
+    st.perm = st.perm || shuffle(q.o.map((_, i) => i)); if (st.ans === undefined) st.ans = null;
+    const p = document.createElement('div'); p.className = 'dropq';
+    const parts = String(q.q).split(/_{3,}|…{2,}|\.{5,}/);
+    const sel = document.createElement('select'); sel.className = 'dropsel'; sel.innerHTML = '<option value="">— chọn —</option>' + st.perm.map((oi) => `<option value="${oi}">${esc(q.o[oi])}</option>`).join('');
+    if (st.ans !== null) sel.value = String(st.ans);
+    sel.onchange = () => { if (st.locked) { sel.value = st.ans === null ? '' : String(st.ans); return; } st.ans = sel.value === '' ? null : +sel.value; st.touched = true; ch(); };
+    if (parts.length > 1) { p.append(document.createTextNode(parts[0].replace(/^.*?[:：]\s*["“]?/, '').trim() || '')); p.append(' ', sel, ' ', document.createTextNode(parts.slice(1).join(' ').trim())); } else p.append(sel);
+    st.reveal = () => { sel.disabled = true; sel.classList.add(st.ans === q.a ? 'right' : 'wrong'); if (st.ans !== q.a) p.insertAdjacentHTML('beforeend', `<div style="color:#1f8a3b;margin-top:8px;font-size:14px">✓ Đáp án: <b>${esc(q.o[q.a])}</b></div>`); };
+    box.appendChild(p);
+  }
   if (q.t === 'yesno') {
     if (!st.ans) st.ans = q.s.map(() => null);
-    const tb = document.createElement('table'); tb.className = 'yn';
-    tb.innerHTML = `<tr><th></th><th class="c">Đúng</th><th class="c">Sai</th></tr>` + q.s.map((s, i) => `<tr><td>${esc(s)}</td><td class="c"><button class="ynb" data-i="${i}" data-v="1">Đ</button></td><td class="c"><button class="ynb" data-i="${i}" data-v="0">S</button></td></tr>`).join('');
+    const tb = document.createElement('table'); tb.className = 'yn'; const lab = q.lab || ['Đúng', 'Sai'], sh = q.lab ? lab : ['Đ', 'S'];
+    tb.innerHTML = `<tr><th></th><th class="c">${esc(lab[0])}</th><th class="c">${esc(lab[1])}</th></tr>` + q.s.map((s, i) => `<tr><td>${esc(s)}</td><td class="c"><button class="ynb" data-i="${i}" data-v="1">${esc(sh[0])}</button></td><td class="c"><button class="ynb" data-i="${i}" data-v="0">${esc(sh[1])}</button></td></tr>`).join('');
     const paint = () => tb.querySelectorAll('.ynb').forEach((b) => b.classList.toggle('sel', st.ans[+b.dataset.i] === (b.dataset.v === '1')));
     tb.querySelectorAll('.ynb').forEach((b) => (b.onclick = () => { if (st.locked) return; st.ans[+b.dataset.i] = b.dataset.v === '1'; paint(); ch(); }));
     st.reveal = () => tb.querySelectorAll('.ynb').forEach((b) => { const i = +b.dataset.i, v = b.dataset.v === '1'; b.classList.remove('sel'); if (q.a[i] === v) b.classList.add('right'); else if (st.ans[i] === v) b.classList.add('wrong'); });
@@ -146,6 +157,7 @@ export function renderQ(q, st, onChange) {
 export function isAnswered(q, st) {
   if (st.ans === undefined || st.ans === null) return false;
   if (q.t === 'multi') return st.ans.length === q.n;
+  if (q.t === 'drop') return st.ans !== null;
   if (q.t === 'yesno' || q.t === 'match') return st.ans.every((x) => x !== null);
   if (q.t === 'order') return !!st.touched || true;
   return true;
@@ -153,7 +165,7 @@ export function isAnswered(q, st) {
 export function isCorrect(q, st) {
   const a = st.ans; if (a === undefined || a === null) return false;
   switch (q.t) {
-    case 'one': return a === q.a;
+    case 'one': case 'drop': return a === q.a;
     case 'multi': return a.length === q.a.length && q.a.every((x) => a.includes(x));
     case 'yesno': case 'match': return a.every((x, i) => x === q.a[i]);
     case 'order': return a.every((x, i) => x === i);
@@ -165,9 +177,9 @@ export function isCorrect(q, st) {
 
 export function answerText(q) {
   switch (q.t) {
-    case 'one': return q.o[q.a];
+    case 'one': case 'drop': return q.o[q.a];
     case 'multi': return q.a.map((i) => q.o[i]).join('; ');
-    case 'yesno': return q.s.map((s, i) => `${q.a[i] ? 'Đúng' : 'Sai'}`).join(' – ');
+    case 'yesno': return q.s.map((s, i) => `${q.a[i] ? (q.lab || ['Đúng'])[0] : (q.lab || [0, 'Sai'])[1]}`).join(' – ');
     case 'match': return q.L.map((l, i) => `${l} → ${q.R[q.a[i]]}`).join('; ');
     case 'order': return q.items.join(' → ');
     case 'hot': return 'Vị trí được tô xanh trên hình (xem lại trong chế độ luyện tập)';

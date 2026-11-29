@@ -23,9 +23,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function parseConfig(text) {
   text = String(text || '').trim();
   let c = null;
-  if (/^THL1\./.test(text)) { try { const o = JSON.parse(Buffer.from(text.slice(5), 'base64url').toString('utf8')); c = { apiKey: o.k, databaseURL: o.u }; } catch {} }
+  if (/^THL1\./.test(text)) { try { const o = JSON.parse(Buffer.from(text.slice(5), 'base64url').toString('utf8')); c = { apiKey: o.k, databaseURL: o.u, world: o.w !== 0 }; } catch {} }
   else {
-    try { const o = JSON.parse(text); c = { apiKey: o.apiKey, databaseURL: o.databaseURL }; } catch {
+    try { const o = JSON.parse(text); c = { apiKey: o.apiKey, databaseURL: o.databaseURL, world: o.world !== false }; } catch {
       const g = (k) => (text.match(new RegExp(k + '\\s*[:=]\\s*["\'`]([^"\'`]+)["\'`]')) || [])[1];
       c = { apiKey: g('apiKey'), databaseURL: g('databaseURL') };
     }
@@ -38,7 +38,7 @@ function parseConfig(text) {
   if (!okUrl) throw new Error('databaseURL phải có dạng https://…firebaseio.com hoặc https://…firebasedatabase.app');
   return c;
 }
-const shareCode = (c) => 'THL1.' + Buffer.from(JSON.stringify({ k: c.apiKey, u: c.databaseURL })).toString('base64url');
+const shareCode = (c) => 'THL1.' + Buffer.from(JSON.stringify({ k: c.apiKey, u: c.databaseURL, w: c.world === false ? 0 : 1 })).toString('base64url');
 
 class CloudConfig {
   constructor(dir, bundled) { this.file = path.join(dir, 'cloud.json'); this.bundled = bundled; }
@@ -50,7 +50,8 @@ class CloudConfig {
   }
   set(text) { const c = parseConfig(text); fs.mkdirSync(path.dirname(this.file), { recursive: true }); fs.writeFileSync(this.file, JSON.stringify(c, null, 2)); return c; }
   clear() { try { fs.unlinkSync(this.file); } catch {} }
-  info() { const c = this.get(); return c ? { on: true, src: c.src, host: c.databaseURL.replace(/^https?:\/\//, ''), share: shareCode(c) } : { on: false }; }
+  info() { const c = this.get(); return c ? { on: true, src: c.src, host: c.databaseURL.replace(/^https?:\/\//, ''), share: shareCode(c), world: c.world !== false } : { on: false }; }
+  setWorld(on) { const c = this.get(); if (!c || c.src !== 'user') return this.info(); c.world = !!on; delete c.src; fs.writeFileSync(this.file, JSON.stringify(c, null, 2)); return this.info(); }
 }
 
 // ---------- lời báo lỗi dễ hiểu ----------
@@ -99,6 +100,7 @@ class Fb {
     return t ? JSON.parse(t) : null;
   }
   get(p, t) { return this.req('GET', p, undefined, t); }
+  async shallow(p) { await this.signIn(); const r = await fetch(`${this.url(p)}&shallow=true`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw Object.assign(new Error(String(r.status)), { status: r.status }); return r.json(); }
   put(p, v, t) { return this.req('PUT', p, v, t); }
   patch(p, v, t) { return this.req('PATCH', p, v, t); }
   del(p, t) { return this.req('DELETE', p, undefined, t); }
@@ -316,6 +318,81 @@ class CloudStudent {
   }
 }
 
+// ======================= ĐẢO IC3 QUA INTERNET =======================
+// Mỗi lớp chia thành nhiều "đảo" nhỏ (tối đa 12 bạn) để tiết kiệm dung lượng miễn phí của Firebase.
+//   world/{lớp}/{đảo}/p/{uid}       { s: trạng thái (chuỗi JSON), l: bộ đồ (chuỗi JSON), t: giờ máy chủ }
+//   world/{lớp}/{đảo}/ev/{uid}/{id} { s: sự kiện (đập tay, quà), from: uid }
+const SHARD_MAX = 12;
+class CloudWorld {
+  constructor(conf, dir) { this.conf = conf; this.store = path.join(dir, 'cloud-auth.json'); this.s = null; this.joining = null; }
+  roomKey(c) { return 'c' + String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); }
+  enabled() { const c = this.conf.get(); return !!(c && c.world !== false); }
+  async join(room, minShard = 1) {
+    const cfg = this.conf.get(); const fb = new Fb(cfg, this.store); await fb.signIn();
+    const base = `world/${room}`;
+    const shards = Object.keys((await fb.shallow(base).catch(() => null)) || {}).map((k) => +k.slice(1)).filter((n) => n > 0).sort((a, b) => a - b);
+    let shard = 0;
+    for (const n of shards) {
+      if (n < minShard) continue;
+      const p = (await fb.get(`${base}/s${n}/p`).catch(() => null)) || {};
+      const ts = Object.values(p).map((x) => (x && x.t) || 0), top = Math.max(0, ...ts);
+      const fresh = Object.entries(p).filter(([uid, x]) => uid === fb.uid || (x && x.t > top - 30000)).length;
+      if (Object.keys(p).includes(fb.uid) || fresh < SHARD_MAX) { shard = n; break; }
+    }
+    if (!shard) shard = Math.max(minShard, (shards[shards.length - 1] || 0) + 1);
+    const path0 = `${base}/s${shard}`, s = { fb, room, shard, path0, uid: fb.uid, lastS: '', lastAt: 0, lastL: '', done: new Set(), joinedAt: Date.now(), checked: 0 };
+    s.stream = fb.stream(path0, () => {});
+    return s;
+  }
+  async sync(d) {
+    if (!this.enabled()) return { ok: false, via: 'off' };
+    const room = this.roomKey(d.c);
+    try {
+      if (!this.s || this.s.room !== room) { if (this.s) this.leave(); this.joining = this.joining || this.join(room); this.s = await this.joining; this.joining = null; }
+      const s = this.s, fb = s.fb, now = Date.now();
+      // gửi trạng thái của mình: chỉ khi thay đổi (≥ 0,8 giây) hoặc 6 giây một lần
+      const st = JSON.stringify({ n: d.n, st: d.st });
+      const moved = st !== s.lastS;
+      if ((moved && now - s.lastAt > 800) || now - s.lastAt > 6000) {
+        const body = { s: st, t: { '.sv': 'timestamp' } };
+        if (!s.sentJ) { body.j = { '.sv': 'timestamp' }; s.sentJ = true; }
+        if (d.L) { const l = JSON.stringify(d.L); if (l !== s.lastL) { body.l = l; s.lastL = l; } }
+        s.lastS = st; s.lastAt = now; s.pending = fb.patch(`${s.path0}/p/${s.uid}`, body).catch(() => { s.lastAt = 0; });
+      }
+      for (const ev of Array.isArray(d.ev) ? d.ev.slice(0, 5) : []) {
+        if (!ev || typeof ev.to !== 'string' || !/^[\w-]{3,128}$/.test(ev.to)) continue;
+        fb.put(`${s.path0}/ev/${ev.to}/${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, { from: s.uid, s: JSON.stringify({ type: String(ev.type).slice(0, 12), data: ev.data, n: d.n }) }).catch(() => {});
+      }
+      const tree = s.stream.tree || {}, P = tree.p || {};
+      if (!s.stream.alive && now - s.stream.lastAt > 8000) return { ok: false, via: 'internet' };
+      const top = Math.max(0, ...Object.values(P).map((x) => (x && x.t) || 0));
+      // nhiều bạn vào cùng lúc có thể làm đảo quá 12 người: bạn vào sau chuyển sang đảo kế tiếp
+      if (now - s.joinedAt > 2500 && now - s.checked > 4000 && P[s.uid]) {
+        s.checked = now;
+        const fresh = Object.entries(P).filter(([, x]) => x && x.t > top - 30000).sort((a, b) => (a[1].j || a[1].t) - (b[1].j || b[1].t) || (a[0] < b[0] ? -1 : 1));
+        if (fresh.findIndex(([uid]) => uid === s.uid) >= SHARD_MAX) { const min = s.shard + 1; this.leave(); this.s = await this.join(room, min); return { ok: true, via: 'internet', players: [], ev: [], island: this.s.shard }; }
+      }
+      const players = [];
+      for (const [uid, x] of Object.entries(P)) {
+        if (uid === s.uid || !x || !x.s) continue;
+        if (x.t < top - 60000) { fb.del(`${s.path0}/p/${uid}`).catch(() => {}); continue; } // dọn bạn đã thoát lâu
+        if (x.t < top - 20000) continue;
+        let o, L; try { o = JSON.parse(x.s); L = x.l ? JSON.parse(x.l) : null; } catch { continue; }
+        const lv = x.l ? x.l.length + ':' + (x.l.charCodeAt(x.l.length >> 1) || 0) : 0;
+        players.push({ id: uid, n: String(o.n || '').slice(0, 50), st: o.st, lv, L: d.known && d.known[uid] === lv ? undefined : L });
+      }
+      const ev = [];
+      for (const [id, x] of Object.entries((tree.ev || {})[s.uid] || {})) {
+        if (s.done.has(id)) continue; s.done.add(id);
+        try { const o = JSON.parse(x.s); ev.push({ from: x.from, n: o.n, type: o.type, data: o.data }); } catch {}
+        fb.del(`${s.path0}/ev/${s.uid}/${id}`).catch(() => {});
+      }
+      return { ok: true, via: 'internet', players, ev, island: s.shard };
+    } catch (e) { this.joining = null; this.leave(); return { ok: false, via: 'internet', msg: niceErr(e) }; }
+  }
+  leave() { const s = this.s; this.s = null; if (!s) return; s.left = true; s.stream.close(); Promise.resolve(s.pending).finally(() => s.fb.del(`${s.path0}/p/${s.uid}`).catch(() => {})); }
+}
+
 // Kiểm tra cấu hình: đăng nhập ẩn danh + thử ghi/đọc/xoá một phòng nháp
 async function testConfig(cfg, store) {
   const fb = new Fb(cfg, store), code = 'test' + Math.floor(Math.random() * 1e6);
@@ -332,6 +409,20 @@ async function testConfig(cfg, store) {
 
 const RULES = {
   rules: {
+    world: {
+      $room: {
+        '.read': 'auth != null',
+        $shard: {
+          p: { $uid: {
+            '.write': 'auth != null && (auth.uid === $uid || (!newData.exists() && data.child(\'t\').val() < now - 60000))',
+            '.validate': '!newData.exists() || (newData.child(\'s\').isString() && newData.child(\'s\').val().length < 1500 && (!newData.child(\'l\').exists() || newData.child(\'l\').val().length < 2000))',
+          } },
+          ev: { $to: { $id: {
+            '.write': 'auth != null && ((!data.exists() && newData.child(\'from\').val() === auth.uid && newData.child(\'s\').val().length < 600) || (auth.uid === $to && !newData.exists()))',
+          } } },
+        },
+      },
+    },
     arena: {
       $code: {
         '.write': "auth != null && data.child('owner').val() === auth.uid",
@@ -349,4 +440,4 @@ const RULES = {
   },
 };
 
-module.exports = { CloudConfig, CloudTeacher, CloudStudent, Fb, parseConfig, shareCode, testConfig, niceErr, applyTree, RULES };
+module.exports = { CloudConfig, CloudTeacher, CloudStudent, CloudWorld, Fb, parseConfig, shareCode, testConfig, niceErr, applyTree, RULES };

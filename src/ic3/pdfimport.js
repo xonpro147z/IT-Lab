@@ -4,32 +4,76 @@
 // ---------------- 1) TRÍCH DÒNG ----------------
 // Mỗi dòng: { t: 'chuỗi', b: [true/false theo từng ký tự] } – b = chữ đậm / gạch chân / tô màu
 function makeLine(spans) {
-  let t = '', b = [];
+  let t = '', b = [], c = [];
   const merged = [];
   for (const sp of spans) { // dấu thanh tách rời (một số PDF) → nhập vào chữ trước
     if (/^[̀-ͯ]+$/.test(sp.s) && merged.length) merged[merged.length - 1].s += sp.s; else merged.push({ ...sp });
   }
   for (const sp of merged) {
     for (const ch of sp.s.normalize('NFC')) {
-      if (/\s/.test(ch)) { if (!t || t.endsWith(' ')) continue; t += ' '; b.push(false); }
-      else { t += ch; b.push(!!sp.b); }
+      if (/\s/.test(ch)) { if (!t || t.endsWith(' ')) continue; t += ' '; b.push(false); c.push(false); }
+      else { t += ch; b.push(!!sp.b); c.push(!!sp.c); }
     }
   }
-  while (t.endsWith(' ')) { t = t.slice(0, -1); b.pop(); }
-  return { t, b };
+  while (t.endsWith(' ')) { t = t.slice(0, -1); b.pop(); c.pop(); }
+  return { t, b, c };
+}
+export const CELL = ' ‖ '; // ngăn cách các ô của một hàng bảng
+
+// màu chữ: đỏ / xanh / tô màu (không phải đen, xám, trắng) → coi như ĐÁNH DẤU ĐÁP ÁN
+function colorOf(a) {
+  if (typeof a === 'string') { const m = a.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [0, 0, 0]; }
+  const v = [a[0], a[1], a[2]].map(Number); return Math.max(...v) <= 1 ? v.map((x) => x * 255) : v;
+}
+const isColored = (c) => c && Math.max(...c) - Math.min(...c) > 90 && Math.max(...c) > 110;
+const mul = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]];
+
+// Đọc lệnh vẽ của trang: màu từng đoạn chữ, đường kẻ bảng, vị trí ảnh
+function scanOps(pdfjs, ops) {
+  const O = pdfjs.OPS; let col = [0, 0, 0], ctm = [1, 0, 0, 1, 0, 0], tm = null, path = null; const stk = [], runs = [], hs = [], vs = [], imgs = [];
+  const seg = (x0, y0, x1, y1) => { if (Math.abs(y1 - y0) < 1.5 && Math.abs(x1 - x0) > 2) hs.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y: (y0 + y1) / 2 }); else if (Math.abs(x1 - x0) < 1.5 && Math.abs(y1 - y0) > 2) vs.push({ x: (x0 + x1) / 2, y0: Math.min(y0, y1), y1: Math.max(y0, y1) }); };
+  const P = (x, y) => [ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5]];
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const f = ops.fnArray[i], a = ops.argsArray[i];
+    if (f === O.save) stk.push([col, ctm]);
+    else if (f === O.restore) { const t = stk.pop(); if (t) [col, ctm] = t; }
+    else if (f === O.transform) ctm = mul(a, ctm);
+    else if (f === O.setFillRGBColor) col = colorOf(a);
+    else if (f === O.setFillGray) col = [a[0] * 255, a[0] * 255, a[0] * 255];
+    else if (f === O.setFillCMYKColor) col = [255 * (1 - a[0]) * (1 - a[3]), 255 * (1 - a[1]) * (1 - a[3]), 255 * (1 - a[2]) * (1 - a[3])];
+    else if (f === O.setTextMatrix) tm = a;
+    else if (f === O.showText || f === O.showSpacedText) { if (tm) { const [x, y] = P(tm[4], tm[5]); runs.push({ x, y, c: isColored(col) }); } }
+    else if (f === O.constructPath) path = a;
+    else if (f === O.fill || f === O.eoFill || f === O.stroke || f === O.fillStroke || f === O.eoFillStroke || f === O.closeStroke) {
+      if (path) {
+        const [opl, co] = path; let k = 0, cx = 0, cy = 0;
+        for (const op of opl) {
+          if (op === O.rectangle) { const [x, y] = P(co[k], co[k + 1]), [x2, y2] = P(co[k] + co[k + 2], co[k + 1] + co[k + 3]); k += 4; const w = Math.abs(x2 - x), h = Math.abs(y2 - y); if (h < 1.5 && w > 2) hs.push({ x0: Math.min(x, x2), x1: Math.max(x, x2), y: (y + y2) / 2 }); else if (w < 1.5 && h > 2) vs.push({ x: (x + x2) / 2, y0: Math.min(y, y2), y1: Math.max(y, y2) }); }
+          else if (op === O.moveTo) { [cx, cy] = P(co[k], co[k + 1]); k += 2; }
+          else if (op === O.lineTo) { const [x, y] = P(co[k], co[k + 1]); k += 2; if (f !== O.fill && f !== O.eoFill) seg(cx, cy, x, y); cx = x; cy = y; }
+          else if (op === O.curveTo) k += 6; else if (op === O.curveTo2 || op === O.curveTo3) k += 4;
+        }
+      }
+      path = null;
+    } else if (f === O.endPath) path = null;
+    else if (f === O.paintImageXObject || f === O.paintInlineImageXObject || f === O.paintImageMaskXObject) {
+      const [x0, y0] = P(0, 0), [x1, y1] = P(1, 1); imgs.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1) });
+    }
+  }
+  return { runs, hs, vs, imgs };
 }
 
 export async function extractPdf(buf, onProgress) {
   const pdfjs = await import('../vendor/pdfjs/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: new URL('../vendor/pdfjs/standard_fonts/', import.meta.url).href }).promise;
-  const lines = [];
-  let textChars = 0;
+  const pages = []; let textChars = 0;
   for (let p = 1; p <= doc.numPages; p++) {
     onProgress && onProgress(p, doc.numPages);
     const page = await doc.getPage(p);
     const tc = await page.getTextContent();
-    try { await page.getOperatorList(); } catch {} // nạp phông để biết chữ đậm
+    let G = { runs: [], hs: [], vs: [], imgs: [] };
+    try { G = scanOps(pdfjs, await page.getOperatorList()); } catch {}
     const cache = {};
     const bold = (fn) => {
       if (fn in cache) return cache[fn];
@@ -37,23 +81,82 @@ export async function extractPdf(buf, onProgress) {
       try { const f = page.commonObjs.has(fn) ? page.commonObjs.get(fn) : null; const nm = `${f ? f.name || '' : ''} ${(tc.styles[fn] || {}).fontFamily || ''}`; r = !!(f && (f.bold || f.black)) || /bold|black|heavy|semibold|demi/i.test(nm); } catch {}
       return (cache[fn] = r);
     };
-    let cur = [], lastY = null, lastX = null;
-    const push = () => { if (cur.length) { const L = makeLine(cur); if (L.t) lines.push(L); } cur = []; };
+    // màu của từng đoạn chữ: khớp toạ độ điểm bắt đầu
+    const rmap = new Map(); for (const r of G.runs) rmap.set(Math.round(r.x) + ':' + Math.round(r.y), r.c);
+    const colored = (x, y) => { for (const dx of [0, -1, 1]) for (const dy of [0, -1, 1]) { const k = Math.round(x) + dx + ':' + (Math.round(y) + dy); if (rmap.has(k)) return rmap.get(k); } return false; };
+    // ô bảng chứa điểm (x, y)
+    const cellAt = (x, y) => {
+      let L = null, R = null, T = null, B = null;
+      for (const v of G.vs) if (y >= v.y0 - 1 && y <= v.y1 + 1) { if (v.x <= x && (!L || v.x > L)) L = v.x; if (v.x >= x && (!R || v.x < R)) R = v.x; }
+      if (L === null || R === null) return null;
+      for (const hh of G.hs) if (hh.x0 <= x + 1 && hh.x1 >= x - 1) { if (hh.y >= y && (T === null || hh.y < T)) T = hh.y; if (hh.y <= y && (B === null || hh.y > B)) B = hh.y; }
+      if (T === null || B === null || T - B > 400) return null;
+      return { L, R, T, B };
+    };
+    const items = [];
     for (const it of tc.items) {
       if (!('str' in it)) continue;
       const x = it.transform[4], y = it.transform[5], h = it.height || Math.abs(it.transform[3]) || 10;
-      if (lastY !== null && Math.abs(y - lastY) > Math.max(2, h * 0.55)) { push(); lastX = null; }
-      if (it.str) {
-        const prev = cur.length ? cur[cur.length - 1].s : '';
-        if (cur.length && lastX !== null && x - lastX > h * 0.2 && !/\s$/.test(prev) && !/^\s/.test(it.str) && !/^[̀-ͯ]/.test(it.str)) cur.push({ s: ' ', b: false });
-        cur.push({ s: it.str, b: bold(it.fontName) });
-        textChars += it.str.trim().length;
-      }
-      lastY = y; lastX = x + (it.width || 0);
-      if (it.hasEOL) { push(); lastY = null; lastX = null; }
+      const cell = it.str.trim() ? cellAt(x + Math.min(2, (it.width || 0) / 2), y + h * 0.3) : null;
+      items.push({ it, x, y, h, w: it.width || 0, b: bold(it.fontName), c: colored(x, y), cell });
+      textChars += it.str.trim().length;
     }
-    push();
-    lines.push({ t: '', b: [], page: true });
+    // gom các mục thành dòng (theo y), giữ khoảng trắng hợp lý
+    const toLines = (arr) => {
+      const out = []; let cur = [], lastY = null, lastX = null, top = null;
+      const push = () => { if (cur.length) { const L = makeLine(cur); if (L.t) { L.y = top; out.push(L); } } cur = []; top = null; };
+      for (const m of arr) {
+        if (lastY !== null && Math.abs(m.y - lastY) > Math.max(2, m.h * 0.55)) { push(); lastX = null; }
+        if (m.it.str) {
+          const prev = cur.length ? cur[cur.length - 1].s : '';
+          if (cur.length && lastX !== null && m.x - lastX > m.h * 0.2 && !/\s$/.test(prev) && !/^\s/.test(m.it.str) && !/^[̀-ͯ]/.test(m.it.str)) cur.push({ s: ' ', b: false });
+          cur.push({ s: m.it.str, b: m.b, c: m.c }); if (top === null) top = m.y;
+        }
+        lastY = m.y; lastX = m.x + m.w;
+        if (m.it.hasEOL) { push(); lastY = null; lastX = null; }
+      }
+      push(); return out;
+    };
+    const free = items.filter((m) => !m.cell), inCells = items.filter((m) => m.cell);
+    const lines = toLines(free);
+    // hàng bảng → một dòng "ô 1 ‖ ô 2 ‖ …"
+    const rows = new Map();
+    for (const m of inCells) { const rk = m.cell.T.toFixed(0); if (!rows.has(rk)) rows.set(rk, new Map()); const row = rows.get(rk), ck = m.cell.L.toFixed(0); if (!row.has(ck)) row.set(ck, { L: m.cell.L, list: [] }); row.get(ck).list.push(m); }
+    for (const [rk, row] of rows) {
+      const cells = [...row.values()].sort((a, b) => a.L - b.L).map((cc) => toLines(cc.list.sort((a, b) => b.y - a.y || a.x - b.x)).reduce((acc, L) => (acc ? { t: acc.t + ' ' + L.t, b: [...acc.b, false, ...L.b], c: [...acc.c, false, ...L.c] } : L), null)).filter(Boolean);
+      if (!cells.length) continue;
+      const L = cells.reduce((acc, x) => (acc ? { t: acc.t + CELL + x.t, b: [...acc.b, ...[...CELL].map(() => false), ...x.b], c: [...acc.c, ...[...CELL].map(() => false), ...x.c] } : { ...x }), null);
+      L.y = +rk + 0.01; L.row = cells.length; lines.push(L);
+    }
+    // ảnh minh hoạ trong trang
+    const vp = page.getViewport({ scale: 1 });
+    const imgs = G.imgs.filter((g) => g.x1 - g.x0 > 50 && g.y1 - g.y0 > 30 && g.y1 < vp.height * 0.9);
+    for (const g of imgs) lines.push({ t: '', b: [], c: [], y: g.y1, img: g });
+    lines.sort((a, b) => b.y - a.y);
+    lines.forEach((L) => { L.p = p; L.edge = L.y > vp.height * 0.84 || L.y < vp.height * 0.1; });
+    pages.push({ page, vp, lines });
+  }
+  // bỏ ảnh lặp lại ở mọi trang (logo, hình mờ) và dòng tiêu đề / chân trang lặp lại
+  const key = (g) => [g.x0, g.y0, g.x1, g.y1].map((v) => Math.round(v / 4)).join(',');
+  const imgN = new Map(), txtN = new Map(); const norm = (t) => t.replace(/\d+/g, '#').toLowerCase();
+  for (const P of pages) { const seenI = new Set(), seenT = new Set(); for (const L of P.lines) { if (L.img) seenI.add(key(L.img)); else seenT.add(norm(L.t)); } seenI.forEach((k) => imgN.set(k, (imgN.get(k) || 0) + 1)); seenT.forEach((k) => txtN.set(k, (txtN.get(k) || 0) + 1)); }
+  const many = Math.max(2, Math.ceil(pages.length * 0.4));
+  const lines = [];
+  for (const P of pages) {
+    let canvas = null;
+    for (const L of P.lines) {
+      if (L.img) {
+        if ((imgN.get(key(L.img)) || 0) >= many && pages.length > 1) continue;
+        try { // cắt vùng ảnh từ trang đã vẽ
+          if (!canvas && typeof document !== 'undefined') { const S = 2; canvas = document.createElement('canvas'); canvas.width = Math.ceil(P.vp.width * S); canvas.height = Math.ceil(P.vp.height * S); await P.page.render({ canvasContext: canvas.getContext('2d'), viewport: P.page.getViewport({ scale: S }) }).promise; canvas.S = S; }
+          if (canvas) { const S = canvas.S, g = L.img, cw = Math.round((g.x1 - g.x0) * S), ch = Math.round((g.y1 - g.y0) * S), c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch; c2.getContext('2d').drawImage(canvas, Math.round(g.x0 * S), Math.round((P.vp.height - g.y1) * S), cw, ch, 0, 0, cw, ch); lines.push({ t: '', b: [], c: [], img: c2.toDataURL('image/png'), p: L.p }); }
+        } catch {}
+        continue;
+      }
+      if (pages.length > 2 && L.edge && (txtN.get(norm(L.t)) || 0) >= many && !/^(?:câu|question)\s*\d/i.test(L.t)) continue; // tiêu đề trang
+      lines.push(L);
+    }
+    lines.push({ t: '', b: [], c: [], page: true });
   }
   return { lines, pages: doc.numPages, scanned: textChars < 20 * doc.numPages };
 }
@@ -86,6 +189,7 @@ const MARK_END = /\s*(?:\((?:đúng|đ|x|✓)\)|\[(?:đúng|đ|x)\]|[*✓✔√]
 const TF_END = /\s*(?:[(\[]\s*(đúng|sai|đ|s)\s*[)\]]|[-–→:]\s*(đúng|sai))\s*$/i;
 const tf = (w) => /^(đúng|đ|t|true|x)$/i.test(String(w).trim());
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
+const BLANK = /_{3,}|…{2,}|\.{5,}/; // chỗ trống → dạng chọn từ thả xuống
 
 function sectionType(t) {
   if (!/^(?:phần|part|dạng)\s*([IVX]+|\d+)\b/i.test(t)) return undefined;
@@ -112,8 +216,10 @@ function splitOptions(L) {
     let text = L.t.slice(f.body, end).trim(); const bs = L.b.slice(f.body, end);
     const nonSp = [...L.t.slice(f.body, end)].map((c, k) => (c === ' ' ? null : bs[k])).filter((x) => x !== null);
     const bold = nonSp.length > 0 && nonSp.filter(Boolean).length / nonSp.length > 0.6;
+    const cs = (L.c || []).slice(f.body, end), nonC = [...L.t.slice(f.body, end)].map((ch, k) => (ch === ' ' ? null : cs[k])).filter((x) => x !== null && x !== undefined);
+    const col = nonC.length > 0 && nonC.filter(Boolean).length / nonC.length > 0.6;
     let mark = f.star; if (MARK_END.test(text)) { mark = true; text = text.replace(MARK_END, ''); }
-    return { letter: f.letter, text, mark, bold };
+    return { letter: f.letter, text, mark, bold, col };
   });
 }
 
@@ -122,8 +228,10 @@ function blockLines(lines) {
   const startRe = hasCau ? Q_RE : NUM_RE;
   const blocks = []; let cur = null, sec = null, key = null;
   for (const L of lines) {
+    if (L.img) { if (cur && !cur.img) cur.img = L.img; continue; }
     if (!L.t) continue;
     if (key !== null) { key += ' ' + L.t; continue; }
+    if (cur && /^(?:đáp\s*án|answer)\s*[:：]?\s*$/i.test(L.t) && L.t !== L.t.toUpperCase()) { cur.lines.push(L); continue; } // tiêu đề “Đáp án:” trong từng câu
     if (/^(?:bảng\s*)?đáp\s*án(?:\s*(?:và|&)\s*(?:hướng\s*dẫn|lời\s*giải).*)?\s*:?$|^(?:phần\s*)?đáp\s*án\s*(?:trắc\s*nghiệm|tham\s*khảo)/i.test(L.t)) { key = ''; cur = null; continue; }
     if (/^(?:trang\s*\d+|\d+\s*\/\s*\d+|-\s*\d+\s*-)$/i.test(L.t)) continue; // số trang
     const st = sectionType(L.t);
@@ -142,9 +250,14 @@ function blockLines(lines) {
 function parseBlock(B, keyAns) {
   const warn = [];
   let qtext = B.head.t, ans = '', exp = '', state = 'q', tag = null;
-  const opts = [], stmts = [], pairs = [], items = [];
+  const opts = [], stmts = [], pairs = [], items = [], rows = [];
   const addLine = (L) => {
     const t = L.t; let m;
+    if (/^(?:đáp\s*án|answer)\s*[:：]?\s*$/i.test(t)) { if (state === 'q') state = 'q2'; return; } // "Đáp án:" chỉ là tiêu đề, các phương án ở dưới
+    if (t.includes(CELL)) { // một hàng của bảng
+      const parts = t.split(CELL); let k = 0; const cells = parts.map((x) => { const cc = (L.c || []).slice(k, k + x.length); k += x.length + CELL.length; return { t: clean(x), c: cc.filter(Boolean).length > x.replace(/\s/g, '').length * 0.5 }; });
+      rows.push(cells); state = 'row'; return;
+    }
     if ((m = t.match(ANS_RE))) { ans += ' ' + m[1]; state = 'ans'; return; }
     if ((m = t.match(EXP_RE))) { exp += ' ' + m[1]; state = 'exp'; return; }
     if (state === 'exp' || state === 'ans') { exp += ' ' + t; state = 'exp'; return; }
@@ -159,7 +272,7 @@ function parseBlock(B, keyAns) {
     if (PAIR_RE.test(t) && t.length < 200) { const [l, ...r] = t.replace(ITEM_RE, '').split(PAIR_RE); pairs.push([clean(l), clean(r.join(' '))]); state = 'pair'; return; }
     if ((m = t.match(ITEM_RE))) { items.push({ label: (m[0].match(/\d+/) || [''])[0], text: t.slice(m[0].length).trim() }); state = 'item'; return; }
     // dòng tiếp nối (văn bản bị xuống dòng)
-    if (state === 'q') qtext += ' ' + t;
+    if (state === 'q' || state === 'q2' || state === 'row') qtext += state === 'q' ? ' ' + t : '';
     else if (state === 'opt') opts[opts.length - 1].text += ' ' + t;
     else if (state === 'stmt') stmts[stmts.length - 1].text += ' ' + t;
     else if (state === 'item') items[items.length - 1].text += ' ' + t;
@@ -169,6 +282,7 @@ function parseBlock(B, keyAns) {
   const head = B.head; const hm = head.t.match(/\s([*✓✔√]?)\s*A\s*[.)]\s+.*\sB\s*[.)]\s+/);
   if (hm) { const k = hm.index + 1; qtext = head.t.slice(0, k - 1); addLine({ t: head.t.slice(k), b: head.b.slice(k) }); }
   B.lines.forEach(addLine);
+  const img = B.img || null;
   for (const [re, ty] of TAGS) if (re.test(qtext)) { tag = ty; qtext = qtext.replace(re, ''); }
   if (!ans.trim() && keyAns) ans = keyAns;
   qtext = clean(qtext); ans = clean(ans); exp = clean(exp);
@@ -183,6 +297,13 @@ function parseBlock(B, keyAns) {
   const ansLetters = one1 ? [one1[1]] : (ans.match(W('[A-Ha-h]')) || (/^[A-H]{2,8}$/.test(ans) ? ans.split('') : [])).map((x) => x.toUpperCase());
   const ansTF = ans.match(W('đúng|sai|đ|s|true|false')) || (/^[ĐS]{2,8}$/i.test(ans.replace(/[\s,;\-–]/g, '')) ? ans.replace(/[\s,;\-–]/g, '').split('') : null);
   const ansPairs = [...ans.matchAll(/(\d{1,2})\s*[-–→>:.)]?\s*([a-hA-H])(?![\p{L}])/gu)].map((m) => [+m[1], m[2].toLowerCase()]);
+  const TFW = /^(đúng|sai|có|không|true|false|yes|no|đ|s)$/i;
+  if (!t && rows.length >= 2 && !opts.length) {
+    const two = rows.filter((r) => r.length >= 2);
+    if (two.length === rows.length && two.every((r) => TFW.test(r[r.length - 1].t))) t = 'yesno';
+    else if (two.length === rows.length && (rows.every((r) => /^(bước|step)\s*\d+/i.test(r[0].t)) || /sắp\s*xếp|thứ\s*tự|trình\s*tự/i.test(qtext))) t = 'order';
+    else if (two.length === rows.length) t = 'match';
+  }
   if (!t) {
     if (pairs.length >= 2) t = 'match';
     else if (items.length >= 2 && stmts.length >= 2 && ansPairs.length >= 2) t = 'match';
@@ -200,14 +321,19 @@ function parseBlock(B, keyAns) {
     out.o = opts.map((o) => clean(o.text));
     let correct = ansLetters.map((l) => opts.findIndex((o) => o.letter === l)).filter((i) => i >= 0);
     if (!correct.length) correct = opts.map((o, i) => (o.mark ? i : -1)).filter((i) => i >= 0);
+    if (!correct.length) { const nc = opts.filter((o) => o.col).length; if (nc && nc < opts.length) correct = opts.map((o, i) => (o.col ? i : -1)).filter((i) => i >= 0); }
     if (!correct.length) { const nb = opts.filter((o) => o.bold).length; if (nb && nb < opts.length) correct = opts.map((o, i) => (o.bold ? i : -1)).filter((i) => i >= 0); }
     correct = [...new Set(correct)];
     if (t === 'one' && (correct.length > 1 || nWant > 1)) t = out.t = 'multi';
     if (!correct.length) { warn.push('Chưa tìm thấy đáp án đúng – hãy chọn lại'); correct = [0]; }
-    if (out.t === 'one') out.a = correct[0];
+    if (out.t === 'one') { out.a = correct[0]; if (BLANK.test(qtext)) out.t = 'drop'; }
     else { out.a = correct; out.n = correct.length; if (nWant && nWant !== correct.length) warn.push(`Đề ghi chọn ${nWant} nhưng tìm thấy ${correct.length} đáp án`); }
   }
-  if (t === 'yesno') {
+  if (t === 'yesno' && rows.length >= 2 && !stmts.length) {
+    out.s = rows.map((r) => r.slice(0, -1).map((c) => c.t).join(' – '));
+    out.a = rows.map((r) => /^(đúng|có|true|yes|đ)$/i.test(r[r.length - 1].t));
+    if (rows.some((r) => /^(có|không|yes|no)$/i.test(r[r.length - 1].t))) out.lab = ['Có', 'Không'];
+  } else if (t === 'yesno') {
     const src = stmts.length ? stmts : opts.map((o) => ({ ...o, val: null }));
     if (!src.length) return { skip: true, num: B.num, q: qtext, why: 'Không thấy các ý a), b), c)…' };
     out.s = src.map((s) => clean(s.text));
@@ -219,7 +345,8 @@ function parseBlock(B, keyAns) {
     out.a = vals;
   }
   if (t === 'match') {
-    if (pairs.length >= 2) { out.L = pairs.map((p) => p[0]); out.R = pairs.map((p) => p[1]); out.a = pairs.map((_, i) => i); }
+    if (rows.length >= 2 && !pairs.length) { out.L = rows.map((r) => r.slice(0, -1).map((c) => c.t).join(' – ')); out.R = rows.map((r) => r[r.length - 1].t); out.a = rows.map((_, i) => i); }
+    else if (pairs.length >= 2) { out.L = pairs.map((p) => p[0]); out.R = pairs.map((p) => p[1]); out.a = pairs.map((_, i) => i); }
     else {
       const left = items.length ? items : opts.map((o) => ({ text: o.text })), right = stmts.length ? stmts : [];
       if (left.length < 2 || right.length < 2) return { skip: true, num: B.num, q: qtext, why: 'Câu ghép nối cần các dòng dạng “Vế trái = Vế phải”' };
@@ -229,7 +356,10 @@ function parseBlock(B, keyAns) {
       if (out.R.length !== out.L.length) warn.push('Số vế trái và vế phải khác nhau');
     }
   }
-  if (t === 'order') {
+  if (t === 'order' && rows.length >= 2 && !items.length) {
+    const rs = rows.map((r, i) => ({ n: +((r[0].t.match(/\d+/) || [])[0] || i + 1), text: r.length > 1 ? r.slice(1).map((c) => c.t).join(' – ') : r[0].t }));
+    out.items = (rs.every((r) => /^(bước|step)/i.test(rows[rs.indexOf(r)][0].t)) ? rs.slice().sort((a, b) => a.n - b.n) : rs).map((r) => r.text);
+  } else if (t === 'order') {
     const src = items.length >= 2 ? items.map((x, i) => ({ key: x.label || String(i + 1), text: x.text })) : stmts.length >= 2 ? stmts.map((x) => ({ key: x.letter, text: x.text })) : opts.map((x) => ({ key: x.letter.toLowerCase(), text: x.text }));
     if (src.length < 2) return { skip: true, num: B.num, q: qtext, why: 'Câu sắp xếp cần ít nhất 2 bước' };
     const keys = ans.match(/(?<![\p{L}\p{N}])(\d{1,2}|[a-hA-H])(?![\p{L}\p{N}])/gu);
@@ -238,6 +368,7 @@ function parseBlock(B, keyAns) {
     out.items = (order || src.map((_, i) => i)).map((i) => clean(src[i].text));
     if (!order && ans) warn.push('Không hiểu đáp án thứ tự – đang giữ thứ tự như trong đề');
   }
+  if (img) out._img = img;
   if (!out.q) warn.push('Thiếu nội dung câu hỏi');
   return { num: B.num, q: out, warn };
 }
