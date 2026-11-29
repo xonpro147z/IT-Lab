@@ -45,6 +45,60 @@ function mediaRefs(o, out = new Set()) {
 const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
 // ======================= MÁY GIÁO VIÊN =======================
+// ---------- các chế độ đấu trường kiểu trò chơi ----------
+const SELF_MODES = ['hacker', 'cafe', 'mastery'];
+const MODE_NAME = { classic: 'Cổ điển', team: 'Đấu đội', hacker: 'Hacker', cafe: 'Quán cà phê', mastery: 'Đỉnh cao tinh thông' };
+const TEAMS = [['Đội Đỏ', '#ff3b30'], ['Đội Xanh', '#0a84ff'], ['Đội Vàng', '#ffcc00'], ['Đội Lục', '#34c759']];
+const PW = ['CÁ VOI', 'MÈO CON', 'TÊN LỬA', 'BÁNH MÌ', 'SAO BĂNG', 'RỒNG LỬA', 'CẦU VỒNG', 'ROBOT', 'XE TĂNG', 'HOA SEN', 'KIM CƯƠNG', 'CHUỐI'];
+const CAFE = ['🥖 Bánh mì', '🍜 Phở', '🧋 Trà sữa', '🍊 Nước cam', '🍩 Bánh rán'];
+const CAFE_UP = { stove: { name: 'Bếp to', cost: [40, 90, 180] }, sign: { name: 'Biển hiệu', cost: [60, 140, 280] }, table: { name: 'Thêm bàn', cost: [80, 200] } };
+const shuffleA = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function selfInit(A, p, restart) {
+  if (p.order && !restart) return;
+  p.order = shuffleA(A.qs.map((_, i) => i)); p.qp = 0; p.qn = 0; p.cur = -1; p.score = 0; p.correct = 0; p.answered = 0; p.streak = 0; p.pend = null; p.reward = null; p.last = null; p.lastSeq = p.lastSeq || 0;
+  if (A.mode === 'mastery') { p.queue = p.order.slice(); p.mast = []; p.done = false; }
+  if (A.mode === 'hacker') p.pw = PW[crypto.randomInt(PW.length)];
+  if (A.mode === 'cafe') { p.stock = {}; p.up = {}; p.cust = [newCust(p), newCust(p), newCust(p)]; }
+  if (A.phase === 'play') nextQ(A, p);
+}
+function nextQ(A, p) {
+  p.qn = (p.qn || 0) + 1;
+  if (A.mode === 'mastery') { while (p.queue.length && p.mast.includes(p.queue[0])) p.queue.shift(); if (!p.queue.length) { p.done = true; p.doneAt = Date.now(); p.cur = -1; return; } p.cur = p.queue.shift(); return; }
+  if (p.qp >= p.order.length) { p.order = shuffleA(p.order); p.qp = 0; } // hết câu thì xáo lại, chơi tiếp đến hết giờ
+  p.cur = p.order[p.qp++];
+}
+let custId = 0;
+function newCust(p) { const it = crypto.randomInt(CAFE.length), n = 1 + crypto.randomInt(3); return { id: ++custId, it, n, pay: n * (8 + crypto.randomInt(6)), face: ['🧑', '👩', '👨', '👧', '👦', '👵', '🧔', '👩‍🦱'][crypto.randomInt(8)] }; }
+function chestReward(p) {
+  const base = 10 + Math.round(p.score * 0.05), r = Math.random();
+  if (r < 0.32) return { t: 'add', v: base + crypto.randomInt(10) }; if (r < 0.52) return { t: 'add', v: base * 2 + crypto.randomInt(20) };
+  if (r < 0.64) return { t: 'add', v: base * 4 }; if (r < 0.76) return { t: 'mul', v: 1.5 }; if (r < 0.92) return { t: 'hack' }; return { t: 'lose', v: 0.15 };
+}
+function applyChest(p, r) {
+  if (r.t === 'add') { p.score += r.v; return { txt: `+${r.v} ₿`, good: true, r }; }
+  if (r.t === 'mul') { const g = Math.max(5, Math.round(p.score * (r.v - 1))); p.score += g; return { txt: `×${r.v} – nhân ₿! (+${g})`, good: true, r }; }
+  if (r.t === 'lose') { const n = Math.round(p.score * r.v); p.score -= n; return { txt: `💥 Virus! Mất ${n} ₿`, r }; }
+  return { txt: '💻 HACK! Chọn một bạn để đoán mật khẩu…', good: true, r };
+}
+function assignTeams(A) { shuffleA([...A.players.values()]).forEach((p, i) => (p.team = i % A.nTeams)); A.teamsSet = true; }
+function teamStand(A) {
+  if (!A.nTeams) return null;
+  const T = TEAMS.slice(0, A.nTeams).map(([name, color], i) => ({ i, name, color, n: 0, sum: 0 }));
+  for (const p of A.players.values()) if (p.team !== undefined && T[p.team]) { T[p.team].n++; T[p.team].sum += p.score; }
+  return T.map((t) => ({ ...t, avg: t.n ? Math.round(t.sum / t.n) : 0 })).sort((a, b) => b.avg - a.avg);
+}
+function selfMe(A, p, rank, ranked) {
+  const q = p.cur >= 0 && A.qs[p.cur] ? { ...A.qs[p.cur] } : null; if (q) delete q.a;
+  const me = { pid: p.pid, score: p.score, rank, streak: p.streak, correct: p.correct, answered: p.answered || 0, cur: p.cur, qn: p.qn, q, last: p.last ? { ok: p.last.ok, qn: p.last.n, q: A.qs[p.last.qi], food: p.last.food } : null, reward: p.reward ? { ...p.reward, n: p.rewardN || 0 } : null, pend: null, team: p.team };
+  if (A.mode === 'hacker') {
+    me.pw = p.pw; me.alert = p.alert && Date.now() - p.alert.at < 8000 ? p.alert.txt : null;
+    if (p.pend) me.pend = p.pend.t === 'chest' ? { t: 'chest' } : p.pend.t === 'hack' ? { t: 'hack', list: ranked.filter((x) => x !== p).slice(0, 8).map((x) => ({ pid: x.pid, name: x.name, score: x.score })) } : { t: 'pw', tname: p.pend.tname, opts: p.pend.opts };
+  }
+  if (A.mode === 'cafe') { me.stock = CAFE.map((n, i) => ({ n, c: p.stock[i] || 0 })); me.cust = p.cust.map((c) => ({ id: c.id, it: c.it, n: c.n, pay: Math.round(c.pay * (1 + 0.3 * (p.up.sign || 0))), face: c.face, item: CAFE[c.it] })); me.up = Object.entries(CAFE_UP).map(([k, u]) => ({ k, name: u.name, lv: p.up[k] || 0, cost: u.cost[p.up[k] || 0] ?? null })); }
+  if (A.mode === 'mastery') { me.mast = p.mast.length; me.total = A.qs.length; me.done = !!p.done; }
+  return me;
+}
+
 class TeacherServer {
   constructor(dataDir, onEvent) {
     this.dir = dataDir; this.onEvent = onEvent || (() => {});
@@ -87,10 +141,14 @@ class TeacherServer {
   }
 
   // ======================= ĐẤU TRƯỜNG (thi đấu trực tiếp) =======================
-  arenaCreate({ title, qs, time }) {
+  // Chế độ: classic (cả lớp cùng câu, kiểu Kahoot) · team (đấu đội) · hacker · cafe · mastery (đỉnh cao tinh thông)
+  // 3 chế độ cuối: mỗi em tự làm theo tốc độ riêng trong thời gian giới hạn
+  arenaCreate({ title, qs, time, mode, dur, teams }) {
     if (!Array.isArray(qs) || !qs.length) throw new Error('Chưa có câu hỏi');
     let code; do { code = String(100000 + crypto.randomInt(900000)); } while (this.arena && this.arena.code === code);
-    this.arena = { code, title: String(title || 'Đấu trường IC3').slice(0, 80), time: Math.max(5, Math.min(120, +time || 20)), qs: qs.slice(0, 60), qi: -1, phase: 'lobby', players: new Map(), qStart: 0, deadline: 0, created: Date.now(), saved: false };
+    mode = ['classic', 'team', 'hacker', 'cafe', 'mastery'].includes(mode) ? mode : 'classic';
+    this.arena = { code, title: String(title || 'Đấu trường IC3').slice(0, 80), time: Math.max(5, Math.min(120, +time || 20)), qs: qs.slice(0, 60), qi: -1, phase: 'lobby', players: new Map(), qStart: 0, deadline: 0, created: Date.now(), saved: false,
+      mode, self: SELF_MODES.includes(mode), dur: Math.max(1, Math.min(30, +dur || 5)), nTeams: mode === 'team' ? Math.max(2, Math.min(4, +teams || 2)) : 0, endAt: 0 };
     this.onEvent('arena', this.arenaTeacherState());
     return this.arenaTeacherState();
   }
@@ -105,6 +163,8 @@ class TeacherServer {
       if (A.players.size >= 80) return { ok: false, msg: 'Phòng đã đủ người.' };
       p = { pid: crypto.randomUUID(), key, name, class: cls, look: d.look && typeof d.look === 'object' ? d.look : {}, score: 0, streak: 0, correct: 0, answers: {}, ip, seen: Date.now(), joined: Date.now() };
       A.players.set(p.pid, p);
+      if (A.self) selfInit(A, p);
+      if (A.nTeams && A.teamsSet) { const c = Array.from({ length: A.nTeams }, (_, i) => [...A.players.values()].filter((x) => x.team === i).length); p.team = c.indexOf(Math.min(...c)); }
     } else if (d.look && typeof d.look === 'object') p.look = d.look;
     p.seen = Date.now();
     this.onEvent('arena', this.arenaTeacherState());
@@ -126,6 +186,7 @@ class TeacherServer {
   arenaAnswer(d) {
     const A = this.arena; if (!A || d.code !== A.code) return { ok: false, msg: 'Phòng đã đóng.' };
     const p = A.players.get(d.pid); if (!p) return { ok: false, kicked: true };
+    if (A.self) { const r = this.selfAction(A, p, d); this.onEvent('arena', this.arenaTeacherState()); return r; }
     this.arenaTick();
     if (A.phase !== 'question' || +d.qi !== A.qi) return { ok: false, msg: 'Hết giờ trả lời câu này.' };
     if (p.answers[A.qi]) return { ok: true, dup: true };
@@ -138,14 +199,46 @@ class TeacherServer {
     this.arenaTick(); this.onEvent('arena', this.arenaTeacherState());
     return { ok: true };
   }
+  // hành động trong các chế độ tự làm (trả lời, mở rương, hack, phục vụ khách, nâng cấp…)
+  selfAction(A, p, d) { const prev = p.reward, r = this.selfAction0(A, p, d); if (p.reward !== prev && p.reward) p.rewardN = (p.rewardN || 0) + 1; return r; }
+  selfAction0(A, p, d) {
+    if (A.phase !== 'play') return { ok: false, msg: A.phase === 'lobby' ? 'Trận đấu chưa bắt đầu.' : 'Trận đấu đã kết thúc.' };
+    const seq = +d.qi || 0; if (seq <= (p.lastSeq || 0)) return { ok: true, dup: true }; p.lastSeq = seq; p.seen = Date.now();
+    const a = d.ans && typeof d.ans === 'object' ? d.ans : {};
+    if (a.k === 'a') {
+      if (p.pend && A.mode === 'hacker') return { ok: false, msg: 'Hãy chọn rương trước đã.' };
+      if (p.done || p.cur < 0 || +a.i !== p.cur) return { ok: true, dup: true };
+      const q = A.qs[p.cur], ok = this.arenaGrade(q, a.a); p.answered = (p.answered || 0) + 1;
+      p.streak = ok ? p.streak + 1 : 0; if (ok) p.correct++;
+      p.last = { ok, qi: p.cur, n: p.qn };
+      if (A.mode === 'mastery') { if (ok) { if (!p.mast.includes(p.cur)) p.mast.push(p.cur); p.score += 100 + Math.min(5, p.streak) * 20; } else { p.queue.splice(Math.min(p.queue.length, 3), 0, p.cur); } }
+      if (A.mode === 'hacker' && ok) p.pend = { t: 'chest', opts: [0, 1, 2].map(() => chestReward(p)) };
+      if (A.mode === 'cafe' && ok) { const it = Math.floor(Math.random() * CAFE.length), g = 3 + 2 * (p.up.stove || 0); p.stock[it] = (p.stock[it] || 0) + g; p.last.food = { it, g }; }
+      nextQ(A, p); return { ok: true };
+    }
+    if (A.mode === 'hacker') {
+      if (a.k === 'chest' && p.pend && p.pend.t === 'chest') { const r = p.pend.opts[Math.max(0, Math.min(2, +a.c || 0))]; p.pend = null; p.reward = applyChest(p, r); if (r.t === 'hack') p.pend = { t: 'hack' }; return { ok: true }; }
+      if (a.k === 'hack' && p.pend && p.pend.t === 'hack') { const T = A.players.get(a.p); if (!T || T === p) { p.pend = null; p.reward = { txt: 'Bỏ qua lượt hack.' }; return { ok: true }; } const opts = shuffleA([T.pw, ...shuffleA(PW.filter((w) => w !== T.pw)).slice(0, 2)]); p.pend = { t: 'pw', target: T.pid, tname: T.name, opts }; return { ok: true }; }
+      if (a.k === 'pw' && p.pend && p.pend.t === 'pw') { const T = A.players.get(p.pend.target); p.pend = null; if (T && a.w === T.pw) { const n = Math.max(1, Math.round(T.score * (0.2 + Math.random() * 0.15))); T.score -= n; p.score += n; p.reward = { txt: `💻 Hack thành công! Lấy được ${n} ₿ của ${T.name}.`, good: true }; T.alert = { txt: `⚠️ ${p.name} đã hack em và lấy mất ${n} ₿!`, at: Date.now() }; } else p.reward = { txt: '🔒 Sai mật khẩu – hack thất bại!' }; return { ok: true }; }
+    }
+    if (A.mode === 'cafe') {
+      if (a.k === 'serve') { const c = p.cust.find((x) => x.id === a.id); if (!c) return { ok: true }; if ((p.stock[c.it] || 0) < c.n) return { ok: false, msg: 'Chưa đủ món – trả lời đúng để có thêm món nhé!' }; p.stock[c.it] -= c.n; const pay = Math.round(c.pay * (1 + 0.3 * (p.up.sign || 0))); p.score += pay; p.reward = { txt: `☕ Phục vụ xong! +${pay} 💰`, good: true }; p.cust = p.cust.filter((x) => x !== c).concat(newCust(p)); return { ok: true }; }
+      if (a.k === 'buy' && CAFE_UP[a.u]) { const lv = p.up[a.u] || 0, cost = CAFE_UP[a.u].cost[lv]; if (cost === undefined) return { ok: false, msg: 'Đã nâng cấp tối đa.' }; if (p.score < cost) return { ok: false, msg: 'Chưa đủ tiền.' }; p.score -= cost; p.up[a.u] = lv + 1; if (a.u === 'table') p.cust.push(newCust(p)); p.reward = { txt: `⬆️ Đã nâng cấp ${CAFE_UP[a.u].name}!`, good: true }; return { ok: true }; }
+    }
+    return { ok: true };
+  }
   arenaTick() {
-    const A = this.arena; if (!A || A.phase !== 'question') return;
+    const A = this.arena; if (!A) return;
+    if (A.phase === 'play') { const ps = [...A.players.values()]; if (Date.now() > A.endAt || (A.mode === 'mastery' && ps.length && ps.every((p) => p.done))) this.arenaEnd(); return; }
+    if (A.phase !== 'question') return;
     const active = [...A.players.values()].filter((p) => Date.now() - p.seen < 15000);
     const all = active.length > 0 && active.every((p) => p.answers[A.qi]);
     if (Date.now() > A.deadline || all) { A.phase = 'reveal'; A.revealAt = Date.now(); this.onEvent('arena', this.arenaTeacherState()); }
   }
   arenaNext() {
     const A = this.arena; if (!A) return null;
+    if (A.self) { if (A.phase === 'lobby') { A.phase = 'play'; A.startAt = Date.now(); A.endAt = Date.now() + A.dur * 60000; for (const p of A.players.values()) selfInit(A, p, true); } else if (A.phase === 'play') return this.arenaEnd(); this.onEvent('arena', this.arenaTeacherState()); return this.arenaTeacherState(); }
+    if (A.phase === 'lobby' && A.nTeams) assignTeams(A);
     this.arenaTick();
     if (A.phase === 'question') { A.phase = 'reveal'; A.revealAt = Date.now(); }
     else if (A.qi + 1 >= A.qs.length) return this.arenaEnd();
@@ -156,16 +249,17 @@ class TeacherServer {
   arenaEnd() {
     const A = this.arena; if (!A) return null;
     A.phase = 'end';
-    if (!A.saved && A.qi >= 0) {
+    if (!A.saved && (A.qi >= 0 || A.self)) {
       A.saved = true; const n = A.qi + 1;
-      for (const p of A.players.values()) this.addResult({ id: `arena-${A.code}-${p.pid}`, name: p.name, class: p.class, school: '', level: 0, testId: 'ARENA-' + A.code, testTitle: 'Đấu trường: ' + A.title, mode: 'arena', score: Math.round((p.correct / n) * 1000), correct: p.correct, total: n, duration: Math.round((Date.now() - A.created) / 1000), xp: Math.round(p.score / 50), domains: {}, qids: A.qs.slice(0, n).map((q) => q.id), wrong: A.qs.slice(0, n).filter((q, i) => !(p.answers[i] && p.answers[i].ok)).map((q) => q.id), at: Date.now() }, p.ip);
+      if (A.self) for (const p of A.players.values()) this.addResult({ id: `arena-${A.code}-${p.pid}`, name: p.name, class: p.class, school: '', level: 0, testId: 'ARENA-' + A.code, testTitle: `Đấu trường (${MODE_NAME[A.mode]}): ` + A.title, mode: 'arena', score: p.answered ? Math.round((p.correct / p.answered) * 1000) : 0, correct: p.correct, total: p.answered || 0, duration: Math.round((Date.now() - A.created) / 1000), xp: Math.min(60, p.correct * 3), domains: {}, qids: [], wrong: [], at: Date.now() }, p.ip);
+      else for (const p of A.players.values()) this.addResult({ id: `arena-${A.code}-${p.pid}`, name: p.name, class: p.class, school: '', level: 0, testId: 'ARENA-' + A.code, testTitle: 'Đấu trường: ' + A.title, mode: 'arena', score: Math.round((p.correct / n) * 1000), correct: p.correct, total: n, duration: Math.round((Date.now() - A.created) / 1000), xp: Math.round(p.score / 50), domains: {}, qids: A.qs.slice(0, n).map((q) => q.id), wrong: A.qs.slice(0, n).filter((q, i) => !(p.answers[i] && p.answers[i].ok)).map((q) => q.id), at: Date.now() }, p.ip);
     }
     this.onEvent('arena', this.arenaTeacherState());
     return this.arenaTeacherState();
   }
   arenaKick(pid) { if (this.arena) { this.arena.players.delete(pid); this.onEvent('arena', this.arenaTeacherState()); } return this.arenaTeacherState(); }
   arenaClose() { this.arena = null; this.onEvent('arena', null); return null; }
-  arenaRanked() { return [...this.arena.players.values()].sort((a, b) => b.score - a.score || a.joined - b.joined); }
+  arenaRanked() { const A = this.arena; return [...A.players.values()].sort((a, b) => (A.mode === 'mastery' ? (b.mast ? b.mast.length : 0) - (a.mast ? a.mast.length : 0) || (a.done && b.done ? a.doneAt - b.doneAt : 0) : 0) || b.score - a.score || a.joined - b.joined); }
   arenaDist() {
     const A = this.arena, q = A.qs[A.qi]; if (!q) return null;
     const ps = [...A.players.values()], ans = ps.filter((p) => p.answers[A.qi]);
@@ -178,8 +272,8 @@ class TeacherServer {
     this.arenaTick();
     const now = Date.now(), q = A.qs[A.qi] || null;
     return { code: A.code, title: A.title, phase: A.phase, qi: A.qi, total: A.qs.length, time: A.time, startIn: Math.max(0, A.qStart - now), timeLeft: Math.max(0, A.deadline - now), q, dist: q ? this.arenaDist() : null,
-      cloud: this.cloudStatus ? this.cloudStatus() : null,
-      players: this.arenaRanked().map((p, i) => ({ pid: p.pid, name: p.name, class: p.class, look: p.look, score: p.score, correct: p.correct, rank: i + 1, online: now - p.seen < 15000, net: p.ip === 'internet' ? 'web' : 'lan', answered: !!p.answers[A.qi], last: p.answers[A.qi] || null })) };
+      cloud: this.cloudStatus ? this.cloudStatus() : null, mode: A.mode, self: A.self, endIn: A.phase === 'play' ? Math.max(0, A.endAt - now) : 0, dur: A.dur, teams: teamStand(A),
+      players: this.arenaRanked().map((p, i) => ({ pid: p.pid, name: p.name, class: p.class, look: p.look, score: p.score, correct: p.correct, rank: i + 1, team: p.team, answeredN: p.answered || 0, mast: p.mast ? p.mast.length : 0, done: !!p.done, stock: p.stock ? Object.values(p.stock).reduce((a, b) => a + b, 0) : 0, online: now - p.seen < 15000, net: p.ip === 'internet' ? 'web' : 'lan', answered: !!p.answers[A.qi], last: p.answers[A.qi] || null })) };
   }
   arenaStudentState(code, pid) {
     const A = this.arena; if (!A || A.code !== String(code)) return { ok: false, closed: true, msg: 'Phòng đã đóng.' };
@@ -191,10 +285,11 @@ class TeacherServer {
   arenaPub(meP) {
     const A = this.arena; this.arenaTick();
     const now = Date.now(), ranked = this.arenaRanked();
-    const pub = (x, i) => ({ pid: x.pid, name: x.name, class: x.class, look: x.look, score: x.score, rank: i + 1, me: x === meP });
-    const s = { ok: true, code: A.code, title: A.title, phase: A.phase, qi: A.qi, total: A.qs.length, time: A.time, startIn: Math.max(0, A.qStart - now), timeLeft: Math.max(0, A.deadline - now), n: ranked.length };
+    const pub = (x, i) => ({ pid: x.pid, name: x.name, class: x.class, look: x.look, score: x.score, rank: i + 1, me: x === meP, team: x.team, mast: x.mast ? x.mast.length : undefined, done: x.done || undefined });
+    const s = { ok: true, code: A.code, title: A.title, phase: A.phase, qi: A.qi, total: A.qs.length, time: A.time, startIn: Math.max(0, A.qStart - now), timeLeft: Math.max(0, A.deadline - now), n: ranked.length, mode: A.mode, self: A.self, endIn: A.phase === 'play' ? Math.max(0, A.endAt - now) : 0, teams: teamStand(A) };
+    if (A.phase === 'play') s.top = ranked.slice(0, 12).map(pub);
     if (A.phase === 'lobby' || A.phase === 'end') s.players = ranked.slice(0, 80).map(pub);
-    else s.top = ranked.slice(0, 5).map(pub);
+    else if (!s.top) s.top = ranked.slice(0, 5).map(pub);
     if ((A.phase === 'question' && now >= A.qStart) || A.phase === 'reveal') { const q = { ...A.qs[A.qi] }; if (A.phase === 'question') delete q.a; s.q = q; }
     if (A.phase === 'question' && now < A.qStart) s.qType = A.qs[A.qi].t;
     if (A.phase === 'reveal') s.dist = this.arenaDist();
@@ -202,7 +297,8 @@ class TeacherServer {
   }
   arenaMe(p) {
     const A = this.arena, rank = this.arenaRanked().indexOf(p) + 1;
-    return { pid: p.pid, score: p.score, rank, streak: p.streak, correct: p.correct, answered: !!p.answers[A.qi], last: A.phase === 'reveal' || A.phase === 'end' ? (p.answers[A.qi] ? { ok: p.answers[A.qi].ok, pts: p.answers[A.qi].pts } : { ok: false, pts: 0, none: true }) : null };
+    if (A.self) return selfMe(A, p, rank, this.arenaRanked());
+    return { pid: p.pid, score: p.score, rank, streak: p.streak, correct: p.correct, team: p.team, answered: !!p.answers[A.qi], last: A.phase === 'reveal' || A.phase === 'end' ? (p.answers[A.qi] ? { ok: p.answers[A.qi].ok, pts: p.answers[A.qi].pts } : { ok: false, pts: 0, none: true }) : null };
   }
   // ---------- Đảo IC3: các bạn cùng lớp thấy nhau ----------
   worldSync(d) {

@@ -219,3 +219,17 @@ kbd { font: 600 11px var(--sf); background: #fff; border: 1px solid #d2d2d7; bor
 .arcl-guide li { margin-bottom: 6px; }
 .arcl-w { display: block; margin-top: 12px; line-height: 1.5; }
 .arcl-w input { margin-right: 6px; }
+/* chế độ đấu trường */
+.armodes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 12px; }
+.armodes button { border: 2px solid #e5e5ea; background: #fff; border-radius: 16px; padding: 12px 10px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; }
+.armodes button i { font-style: normal; font-size: 26px; } .armodes button b { font-size: 15px; } .armodes button small { color: #6e6e73; font-size: 12px; line-height: 1.35; }
+.armodes button.on { border-color: #ff3b30; background: #fff5f4; box-shadow: 0 6px 16px rgba(255,59,48,.15); }
+.arform { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
+.armount { position: relative; height: 340px; border-radius: 16px; overflow: hidden; background: linear-gradient(#bfe6ff, #e9f7ff 55%, #cfe8c8 56%); }
+.armount::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 92%; background: linear-gradient(135deg, transparent 49.6%, #7b8f6a 50%); clip-path: polygon(0 100%, 92% 6%, 100% 100%); background: #8fa77a; }
+.armount::after { content: ''; position: absolute; right: 8%; top: 6%; width: 0; height: 0; border-left: 34px solid transparent; border-right: 34px solid transparent; border-bottom: 40px solid #fff; transform: translateX(26px); }
+.armc { position: absolute; transform: translate(-50%, 0); display: flex; flex-direction: column; align-items: center; transition: left .8s, bottom .8s; z-index: 2; }
+.armc small { background: rgba(255,255,255,.9); border-radius: 6px; padding: 0 4px; font-size: 11px; font-weight: 700; }
+.arpeak { position: absolute; right: 2%; top: 1%; font-weight: 800; font-size: 13px; z-index: 1; }
+.arteams { display: flex; gap: 10px; justify-content: center; margin: 12px 0; flex-wrap: wrap; }
+.arteam { border-left: 6px solid var(--c); background: #fafafc; border-radius: 12px; padding: 8px 14px; display: flex; flex-direction: column; }

@@ -1,3 +1,4 @@
+import { RIDES2, RIDES2_LIST, RIDES2_SPEED } from './rides2.js';
 // Đảo IC3 – nhân vật dạng khối (kiểu đồ chơi lắp ghép): tóc, mặt, áo, quần, giày, mũ, phụ kiện, đồ sau lưng (cánh…),
 // vòng hiệu ứng dưới chân và xe (xe đạp, ván trượt, xe hơi…).
 import * as THREE from 'three';
@@ -19,16 +20,16 @@ export const CATALOG = {
   shoeColor: { label: 'Màu giày', colors: ['#ffffff', '#1d1d1f', '#e53935', '#1e88e5', '#ffd400', '#43a047', '#ff7eb6', '#8e24aa'] },
   hat: { label: 'Mũ', items: [['none', 'Không'], ['cap', 'Mũ lưỡi trai'], ['beanie', 'Mũ len'], ['nonla', 'Nón lá'], ['helmet', 'Mũ bảo hiểm'], ['phones', 'Tai nghe'], ['bunny', 'Tai thỏ'], ['cat', 'Tai mèo'], ['flower', 'Kẹp hoa'], ['party', 'Mũ sinh nhật'], ['santa', 'Mũ Noel'], ['straw', 'Mũ rơm', 'h3'], ['chefhat', 'Mũ đầu bếp', 2], ['wizard', 'Mũ phù thuỷ', 3], ['dino', 'Mũ khủng long', 3], ['grad', 'Mũ tốt nghiệp', 4], ['crown', 'Vương miện', 5], ['pirate', 'Mũ cướp biển', 5], ['viking', 'Mũ Viking', 6]] },
   hatColor: { label: 'Màu mũ', colors: ['#e53935', '#1e88e5', '#ffd400', '#43a047', '#1d1d1f', '#ffffff', '#8e24aa', '#ff9800', '#ff7eb6', '#00acc1'] },
-  acc: { label: 'Phụ kiện', items: [['none', 'Không'], ['glasses', 'Kính cận'], ['shades', 'Kính râm'], ['scarf', 'Khăn choàng'], ['bowtie', 'Nơ cổ'], ['necklace', 'Vòng cổ'], ['mask', 'Khẩu trang'], ['mustache', 'Ria mép'], ['heartglass', 'Kính trái tim', 2], ['starglass', 'Kính ngôi sao', 3], ['medal', 'Huy chương', 5], ['halo', 'Vầng sáng', 6]] },
+  acc: { label: 'Phụ kiện', items: [['none', 'Không'], ['glasses', 'Kính cận'], ['shades', 'Kính râm'], ['aviator', 'Kính phi công'], ['scarf', 'Khăn choàng'], ['bowtie', 'Nơ cổ'], ['necklace', 'Vòng cổ'], ['mask', 'Khẩu trang'], ['mustache', 'Ria mép'], ['heartglass', 'Kính trái tim', 2], ['starglass', 'Kính ngôi sao', 3], ['medal', 'Huy chương', 5], ['halo', 'Vầng sáng', 6]] },
   back: { label: 'Sau lưng', items: [['none', 'Không'], ['bag', 'Ba lô'], ['basket', 'Gùi rau', 'h12'], ['guitar', 'Đàn guitar', 2], ['cape', 'Áo choàng', 2], ['butterfly', 'Cánh bướm', 2], ['fairy', 'Cánh tiên', 3], ['angel', 'Cánh thiên thần', 4], ['bat', 'Cánh dơi', 4], ['jetpack', 'Ba lô phản lực', 5], ['dragon', 'Cánh rồng', 6], ['rainbow', 'Cánh cầu vồng', 8]] },
   backColor: { label: 'Màu cánh / áo choàng', colors: ['#ffffff', '#ff7eb6', '#8ecbff', '#b388ff', '#ffd54f', '#e53935', '#43a047', '#1d1d1f'] },
   aura: { label: 'Vòng hiệu ứng dưới chân', items: [['none', 'Không'], ['glow', 'Vòng sáng'], ['sparkle', 'Lấp lánh'], ['hearts', 'Trái tim', 2], ['leaves', 'Lá xanh', 2], ['bubbles', 'Bong bóng', 3], ['stars', 'Ngôi sao', 3], ['ice', 'Băng tuyết', 4], ['fire', 'Lửa', 5], ['electric', 'Tia điện', 6], ['rainbow', 'Cầu vồng', 7], ['galaxy', 'Thiên hà', 9]] },
   auraColor: { label: 'Màu vòng sáng', colors: ['#ffe066', '#7cf7ff', '#ff7eb6', '#b388ff', '#69f0ae', '#ffffff'] },
-  ride: { label: 'Xe (bấm V để lên/xuống xe)', items: [['none', 'Không'], ['skate', 'Ván trượt'], ['bike', 'Xe đạp'], ['scooter', 'Xe trượt scooter', 2], ['moto', 'Xe máy điện', 3], ['kart', 'Xe đua go-kart', 4], ['car', 'Xe hơi mui trần', 5], ['cloud', 'Mây bay', 6], ['ufo', 'Đĩa bay', 8]] },
+  ride: { label: 'Xe (bấm V để lên/xuống xe)', items: [['none', 'Không'], ['skate', 'Ván trượt'], ['bike', 'Xe đạp'], ['scooter', 'Xe trượt scooter', 2], ['moto', 'Xe máy điện', 3], ['kart', 'Xe đua go-kart', 4], ['car', 'Xe hơi mui trần', 5], ['escoot', 'Xe máy điện tay ga', 3], ['ev3', 'Xe điện mini', 4], ['ev5', 'SUV điện nhỏ', 5], ['ev7', 'SUV điện coupe', 6], ['ev9', 'SUV điện 7 chỗ', 7], ['cyber', 'Bán tải điện thép góc cạnh', 8], ['roadster', 'Xe điện mui trần thể thao', 9], ['gt', 'Siêu xe GT', 10], ['wedge', 'Siêu xe nêm', 11], ...RIDES2_LIST, ['cloud', 'Mây bay', 6], ['ufo', 'Đĩa bay', 8]] },
   rideColor: { label: 'Màu xe', colors: ['#e53935', '#1e88e5', '#ffd400', '#43a047', '#ff7eb6', '#1d1d1f', '#ffffff', '#ff9800', '#8e24aa'] },
 };
 export const DEFAULT = { skin: '#f6c9a0', hair: 'short', hairColor: '#1b1b1f', face: 'smile', top: 'uniform', topColor: '#ffffff', print: 'none', bottom: 'pants', bottomColor: '#3c4a6b', shoes: 'sneaker', shoeColor: '#ffffff', hat: 'none', hatColor: '#e53935', acc: 'none', back: 'none', backColor: '#ffffff', aura: 'none', auraColor: '#ffe066', ride: 'none', rideColor: '#e53935' };
-export const RIDE_SPEED = { skate: 10.5, bike: 12, scooter: 12, moto: 14, kart: 15, car: 16, cloud: 13, ufo: 15 };
+export const RIDE_SPEED = { skate: 10.5, bike: 12, scooter: 12, moto: 14, kart: 15, car: 16, escoot: 14, ev3: 15, ev5: 16, ev7: 17, ev9: 16, cyber: 18, roadster: 21, gt: 21, wedge: 22, cloud: 13, ufo: 15, ...RIDES2_SPEED };
 
 export function itemNeed(cat, id) {
   const it = (CATALOG[cat].items || []).find((x) => x[0] === id); const n = it && it[2];
@@ -286,7 +287,20 @@ function addAcc(body, neck, L, anim) {
   const y = 0.42;
   switch (L.acc) {
     case 'glasses': { const k = mat('#1d1d1f'); box(0.26, 0.04, 0.04, k, -0.2, y + 0.12, 0.42, neck); box(0.26, 0.04, 0.04, k, 0.2, y + 0.12, 0.42, neck); box(0.26, 0.04, 0.04, k, -0.2, y - 0.06, 0.42, neck); box(0.26, 0.04, 0.04, k, 0.2, y - 0.06, 0.42, neck); for (const x of [-0.33, -0.07, 0.07, 0.33]) box(0.04, 0.2, 0.04, k, x, y + 0.03, 0.42, neck); break; }
-    case 'shades': box(0.74, 0.16, 0.04, mat('#111111', { roughness: 0.2 }), 0, y + 0.06, 0.42, neck); break;
+    case 'shades': case 'aviator': { // kính râm thật: mắt kính bo tròn, tròng đen ánh xanh, vệt phản chiếu, gọng & càng kính ra tai
+      const av = L.acc === 'aviator', c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+      const lens = (cx) => { g.beginPath(); if (av) { g.moveTo(cx - 46, 22); g.quadraticCurveTo(cx, 8, cx + 46, 20); g.quadraticCurveTo(cx + 52, 62, cx + 14, 82); g.quadraticCurveTo(cx - 30, 92, cx - 46, 56); g.closePath(); } else { g.moveTo(cx - 50, 18); g.lineTo(cx + 50, 18); g.quadraticCurveTo(cx + 54, 62, cx + 30, 78); g.lineTo(cx - 32, 78); g.quadraticCurveTo(cx - 54, 62, cx - 50, 18); g.closePath(); } };
+      for (const cx of [70, 186]) {
+        lens(cx); const gr = g.createLinearGradient(0, 10, 0, 90); gr.addColorStop(0, av ? '#3a2a12' : '#0b0f14'); gr.addColorStop(0.55, av ? '#5b3f1c' : '#1b2833'); gr.addColorStop(1, av ? '#8a6a3a' : '#33506a'); g.fillStyle = gr; g.fill();
+        g.lineWidth = av ? 4 : 9; g.strokeStyle = av ? '#d4af37' : '#111111'; g.stroke();
+        g.save(); lens(cx); g.clip(); g.fillStyle = 'rgba(255,255,255,0.32)'; g.beginPath(); g.moveTo(cx - 40, 70); g.lineTo(cx - 18, 70); g.lineTo(cx + 26, 18); g.lineTo(cx + 6, 18); g.fill(); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(cx + 14, 18, 8, 60); g.restore();
+      }
+      g.strokeStyle = av ? '#d4af37' : '#111111'; g.lineWidth = av ? 4 : 8; g.beginPath(); g.moveTo(118, av ? 24 : 26); g.quadraticCurveTo(128, av ? 16 : 22, 138, av ? 24 : 26); g.stroke(); if (av) { g.beginPath(); g.moveTo(24, 22); g.lineTo(232, 22); g.stroke(); }
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.345), new THREE.MeshBasicMaterial({ map: canvasTex(c, false), transparent: true })); p.position.set(0, y + 0.05, 0.43); p.userData.noShadow = true; neck.add(p);
+      const fm = mat(av ? '#d4af37' : '#111111', { metalness: av ? 0.7 : 0.1, roughness: 0.3 });
+      for (const sd of [-1, 1]) { box(0.035, 0.05, 0.46, fm, sd * 0.425, y + 0.13, 0.2, neck); box(0.04, 0.09, 0.05, fm, sd * 0.425, y + 0.08, -0.04, neck); } // càng kính vòng ra sau tai
+      break;
+    }
     case 'heartglass': case 'starglass': {
       const c = document.createElement('canvas'); c.width = 128; c.height = 48; const g = c.getContext('2d');
       g.fillStyle = L.acc === 'heartglass' ? '#ff3b6b' : '#ffcc00';
@@ -442,6 +456,7 @@ export function makeRide(kind, col) {
   const g = new THREE.Group(); g.name = 'ride';
   const c = mat(col), dk = mat(darker(col, 0.6)), metal = mat('#b0bec5', { metalness: 0.6, roughness: 0.35 }), wheels = [];
   let seat = 0, mode = 'stand', float = false;
+  if (RIDES2[kind]) { const r = RIDES2[kind](g, col, wheels); seat = r.seat; mode = r.mode; }
   if (kind === 'skate') { box(0.7, 0.08, 1.5, c, 0, 0.22, 0, g); box(0.72, 0.03, 1.52, dk, 0, 0.27, 0, g); for (const z of [-0.5, 0.5]) for (const x of [-0.26, 0.26]) wheels.push(wheel(0.1, 0.1, '#ffd400', x, 0.1, z, g)); seat = 0.28; }
   if (kind === 'scooter') { box(0.5, 0.1, 1.4, c, 0, 0.2, 0, g); wheels.push(wheel(0.16, 0.1, '#ffffff', 0, 0.16, 0.7, g), wheel(0.16, 0.1, '#ffffff', 0, 0.16, -0.65, g)); const st = box(0.1, 1.5, 0.1, metal, 0, 0.95, 0.72, g); st.rotation.x = -0.15; box(0.9, 0.08, 0.08, metal, 0, 1.68, 0.82, g); seat = 0.25; }
   if (kind === 'bike') {
@@ -475,6 +490,64 @@ export function makeRide(kind, col) {
     const ws = box(1.5, 0.5, 0.06, new THREE.MeshStandardMaterial({ color: '#b3e5fc', transparent: true, opacity: 0.45, roughness: 0.05 }), 0, 1.5, 0.62, g); ws.rotation.x = -0.4;
     box(1.3, 0.1, 1.3, mat('#5d4037'), 0, 0.98, -0.05, g); const sw = part(new THREE.TorusGeometry(0.2, 0.04, 6, 14), mat('#263238'), -0.38, 1.35, 0.48, g); sw.rotation.x = -0.9;
     seat = 0.98; mode = 'sit';
+  }
+  // ---- xe điện & siêu xe (kiểu dáng tự thiết kế, không mô phỏng thương hiệu) ----
+  const glass = new THREE.MeshStandardMaterial({ color: '#16222c', transparent: true, opacity: 0.42, roughness: 0.05, metalness: 0.3, depthWrite: false });
+  const led = (w, x, y, z, red) => box(w, 0.06, 0.05, mat(red ? '#ff1744' : '#ffffff', { emissive: red ? '#d50000' : '#e3f2fd', emissiveIntensity: red ? 0.9 : 1.2 }), x, y, z, g);
+  const prof = (pts, w, m) => { const sh = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? sh.lineTo(z, y) : sh.moveTo(z, y))); sh.closePath(); const geo = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 4 }); geo.translate(0, 0, -w / 2); geo.rotateY(-Math.PI / 2); const mm = new THREE.Mesh(geo, m); g.add(mm); return mm; };
+  const wheels4 = (r, x, zf, zr, rim = '#cfd8dc') => { for (const [xx, z] of [[-x, zf], [x, zf], [-x, zr], [x, zr]]) wheels.push(wheel(r, 0.32, rim, xx, r, z, g)); };
+  const seats = (y, z, w = 0.5) => { for (const x of [-0.38, 0.38]) { box(w, 0.12, 0.55, mat('#263238'), x, y, z, g); box(w, 0.6, 0.12, mat('#263238'), x, y + 0.32, z - 0.3, g); } };
+  // xe đóng mui: thân dưới (đặc) + kính cabin (trong suốt, thấy người lái) + nóc
+  const closed = (o) => {
+    const { L, W: w, belt, nose, hood, roof, rz0, rz1, ws, rw, r, zf, zr, two } = o;
+    prof([[-L / 2, 0.32], [L / 2, 0.32], [L / 2 + 0.02, hood - 0.15], [nose, hood], [ws, belt], [-L / 2 + rw, belt], [-L / 2, belt - 0.05]], w, c);
+    prof([[ws, belt], [rz1, roof], [rz0, roof], [-L / 2 + rw - 0.05, belt]], w - 0.12, glass);
+    const rf = prof([[rz1 + 0.04, roof], [rz1 - 0.06, roof + 0.07], [rz0 + 0.04, roof + 0.07], [rz0 - 0.05, roof]], w - 0.08, two ? mat(two) : c);
+    for (const sd of [-1, 1]) { const a = box(0.07, 0.07, Math.hypot(rz1 - ws, roof - belt), dk, sd * (w / 2 - 0.08), (belt + roof) / 2, (ws + rz1) / 2, g); a.rotation.x = -Math.atan2(roof - belt, rz1 - ws); box(0.07, roof - belt, 0.09, dk, sd * (w / 2 - 0.08), (belt + roof) / 2, (rz0 + rz1) / 2 - 0.1, g); }
+    led(w * 0.86, 0, hood - 0.08, L / 2 + 0.06); led(w * 0.86, 0, belt - 0.12, -L / 2 - 0.06, true);
+    box(w * 0.5, 0.2, 0.06, mat('#1d1d1f'), 0, 0.5, L / 2 + 0.05, g); // lưới tản nhiệt dưới
+    wheels4(r, w / 2 - 0.12, zf, zr); seats(0.55, 0.15); if (!two) {} seat = 0.58; mode = 'sit';
+  };
+  if (kind === 'ev3') { closed({ L: 3.1, W: 1.7, belt: 1.05, nose: 1.35, hood: 0.92, roof: 1.95, rz0: -1.35, rz1: 0.75, ws: 1.15, rw: 0.12, r: 0.34, zf: 0.95, zr: -0.95, two: '#ffffff' }); }
+  if (kind === 'ev5') { closed({ L: 3.9, W: 1.85, belt: 1.12, nose: 1.6, hood: 1.0, roof: 2.0, rz0: -1.65, rz1: 0.55, ws: 1.25, rw: 0.15, r: 0.4, zf: 1.25, zr: -1.25 }); }
+  if (kind === 'ev7') { closed({ L: 4.3, W: 1.9, belt: 1.1, nose: 1.75, hood: 0.98, roof: 1.92, rz0: -1.1, rz1: 0.45, ws: 1.3, rw: 0.55, r: 0.42, zf: 1.4, zr: -1.4 }); box(1.6, 0.05, 0.25, dk, 0, 1.18, -2.1, g); }
+  if (kind === 'ev9') { closed({ L: 4.9, W: 2.0, belt: 1.2, nose: 2.0, hood: 1.1, roof: 2.15, rz0: -2.25, rz1: 0.75, ws: 1.5, rw: 0.08, r: 0.44, zf: 1.6, zr: -1.6 }); for (const x of [-0.7, 0.7]) box(0.06, 0.06, 2.4, metal, x, 2.26, -0.6, g); }
+  if (kind === 'cyber') { // bán tải thép không gỉ, nóc hình tam giác
+    const steel = mat('#c9ced3', { metalness: 0.75, roughness: 0.35 });
+    prof([[-2.25, 0.38], [2.25, 0.38], [2.3, 0.98], [0.35, 1.95], [-2.25, 1.32]], 2.0, steel);
+    prof([[1.75, 1.22], [0.35, 1.93], [-0.55, 1.75], [-0.55, 1.22]], 2.08, glass);
+    box(2.02, 0.05, 0.05, mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.4 }), 0, 1.0, 2.31, g); box(2.02, 0.05, 0.05, mat('#ff1744', { emissive: '#ff1744', emissiveIntensity: 1 }), 0, 1.3, -2.27, g);
+    for (const sd of [-1, 1]) box(0.06, 0.28, 4.0, mat('#263238'), sd * 1.03, 0.55, 0, g); box(2.0, 0.06, 0.12, c, 0, 0.7, 2.29, g); // viền màu theo màu xe
+    wheels4(0.46, 0.88, 1.5, -1.45, '#90a4ae'); seats(0.62, 0.0); seat = 0.66; mode = 'sit';
+  }
+  if (kind === 'roadster') { // mui trần thấp, hai chỗ
+    prof([[-1.95, 0.3], [2.0, 0.3], [2.05, 0.55], [1.2, 0.82], [0.55, 0.9], [-0.5, 0.92], [-1.4, 0.95], [-1.98, 0.85]], 1.85, c);
+    const wsd = box(1.55, 0.42, 0.05, glass, 0, 1.08, 0.52, g); wsd.rotation.x = -0.75; seats(0.62, -0.25, 0.46); box(1.5, 0.3, 0.12, dk, 0, 1.0, -0.85, g);
+    led(1.4, 0, 0.66, 2.05); led(1.5, 0, 0.82, -2.0, true); wheels4(0.36, 0.8, 1.3, -1.25, '#eceff1');
+    const sw = part(new THREE.TorusGeometry(0.17, 0.035, 6, 14), mat('#263238'), -0.38, 1.0, 0.28, g); sw.rotation.x = -0.9; seat = 0.62; mode = 'sit';
+  }
+  if (kind === 'gt') { // siêu xe GT: mũi dài, cabin lùi sau, đuôi vịt
+    prof([[-2.05, 0.3], [2.15, 0.3], [2.2, 0.55], [1.5, 0.78], [0.55, 0.92], [-0.9, 0.95], [-1.75, 0.92], [-2.08, 0.75]], 1.95, c);
+    prof([[0.55, 0.92], [-0.05, 1.42], [-0.75, 1.42], [-1.45, 0.95]], 1.6, glass);
+    box(1.5, 0.05, 0.62, c, 0, 1.44, -0.4, g); box(1.7, 0.06, 0.32, dk, 0, 1.02, -1.95, g);
+    for (const sd of [-1, 1]) { box(0.08, 0.3, 0.6, mat('#1d1d1f'), sd * 0.98, 0.62, -0.9, g); part(new THREE.SphereGeometry(0.11, 8, 6), mat('#ffffff', { emissive: '#fff8e1', emissiveIntensity: 1 }), sd * 0.62, 0.66, 2.12, g); part(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 12).rotateX(Math.PI / 2), mat('#ff1744', { emissive: '#d50000', emissiveIntensity: 1 }), sd * 0.6, 0.78, -2.08, g); }
+    wheels4(0.37, 0.86, 1.35, -1.3, '#ffd400'); seats(0.48, -0.35, 0.44); seat = 0.5; mode = 'sit';
+  }
+  if (kind === 'wedge') { // siêu xe hình nêm, cửa cắt kéo, cánh gió lớn
+    prof([[-2.15, 0.28], [2.2, 0.28], [2.25, 0.42], [0.55, 0.88], [-0.35, 0.92], [-2.15, 0.82]], 2.0, c);
+    prof([[0.55, 0.88], [-0.15, 1.3], [-0.9, 1.3], [-1.6, 0.88]], 1.55, glass);
+    box(1.45, 0.05, 0.75, c, 0, 1.32, -0.55, g);
+    for (const sd of [-1, 1]) { const intake = box(0.1, 0.32, 0.9, mat('#111111'), sd * 1.02, 0.6, -0.6, g); intake.rotation.y = sd * 0.08; const lt = box(0.55, 0.05, 0.05, mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.3 }), sd * 0.62, 0.5, 2.1, g); lt.rotation.z = sd * 0.25; box(0.06, 0.45, 0.06, mat('#1d1d1f'), sd * 0.7, 1.12, -2.0, g); }
+    box(2.1, 0.07, 0.38, mat('#1d1d1f'), 0, 1.36, -2.05, g); led(1.6, 0, 0.75, -2.17, true);
+    wheels4(0.38, 0.9, 1.4, -1.35, '#212121'); seats(0.44, -0.45, 0.44); seat = 0.46; mode = 'sit';
+  }
+  if (kind === 'escoot') { // xe máy điện tay ga: yếm trước, sàn để chân, yên dài, đèn tròn
+    wheels.push(wheel(0.3, 0.16, '#cfd8dc', 0, 0.3, 0.8, g), wheel(0.3, 0.16, '#cfd8dc', 0, 0.3, -0.75, g));
+    prof([[0.55, 0.45], [0.85, 0.5], [0.95, 1.3], [0.75, 1.35], [0.6, 0.6]], 0.5, c);
+    box(0.46, 0.08, 0.85, dk, 0, 0.42, 0.12, g);
+    prof([[-0.25, 0.42], [-1.0, 0.5], [-0.95, 0.95], [-0.3, 0.92]], 0.52, c); box(0.42, 0.14, 0.9, mat('#263238'), 0, 1.02, -0.55, g);
+    box(0.85, 0.07, 0.07, metal, 0, 1.45, 0.82, g); part(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 14).rotateX(Math.PI / 2), mat('#fff59d', { emissive: '#ffd54f', emissiveIntensity: 1 }), 0, 1.33, 0.96, g);
+    led(0.35, 0, 0.9, -1.02, true); seat = 1.08; mode = 'sitHigh';
   }
   if (kind === 'cloud') { const w = mat('#ffffff', { roughness: 1 }); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; part(new THREE.IcosahedronGeometry(0.42 + (i % 2) * 0.1, 1), w, Math.cos(a) * 0.55, 0.35, Math.sin(a) * 0.7, g); } part(new THREE.IcosahedronGeometry(0.6, 1), w, 0, 0.45, 0, g); seat = 0.75; float = true; }
   if (kind === 'ufo') {

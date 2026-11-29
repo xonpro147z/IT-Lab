@@ -14,8 +14,9 @@ const KEYS = [ // giờ, trời phía trên, chân trời, ánh sáng trời, n�
   [19.6, '#121a3a', '#2a3260', 0.38, 0.0, '#8fa8ff'],
   [24, '#0b1026', '#1c2a4a', 0.35, 0.0, '#8fa8ff'],
 ];
+export const SHOWS = [['rise', 'Xem mặt trời mọc', '🌄'], ['set', 'Xem mặt trời lặn', '🌇']]; // tua nhanh 1 giờ rưỡi trong ~45 giây
 export const PHASES = [['dawn', 'Bình minh', '🌅', 5, 7], ['morning', 'Buổi sáng', '☀️', 7, 11], ['noon', 'Buổi trưa', '🌞', 11, 14], ['afternoon', 'Buổi chiều', '🌤️', 14, 17], ['sunset', 'Hoàng hôn', '🌇', 17, 19], ['night', 'Buổi tối', '🌙', 19, 29]];
-export const WEATHER = { clear: ['Nắng đẹp', '☀️'], cloudy: ['Nhiều mây', '⛅'], rain: ['Mưa', '🌧️'], fog: ['Sương mù', '🌫️'], storm: ['Giông', '⛈️'] };
+export const WEATHER = { clear: ['Nắng đẹp', '☀️'], rainbow: ['Cầu vồng', '🌈'], cloudy: ['Nhiều mây', '⛅'], rain: ['Mưa', '🌧️'], fog: ['Sương mù', '🌫️'], storm: ['Giông', '⛈️'] };
 const lerpC = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);
 function sample(h) {
   for (let i = 0; i < KEYS.length - 1; i++) { const a = KEYS[i], b = KEYS[i + 1]; if (h >= a[0] && h <= b[0]) { const t = (h - a[0]) / (b[0] - a[0]); return { top: lerpC(a[1], b[1], t), hor: lerpC(a[2], b[2], t), hemi: a[3] + (b[3] - a[3]) * t, sun: a[4] + (b[4] - a[4]) * t, sunCol: lerpC(a[5], b[5], t) }; } }
@@ -26,7 +27,7 @@ export const phaseOf = (h) => { const x = h < 5 ? h + 24 : h; return PHASES.find
 export function autoWeather(d = new Date()) {
   const slot = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() + Math.floor(d.getHours() / 2) * 0.01;
   let s = Math.floor(slot * 100) >>> 0; s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; const r = (s % 1000) / 1000;
-  return r < 0.45 ? 'clear' : r < 0.7 ? 'cloudy' : r < 0.85 ? 'rain' : r < 0.95 ? 'fog' : 'storm';
+  return r < 0.4 ? 'clear' : r < 0.47 ? 'rainbow' : r < 0.7 ? 'cloudy' : r < 0.85 ? 'rain' : r < 0.95 ? 'fog' : 'storm';
 }
 
 export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store }) {
@@ -40,10 +41,25 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
     fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uMoon; uniform float uSunVis, uMoonVis; varying vec3 vD;
       void main(){ float h = vD.y; vec3 c = mix(uHor, uTop, pow(clamp(h,0.0,1.0),0.55)); if(h<0.0) c = mix(uHor, uHor*0.8, clamp(-h*4.0,0.0,1.0));
         float s = max(dot(vD, uSun), 0.0); c += uSunCol*(pow(s,900.0)*2.5 + pow(s,12.0)*0.35)*uSunVis;
+        float low = 1.0 - smoothstep(0.0, 0.35, abs(uSun.y)); vec2 hd = normalize(vD.xz + 1e-4), sd = normalize(uSun.xz + 1e-4); float az = max(dot(hd, sd), 0.0);
+        c += vec3(1.0,0.45,0.18) * pow(az, 5.0) * pow(1.0 - clamp(abs(h)*2.2, 0.0, 1.0), 3.0) * low * 0.75 * uSunVis; // ráng chiều / ráng sáng ở chân trời
         float m = max(dot(vD, uMoon), 0.0); c += vec3(0.85,0.9,1.0)*(smoothstep(0.9993,0.9996,m)*1.2 + pow(m,60.0)*0.12)*uMoonVis;
         gl_FragColor = vec4(c,1.0); }`,
   }));
   dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+  // ---------- đĩa mặt trời & mặt trăng (thấy rõ lúc mọc / lặn) ----------
+  const discTex = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, inner); gr.addColorStop(0.22, inner); gr.addColorStop(0.3, outer); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex('#fffbe8', 'rgba(255,200,120,0.45)'), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  const moonDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(235,240,255,1)'); gr.addColorStop(0.38, 'rgba(225,232,255,1)'); gr.addColorStop(0.45, 'rgba(180,200,255,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(160,170,200,0.55)'; for (const [x, y, r] of [[52, 54, 7], [74, 70, 5], [60, 78, 4], [72, 50, 3]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(), transparent: true, depthWrite: false, fog: false }));
+  for (const d of [sunDisc, moonDisc]) { d.renderOrder = -9; d.frustumCulled = false; scene.add(d); }
+  // ---------- cầu vồng (sau mưa / trời có cầu vồng), luôn ở phía đối diện mặt trời ----------
+  const rainbow = new THREE.Mesh(new THREE.RingGeometry(150, 172, 96, 1, 0, Math.PI), new THREE.ShaderMaterial({
+    uniforms: { uA: { value: 0 } }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying float vR; void main(){ vR = (length(position.xy) - 150.0) / 22.0; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `uniform float uA; varying float vR; vec3 hue(float h){ return clamp(abs(mod(h*6.0+vec3(0.0,4.0,2.0),6.0)-3.0)-1.0,0.0,1.0); }
+      void main(){ float t = clamp(vR,0.0,1.0); vec3 c = hue(0.78 - t*0.78); float e = smoothstep(0.0,0.12,t)*smoothstep(1.0,0.82,t); gl_FragColor = vec4(c*e*uA*0.55, 1.0); }`,
+  }));
+  rainbow.renderOrder = -8; rainbow.frustumCulled = false; scene.add(rainbow);
   // ---------- sao ----------
   const starG = new THREE.BufferGeometry(), sp = [];
   for (let i = 0; i < 900; i++) { const u = Math.random(), v = Math.random() * 0.9 + 0.08, th = u * Math.PI * 2, ph = Math.acos(1 - v); sp.push(Math.sin(ph) * Math.cos(th) * 400, Math.cos(ph) * 400, Math.sin(ph) * Math.sin(th) * 400); }
@@ -169,14 +185,14 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
 
   // ---------- trạng thái ----------
   const st = { rain: 0, fog: 0, cloud: 0, storm: 0, day: 1, night: 0, flash: 0, hour: 12, weather: 'clear', nextBolt: 6 };
-  const hourNow = () => { if (cfg.time !== 'real') return { dawn: 6, morning: 9, noon: 12.5, afternoon: 15.5, sunset: 18, night: 21.5 }[cfg.time] ?? 12; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+  const hourNow = () => { if (cfg.time === 'rise' || cfg.time === 'set') { const k = ((performance.now() / 1000) % 45) / 45; return cfg.time === 'rise' ? 5.3 + k * 2.2 : 16.9 + k * 2.3; } if (cfg.time !== 'real') return { dawn: 6, morning: 9, noon: 12.5, afternoon: 15.5, sunset: 18, night: 21.5 }[cfg.time] ?? 12; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
   const weatherNow = () => (cfg.weather === 'auto' ? autoWeather() : cfg.weather);
   const T = { rain: 0, fog: 0, cloud: 0, storm: 0 };
   let onThunder = null, snap = true;
 
   function update(dt, time, focus) {
     const h = hourNow(); st.hour = h; st.weather = weatherNow();
-    const w = st.weather; T.rain = w === 'rain' ? 1 : w === 'storm' ? 1 : 0; T.fog = w === 'fog' ? 1 : 0; T.cloud = w === 'clear' ? 0.1 : w === 'cloudy' ? 0.6 : w === 'fog' ? 0.5 : 1; T.storm = w === 'storm' ? 1 : 0;
+    const w = st.weather; T.rain = w === 'rain' ? 1 : w === 'storm' ? 1 : 0; T.fog = w === 'fog' ? 1 : 0; T.cloud = w === 'clear' || w === 'rainbow' ? 0.1 : w === 'cloudy' ? 0.6 : w === 'fog' ? 0.5 : 1; T.storm = w === 'storm' ? 1 : 0;
     const k = snap ? 1 : Math.min(1, dt * 0.5); snap = false; for (const x of ['rain', 'fog', 'cloud', 'storm']) st[x] += (T[x] - st[x]) * k;
     const s = sample(h);
     // mặt trời đi từ đông (6h) qua đỉnh (12h) tới tây (18h); trăng ngược lại
@@ -189,6 +205,14 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
     if (st.flash > 0) { top.lerp(new THREE.Color('#ffffff'), st.flash * 0.6); hor.lerp(new THREE.Color('#ffffff'), st.flash * 0.6); }
     U.uTop.value.copy(top); U.uHor.value.copy(hor); U.uSun.value.copy(sunDir); U.uSunCol.value.copy(s.sunCol); U.uSunVis.value = Math.max(0, 1 - st.cloud * 0.9 - st.fog) * (sunDir.y > -0.1 ? 1 : 0);
     U.uMoon.value.copy(moonDir); U.uMoonVis.value = st.night * (1 - st.cloud * 0.8);
+    // đĩa mặt trời to hơn và đỏ cam khi sát chân trời
+    const lowSun = 1 - THREE.MathUtils.clamp(sunDir.y / 0.35, 0, 1);
+    sunDisc.position.copy(focus).addScaledVector(sunDir, 380); sunDisc.scale.setScalar(70 + lowSun * 45); sunDisc.material.color.copy(new THREE.Color('#ffffff').lerp(new THREE.Color('#ff7a3c'), lowSun * 0.75)); sunDisc.material.opacity = U.uSunVis.value * THREE.MathUtils.clamp((sunDir.y + 0.08) / 0.08, 0, 1); sunDisc.visible = sunDisc.material.opacity > 0.01;
+    moonDisc.position.copy(focus).addScaledVector(moonDir, 380); moonDisc.scale.setScalar(34); moonDisc.material.opacity = U.uMoonVis.value; moonDisc.visible = moonDisc.material.opacity > 0.02;
+    // cầu vồng: trời "cầu vồng" (hoặc vừa tạnh mưa) và mặt trời không quá cao
+    const rbWant = (w === 'rainbow' ? 1 : 0) * THREE.MathUtils.clamp(st.day * 1.5, 0, 1) * (1 - st.rain) * (1 - st.fog) * (sunDir.y < 0.75 ? 1 : 0.4);
+    st.rb = (st.rb || 0) + (rbWant - (st.rb || 0)) * Math.min(1, dt * 0.6);
+    rainbow.visible = st.rb > 0.01; if (rainbow.visible) { const anti = new THREE.Vector3(-sunDir.x, 0, -sunDir.z).normalize(); rainbow.position.copy(focus).addScaledVector(anti, 240).setY(-20 - sunDir.y * 60); rainbow.lookAt(focus.x, rainbow.position.y, focus.z); rainbow.material.uniforms.uA.value = st.rb; }
     dome.position.copy(focus); stars.position.copy(focus); stars.material.opacity = st.night * (1 - st.cloud) * 0.9;
     scene.fog.color.copy(hor); scene.fog.near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(80, 18, st.rain), 4, st.fog); scene.fog.far = THREE.MathUtils.lerp(THREE.MathUtils.lerp(200, 90, st.rain), 44, st.fog);
     // ánh sáng: ban ngày là nắng, ban đêm là trăng (xanh nhạt)

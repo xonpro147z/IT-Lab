@@ -11,7 +11,9 @@ export function createArena(C) {
   let sess = null;         // { code, pid }
   let active = false, pollT = 0, polling = false, netFail = 0;
   let qKey = '', qSt = null, sending = false, endShown = false, xpGiven = false, lastPhase = '';
-  let tLocal = { start: 0, dead: 0 };
+  let tLocal = { start: 0, dead: 0, end: 0 };
+  const UNIT = { hacker: '₿', cafe: '💰' }, MODE_NAME = { classic: '⚡ Cổ điển', team: '🤝 Đấu đội', hacker: '💻 Hacker', cafe: '☕ Quán cà phê', mastery: '🏔️ Đỉnh cao tinh thông' };
+  let SP = { qn: -1, rewardN: -1, alert: '', lastQn: -1, fbUntil: 0, pendKey: '', sideKey: '', st: null, seq: 0 };
   const others = new Map(); // pid -> { av, look }
   const ui = $('#arenaUI');
 
@@ -69,7 +71,7 @@ export function createArena(C) {
 
   // ---------- vào / ra đấu trường ----------
   function enter() {
-    active = true; endShown = false; xpGiven = false; qKey = ''; lastPhase = '';
+    active = true; endShown = false; xpGiven = false; qKey = ''; lastPhase = ''; SP = { qn: -1, rewardN: -1, alert: '', lastQn: -1, fbUntil: 0, pendKey: '', sideKey: '', st: null, seq: 0 };
     const A = C.W.arena; const g = A.gateA;
     C.P.pos.set(A.x + Math.cos(g) * 6, 0, A.z + Math.sin(g) * 6); C.P.face = Math.atan2(-Math.cos(g), -Math.sin(g)); C.P.target = null;
     C.P.bounds = { x: A.x, z: A.z, r: A.R - 0.6 };
@@ -100,7 +102,7 @@ export function createArena(C) {
   }
   function apply(s) {
     S = s; const now = performance.now();
-    tLocal = { start: now + s.startIn, dead: now + s.timeLeft };
+    tLocal = { start: now + s.startIn, dead: now + s.timeLeft, end: now + (s.endIn || 0) };
     syncOthers(); bar(); render();
   }
 
@@ -150,18 +152,20 @@ export function createArena(C) {
   // ---------- giao diện ----------
   function bar(lost) {
     const b = $('#arBar'); if (!b || !S) return;
-    b.innerHTML = `<div><small>MÃ PHÒNG</small><span class="code">${S.code}</span></div><div><b>${esc(S.title)}</b><small>${S.n} người chơi${S.phase !== 'lobby' ? ` · Câu ${Math.max(1, S.qi + 1)}/${S.total}` : ''}</small></div>
-      ${S.phase !== 'lobby' ? `<div><small>ĐIỂM CỦA EM</small><b style="font-size:20px">${S.me.score}</b> <small>hạng ${S.me.rank}/${S.n}${S.me.streak >= 2 ? ` · 🔥 ${S.me.streak}` : ''}</small></div>` : ''}
+    b.innerHTML = `<div><small>MÃ PHÒNG</small><span class="code">${S.code}</span></div><div><b>${esc(S.title)}</b><small>${S.n} người chơi${S.phase !== 'lobby' && !S.self ? ` · Câu ${Math.max(1, S.qi + 1)}/${S.total}` : ''}${S.phase === 'play' ? ' · ⏱ <span id="arEnd"></span>' : ''}</small></div>
+      ${S.mode && S.mode !== 'classic' ? `<div><small>CHẾ ĐỘ</small><b>${MODE_NAME[S.mode]}</b>${S.me && S.me.team !== undefined && S.teams ? `<small style="color:${(S.teams.find((t) => t.i === S.me.team) || {}).color}">● ${esc((S.teams.find((t) => t.i === S.me.team) || {}).name || '')}</small>` : ''}</div>` : ''}
+      ${S.phase !== 'lobby' ? `<div><small>${S.mode === 'hacker' ? 'CRYPTO CỦA EM' : S.mode === 'cafe' ? 'TIỀN CỦA QUÁN' : 'ĐIỂM CỦA EM'}</small><b style="font-size:20px">${S.me.score} ${UNIT[S.mode] || ''}</b> <small>hạng ${S.me.rank}/${S.n}${S.me.streak >= 2 ? ` · 🔥 ${S.me.streak}` : ''}</small></div>` : ''}
       ${lost ? '<span style="color:#ffb3ad">⚠ đang kết nối lại…</span>' : ''}<button class="btn sm" id="arLeave">Rời phòng</button>`;
     $('#arLeave').onclick = () => { if (S.phase === 'end' || S.phase === 'lobby' || confirm('Rời phòng giữa trận? Em vẫn có thể vào lại bằng mã cũ.')) leave(); };
   }
   function render() {
     const M = $('#arMain'); if (!M) return;
     const ph = S.phase, now = performance.now();
-    C.P.lock = ph === 'question' || ph === 'reveal' || ph === 'end';
+    C.P.lock = ph === 'question' || ph === 'reveal' || ph === 'end' || ph === 'play';
+    if (ph === 'play') return renderSelf();
     if (ph === 'lobby') {
       if (lastPhase !== 'lobby') { M.innerHTML = '<div class="ar-wait"><span style="font-size:26px">⏳</span><span id="arWaitTx"></span><span class="dots"><i></i><i></i><i></i></span></div>'; if (C.player) C.player.userData.pose = 'idle'; C.P.baseY = 0; }
-      $('#arWaitTx').textContent = `Đã có ${S.n} bạn trong sảnh. Chờ thầy cô bắt đầu… (em có thể đi dạo trong đấu trường)`;
+      $('#arWaitTx').textContent = `${S.mode && S.mode !== 'classic' ? MODE_NAME[S.mode] + ' · ' : ''}Đã có ${S.n} bạn trong sảnh. Chờ thầy cô bắt đầu… (em có thể đi dạo trong đấu trường)`;
     }
     if (ph === 'question') {
       const key = 'q' + S.qi;
@@ -195,13 +199,75 @@ export function createArena(C) {
     }
     if (ph === 'end' && lastPhase !== 'end') {
       lastPhase = 'end';
-      if (!xpGiven) { xpGiven = true; const xp = Math.round(S.me.score / 50); C.addXP(xp); C.done(); }
-      M.innerHTML = `<div class="ar-end"><h3>🏆 Kết thúc trận đấu!</h3><p style="margin:0 0 6px">Em xếp hạng <b>${S.me.rank}/${S.n}</b> · ${S.me.correct}/${S.qi + 1} câu đúng · <b>${S.me.score}</b> điểm<br><span class="muted">+${Math.round(S.me.score / 50)} XP cho nhân vật</span></p>
-        <ol style="list-style:none;padding:0;margin:0">${S.players.slice(0, 20).map((p) => `<li style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #f2f2f2;${p.me ? 'background:#fff8e1;border-radius:8px' : ''}"><b style="width:26px;text-align:center">${['🥇', '🥈', '🥉'][p.rank - 1] || p.rank}</b>${C.portrait(p.look, 26)}<span style="flex:1">${esc(p.name)}</span><b>${p.score}</b></li>`).join('')}</ol>
+      if (!xpGiven) { xpGiven = true; const xp = S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50); C.addXP(xp); C.done(); }
+      M.innerHTML = `<div class="ar-end"><h3>🏆 Kết thúc trận đấu!</h3><p style="margin:0 0 6px">Em xếp hạng <b>${S.me.rank}/${S.n}</b> · ${S.me.correct}/${S.self ? S.me.answered : S.qi + 1} câu đúng · <b>${S.me.score}</b> ${UNIT[S.mode] || 'điểm'}<br><span class="muted">+${S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50)} XP cho nhân vật</span></p>${S.teams ? `<div class="sp-teams">${S.teams.map((t, i) => `<span style="border-color:${t.color}">${['🥇', '🥈', '🥉'][i] || i + 1} ${esc(t.name)} · ${t.avg}</span>`).join('')}</div>` : ''}
+        <ol style="list-style:none;padding:0;margin:0">${S.players.slice(0, 20).map((p) => `<li style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #f2f2f2;${p.me ? 'background:#fff8e1;border-radius:8px' : ''}"><b style="width:26px;text-align:center">${['🥇', '🥈', '🥉'][p.rank - 1] || p.rank}</b>${C.portrait(p.look, 26)}<span style="flex:1">${esc(p.name)}</span><b>${S.mode === 'mastery' ? (p.mast || 0) + '/' + S.total + (p.done ? ' 🚩' : '') : p.score + ' ' + (UNIT[S.mode] || '')}</b></li>`).join('')}</ol>
         <button class="btn red" id="arOut" style="width:100%;margin-top:12px">Rời đấu trường</button></div>`;
       $('#arOut').onclick = () => leave();
     }
     if (ph !== 'question' && !ph.startsWith('count')) { if (!lastPhase.startsWith('reveal') && !lastPhase.startsWith('end')) lastPhase = ph; }
+  }
+  // ======= các chế độ tự làm: Hacker · Quán cà phê · Đỉnh cao tinh thông =======
+  async function act(ans) {
+    SP.seq = Math.max(Date.now(), SP.seq + 1);
+    const r = await C.api.arenaAnswer({ code: sess.code, pid: sess.pid, qi: SP.seq, ans });
+    if (r && r.ok === false && r.msg) C.toast(r.msg);
+    pollT = 0; poll();
+  }
+  function renderSelf() {
+    const M = $('#arMain'); if (!M) return; const me = S.me, now = performance.now();
+    if (!M.querySelector('.ar-self')) { M.innerHTML = `<div class="ar-self m-${S.mode}"><div class="sp-top" id="spTop"></div><div class="sp-body"><div class="sp-q" id="spQ"></div><div class="sp-side" id="spSide"></div></div></div>`; SP.qn = -1; SP.pendKey = ''; SP.sideKey = ''; }
+    // dòng trên: thông tin riêng từng chế độ
+    const top = $('#spTop');
+    if (S.mode === 'hacker') top.innerHTML = `<span>🔑 Mật khẩu của em: <b>${esc(me.pw || '')}</b> <small>(giữ bí mật!)</small></span><span>💻 ${me.score} ₿ · hạng ${me.rank}/${S.n}</span>`;
+    if (S.mode === 'cafe') top.innerHTML = `<span>☕ Quán của em: <b>${me.score} 💰</b> · hạng ${me.rank}/${S.n}</span><span class="muted">Trả lời đúng → có thêm món · bấm “Phục vụ” khi đủ món</span>`;
+    if (S.mode === 'mastery') top.innerHTML = `<span>🏔️ Đã chinh phục <b>${me.mast}/${me.total}</b> câu</span><div class="sp-hill"><i style="width:${(me.mast / me.total) * 100}%"></i><b style="left:${(me.mast / me.total) * 100}%">🧗</b></div><span>hạng ${me.rank}/${S.n}</span>`;
+    if (me.reward && me.reward.n !== SP.rewardN) { if (SP.rewardN >= 0 || me.reward.n === 1) { C.toast(me.reward.txt, 2600); me.reward.good ? C.tone([660, 880, 1175], 0.08, 'triangle', 0.07) : C.tone([300, 200], 0.15, 'sawtooth', 0.1, 0.05); } SP.rewardN = me.reward.n; }
+    if (me.alert && me.alert !== SP.alert) { SP.alert = me.alert; C.toast(me.alert, 4500); C.tone([220, 180, 140], 0.15, 'square', 0.1, 0.05); }
+    const Q = $('#spQ');
+    // phản hồi câu vừa trả lời
+    if (me.last && me.last.qn !== SP.lastQn) {
+      const first = SP.lastQn === -1 && SP.qn === -1; SP.lastQn = me.last.qn;
+      if (!first) {
+        SP.fbUntil = now + (me.last.ok ? 900 : 2200);
+        const extra = me.last.ok && me.last.food ? `<div style="font-size:18px">+${me.last.food.g} ${['🥖 Bánh mì', '🍜 Phở', '🧋 Trà sữa', '🍊 Nước cam', '🍩 Bánh rán'][me.last.food.it]}</div>` : '';
+        Q.innerHTML = `<div class="sp-fb ${me.last.ok ? 'ok' : 'no'}"><div class="big">${me.last.ok ? '🎉 Chính xác!' : '😢 Chưa đúng'}</div>${extra}${me.last.ok ? '' : `<div class="ans">Đáp án: <b>${esc(answerText(me.last.q))}</b></div>${S.mode === 'mastery' ? '<div class="muted">Câu này sẽ quay lại để em làm lại nhé!</div>' : ''}`}</div>`;
+        me.last.ok ? C.tone([523, 784], 0.08, 'triangle', 0.07) : C.tone([300, 220], 0.15, 'sawtooth', 0.1, 0.05);
+        SP.qn = -1; SP.pendKey = '';
+      }
+    }
+    if (now >= SP.fbUntil) {
+      if (me.pend) {
+        const k = JSON.stringify(me.pend);
+        if (k !== SP.pendKey) {
+          SP.pendKey = k; SP.qn = -1;
+          if (me.pend.t === 'chest') { Q.innerHTML = `<div class="sp-pick"><h3>Chọn một rương!</h3><div class="chests">${[0, 1, 2].map((i) => `<button data-c="${i}"><i>🎁</i><span>Rương ${i + 1}</span></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-c]').forEach((x) => (x.disabled = true)); b.classList.add('open'); act({ k: 'chest', c: +b.dataset.c }); })); }
+          if (me.pend.t === 'hack') { Q.innerHTML = `<div class="sp-pick"><h3>💻 Chọn bạn để hack</h3><div class="hlist">${me.pend.list.map((x) => `<button data-p="${x.pid}"><b>${esc(x.name)}</b><span>${x.score} ₿</span></button>`).join('') || '<p class="muted">Chưa có bạn nào để hack.</p>'}</div><button class="btn ghost" data-p="">Bỏ qua</button></div>`; Q.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => act({ k: 'hack', p: b.dataset.p }))); }
+          if (me.pend.t === 'pw') { Q.innerHTML = `<div class="sp-pick"><h3>🔐 Đoán mật khẩu của ${esc(me.pend.tname)}</h3><div class="pws">${me.pend.opts.map((w) => `<button data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div></div>`; Q.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => act({ k: 'pw', w: b.dataset.w }))); }
+        }
+      } else if (me.done) { if (SP.qn !== -2) { SP.qn = -2; Q.innerHTML = '<div class="sp-fb ok"><div class="big">🏔️🚩 Em đã lên tới ĐỈNH!</div><div>Em đã trả lời đúng tất cả các câu. Chờ các bạn khác nhé!</div></div>'; C.tone([523, 659, 784, 1046, 1318], 0.12, 'triangle', 0.09); } }
+      else if (me.q && me.qn !== SP.qn) {
+        SP.qn = me.qn; SP.pendKey = ''; const q = { ...me.q }; if (q.media || q.img) q._base = S.base; const st = (SP.st = {}); const kahoot = q.t === 'one' && q.o.length <= 4;
+        Q.innerHTML = `<div class="ar-q ${kahoot ? 'kahoot' : ''}"><div class="top"><span class="pill">${TYPE_LABEL[q.t]}</span><span class="pill">Đã làm ${me.answered} · đúng ${me.correct}</span></div><div class="qt">${qText(q)}</div><div id="spQB"></div><div class="send" id="spSend">${kahoot ? '<span class="muted">Bấm vào một đáp án</span>' : '<button class="btn red" id="spOk" disabled>Chốt đáp án ✓</button>'}</div></div>`;
+        const cur = me.cur, go = () => { if (st.sent) return; st.sent = true; st.locked = true; act({ k: 'a', i: cur, a: st.ans }); };
+        const box = renderQ(q, st, () => { if (kahoot) go(); else $('#spOk').disabled = !isAnswered(q, st); });
+        box.querySelector('.qtype') && box.querySelector('.qtype').remove(); $('#spQB').appendChild(box); if (!kahoot) $('#spOk').onclick = go;
+      }
+    }
+    // cột phải
+    const side = $('#spSide'); let html = '';
+    if (S.mode === 'cafe') {
+      html = `<h4>🍽️ Kho món</h4><div class="stock">${me.stock.map((x) => `<span class="${x.c ? '' : 'zero'}">${x.n.split(' ')[0]} <b>${x.c}</b></span>`).join('')}</div>
+        <h4>🧑‍🤝‍🧑 Khách đang chờ</h4>${me.cust.map((c) => { const ok = me.stock[c.it].c >= c.n; return `<div class="cust"><span class="f">${c.face}</span><span>${esc(c.item)} × ${c.n}<small>trả ${c.pay} 💰</small></span><button class="btn sm ${ok ? 'red' : 'ghost'}" data-sv="${c.id}" ${ok ? '' : 'disabled'}>Phục vụ</button></div>`; }).join('')}
+        <h4>⬆️ Nâng cấp</h4>${me.up.map((u) => `<button class="up" data-up="${u.k}" ${u.cost === null || me.score < u.cost ? 'disabled' : ''}><b>${esc(u.name)}</b> <small>cấp ${u.lv}</small><span>${u.cost === null ? 'TỐI ĐA' : u.cost + ' 💰'}</span></button>`).join('')}`;
+    } else {
+      html = `<h4>${S.teams ? 'Các đội' : 'Bảng xếp hạng'}</h4><ol class="sp-rank">${(S.teams ? S.teams.map((t) => `<li><span style="color:${t.color}">● ${esc(t.name)}</span><b>${t.avg}</b></li>`) : (S.top || []).map((p) => `<li class="${p.me ? 'me' : ''}"><span>${p.rank}. ${esc(p.name)}</span><b>${S.mode === 'mastery' ? (p.mast || 0) + '/' + S.total + (p.done ? ' 🚩' : '') : p.score + ' ' + (UNIT[S.mode] || '')}</b></li>`)).join('')}</ol>`;
+    }
+    if (html !== SP.sideKey) {
+      SP.sideKey = html; side.innerHTML = html;
+      side.querySelectorAll('[data-sv]').forEach((b) => (b.onclick = () => { b.disabled = true; act({ k: 'serve', id: +b.dataset.sv }); }));
+      side.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { b.disabled = true; act({ k: 'buy', u: b.dataset.up }); }));
+    }
   }
   async function send() {
     if (sending || !S || !qSt || qSt.sent) return;
@@ -223,10 +289,11 @@ export function createArena(C) {
     for (const o of others.values()) C.animate(o.av, dt);
     if (!active) return;
     pollT += dt;
-    const fast = S && (S.phase === 'question' || S.phase === 'reveal');
+    const fast = S && (S.phase === 'question' || S.phase === 'reveal' || S.phase === 'play');
     if (pollT > (fast ? 0.5 : 0.9)) { pollT = 0; poll(); }
     if (!S) return;
     const now = performance.now();
+    if (S.phase === 'play') { const e = $('#arEnd'); if (e) { const sLeft = Math.max(0, Math.ceil((tLocal.end - now) / 1000)); e.textContent = `${Math.floor(sLeft / 60)}:${String(sLeft % 60).padStart(2, '0')}`; } }
     if (S.phase === 'question') {
       if (now < tLocal.start) { const c = $('#arCnt'); const n = Math.ceil((tLocal.start - now) / 1000); if (c && c.textContent !== String(n)) { c.textContent = n; C.tone([n > 1 ? 660 : 990], 0.08, 'square', 0, 0.06); } }
       else {
@@ -240,7 +307,7 @@ export function createArena(C) {
   return {
     openJoin, resume, update,
     active: () => active,
-    blocking: () => active && S && (S.phase === 'question' || S.phase === 'reveal'),
+    blocking: () => active && S && (S.phase === 'question' || S.phase === 'reveal' || S.phase === 'play'),
     escape() {},
     lookChanged() { if (active && sess) C.api.arenaJoin({ code: sess.code, name: C.me.name, class: C.me.class, look: C.look }); },
   };

@@ -12,6 +12,7 @@ const TIPS = [
   'Lên lầu 3 ngắm cảnh đi, đẹp lắm! 🌅', 'Chiều nay ra sân lớn đá bóng không? ⚽', 'Góc lắp ráp ở Phòng tin học vui lắm, thử tháo máy xem! 🛠️',
   'Thư viện ở tầng trệt, cạnh Văn phòng đó 📖', 'Ném rổ: bấm đúng lúc kim vào ô xanh là vào! 🏀', 'Phím Windows + L để khoá máy khi rời chỗ 🔒',
   'Cầu thang ở hai đầu dãy nhà nha bạn 🪜', 'Thông tin cá nhân không nên đăng công khai lên mạng 🙅',
+  '🤫 Nghe đồn có 5 ngôi sao bí mật giấu quanh hai đảo… tìm đủ là bắn được PHÁO HOA buổi tối đó!', '🤫 Mình thấy có gì lấp lánh ở thư viện, sau mấy kệ sách…', '🐬 Đứng ở bãi biển phía tây hay thấy cá heo nhảy lắm!', '🐋 Ngoài khơi xa có cá voi phun nước, bạn thấy chưa?', '🌈 Trời “cầu vồng” thì nhìn về phía ngược mặt trời nha!',
 ];
 const HI = ['Chào bạn! 👋', 'Hi bạn ơi! 😄', 'Xin chào! Bạn lớp nào thế?', 'Ê, chơi cùng không? 🙌'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];

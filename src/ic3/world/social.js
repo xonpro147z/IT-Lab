@@ -37,6 +37,7 @@ export function createSocial(C) {
       if (o && p.L && !sameLook(p.L, o.L)) { const keep = o; dropRemote(keep); o = null; }
       if (!o) { if (!p.L) { delete known[p.id]; continue; } o = makeRemote(p); if (synced && C.audio) C.audio.sfx('join', o.tgt, 40); }
       o.n = p.n; o.st = p.st; o.tgt.set(p.st.x, p.st.y || 0, p.st.z); o.lastSeen = now;
+      if (p.st.fw && p.st.fw.n !== o.fwN) { if (o.fwN !== undefined && C.onFireworks) C.onFireworks(p.st.fw.x, p.st.fw.z); o.fwN = p.st.fw.n; } else if (o.fwN === undefined) o.fwN = p.st.fw ? p.st.fw.n : 0;
       if (p.st.ch && p.st.ch[1] !== o.chatT) { o.chatT = p.st.ch[1]; showBubble(o, CHAT[p.st.ch[0]] || ''); C.audio && C.audio.sfx('pop', o.tgt); }
       if (p.st.p !== o.pose) { o.pose = p.st.p; if (C.audio && ['wave', 'dance', 'clap', 'heart', 'cheer', 'sad', 'highfive'].includes(o.pose)) C.audio.sfx(o.pose, o.tgt); }
       if (p.st.nt && C.audio) { const fresh = p.st.nt.filter((n) => n[1] > o.noteT); if (fresh.length) { const t0 = fresh[0][1]; fresh.forEach((n) => setTimeout(() => C.audio.note(n[0], o.av.position), Math.min(1500, n[1] - t0))); o.noteT = fresh[fresh.length - 1][1]; } }

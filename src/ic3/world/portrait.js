@@ -1,3 +1,20 @@
+import * as THREE from 'three';
+import { makeRide } from './avatar.js';
+// ảnh 3D thu nhỏ của xe (render một lần, lưu cache)
+const thumbs = new Map(); let TR = null;
+function rideThumb(id, col) {
+  const k = id + col; if (thumbs.has(k)) return thumbs.get(k);
+  let url = '';
+  try {
+    if (!TR) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 144; const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.SRGBColorSpace; const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#8a96a3', 2.2)); const d = new THREE.DirectionalLight('#ffffff', 2.2); d.position.set(4, 6, 5); sc.add(d); const d2 = new THREE.DirectionalLight('#cfe3ff', 0.8); d2.position.set(-5, 3, -4); sc.add(d2); TR = { r, sc, cm: new THREE.PerspectiveCamera(28, 4 / 3, 0.1, 100) }; }
+    const g = makeRide(id, col); g.rotation.y = -0.65; TR.sc.add(g);
+    const bb = new THREE.Box3().setFromObject(g), ct = bb.getCenter(new THREE.Vector3()), rad = bb.getSize(new THREE.Vector3()).length() / 2;
+    const dist = rad / Math.sin(THREE.MathUtils.degToRad(14)) * 0.92; TR.cm.position.set(ct.x + dist * 0.25, ct.y + dist * 0.32, ct.z + dist * 0.92); TR.cm.lookAt(ct);
+    TR.r.render(TR.sc, TR.cm); url = TR.r.domElement.toDataURL('image/png'); TR.sc.remove(g);
+    g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  } catch (e) { url = ''; }
+  thumbs.set(k, url); return url;
+}
 // Ảnh đại diện 2D (SVG) vẽ từ bộ đồ của nhân vật – dùng cho danh sách người chơi, trang giáo viên
 const SKIN = '#f6c9a0';
 export function portrait(look = {}, size = 44) {
@@ -141,6 +158,7 @@ export function itemIcon(cat, id, L = {}, size = 58) {
   }
   if (cat === 'ride') {
     const R = { none: '✖️', skate: '🛹', bike: '🚲', scooter: '🛴', moto: '🛵', kart: '🏎️', car: '🚗', cloud: '☁️', ufo: '🛸' };
+    if (id !== 'none') { const u = rideThumb(id, L.rideColor || '#e53935'); if (u) return `<img src="${u}" alt="" style="width:100%;height:100%;object-fit:contain" draggable="false">`; }
     return svg(`<text x="24" y="34" font-size="28" text-anchor="middle">${R[id] || '❔'}</text>`);
   }
   // ảnh chân dung: bỏ mũ khi chọn tóc, bỏ cánh để nhìn rõ món đang chọn

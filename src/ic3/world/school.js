@@ -3,6 +3,7 @@
 // Nhà thi đấu đa năng, 2 sân bóng rổ, sân bóng đá có đường chạy & khán đài.
 // Tường & mái của toà nhà nằm riêng (không gộp chung với đảo) để làm mờ / ẩn tầng trên khi học sinh vào trong.
 import * as THREE from 'three';
+import { makeFire } from './nature.js';
 
 export const ISLAND2 = { x: 140, z: -140, r: 72 };
 export const BRIDGE = { a: [60, -60], b: [94, -94], w: 2.7, y: 0.3 };
@@ -12,7 +13,7 @@ export const HALL = { x0: 164, x1: 200, z0: -164, z1: -136, door: [180, 184] };
 export const COURTS = [{ x: 124, z: -151, w: 7, d: 12 }, { x: 144, z: -151, w: 7, d: 12 }];
 export const COURT = COURTS[1];
 export const STADIUM = { x: 148, z: -114, w: 16, d: 10 };
-export const SCHOOL = { x0: 108, x1: 168, z0: -196, zc: -187, z1: -183.5, h: 3.6, n: 4, tw: 6 };
+export const SCHOOL = { x0: 108, x1: 168, z0: -198.5, zc: -187, z1: -183.5, h: 3.6, n: 4, tw: 6, rooms: 5 }; // phòng học rộng 9,6 × 11,5 m
 export const YARD = { x0: 108, x1: 168, z0: -183.5, z1: -167 };
 export const CAMP = { x: 122, z: -120 }; // lửa trại – chỉ đốt vào buổi tối
 
@@ -101,14 +102,10 @@ export function buildSchool(W, H) {
     mesh(new THREE.CylinderGeometry(4.6, 4.6, 0.08, 24), mat('#cdb48a', { roughness: 1 }), fx, 0.02, fz, root, false);
     for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; mesh(new THREE.DodecahedronGeometry(0.3, 0), mat('#9e9e9e'), fx + Math.cos(a) * 1.0, 0.16, fz + Math.sin(a) * 1.0, root); }
     for (let i = 0; i < 4; i++) { const l = mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.6, 6), mat('#6d4c41'), fx, 0.3, fz, root); l.rotation.set(Math.PI / 2 - 0.55, (i * Math.PI) / 4, 0); }
-    const fire = new THREE.Group(); fire.position.set(fx, 0.3, fz); dyn.add(fire); const flames = [];
-    for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.3 + (i % 2) * 0.12, 1.2, 6), new THREE.MeshBasicMaterial({ color: ['#ff5722', '#ffb300', '#ffeb3b'][i % 3], transparent: true, opacity: 0.85 })); f.position.set(Math.cos(i) * 0.2, 0.55, Math.sin(i) * 0.2); fire.add(f); flames.push(f); }
-    const sparks = []; for (let i = 0; i < 10; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: '#ffcc80' })); fire.add(p); sparks.push(p); }
+    const FR = makeFire(1.25); FR.group.position.set(fx, 0.25, fz); dyn.add(FR.group); let lt = 0;
     const light = new THREE.PointLight('#ff9a3c', 0, 18, 1.5); light.position.set(fx, 1.6, fz); dyn.add(light);
     W.updaters.push((t) => {
-      const on = (W.fireLight || 0) > 0.15; fire.visible = on; light.intensity = on ? (W.fireLight || 0) * (3 + Math.sin(t * 20) * 0.5) : 0;
-      if (!on) return; flames.forEach((f, i) => { f.scale.set(1, 0.7 + Math.sin(t * 11 + i * 2) * 0.28 + Math.random() * 0.1, 1); f.rotation.y = t * 2 + i; });
-      sparks.forEach((p, i) => { const k = (t * 0.6 + i / sparks.length) % 1; p.position.set(Math.sin(i * 7 + t) * 0.4 * k, 0.6 + k * 3.2, Math.cos(i * 5 + t) * 0.4 * k); p.visible = k < 0.9; });
+      const dt = Math.min(0.05, t - lt || 0.016); lt = t; const on = (W.fireLight || 0) > 0.15; FR.update(dt, t, on); light.intensity = on ? (W.fireLight || 0) * (3 + Math.sin(t * 20) * 0.5) : 0;
     });
     col(fx, fz, 1.2);
     W.campSeats = [];
@@ -257,10 +254,10 @@ export function buildSchool(W, H) {
   // ======================= TRƯỜNG THCS 4 TẦNG (trệt + 3 lầu) =======================
   buildSchoolHouse();
   function buildSchoolHouse() {
-    const S = SCHOOL, h = S.h, N = S.n, X0 = S.x0, X1 = S.x1, Z0 = S.z0, ZC = S.zc, Z1 = S.z1, CX0 = X0 + S.tw, CX1 = X1 - S.tw, RW = (CX1 - CX0) / 6, ZN = Z0 + 2.5, zMid = (Z0 + ZC) / 2;
+    const S = SCHOOL, h = S.h, N = S.n, X0 = S.x0, X1 = S.x1, Z0 = S.z0, ZC = S.zc, Z1 = S.z1, CX0 = X0 + S.tw, CX1 = X1 - S.tw, NR = S.rooms, RW = (CX1 - CX0) / NR, ZN = Z0 + 2.5, zMid = (Z0 + ZC) / 2;
     const groups = [], wallMs = [], trimMs = [];
     const glassM = new THREE.MeshStandardMaterial({ color: '#9fd6ff', roughness: 0.15, transparent: true, opacity: 0.55 });
-    const roomName = (k, r) => (k === 0 ? ['🏢 Văn phòng', '📖 Thư viện', 'Lớp 6A', 'Lớp 6B', 'Lớp 6C', 'Lớp 6D'][r] : `Lớp ${6 + k}${'ABCDEF'[r]}`);
+    const roomName = (k, r) => (k === 0 ? ['🏢 Văn phòng', '📖 Thư viện', 'Lớp 6A', 'Lớp 6B', 'Lớp 6C'][r] : `Lớp ${6 + k}${'ABCDE'[r]}`);
     W.storeyRooms = [];
     for (let k = 0; k < N; k++) {
       const y = k * h, g = new THREE.Group(); bg.add(g); groups.push(g);
@@ -278,14 +275,14 @@ export function buildSchool(W, H) {
       }
       // tường ngoài, tường hành lang, vách giữa các phòng
       wallX(X0, X1, Z0); wallZ(Z0, Z1, X0); wallZ(Z0, Z1, X1); wallZ(Z0, ZC, CX0); wallZ(Z0, ZC, CX1);
-      for (let r = 1; r < 6; r++) wallZ(Z0, ZC, CX0 + r * RW);
-      for (let r = 0; r < 6; r++) {
-        const x0 = CX0 + r * RW, d0 = x0 + 5.3, d1 = x0 + 7.7;
+      for (let r = 1; r < NR; r++) wallZ(Z0, ZC, CX0 + r * RW);
+      for (let r = 0; r < NR; r++) {
+        const x0 = CX0 + r * RW, d0 = x0 + RW - 2.7, d1 = x0 + RW - 0.3;
         wallX(x0, d0, ZC); wallX(d1, x0 + RW, ZC); wallX(d0, d1, ZC, h - 2.4, y + 2.4);
         box(2.4, 0.06, 0.06, trimM, (d0 + d1) / 2, y + 2.4, ZC + 0.16);
         box(1.2, 2.3, 0.06, mat('#8d6e63'), d0 - 0.6 + 0.05, y + 1.15, ZC + 0.1); // cánh cửa mở sát tường
         for (const gx of [x0 + 2.6]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 0.36), glassM); gw.position.set(gx, y + 1.7, ZC); g.add(gw); }
-        for (const gx of [x0 + 2.2, x0 + 5.8]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.36), glassM); gw.position.set(gx, y + 1.8, Z0); g.add(gw); box(2.4, 0.12, 0.2, trimM, gx, y + 1.05, Z0 - 0.2); }
+        for (const gx of [x0 + 2.2, x0 + 5.0, x0 + 7.8]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.36), glassM); gw.position.set(gx, y + 1.8, Z0); g.add(gw); box(2.4, 0.12, 0.2, trimM, gx, y + 1.05, Z0 - 0.2); }
         // biển tên phòng
         const sm = new THREE.MeshStandardMaterial({ map: signTex(roomName(k, r), '#1565c0', '#ffffff', 512, 128, 70), roughness: 0.7 });
         box(1.7, 0.42, 0.06, sm, (d0 + d1) / 2, y + 2.78, ZC + 0.2, false);
@@ -318,26 +315,26 @@ export function buildSchool(W, H) {
       if (k === 0) {
         wallCol(X0 + 3, ZN, X0 + 3, ZC, 0.2); wallCol(CX1 + 3, ZN, CX1 + 3, ZC, 0.2); // va chạm chung cho mọi tầng (cùng mặt bằng)
         wallCol(X0, Z0, X1, Z0, 0.35); wallCol(X0, Z0, X0, Z1, 0.35); wallCol(X1, Z0, X1, Z1, 0.35); wallCol(CX0, Z0, CX0, ZC, 0.3); wallCol(CX1, Z0, CX1, ZC, 0.3);
-        for (let r = 1; r < 6; r++) wallCol(CX0 + r * RW, Z0, CX0 + r * RW, ZC, 0.3);
-        for (let r = 0; r < 6; r++) { const x0 = CX0 + r * RW; wallCol(x0, ZC, x0 + 5.1, ZC, 0.2); wallCol(x0 + 7.9, ZC, x0 + RW, ZC, 0.2); }
+        for (let r = 1; r < NR; r++) wallCol(CX0 + r * RW, Z0, CX0 + r * RW, ZC, 0.3);
+        for (let r = 0; r < NR; r++) { const x0 = CX0 + r * RW; wallCol(x0, ZC, x0 + RW - 2.9, ZC, 0.2); }
       }
       // ---- nội thất từng phòng ----
-      for (let r = 0; r < 6; r++) {
+      for (let r = 0; r < NR; r++) {
         const x0 = CX0 + r * RW, kind = k === 0 && r === 0 ? 'office' : k === 0 && r === 1 ? 'library' : 'class';
         const cY = (x, z, rr) => { colY(x, z, rr, y - 0.3, y + 2.5); W.colliders[W.colliders.length - 1].soft = true; };
-        for (const lx of [x0 + 2.5, x0 + 5.5]) box(1.6, 0.08, 0.4, mat('#fffde7', { emissive: '#fff59d', emissiveIntensity: 0.5 }), lx, y + h - 0.08, zMid, false);
+        for (const lx of [x0 + 2.4, x0 + 4.8, x0 + 7.2]) box(1.6, 0.08, 0.4, mat('#fffde7', { emissive: '#fff59d', emissiveIntensity: 0.5 }), lx, y + h - 0.08, zMid, false);
         if (kind === 'class') {
           box(0.1, 1.3, 3.6, mat('#2e5d3a'), x0 + 0.2, y + 1.6, zMid); box(0.14, 1.45, 3.8, mat('#8d6e63'), x0 + 0.17, y + 1.6, zMid); box(0.3, 0.06, 3.6, mat('#bcaaa4'), x0 + 0.3, y + 0.9, zMid, false);
           box(0.7, 0.8, 1.4, mat('#8d6e63'), x0 + 1.5, y + 0.4, zMid + 2.2); cY(x0 + 1.5, zMid + 1.9, 0.5); cY(x0 + 1.5, zMid + 2.5, 0.5);
           box(0.1, 1.0, 2.4, mat(['#ffcc80', '#a5d6a7', '#90caf9', '#f48fb1'][(k + r) % 4]), x0 + RW - 0.2, y + 1.7, zMid);
-          for (const rx of [x0 + 2.8, x0 + 4.1, x0 + 5.4]) for (const cz of [-194.2, -191.6, -189.0]) {
+          for (const rx of [x0 + 2.9, x0 + 4.7, x0 + 6.5]) for (const cz of [zMid - 3.2, zMid, zMid + 3.2]) {
             box(0.55, 0.06, 1.25, mat('#c8a27a'), rx, y + 0.74, cz); box(0.5, 0.7, 0.05, mat('#a1887f'), rx, y + 0.37, cz - 0.58); box(0.5, 0.7, 0.05, mat('#a1887f'), rx, y + 0.37, cz + 0.58);
             for (const o of [-0.3, 0.3]) { const sx = rx + 0.6, sz = cz + o; box(0.36, 0.05, 0.36, mat('#5d8aa8'), sx, y + 0.46, sz); box(0.05, 0.4, 0.36, mat('#5d8aa8'), sx + 0.18, y + 0.68, sz); const si = seatF(sx, sz, y + 0.52, -Math.PI / 2, 'chair', y); W.classSeats.push({ si, k }); }
             cY(rx, cz - 0.3, 0.36); cY(rx, cz + 0.3, 0.36);
           }
         } else if (kind === 'library') {
-          for (let s = 0; s < 3; s++) { const sx = x0 + 1.2 + s * 2.4; box(2.2, 2.2, 0.45, mat('#8d6e63'), sx, y + 1.1, Z0 + 0.45); for (let j = 0; j < 4; j++) for (let b = 0; b < 6; b++) box(0.25, 0.38, 0.3, mat(['#ef5350', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'][(b + j + s) % 5]), sx - 0.85 + b * 0.34, y + 0.35 + j * 0.52, Z0 + 0.5, false); wallY(sx - 1.1, Z0 + 0.5, sx + 1.1, Z0 + 0.5, 0.3, y - 0.3, y + 2.5); }
-          for (const [tx, tz] of [[x0 + 3, zMid + 1], [x0 + 5.6, zMid + 1]]) { box(1.4, 0.06, 1.4, mat('#c8a27a'), tx, y + 0.74, tz); box(0.12, 0.72, 0.12, mat('#6d4c41'), tx, y + 0.37, tz); cY(tx, tz, 0.75); for (const [ox, oz, f] of [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, 0], [0, 1, Math.PI]]) { box(0.4, 0.05, 0.4, mat('#ef6c00'), tx + ox, y + 0.46, tz + oz); W.classSeats.push({ si: seatF(tx + ox, tz + oz, y + 0.52, f, 'chair', y), k }); } }
+          for (let s = 0; s < 3; s++) { const sx = x0 + 1.4 + s * 2.9; box(2.2, 2.2, 0.45, mat('#8d6e63'), sx, y + 1.1, Z0 + 0.45); for (let j = 0; j < 4; j++) for (let b = 0; b < 6; b++) box(0.25, 0.38, 0.3, mat(['#ef5350', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'][(b + j + s) % 5]), sx - 0.85 + b * 0.34, y + 0.35 + j * 0.52, Z0 + 0.5, false); wallY(sx - 1.1, Z0 + 0.5, sx + 1.1, Z0 + 0.5, 0.3, y - 0.3, y + 2.5); }
+          for (const [tx, tz] of [[x0 + 3.2, zMid + 1.2], [x0 + 6.6, zMid + 1.2], [x0 + 4.9, zMid - 2.6]]) { box(1.4, 0.06, 1.4, mat('#c8a27a'), tx, y + 0.74, tz); box(0.12, 0.72, 0.12, mat('#6d4c41'), tx, y + 0.37, tz); cY(tx, tz, 0.75); for (const [ox, oz, f] of [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, 0], [0, 1, Math.PI]]) { box(0.4, 0.05, 0.4, mat('#ef6c00'), tx + ox, y + 0.46, tz + oz); W.classSeats.push({ si: seatF(tx + ox, tz + oz, y + 0.52, f, 'chair', y), k }); } }
         } else {
           for (const [dx, dz] of [[x0 + 2, Z0 + 1.6], [x0 + 5, Z0 + 1.6], [x0 + 2, zMid + 1.2]]) { box(1.6, 0.06, 0.8, mat('#795548'), dx, y + 0.76, dz); box(1.5, 0.72, 0.06, mat('#6d4c41'), dx, y + 0.38, dz - 0.36); box(0.6, 0.4, 0.05, mat('#212121'), dx, y + 1.0, dz - 0.15); cY(dx - 0.4, dz, 0.45); cY(dx + 0.4, dz, 0.45); box(0.4, 0.05, 0.4, mat('#37474f'), dx, y + 0.46, dz + 0.75); W.classSeats.push({ si: seatF(dx, dz + 0.75, y + 0.52, Math.PI, 'chair', y), k }); }
           box(0.5, 1.8, 1.6, mat('#90a4ae'), x0 + RW - 0.5, y + 0.9, Z0 + 1.2); cY(x0 + RW - 0.5, Z0 + 1.2, 0.8);

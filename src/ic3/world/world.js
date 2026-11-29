@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { buildWorld, ZONES, ISLAND_R, ROAD_R, drawBoard, PENS, ISLANDS, ISLAND2, BRIDGE, LAB, HALL, COURTS, STADIUM, SCHOOL } from './map.js';
 import { createNPCs } from './npc.js';
+import { createSea } from './sea.js';
+import { createSecret } from './secret.js';
 import { screenTex } from './school.js';
 import { makeAvatar, animate, CATALOG, DEFAULT, sanitize, unlocked, itemNeed, needText, disposeAvatar, randomLook, setRiding, RIDE_SPEED, auraClock } from './avatar.js';
 import { portrait, itemIcon } from './portrait.js';
@@ -13,7 +15,7 @@ import { createTyping } from './typing.js';
 import { createFarm, CROPS, ITEMS, LIKES } from './farm.js';
 import { createSocial, CHAT, EMOTES } from './social.js';
 import { createAudio, TRACKS } from './audio.js';
-import { createSky, PHASES, WEATHER } from './sky.js';
+import { createSky, PHASES, WEATHER, SHOWS } from './sky.js';
 import { createActivities } from './activities.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -311,9 +313,10 @@ function onSocialEvent(ev, o) {
 const social = createSocial({
   THREE, scene, api, esc, toast, makeAvatar, animate, setRiding, disposeAvatar, tagFor: (av, h) => tagFor(av, h, false), dropTag,
   getMe: () => (me ? { id: worldId(), name: me.name, class: me.class, look: myLook() } : null),
-  getState: () => { const r = (v) => Math.round(v * 100) / 100; return { x: r(P.pos.x), z: r(P.pos.z), y: r(P.y + (P.baseY || 0)), f: r(P.face), p: player ? player.userData.pose : 'idle', r: riding ? player.userData.L.ride : '', fl: player && player.userData.fly ? 1 : 0, ch: P.chat, g: r(P.ground), nt: P.notes.length ? P.notes : undefined }; },
-  myPos: () => P.pos, bubble, onEvent: onSocialEvent, audio,
+  getState: () => { const r = (v) => Math.round(v * 100) / 100; return { x: r(P.pos.x), z: r(P.pos.z), y: r(P.y + (P.baseY || 0)), f: r(P.face), p: player ? player.userData.pose : 'idle', r: riding ? player.userData.L.ride : '', fl: player && player.userData.fly ? 1 : 0, ch: P.chat, g: r(P.ground), nt: P.notes.length ? P.notes : undefined, fw: secret && secret.last() ? secret.last() : undefined }; },
+  myPos: () => P.pos, bubble, onEvent: onSocialEvent, audio, onFireworks: (x, z) => secret && secret.show(x, z, true),
 });
+let secret = null, sea = null, fwView = null; // fwView: camera ngẩng lên xem pháo hoa
 
 // ---------- hoạt động: ngồi, xích đu, cầu trượt, câu cá, vỏ sò, đá bóng, piano ----------
 const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -796,7 +799,7 @@ function openSettings() {
       <div class="row"><span>🌿 Âm thanh thiên nhiên</span>${range('amb', a.amb)}</div>
       <div class="row"><span>🎼 Bài nhạc</span><select id="sTrack"><option value="auto">Tự chọn theo khu vực & giờ</option>${Object.entries(TRACKS).map(([id, t]) => `<option value="${id}" ${a.track === id ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div>
       <p class="muted np">Đang phát: <b id="sNow">${audio.playing ? TRACKS[audio.playing].name : '—'}</b> · nhạc do TinHocLab tự soạn</p>
-      <div class="row"><b>🕐 Thời gian</b><div class="chips" id="sTime"><button data-v="real">Giờ thật</button>${PHASES.map(([id, n, ic]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}</div></div>
+      <div class="row"><b>🕐 Thời gian</b><div class="chips" id="sTime"><button data-v="real">Giờ thật</button>${PHASES.map(([id, n, ic]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}${SHOWS.map(([id, n, ic]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}</div></div>
       <div class="row"><b>🌦️ Thời tiết</b><div class="chips" id="sWeather"><button data-v="auto">Tự động</button>${Object.entries(WEATHER).map(([id, [n, ic]]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}</div></div>
       <p class="muted" style="font-size:12.5px">"Giờ thật" lấy theo đồng hồ máy tính. "Tự động": thời tiết đổi mỗi 2 giờ, giống nhau trên máy của cả lớp. Đổi ở đây chỉ áp dụng cho máy của em.</p>
     </div><button class="btn red" data-x style="margin-top:12px">Xong</button>`, 'dlg wide');
@@ -809,7 +812,7 @@ function openSettings() {
   $('#sOn').onchange = (e) => { audio.set('on', e.target.checked); soundIcon(); };
   document.querySelectorAll('[data-a]').forEach((r) => (r.oninput = () => audio.set(r.dataset.a, +r.value)));
   $('#sTrack').onchange = (e) => { audio.set('track', e.target.value); setTimeout(() => { const n = $('#sNow'); if (n) n.textContent = audio.playing ? TRACKS[audio.playing].name : '—'; }, 300); };
-  $('#sTime').onclick = (e) => { const b = e.target.closest('button'); if (b) { sky.set('time', b.dataset.v); mark(); } };
+  $('#sTime').onclick = (e) => { const b = e.target.closest('button'); if (b) { sky.set('time', b.dataset.v); mark(); if (b.dataset.v === 'rise' || b.dataset.v === 'set') { $('#ovModal').hidden = true; cam.yaw = b.dataset.v === 'rise' ? -Math.PI / 2 : Math.PI / 2; cam.pitch = 0.1; cam.dist = Math.max(cam.dist, 14); toast(b.dataset.v === 'rise' ? '🌄 Mặt trời mọc ở phía Đông – tua nhanh, xem lại liên tục. Chọn “Giờ thật” để trở về.' : '🌇 Mặt trời lặn xuống biển phía Tây – ra bãi biển ngồi ghế ngắm cho đẹp nhé!', 5000); } } };
   $('#sWeather').onclick = (e) => { const b = e.target.closest('button'); if (b) { sky.set('weather', b.dataset.v); mark(); } };
 }
 function drawSky() { const l = sky.label(); const el = $('#hudSky'); if (el) el.innerHTML = `<i>${l.icon}</i><b>${l.clock}</b><span>${l.phase} · ${l.weather}</span>`; }
@@ -819,11 +822,12 @@ function help() {
   modal(`<div class="big">🗺️</div><h2>Cách chơi</h2><div class="helpg">
     <div><b>🚶 Đi lại</b><span><kbd>W A S D</kbd> / mũi tên · <b>bấm chuột</b> xuống đất · giữ <kbd>Shift</kbd> chạy nhanh</span></div>
     <div><b>🦘 Nhảy, bay</b><span><kbd>Space</kbd> · có <b>cánh</b>: bấm thêm để vỗ cánh, giữ để lượn · có <b>ba lô phản lực</b>: giữ để bay</span></div>
-    <div><b>🚲 Đi xe</b><span><b>giữ</b> <kbd>V</kbd> hoặc nút 🚲 để lên / xuống xe · chọn xe ở <b>Trạm xe</b> hoặc Tủ đồ</span></div>
+    <div><b>🚲 Đi xe</b><span>Trạm xe có thêm xe điện mini, SUV điện, bán tải thép, xe mui trần, siêu xe GT, siêu xe nêm, xe máy điện tay ga (mở khoá theo cấp) · <b>giữ</b> <kbd>V</kbd> hoặc nút 🚲 để lên / xuống xe · chọn xe ở <b>Trạm xe</b> hoặc Tủ đồ</span></div>
     <div><b>🎥 Góc nhìn</b><span>kéo chuột hoặc <kbd>Q</kbd> / <kbd>R</kbd> · lăn chuột để phóng to</span></div>
     <div><b>✋ Tương tác</b><span>đến gần rồi bấm <kbd>E</kbd> · <kbd>M</kbd> bản đồ · các nút ở thanh dưới: túi đồ, biểu cảm, nói, đập tay, 📸 chụp ảnh</span></div>
     <div><b>👫 Với bạn bè</b><span>bấm nút Biểu cảm, Nói, Đập tay ở thanh dưới (bật phím tắt để dùng <kbd>1</kbd>–<kbd>6</kbd>, <kbd>C</kbd>, <kbd>F</kbd>) · tặng rau trong Túi đồ · bấm <kbd>E</kbd> cạnh bạn NPC để trò chuyện</span></div>
     <div><b>🎣 Vui chơi</b><span>ngồi ghế, xích đu, bập bênh, cầu trượt · câu cá ở ao vịt & cầu cảng · nhặt vỏ sò · đá bóng ở Sân bóng · chơi đàn trên Sân khấu · lửa trại bãi biển</span></div>
+    <div><b>🌈 Bầu trời & biển</b><span>⚙️ Cài đặt → <b>Xem mặt trời mọc / lặn</b> (tua nhanh) · trời <b>Cầu vồng</b> · ra bãi biển phía tây ngắm <b>cá heo</b>, ngoài khơi có <b>cá voi</b> phun nước · 🤫 nghe nói có một <b>nhiệm vụ bí mật</b>…</span></div>
     <div><b>📶 Gặp bạn cùng lớp</b><span>các máy dùng chung wifi tự thấy nhau (cùng tên lớp). Có máy giáo viên thì nối vào máy giáo viên; không có thì máy mở Đảo đầu tiên tự làm máy chủ. Lần đầu máy hỏi quyền mạng → chọn <b>Cho phép</b>.</span></div>
     <div><b>🏫 Đảo Học đường</b><span>qua cầu ở phía Đông Bắc · <b>Trường THCS</b> trệt + 3 lầu, lên lầu bằng cầu thang ở hai đầu nhà · nói chuyện với các bạn học sinh (<kbd>E</kbd>) · <b>Phòng tin học</b> 48 máy: ngồi vào máy để chơi game pixel (cần 1 bài kiểm tra IC3 ≥ 850 điểm trong ngày), góc lắp ráp PC · <b>Nhà thi đấu</b>, <b>sân bóng rổ</b> (ném rổ bằng <kbd>E</kbd>/<kbd>Space</kbd>), <b>sân bóng đá</b> có khán đài</span></div>
     <div><b>🌦️ Bầu trời</b><span>ngày đêm theo giờ thật, thời tiết đổi mỗi 2 giờ · bấm ô giờ ở trên cùng để đổi nhạc, giờ, thời tiết</span></div>
@@ -1044,8 +1048,9 @@ function loop(now) {
   if (me && player) {
     step(dt); acts.update(dt, T); if (acts.busy()) { player.position.set(P.pos.x, P.y, P.pos.z); player.rotation.y = P.face; } animate(player, dt); updateNear();
     updateAudio(dt, skySt);
-    arena.update(dt); social.setVisible(!arena.active()); social.update(dt); if (npcs) npcs.update(dt, T, { hide: arena.active() });
+    arena.update(dt); social.setVisible(!arena.active()); social.update(dt); if (npcs) npcs.update(dt, T, { hide: arena.active() }); if (sea) sea.update(dt, T); if (secret) secret.update(dt);
     if (snap) selfieCam();
+    if (fwView) { if (performance.now() > fwView.until || snap) { Object.assign(cam, fwView.save); cam.focus = null; fwView = null; } else { cam.focus = new THREE.Vector3(fwView.x, 13, fwView.z); cam.dist = 30; cam.pitch = 0.04; } }
     const tgt = cam.focus || player.position;
     cam.look.lerp(new THREE.Vector3(tgt.x, cam.focus ? 1.6 + (cam.focus.y || 0) : 1.6 + P.ground + Math.max(0, P.y - P.ground) * 0.6, tgt.z), 1 - Math.exp(-dt * (cam.focus && cam.focus.fast ? 3 : 7)));
     const cd = cam.dist * (riding ? 1.12 : 1), cp = Math.cos(cam.pitch);
@@ -1060,12 +1065,23 @@ function loop(now) {
   W.mannequins.forEach((m) => animate(m, dt));
   if (mark && mark.visible) { mark.userData.t += dt; mark.scale.setScalar(1 + (mark.userData.t % 1) * 0.8); mark.material.opacity = Math.max(0, 0.9 - (mark.userData.t % 1)); }
   renderer.render(scene, camera);
-  if (closet) { closet.av.rotation.y = closet.rot; if (closet.spin) closet.rot += dt * 0.6; animate(closet.av, dt); closet.rr.render(closet.sc, closet.cm); }
+  if (closet) {
+    closet.av.rotation.y = closet.rot; if (closet.spin) closet.rot += dt * 0.6; animate(closet.av, dt);
+    // khung hình luôn vừa: đo lại kích thước canvas và lùi camera cho vừa nhân vật + xe
+    const cv = closet.rr.domElement, w = cv.clientWidth, h = cv.clientHeight;
+    if (w > 0 && h > 0 && (w !== closet.cw || h !== closet.ch)) { closet.cw = w; closet.ch = h; closet.rr.setSize(w, h, false); closet.cm.aspect = w / h; closet.cm.updateProjectionMatrix(); }
+    if (closet.fitFor !== closet.av) { closet.fitFor = closet.av; const bb = new THREE.Box3().setFromObject(closet.av), sz = bb.getSize(new THREE.Vector3()), ct = bb.getCenter(new THREE.Vector3()); closet.fit = { r: Math.max(Math.hypot(sz.x, sz.z) * 0.55, sz.y * 0.55, 1.2), cy: ct.y }; }
+    const f = closet.fit, vf = THREE.MathUtils.degToRad(closet.cm.fov) / 2, hf = Math.atan(Math.tan(vf) * closet.cm.aspect), d = (f.r * 1.18) / Math.sin(Math.min(vf, hf));
+    closet.cm.position.set(0, f.cy + d * 0.12, d); closet.cm.lookAt(0, f.cy, 0);
+    closet.rr.render(closet.sc, closet.cm);
+  }
 }
 applyQuality(true);
+sea = createSea({ scene, audio, P });
+secret = createSecret({ scene, W, P, store, toast, audio, modal, esc, isNight: () => (W.fireLight || 0) > 0.3, onShow: (x, z) => { fwView = { until: performance.now() + 7500, x, z, save: fwView ? fwView.save : { dist: cam.dist, pitch: cam.pitch, yaw: cam.yaw } }; } });
 npcs = createNPCs({ W, nav, P, scene, esc, night: () => W.fireLight || 0, tagFor: (av, h) => tagFor(av, h, false), bubble, balls: () => acts.balls() });
 requestAnimationFrame(loop);
 setTimeout(() => $('#loading').classList.add('done'), 300);
 loadMe();
 if (me) enter(!looks()[meKey]); else viewLogin();
-window.__world = { navUp, npcs: () => npcs, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };
+window.__world = { THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };
