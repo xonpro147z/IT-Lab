@@ -667,8 +667,8 @@ function drawQuest() {
 async function drawNet() {
   const el = $('#hudNet'); if (!api) { el.innerHTML = '<i></i>Một máy'; return; }
   const s = await api.status(); const v = social.via, n = social.count;
-  el.className = 'chip' + (s.connected || v === 'internet' ? ' on' : '');
-  el.innerHTML = `<i></i>${v === 'lan' ? `Phòng máy · ${n} bạn trên đảo` : v === 'internet' ? `🌐 Internet · ${n} bạn trên đảo` : s.connected ? 'Đã nối máy giáo viên' : 'Chơi một mình'}`;
+  el.className = 'chip' + (s.connected || v === 'internet' || v === 'lan' ? ' on' : '');
+  el.innerHTML = `<i></i>${v === 'lan' ? (s.connected ? `Phòng máy · ${n} bạn trên đảo` : `📶 Cùng wifi · ${n} bạn trên đảo`) : v === 'internet' ? `🌐 Internet · ${n} bạn trên đảo` : s.connected ? 'Đã nối máy giáo viên' : 'Chơi một mình'}`;
 }
 function drawActs() {
   const L = player ? player.userData.L : DEFAULT;
@@ -824,6 +824,7 @@ function help() {
     <div><b>✋ Tương tác</b><span>đến gần rồi bấm <kbd>E</kbd> · <kbd>M</kbd> bản đồ · các nút ở thanh dưới: túi đồ, biểu cảm, nói, đập tay, 📸 chụp ảnh</span></div>
     <div><b>👫 Với bạn bè</b><span>bấm nút Biểu cảm, Nói, Đập tay ở thanh dưới (bật phím tắt để dùng <kbd>1</kbd>–<kbd>6</kbd>, <kbd>C</kbd>, <kbd>F</kbd>) · tặng rau trong Túi đồ · bấm <kbd>E</kbd> cạnh bạn NPC để trò chuyện</span></div>
     <div><b>🎣 Vui chơi</b><span>ngồi ghế, xích đu, bập bênh, cầu trượt · câu cá ở ao vịt & cầu cảng · nhặt vỏ sò · đá bóng ở Sân bóng · chơi đàn trên Sân khấu · lửa trại bãi biển</span></div>
+    <div><b>📶 Gặp bạn cùng lớp</b><span>các máy dùng chung wifi tự thấy nhau (cùng tên lớp). Có máy giáo viên thì nối vào máy giáo viên; không có thì máy mở Đảo đầu tiên tự làm máy chủ. Lần đầu máy hỏi quyền mạng → chọn <b>Cho phép</b>.</span></div>
     <div><b>🏫 Đảo Học đường</b><span>qua cầu ở phía Đông Bắc · <b>Trường THCS</b> trệt + 3 lầu, lên lầu bằng cầu thang ở hai đầu nhà · nói chuyện với các bạn học sinh (<kbd>E</kbd>) · <b>Phòng tin học</b> 48 máy: ngồi vào máy để chơi game pixel (cần 1 bài kiểm tra IC3 ≥ 850 điểm trong ngày), góc lắp ráp PC · <b>Nhà thi đấu</b>, <b>sân bóng rổ</b> (ném rổ bằng <kbd>E</kbd>/<kbd>Space</kbd>), <b>sân bóng đá</b> có khán đài</span></div>
     <div><b>🌦️ Bầu trời</b><span>ngày đêm theo giờ thật, thời tiết đổi mỗi 2 giờ · bấm ô giờ ở trên cùng để đổi nhạc, giờ, thời tiết</span></div>
     <div><b>⚡ Phím tắt</b><span>mặc định đã <b>tắt</b> để không bấm nhầm (nhất là khi máy bật bộ gõ tiếng Việt). Bật trong ⚙️ Cài đặt để dùng <kbd>T</kbd> Tủ đồ · <kbd>O</kbd> Ôn luyện · <kbd>B</kbd> Đấu trường · <kbd>L</kbd> Bảng vàng · <kbd>N</kbd> Nông trại</span></div></div>

@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { TeacherServer, StudentClient, lanIPs } = require('./lan');
+const { WorldPeer } = require('./peer');
 const { CloudConfig, CloudTeacher, CloudStudent, CloudWorld, testConfig, parseConfig, niceErr, RULES } = require('./cloud');
 
 let teacher, student, authed = false, cloudConf, cloudT, cloudS, cloudW, via = null, viaCode = null;
@@ -100,10 +101,14 @@ function init() {
   ipcMain.handle('ic3:cloud:rules', () => JSON.stringify(RULES, null, 2));
   ipcMain.handle('ic3:cloud:world', (_e, on) => cloudConf.setWorld(on));
   // Đảo IC3: thấy các bạn cùng lớp – ưu tiên LAN, không có thì qua Internet (nếu thầy cô bật)
+  let peer = null;
   ipcMain.handle('ic3:world:sync', async (_e, d) => {
     if (student.status().connected) { const r = await student.worldSync(d); if (r && r.ok) { if (cloudW.s) cloudW.leave(); return r; } }
+    // không có máy giáo viên → các máy cùng wifi tự bầu một máy học sinh làm chủ đảo
+    if (!peer) peer = new WorldPeer({ worldEngine: { worldSync: TeacherServer.prototype.worldSync }, teacherOnline: () => student.status().connected });
+    const pr = await peer.sync(d); if (pr && pr.ok) { if (cloudW.s) cloudW.leave(); return pr; }
     if (cloudConf.get()) return cloudW.sync(d);
-    return { ok: false, via: 'off' };
+    return pr || { ok: false, via: 'off' };
   });
 
   // ----- giáo viên -----
