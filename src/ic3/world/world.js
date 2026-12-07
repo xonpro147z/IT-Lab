@@ -1038,9 +1038,14 @@ function askClass(o, name) {
 // đưa tiến độ lên mạng (nếu thầy cô bật Internet) để về nhà chơi tiếp; 60 giây/lần
 async function pushProf() { const h = sessionStorage.getItem('thl.ic3.h'); if (!api || !api.accPush || !me || !me.u || !h) return; api.accPush({ u: me.u, h, prof: me, look: looks()[meKey] || null }).catch(() => {}); }
 setInterval(pushProf, 60000);
+// nhớ vị trí nhân vật (5 giây/lần và khi đóng app) để lần sau vào lại đứng đúng chỗ cũ
+function savePos() { if (!me || !player || !P.pos) return; me.pos = { x: Math.round(P.pos.x * 100) / 100, z: Math.round(P.pos.z * 100) / 100, y: Math.round(Math.max(P.ground || 0, 0) * 100) / 100, f: Math.round(P.face * 100) / 100 }; saveMe(); }
+setInterval(savePos, 5000); addEventListener('beforeunload', savePos);
 function enter(firstTime) {
   farm.setUser(meKey);
   spawnPlayer(); P.pos.set(0, 0, 9); P.face = 0; if (W.buildMyHouse) W.buildMyHouse(meKey, me.name);
+  const sp = me.pos; /* vào lại đứng đúng chỗ lần trước thoát */
+  if (sp && [sp.x, sp.z, sp.y].every(Number.isFinite) && Math.abs(sp.x) < 600 && Math.abs(sp.z) < 600) { P.pos.set(sp.x, 0, sp.z); P.y = Math.max(0, sp.y); P.face = sp.f || 0; collide(P.pos, 0.55); }
   showHUD(true); drawMe(); drawQuest(); drawActs(); drawNet(); refreshBoard();
   if (firstTime) { saveLook(DEFAULT); setTimeout(() => openCloset(true), 400); }
   else if (!store.get('thl.ic3.helped4', false)) { store.set('thl.ic3.helped4', true); help(); }

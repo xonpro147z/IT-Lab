@@ -718,3 +718,9 @@ body.lowfx { --gl-blur: blur(10px); }
 .tcol .tm { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 14px; } .tcol .tm span { flex: 1; } .tcol .tm.me { background: #fff8e1; border-radius: 8px; } .tcol .tm em { font-style: normal; font-size: 11px; background: #ffcc00; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
 .tcol { color: #1d1d1f; }
 .lg-fix { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: #f5f7ff; font-size: 13.5px; text-align: left; } .lg-fix label { display: block; margin: 10px 0 4px; font-weight: 600; } .lg-fix label small { font-weight: 400; } .lg-fix textarea { resize: none; font: 12px ui-monospace, Menlo, monospace; }
+/* màn hình nhỏ (laptop 1366×768, Windows phóng to 125%…): cửa sổ tự thu nhỏ cho vừa và cuộn được, không bị cắt mất phần dưới */
+.ov > .pane { --z: 1; zoom: var(--z); max-height: calc((100vh - 24px) / var(--z)); max-width: calc((100vw - 24px) / var(--z)); overflow: auto; overscroll-behavior: contain; }
+.ov > .pane.closet { overflow: hidden; height: min(680px, calc((100vh - 24px) / var(--z))); }
+@media (max-height: 820px), (max-width: 1200px) { .ov > .pane { --z: .9; } }
+@media (max-height: 700px), (max-width: 1000px) { .ov > .pane { --z: .8; } }
+@media (max-height: 600px), (max-width: 860px) { .ov > .pane { --z: .7; } }

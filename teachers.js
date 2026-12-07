@@ -158,6 +158,8 @@ class Teachers {
 const WHO = "root.child('tses/' + auth.uid + '/u').val()";
 const IS_T = `auth != null && root.child('tch/' + ${WHO}).exists()`;
 const IS_A = `auth != null && root.child('tch/' + ${WHO} + '/r').val() === 'admin'`;
+// HS đang có phiên hợp lệ đúng trường $sid và đúng tên $u
+const SELF = "auth != null && root.child('sses/' + auth.uid + '/u').val() === $u && root.child('sses/' + auth.uid + '/sid').val() === $sid";
 const BOOT = "auth != null && !root.child('tch').exists()";
 const TEACHER_RULES = {
   tch: { '.read': 'auth != null', $u: { '.write': `(${IS_A}) || (${BOOT})` } },
@@ -166,6 +168,12 @@ const TEACHER_RULES = {
   cfg: { '.read': 'auth != null', '.write': IS_A },
   // yêu cầu tham gia: mỗi tài khoản Google chỉ ghi được yêu cầu của chính mình, đúng email đã xác minh
   treq: { '.read': IS_A, $uid: { '.write': `(${IS_A}) || (auth != null && auth.uid === $uid && (!newData.exists() || (auth.token.email_verified == true && newData.child('g').val() === auth.token.email)))` } },
+  // ---- GĐ1a: phiên học sinh được luật xác minh (thay acc/prof có mã băm công khai) ----
+  // spw/{sid}/{u}: khoá đăng nhập HS – không ai đọc được, chỉ GV ghi; sses/{uid}: phiên, chỉ ghi được khi khoá khớp spw
+  spw: { $sid: { $u: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length === 64)' } } },
+  sses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': `auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('k').isString() && newData.child('k').val() === root.child('spw/' + newData.child('sid').val() + '/' + newData.child('u').val()).val()))` } },
+  sacc: { $sid: { $u: { '.read': `(${IS_T}) || (${SELF})`, '.write': IS_T } } },
+  prog: { $sid: { $u: { '.read': `(${IS_T}) || (${SELF})`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } },
   // đề giáo viên xuất bản: học sinh ở nhà cũng ôn được
   sets: { '.read': 'auth != null', $id: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 400000)' } },
   smedia: { '.read': 'auth != null', $f: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 900000)' } },

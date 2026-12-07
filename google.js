@@ -4,7 +4,7 @@
 const http = require('http');
 const crypto = require('crypto');
 const path = require('path');
-const { shell } = require('electron');
+const shell = { openExternal: (u) => require('electron').shell.openExternal(u) }; // nạp electron khi cần: test luật chạy bằng node thường
 const { Fb } = require('./cloud');
 
 const b64u = (b) => Buffer.from(b).toString('base64url');

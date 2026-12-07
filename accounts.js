@@ -9,6 +9,9 @@ const { isXls, xlsRows } = require('./xlsread');
 const path = require('path');
 const crypto = require('crypto');
 
+// khoá phiên HS (GĐ1a): khác mã băm cũ (công khai ở acc/) nên không suy ra được từ dữ liệu đọc được
+const sesKey = (u, pw) => crypto.createHash('sha256').update('thl-sacc:' + String(u).toLowerCase() + ':' + String(pw)).digest('hex');
+const SID = 'main'; // shortcut: một trường / dự án Firebase; GĐ1b đưa mã trường vào mã kết nối
 const accHash = (u, pw) => crypto.createHash('sha256').update('thl-acc:' + String(u).toLowerCase() + ':' + String(pw)).digest('hex');
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const writeJSON = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); };
@@ -90,13 +93,17 @@ class Accounts {
   fbc() { const c = this.cloudConf.get(); if (!c) return null; if (!this.fb || this.fb.cfg !== c) this.fb = new this.Fb(c, path.join(this.dir, 'cloud-auth.json')); return this.fb; }
   async publish(list, removed = []) { // đưa mã băm lên mây để học sinh đăng nhập được tại nhà
     const fb = this.fbc(); if (!fb) return { ok: false }; const uid = await fb.signIn();
-    for (const a of list) await fb.put(`acc/${a.u}`, { h: a.h, n: a.name, c: a.cls, s: a.school, o: uid });
-    for (const u of removed) await fb.del(`acc/${u}`).catch(() => {});
+    for (const a of list) {
+      await fb.put(`acc/${a.u}`, { h: a.h, n: a.name, c: a.cls, s: a.school, o: uid }); // nhánh cũ: máy HS chưa cập nhật (bỏ ở 1.51)
+      try { await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, s: a.school, at: Date.now() }); } catch {} // luật mới chưa dán: bỏ qua
+    }
+    for (const u of removed) { await fb.del(`acc/${u}`).catch(() => {}); await fb.del(`spw/${SID}/${u}`).catch(() => {}); await fb.del(`sacc/${SID}/${u}`).catch(() => {}); }
     return { ok: true };
   }
   // ---------- học sinh đăng nhập ----------
   async login(u, pw) {
     u = String(u || '').trim().toLowerCase(); if (!okUser(u)) return { ok: false, msg: 'Tên đăng nhập không hợp lệ' };
+    this.sess = null; // đổi tài khoản: bỏ phiên cũ, không ghi tiến độ nhầm người
     const h = accHash(u, pw), good = (a, via) => { const acc = { u, name: a.name, cls: a.cls, school: a.school }; const c = readJSON(this.cache, {}); c[u] = { ...acc, h }; writeJSON(this.cache, c); return { ok: true, acc, h, via }; };
     const mine = this.find(u); if (mine) return mine.h === h ? good(mine, 'local') : { ok: false, msg: 'Sai mật khẩu' };
     let reached = false;
@@ -104,6 +111,9 @@ class Accounts {
       try { const r = await this.student.request('POST', '/api/login', { u, h }, 3000); reached = true; if (r.ok) return good(r, 'lan'); if (r.msg) return { ok: false, msg: r.msg }; } catch {}
     }
     const fb = this.fbc();
+    if (fb) { // phiên được luật xác minh: ghi được sses nghĩa là mật khẩu đúng
+      try { await fb.signIn(); await fb.put(`sses/${fb.uid}`, { sid: SID, u, k: sesKey(u, pw), t: Date.now() }, 5000); const a = (await fb.get(`sacc/${SID}/${u}`, 5000)) || {}; this.sess = u; return good({ name: a.n, cls: a.c, school: a.s }, 'cloud'); }
+      catch (e) { if (e.status !== 401 && e.status !== 403) reached = reached || !!e.status; } }
     if (fb) { try { await fb.signIn(); const a = await fb.get(`acc/${u}`, 5000); reached = true; if (a && a.h) return a.h === h ? good({ name: a.n, cls: a.c, school: a.s }, 'cloud') : { ok: false, msg: 'Sai mật khẩu' }; } catch {} }
     const c = readJSON(this.cache, {})[u]; if (c && c.h === h) return { ok: true, acc: { u, name: c.name, cls: c.cls, school: c.school }, h, via: 'cache' };
     return { ok: false, msg: reached ? 'Không có tài khoản này – hãy nhờ thầy cô tạo tài khoản' : 'Chưa kết nối được máy giáo viên hoặc Internet để kiểm tra tài khoản' };
@@ -117,11 +127,11 @@ class Accounts {
     catch (e) { return { ok: false, msg: e.message }; }
   }
   gfb(u) { const c = this.cloudConf.get(); if (!c || !/^g_\w+$/.test(u)) return null; const fb = googleFb(c, this.dir, u.slice(2)); return fb.refresh ? fb : null; } // chưa có phiên thì thôi, không tạo tài khoản ẩn danh
-  async profPull(u) { const g = this.gfb(u); if (g) { try { const r = await g.get(`gprof/${u.slice(2)}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } } if (u.startsWith('g_')) return null; const fb = this.fbc(); if (!fb) return null; try { await fb.signIn(); const r = await fb.get(`prof/${u}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } }
-  async profPush(u, h, prof, look) { const g = this.gfb(u); if (g) { try { await g.put(`gprof/${u.slice(2)}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } } if (u.startsWith('g_')) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); await fb.put(`prof/${u}`, { k: h, p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } }
+  async profPull(u) { const g = this.gfb(u); if (g) { try { const r = await g.get(`gprof/${u.slice(2)}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } } if (u.startsWith('g_')) return null; const fb = this.fbc(); if (!fb) return null; try { await fb.signIn(); const r = (this.sess === u && await fb.get(`prog/${SID}/${u}`, 6000).catch(() => null)) || await fb.get(`prof/${u}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } }
+  async profPush(u, h, prof, look) { const g = this.gfb(u); if (g) { try { await g.put(`gprof/${u.slice(2)}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } } if (u.startsWith('g_')) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); if (this.sess === u) await fb.put(`prog/${SID}/${u}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000).catch(() => {}); await fb.put(`prof/${u}`, { k: h, p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } }
 }
 
-module.exports = { Accounts, readXlsx, xlsxRows, sheetRows, accHash };
+module.exports = { Accounts, readXlsx, xlsxRows, sheetRows, accHash, sesKey };
 
 // tự kiểm tra: băm ổn định, không phân biệt hoa thường tên đăng nhập
 console.assert(accHash('26ALnvhung', '123456') === accHash('26alnvhung', '123456') && accHash('a', '1') !== accHash('a', '2'), 'accHash');
