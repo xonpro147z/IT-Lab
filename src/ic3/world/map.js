@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeAvatar, randomLook, makeRide } from './avatar.js';
 import { penHouse } from './buildings.js';
-import { makeTree, makeBush, makeFire, makeFountain, updateNature } from './nature.js';
+import { makeTree, makeBush, makeFire, makeFountain, updateNature, pavingMat } from './nature.js';
 import { buildTerrain } from './terrain.js';
 import { buildHomeIsland, HOMEI, HOME_BRIDGE } from './homeisland.js';
 import { plantWorld } from './scenery.js';
@@ -67,7 +67,7 @@ export function buildWorld(scene) {
   const beach = (x, z) => { const a = Math.atan2(z, x), d = Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))); return d < Math.PI * 0.22 && Math.hypot(x, z) > ISLAND_R - 27; };
 
   // ---------- quảng trường & đài phun nước ----------
-  mesh(new THREE.CylinderGeometry(7, 7, 0.12, 24), mat('#e6dfd2'), 0, 0.02, 0, root, false);
+  mesh(new THREE.CylinderGeometry(7, 7, 0.12, 48), pavingMat(), 0, 0.02, 0, root, false);
   { const F = makeFountain(); dyn.add(F.group); let lt = 0; W.updaters.push((t) => { const dt = Math.min(0.05, t - lt || 0.016); lt = t; F.update(dt, t); updateNature(t); }); }
   col(0, 0, 2.8);
 

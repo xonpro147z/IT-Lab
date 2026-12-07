@@ -3,7 +3,7 @@
 // Nhà thi đấu đa năng, 2 sân bóng rổ, sân bóng đá có đường chạy & khán đài.
 // Tường & mái của toà nhà nằm riêng (không gộp chung với đảo) để làm mờ / ẩn tầng trên khi học sinh vào trong.
 import * as THREE from 'three';
-import { makeFire, makeFountain } from './nature.js';
+import { makeFire, makeFountain, pavingMat } from './nature.js';
 import { plantIsland2 } from './scenery.js';
 import { fbm } from './terrain.js';
 
@@ -111,7 +111,7 @@ export function buildSchool(W, H) {
     // hai cánh cổng sắt mở vào trong
     for (const s of [-1, 1]) { const leaf = new THREE.Group(); leaf.position.set(s * 4.95, 0, 0); leaf.rotation.y = s * 1.25; g.add(leaf); mesh(new THREE.BoxGeometry(4.6, 0.12, 0.1), gold, -s * 2.3, 0.4, 0, leaf); mesh(new THREE.BoxGeometry(4.6, 0.12, 0.1), gold, -s * 2.3, 3.4, 0, leaf); for (let k = 0; k < 14; k++) mesh(new THREE.BoxGeometry(0.06, 3.3, 0.06), mat('#c9cdd1', { metalness: 0.7 }), -s * (0.2 + k * 0.32), 1.9, 0, leaf); }
   }
-  mesh(new THREE.CylinderGeometry(9, 9, 0.12, 28), mat('#e6dfd2'), PLAZA.x, 0.02, PLAZA.z, root, false);
+  mesh(new THREE.CylinderGeometry(9, 9, 0.12, 48), pavingMat(), PLAZA.x, 0.02, PLAZA.z, root, false);
   { // đài phun nước: cùng mẫu với quảng trường đảo chính (bồn đá 2 tầng, tia nước, gợn sóng)
     const { x, z } = PLAZA, F = makeFountain(); F.group.position.set(x, 0, z); dyn.add(F.group); let lt = 0;
     W.updaters.push((t) => { const dt = Math.min(0.05, t - lt || 0.016); lt = t; F.update(dt, t); }); col(x, z, 2.9);

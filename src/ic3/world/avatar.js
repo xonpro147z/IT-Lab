@@ -193,6 +193,15 @@ function handItem(id, arm, anim) {
     case 'trophy': part(new THREE.CylinderGeometry(0.16, 0.08, 0.26, 12), M('#ffc107', { metalness: 0.7, roughness: 0.3 }), 0, 0.22, 0.05, g); part(new THREE.CylinderGeometry(0.04, 0.04, 0.14, 8), M('#ffc107', { metalness: 0.7 }), 0, 0.03, 0.05, g); box(0.2, 0.06, 0.2, M('#5d4037'), 0, -0.05, 0.05, g); break;
   }
 }
+let BLOB = null;
+export function blobShadow(r = 0.55) {
+  if (!BLOB) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    BLOB = { geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }) };
+  }
+  const m = new THREE.Mesh(BLOB.geo, BLOB.mat); m.scale.setScalar(r * 2); m.position.y = 0.03; m.renderOrder = -1; m.userData.noMerge = true; return m;
+}
 export function makeAvatar(lookIn, who) {
   const L = sanitize(lookIn);
   const root = new THREE.Group(); root.name = 'avatar';
@@ -266,6 +275,7 @@ export function makeAvatar(lookIn, who) {
   handItem(L.hand, arms[1], anim);
   if (L.badge !== 'off' && who && who.name) { const t = badgeTex(who), m = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 })); m.position.set(0.2, 1.62, 0.256); body.add(m); }
   root.userData = { L, body, legs, arms, neck, head, anim, aura, t: Math.random() * 10, speed: 0, pose: 'idle', ride: null, baseY: 0 };
+  if (globalThis.THL_LOW) root.add(blobShadow()); /* máy yếu tắt bóng thật → vệt bóng mềm dưới chân */
   return root;
 }
 

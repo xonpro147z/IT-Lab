@@ -64,11 +64,14 @@ const markDaily = (k) => { const d = daily(); if (!d[k]) { d[k] = true; store.se
 const canvas = $('#cv');
 // máy yếu (≤4 GB RAM hoặc ≤4 nhân CPU, hoặc em chọn "Thấp"): tắt khử răng cưa, bóng đổ nhẹ, cỏ thưa hơn
 const LOW = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || (store.get('thl.ic3.prefs', {}).quality === 'low');
-globalThis.THL_LOW = LOW; // scenery.js đọc để giảm mật độ cỏ document.body.classList.toggle("lowfx", LOW);
+// máy rất yếu (2 GB RAM / 2 nhân): thêm 30 khung/giây, tô màu đơn giản, sương gần, độ phân giải thấp hơn
+const TINY = LOW && store.get('thl.ic3.prefs', {}).quality !== 'high' && ((navigator.deviceMemory || 8) <= 2 || (navigator.hardwareConcurrency || 8) <= 2 || store.get('thl.ic3.prefs', {}).quality === 'low');
+globalThis.THL_TINY = TINY;
+globalThis.THL_LOW = LOW; /* scenery.js đọc để giảm mật độ cỏ */ document.body.classList.toggle("lowfx", LOW);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 0.85 : 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, TINY ? 0.7 : LOW ? 0.85 : 1.5));
 // chất lượng đồ hoạ tự động: máy yếu thì giảm độ phân giải để nhân vật đi mượt hơn
-const Q = { pr: Math.min(devicePixelRatio, LOW ? 0.85 : 1.5), acc: 0, n: 0, cool: 3, drops: 0 };
+const Q = { pr: Math.min(devicePixelRatio, TINY ? 0.7 : LOW ? 0.85 : 1.5), acc: 0, n: 0, cool: 3, drops: 0 };
 renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
@@ -1204,8 +1207,22 @@ function tuneQuality(rawDt) {
   if (ms > 24 && Q.pr > 0.75) { Q.pr = Math.max(0.75, Q.pr - 0.25); applyQuality(); Q.cool = 3; Q.drops++; }
   else if (ms < 13 && Q.pr < max && Q.drops < 2) { /* đã phải hạ 2 lần thì giữ nguyên, khỏi lên xuống liên tục gây giật */ Q.pr = Math.min(max, Q.pr + 0.25); applyQuality(); Q.cool = 6; }
 }
+// đổi vật liệu PBR (MeshStandard) sang Lambert rẻ hơn nhiều; dùng chung đối tượng màu nên code đổi màu về sau vẫn có tác dụng
+let liteAt = -1e9; const LITE = new Map(), LKEEP = ['opacity', 'emissiveIntensity', 'map', 'emissiveMap', 'transparent', 'visible', 'alphaTest'];
+function liteOf(m) {
+  if (!m || !m.isMeshStandardMaterial || Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) return m;
+  let l = LITE.get(m); if (l) return l;
+  l = new THREE.MeshLambertMaterial({ map: m.map, vertexColors: m.vertexColors, transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity, depthWrite: m.depthWrite, fog: m.fog, flatShading: m.flatShading });
+  l.color = m.color; l.emissive = m.emissive; l.name = m.name; LITE.set(m, l);
+  for (const k of LKEEP) { let v = m[k]; Object.defineProperty(m, k, { get: () => v, set: (x) => { v = x; l[k] = x; }, configurable: true }); }
+  const nu = Object.getOwnPropertyDescriptor(THREE.Material.prototype, 'needsUpdate'); if (nu && nu.set) Object.defineProperty(m, 'needsUpdate', { set: (x) => { nu.set.call(m, x); l.needsUpdate = x; }, configurable: true });
+  return l;
+}
+function liteMats(root) { root.traverse((o) => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map(liteOf) : liteOf(o.material); }); }
 function loop(now) {
   requestAnimationFrame(loop);
+  if (TINY && now - last < 30) return; /* giới hạn ~30 khung/giây: máy yếu đỡ nóng, đều hơn */
+  if (TINY && now - liteAt > 2000) { liteAt = now; liteMats(scene); }
   tuneQuality(Math.min(0.25, (now - last) / 1000));
   const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt; auraClock.value = T; /* máy yếu (<20 khung/giây) vẫn đi đúng tốc độ, không bị "chậm như quay chậm" */
   const skySt = sky.update(dt, T, cam.look); W.fireLight = skySt.night;

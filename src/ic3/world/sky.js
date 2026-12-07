@@ -215,6 +215,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
     rainbow.visible = st.rb > 0.01; if (rainbow.visible) { const anti = new THREE.Vector3(-sunDir.x, 0, -sunDir.z).normalize(); rainbow.position.copy(focus).addScaledVector(anti, 240).setY(-20 - sunDir.y * 60); rainbow.lookAt(focus.x, rainbow.position.y, focus.z); rainbow.material.uniforms.uA.value = st.rb; }
     dome.position.copy(focus); stars.position.copy(focus); stars.material.opacity = st.night * (1 - st.cloud) * 0.9;
     scene.fog.color.copy(hor); scene.fog.near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(80, 18, st.rain), 4, st.fog); scene.fog.far = THREE.MathUtils.lerp(THREE.MathUtils.lerp(200, 90, st.rain), 44, st.fog);
+    if (globalThis.THL_TINY) { scene.fog.near *= 0.55; scene.fog.far *= 0.6; } /* máy 2 GB: sương gần hơn → vẽ ít vật ở xa */
     // ánh sáng: ban ngày là nắng, ban đêm là trăng (xanh nhạt)
     const dim = 1 - st.cloud * 0.3 - st.rain * 0.45;
     hemi.intensity = (s.hemi * (1 - st.rain * 0.42 - st.cloud * 0.1) + st.flash * 2.5);

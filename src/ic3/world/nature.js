@@ -159,9 +159,42 @@ export function makeFire(scale = 1) {
 }
 
 // ---------- ĐÀI PHUN NƯỚC ----------
+// ---------- vân đá vẽ bằng canvas (không cần tệp ảnh): đá granite lốm đốm + mạch vữa ----------
+const rnd = (a) => { let s = a * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); };
+function speckle(g, w, h, r, n) { for (let i = 0; i < n; i++) { const v = r(); g.fillStyle = v < 0.5 ? `rgba(70,62,52,${0.05 + r() * 0.12})` : `rgba(255,252,245,${0.06 + r() * 0.14})`; const s = r() < 0.92 ? 1 + r() * 2 : 3 + r() * 4; g.fillRect(r() * w, r() * h, s, s); } }
+function stoneShade(r, base) { const k = (r() - 0.5) * 26; return `rgb(${base[0] + k + (r() - 0.5) * 8 | 0},${base[1] + k | 0},${base[2] + k + (r() - 0.5) * 8 | 0})`; }
+const TEX = {};
+// khối đá xây (bồn đài phun nước): các viên so le, cạnh hơi bo, vữa sẫm
+export function blockTex() {
+  if (TEX.block) return TEX.block;
+  const W = 1024, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = rnd(7);
+  g.fillStyle = '#8f877b'; g.fillRect(0, 0, W, H);
+  const rows = 4, rh = H / rows;
+  for (let y = 0; y < rows; y++) { let x = (y % 2) * -64; while (x < W) { const bw = 100 + r() * 60; g.fillStyle = stoneShade(r, [214, 205, 190]); g.beginPath(); g.roundRect(x + 3, y * rh + 3, bw - 6, rh - 6, 6); g.fill();
+    const gr = g.createLinearGradient(0, y * rh, 0, y * rh + rh); gr.addColorStop(0, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(0,0,0,.14)'); g.fillStyle = gr; g.fill(); x += bw; } }
+  speckle(g, W, H, r, 9000);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (TEX.block = t);
+}
+// sân lát đá quanh đài phun nước: các vòng tròn đồng tâm, mỗi vòng chia nhiều phiến đá
+export function pavingTex() {
+  if (TEX.pave) return TEX.pave;
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), r = rnd(3), C = S / 2;
+  g.fillStyle = '#8c8478'; g.fillRect(0, 0, S, S);
+  const rings = 9, step = C / rings;
+  for (let i = rings - 1; i >= 0; i--) {
+    const r0 = i * step, r1 = (i + 1) * step - 3, n = Math.max(6, Math.round((2 * Math.PI * (r0 + r1) / 2) / 70)), off = r() * 6.28;
+    for (let k = 0; k < n; k++) { const a0 = off + (k / n) * 6.283 + 0.012, a1 = off + ((k + 1) / n) * 6.283 - 0.012; g.beginPath(); g.arc(C, C, r1, a0, a1); g.arc(C, C, Math.max(r0 + 3, 0), a1, a0, true); g.closePath();
+      g.fillStyle = i % 3 === 2 ? stoneShade(r, [176, 160, 140]) : stoneShade(r, [222, 214, 200]); g.fill(); }
+  }
+  g.fillStyle = '#d9cfbf'; g.beginPath(); g.arc(C, C, step * 0.9, 0, 6.283); g.fill();
+  speckle(g, S, S, r, 26000);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (TEX.pave = t);
+}
+export function pavingMat() { return new THREE.MeshStandardMaterial({ map: pavingTex(), roughness: 0.9 }); }
 export function makeFountain() {
   const g = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ color: '#d8d0c2', roughness: 0.7 }), stone2 = new THREE.MeshStandardMaterial({ color: '#c7bca9', roughness: 0.75 });
+  const bt = blockTex(); const t1 = bt.clone(); t1.repeat.set(14, 1.5); t1.needsUpdate = true; const t2 = bt.clone(); t2.repeat.set(4, 2); t2.needsUpdate = true;
+  const stone = new THREE.MeshStandardMaterial({ map: t1, roughness: 0.8 }), stone2 = new THREE.MeshStandardMaterial({ map: t2, color: '#e8e0d2', roughness: 0.8 });
   const lathe = (pts, m, segs = 48) => { const o = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), segs), m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   lathe([[0, 0], [2.75, 0], [2.8, 0.08], [2.8, 0.62], [2.62, 0.72], [2.45, 0.7], [2.42, 0.2], [0, 0.2]], stone); // bồn dưới, có gờ
   lathe([[0, 0.2], [0.42, 0.2], [0.36, 0.6], [0.3, 1.3], [0.34, 1.55], [0.2, 1.62], [0, 1.62]], stone2, 24); // trụ

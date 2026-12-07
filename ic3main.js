@@ -230,8 +230,13 @@ function init({ teacher: teacherApp } = {}) {
   // ----- tài khoản giáo viên / quản trị -----
   const asAdmin = (fn) => async (_e, a) => { guard(); try { return await fn(a); } catch (e) { return { ok: false, msg: e.message }; } };
   ipcMain.handle('ic3:t:acct:status', async () => ({ ...(teacherApp ? await tch.status() : { cloud: false }), has: !!teacher.cfg.pass, rec: !!teacher.cfg.rec, me }));
-  ipcMain.handle('ic3:t:acct:login', async (_e, { u, pw }) => { if (!teacherApp) return { ok: false }; const r = await tch.login(u, pw); if (r.ok) { me = r.me; authed = true; } return r; });
-  ipcMain.handle('ic3:t:acct:google', async () => { if (!teacherApp) return { ok: false }; const r = await tch.loginGoogle(dir); if (r.ok) { me = r.me; authed = true; } return r; });
+  // đăng nhập có Internet: đưa mọi đề / bài giảng đã xuất bản lên mạng (đề xuất bản lúc offline hoặc trước khi cài Internet trước đây bị sót)
+  const syncCloud = async () => {
+    const done = (teacher.cfg.cloudUp = teacher.cfg.cloudUp || {});
+    for (const x of teacher.publicLib().sets) { const k = String(JSON.stringify(x).length) + ':' + (x.updated || x.at || ''); if (done[x.id] === k) continue; try { await tch.publish(x, teacher.mediaDir); done[x.id] = k; teacher.saveCfg(); } catch (e) { console.error('sync', e.message); } }
+  };
+  ipcMain.handle('ic3:t:acct:login', async (_e, { u, pw }) => { if (!teacherApp) return { ok: false }; const r = await tch.login(u, pw); if (r.ok) { me = r.me; authed = true; if (!r.me.offline) syncCloud(); } return r; });
+  ipcMain.handle('ic3:t:acct:google', async () => { if (!teacherApp) return { ok: false }; const r = await tch.loginGoogle(dir); if (r.ok) { me = r.me; authed = true; syncCloud(); } return r; });
   ipcMain.handle('ic3:t:acct:boot', async (_e, d) => { if (!teacherApp) return { ok: false }; const r = await tch.bootstrap(d); if (r.ok) { me = r.me; authed = true; } return r; });
   ipcMain.handle('ic3:t:acct:logout', () => { tch.logout(); me = null; authed = false; return true; });
   ipcMain.handle('ic3:t:acct:list', asAdmin(() => tch.list()));
