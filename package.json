@@ -1,6 +1,6 @@
 {
   "name": "tinhoclab",
-  "version": "1.50.1",
+  "version": "1.50.2",
   "description": "Phần mềm thực hành Tin học: lắp ráp máy tính 3D, giả lập Word, Excel, PowerPoint",
   "main": "main.js",
   "scripts": {
@@ -9,9 +9,9 @@
     "dist:win": "electron-builder --win nsis portable --publish never",
     "dist:mac": "electron-builder --mac dmg --publish never",
     "start:teacher": "THL_ROLE=teacher electron .",
-    "dist:teacher:mac": "electron-builder --mac dmg --publish never -c.appId=vn.tinhoclab.teacher -c.productName=\"TinHocLab GiaoVien\" -c.extraMetadata.thlRole=teacher -c.mac.icon=build/icon-teacher.png",
-    "dist:teacher:win": "electron-builder --win nsis portable --publish never -c.appId=vn.tinhoclab.teacher -c.productName=\"TinHocLab GiaoVien\" -c.extraMetadata.thlRole=teacher -c.win.icon=build/icon-teacher.png",
-    "dist:teacher:linux": "electron-builder --linux deb AppImage --publish never -c.appId=vn.tinhoclab.teacher -c.productName=\"TinHocLab GiaoVien\" -c.extraMetadata.thlRole=teacher -c.linux.icon=build/icon-teacher.png",
+    "dist:teacher:mac": "electron-builder --mac dmg --publish never --config build/teacher.config.js",
+    "dist:teacher:win": "electron-builder --win nsis portable --publish never --config build/teacher.config.js",
+    "dist:teacher:linux": "electron-builder --linux deb AppImage --publish never --config build/teacher.config.js",
     "dist": "electron-builder"
   },
   "author": {
@@ -79,7 +79,7 @@
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
       "createDesktopShortcut": true,
-      "shortcutName": "TinHocLab",
+      "shortcutName": "IT Island",
       "language": "1066"
     },
     "mac": {

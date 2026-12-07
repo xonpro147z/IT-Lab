@@ -1,6 +1,6 @@
 # Tự động đóng gói TinHocLab cho Windows (.exe), macOS (.dmg) và Linux (.deb)
 # Chạy khi đẩy tag dạng v1.0.0, hoặc bấm "Run workflow" trong thẻ Actions.
-name: Build TinHocLab
+name: Build IT Island
 
 on:
   push:
@@ -22,6 +22,13 @@ jobs:
             cmd: npm run dist:mac
           - os: ubuntu-latest
             cmd: npm run dist:linux
+          # bản Giáo viên (đi chung Release; tệp tên IT-Island-GiaoVien-…)
+          - os: windows-latest
+            cmd: npm run dist:teacher:win
+          - os: macos-latest
+            cmd: npm run dist:teacher:mac
+          - os: ubuntu-latest
+            cmd: npm run dist:teacher:linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +43,8 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - uses: actions/upload-artifact@v4
         with:
-          name: TinHocLab-${{ matrix.os }}
+          name: IT-Island-${{ matrix.os }}-${{ strategy.job-index }}
+          # latest*.yml chỉ lấy của bản học sinh (máy học sinh tự cập nhật theo tệp này)
           path: |
             dist/*.exe
             dist/*.dmg
@@ -44,6 +52,10 @@ jobs:
             dist/*.AppImage
             dist/*.blockmap
             dist/latest*.yml
+            dist-teacher/*.exe
+            dist-teacher/*.dmg
+            dist-teacher/*.deb
+            dist-teacher/*.AppImage
           if-no-files-found: ignore
 
   # Chỉ 1 job tạo Release, sau khi cả 3 máy đóng gói xong (tránh tạo trùng)

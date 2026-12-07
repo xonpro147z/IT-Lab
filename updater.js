@@ -13,6 +13,9 @@ const CHECK_EVERY = 3 * 60 * 60 * 1000; // 3 giờ
 
 let autoUpdater = null;
 try { ({ autoUpdater } = require('electron-updater')); } catch { autoUpdater = null; }
+// bản Giáo viên đi chung Release với bản học sinh: latest.yml là của bản học sinh → bản GV chỉ dùng cách tải thủ công, lọc đúng tệp "GiaoVien"
+const TEACHER = (process.env.THL_ROLE || require('./package.json').thlRole) === 'teacher';
+if (TEACHER) autoUpdater = null;
 
 const S = { phase: 'idle', current: app.getVersion(), version: null, percent: 0, notes: '', url: null, file: null, error: null, manual: false, mode: null, content: null };
 const send = () => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('upd:state', S));
@@ -52,8 +55,8 @@ if (autoUpdater) {
 }
 const notesOf = (n) => (Array.isArray(n) ? n.map((x) => x.note).join('\n') : String(n || '')).replace(/<[^>]+>/g, '').trim().slice(0, 600);
 
-function pickAsset(assets) {
-  const n = (a) => a.name.toLowerCase();
+function pickAsset(all) {
+  const n = (a) => a.name.toLowerCase(), assets = all.filter((a) => n(a).includes('giaovien') === TEACHER);
   if (process.platform === 'win32') return assets.find((a) => n(a).endsWith(isPortable() ? 'portable.exe' : 'setup.exe')) || assets.find((a) => n(a).endsWith('.exe'));
   if (process.platform === 'darwin') { const arch = process.arch === 'arm64' ? 'arm64' : 'x64'; return assets.find((a) => n(a).endsWith(`${arch}.dmg`)) || assets.find((a) => n(a).endsWith('.dmg')); }
   return assets.find((a) => n(a).endsWith(process.env.APPIMAGE ? '.appimage' : '.deb')) || assets.find((a) => n(a).endsWith('.deb'));
