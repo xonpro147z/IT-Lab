@@ -1,4 +1,4 @@
-// Đảo IC3 – gặp bạn bè: thấy các bạn cùng lớp đang ở trên đảo, biểu cảm, câu nói soạn sẵn, đập tay, tặng quà.
+// IT Island – gặp bạn bè: thấy các bạn cùng lớp đang ở trên đảo, biểu cảm, câu nói soạn sẵn, đập tay, tặng quà.
 // Trong phòng máy: đi qua máy giáo viên (mạng LAN). Ở nhà: qua Firebase (nếu thầy cô đã bật), mỗi đảo tối đa 12 bạn.
 export const CHAT = ['Xin chào! 👋', 'Chơi cùng không?', 'Đi ôn luyện nào! 📚', 'Giỏi quá! 👏', 'Cảm ơn bạn! 💖', 'Đợi mình với!', 'Ra Nông trại nhé 🥕', 'Thi Đấu trường không? ⚔️', 'Xem bộ đồ mới của mình nè ✨', 'Haha 😂', 'Cố lên! 💪', 'Hẹn gặp lại! 👋'];
 export const EMOTES = [['wave', '👋', 'Vẫy tay'], ['dance', '💃', 'Nhảy'], ['clap', '👏', 'Vỗ tay'], ['heart', '❤️', 'Bắn tim'], ['cheer', '🙌', 'Ăn mừng'], ['sad', '😢', 'Buồn']];
@@ -11,7 +11,7 @@ export function createSocial(C) {
   const sameLook = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   function makeRemote(p) {
-    const av = C.makeAvatar(p.L || {}); scene.add(av);
+    const av = C.makeAvatar(p.L || {}, { name: p.n, cls: p.c }); scene.add(av);
     const o = { id: p.id, n: p.n, c: p.c, L: p.L || {}, av, tgt: new THREE.Vector3(p.st.x, p.st.y || 0, p.st.z), face: p.st.f || 0, st: p.st, chatT: p.st.ch ? p.st.ch[1] : 0, ride: '', pose: p.st.p, noteT: Math.max(0, ...(p.st.nt || []).map((n) => n[1])) };
     av.position.copy(o.tgt); av.rotation.y = o.face;
     C.tagFor(av, C.esc(p.n), false); others.set(p.id, o); return o;
@@ -69,6 +69,7 @@ export function createSocial(C) {
     update,
     send(to, type, data) { outbox.push({ to, type, data }); timer = Math.min(timer, 0.05); },
     nearest(maxD = 4) { const p = C.myPos(); let best = null, bd = maxD; for (const o of others.values()) { const d = o.av.position.distanceTo(p); if (d < bd && o.av.visible) { bd = d; best = o; } } return best; },
+    rooms() { return [...others.values()].filter((o) => o.st && o.st.rm).map((o) => ({ id: o.id, n: o.n, rm: o.st.rm })); },
     list() { return [...others.values()].map((o) => ({ id: o.id, n: o.n, x: o.av.position.x, z: o.av.position.z })); },
     get(id) { return others.get(id); },
     setVisible(v) { visible = v; },

@@ -124,7 +124,7 @@ function modal(html, buttons = [['Close', 'primary']]) {
 // ---- Backstage (File tab) ----
 function backstage(items, startTab) {
   const bs = document.createElement('div'); bs.id = 'backstage';
-  bs.innerHTML = `<div class="bs-nav"><div data-k="back" class="back">⟵</div>${items.map((it, i) => `<div data-k="${i}">${it.label}</div>`).join('')}<div data-k="home" style="margin-top:30px">Exit to TinHocLab</div></div><div class="bs-body"></div>`;
+  bs.innerHTML = `<div class="bs-nav"><div data-k="back" class="back">⟵</div>${items.map((it, i) => `<div data-k="${i}">${it.label}</div>`).join('')}<div data-k="home" style="margin-top:30px">Exit to IT Island</div></div><div class="bs-body"></div>`;
   document.body.appendChild(bs);
   const body = bs.querySelector('.bs-body');
   const show = (i) => { const it = items[i]; if (it.render) { body.innerHTML = ''; it.render(body, () => bs.remove()); } else { bs.remove(); it.action(); } };
@@ -138,12 +138,12 @@ function backstage(items, startTab) {
 
 async function saveJSON(name, ext, obj) {
   const content = JSON.stringify(obj);
-  if (window.desktop) { const r = await window.desktop.saveFile({ defaultName: name + '.' + ext, filters: [{ name: 'TinHocLab file', extensions: [ext] }], content }); if (r.ok) toast('Saved: ' + r.path, 'ok'); }
+  if (window.desktop) { const r = await window.desktop.saveFile({ defaultName: name + '.' + ext, filters: [{ name: 'IT Island file', extensions: [ext] }], content }); if (r.ok) toast('Saved: ' + r.path, 'ok'); }
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content])); a.download = name + '.' + ext; a.click(); }
 }
 async function openJSON(ext) {
   if (!window.desktop) return null;
-  const r = await window.desktop.openFile({ filters: [{ name: 'TinHocLab file', extensions: [ext] }] });
+  const r = await window.desktop.openFile({ filters: [{ name: 'IT Island file', extensions: [ext] }] });
   if (!r.ok) return null;
   try { return JSON.parse(r.content); } catch { toast('This file is not valid.', 'err'); return null; }
 }

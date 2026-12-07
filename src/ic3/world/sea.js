@@ -1,4 +1,4 @@
-// Biển quanh Đảo IC3: đàn cá heo nhảy khỏi mặt nước gần bờ, cá voi nổi lên phun nước ở ngoài khơi.
+// Biển quanh IT Island: đàn cá heo nhảy khỏi mặt nước gần bờ, cá voi nổi lên phun nước ở ngoài khơi.
 import * as THREE from 'three';
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true, ...o });

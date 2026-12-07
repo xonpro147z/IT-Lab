@@ -1,4 +1,4 @@
-// TinHocLab – Thực hành theo bài (3D). Dùng mô hình bo mạch ASUS TUF Z890, tản nhiệt và ánh sáng của PC Anatomy (MIT).
+// IT Island – Thực hành theo bài (3D). Dùng mô hình bo mạch ASUS TUF Z890, tản nhiệt và ánh sáng của PC Anatomy (MIT).
 // Học sinh cầm linh kiện trên khay (bấm vào), đưa tới đúng chỗ trên bo mạch (bấm vào chỗ đó). Sai thì có giải thích.
 (function () {
   const ready = () => new Promise((r) => { if (window.__PCLAB) return r(); window.addEventListener('pclab-ready', r, { once: true }); const t = setInterval(() => { if (window.__PCLAB) { clearInterval(t); r(); } }, 100); });
@@ -9,7 +9,7 @@
   const saveP = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
 
   document.body.innerHTML = `
-  <header id="top"><button class="tb" id="bBack">‹ TinHocLab</button><div class="seg2"><a id="bExplore">🔍 Khám phá phần cứng</a><a class="on">🛠 Thực hành 3D</a></div><div class="title" id="title">Thực hành theo bài</div><span class="spacer"></span><span class="note" id="prog"></span><button class="tb" id="btnList" hidden>☰ Danh sách bài</button></header>
+  <header id="top"><button class="tb" id="bBack">‹ IT Island</button><div class="seg2"><a id="bExplore">🔍 Khám phá phần cứng</a><a class="on">🛠 Thực hành 3D</a></div><div class="title" id="title">Thực hành theo bài</div><span class="spacer"></span><span class="note" id="prog"></span><button class="tb" id="btnList" hidden>☰ Danh sách bài</button></header>
   <main id="home"></main>
   <main id="lab" hidden><aside id="steps"></aside>
     <section id="stageWrap"><div id="view3d"></div><div id="tags"></div><div id="toast"></div>

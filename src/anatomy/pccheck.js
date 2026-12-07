@@ -1,4 +1,4 @@
-// TinHocLab – kiểm tra độ tương thích của một cấu hình máy tính (dùng cho Phòng lắp ráp).
+// IT Island – kiểm tra độ tương thích của một cấu hình máy tính (dùng cho Phòng lắp ráp).
 // Quy tắc dựa theo pc-builder-emulator (MIT, https://github.com/lhristo/pc-builder-emulator), viết lại bằng tiếng Việt.
 // Dùng được cả trong trình duyệt (window.PCCHECK) lẫn Node (module.exports).
 (function (root) {

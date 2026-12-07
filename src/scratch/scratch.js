@@ -1,4 +1,4 @@
-// TinHocLab Scratch: khung thử thách + tự chấm bằng Scratch VM + tự lưu dự án (IndexedDB)
+// IT Island Scratch: khung thử thách + tự chấm bằng Scratch VM + tự lưu dự án (IndexedDB)
 import { CHALLENGES, LEVELS, byId } from './challenges.js';
 
 const $ = (s) => document.querySelector(s);

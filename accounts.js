@@ -1,0 +1,127 @@
+// IT Island – tài khoản học sinh do giáo viên tạo.
+// Máy giáo viên giữ danh sách (accounts.json, có cả mật khẩu để in phát cho học sinh).
+// Học sinh đăng nhập lần lượt qua: máy này (nếu là máy giáo viên) → máy giáo viên trong mạng LAN →
+// Firebase (đăng nhập tại nhà) → bộ nhớ đệm của lần đăng nhập đúng gần nhất (khi mất mạng).
+// Lên mây chỉ có mã băm của mật khẩu, không có mật khẩu.
+const fs = require('fs');
+const { googleLogin, googleFb } = require('./google');
+const { isXls, xlsRows } = require('./xlsread');
+const path = require('path');
+const crypto = require('crypto');
+
+const accHash = (u, pw) => crypto.createHash('sha256').update('thl-acc:' + String(u).toLowerCase() + ':' + String(pw)).digest('hex');
+const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const writeJSON = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); };
+const okUser = (u) => /^[a-z0-9]{3,40}$/.test(u);
+
+// ---------- đọc tệp Excel (.xlsx) không cần thư viện: lấy trang tính đầu tiên ----------
+// mọi hàng của trang tính đầu tiên (mảng chuỗi) – dùng cho nhập tài khoản và nhập đề từ Excel
+function xlsxRows(buf, unzipEntry) {
+  const dec = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
+  const ss = unzipEntry(buf, 'xl/sharedStrings.xml'), strs = [];
+  if (ss) for (const m of ss.toString('utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)) strs.push(dec([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join('')));
+  // shortcut: chỉ đọc sheet1.xml (trang đầu tiên khi tạo bằng Excel/Google Sheets); tệp đổi thứ tự trang thì cần đọc workbook.xml.rels
+  const sh = unzipEntry(buf, 'xl/worksheets/sheet1.xml'); if (!sh) throw new Error('Không phải tệp Excel (.xlsx)');
+  const rows = [];
+  for (const rm of sh.toString('utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+    const row = [];
+    for (const cm of rm[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const attr = cm[1], body = cm[2] || '', ref = (attr.match(/r="([A-Z]+)\d+"/) || [])[1]; if (!ref) continue;
+      const col = [...ref].reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0) - 1, t = (attr.match(/t="(\w+)"/) || [])[1];
+      let v = ''; const vm = body.match(/<v>([\s\S]*?)<\/v>/);
+      if (t === 's' && vm) v = strs[+vm[1]] || ''; else if (t === 'inlineStr') v = dec([...body.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join('')); else if (vm) v = dec(vm[1]);
+      row[col] = String(v).trim();
+    }
+    if (row.some((x) => x)) rows.push(Array.from(row, (x) => x || ''));
+  }
+  return rows;
+}
+// mọi loại bảng tính: .xlsx hoặc .xls (Excel 97–2003)
+const sheetRows = (buf, unzipEntry) => (isXls(buf) ? xlsRows(buf) : xlsxRows(buf, unzipEntry));
+// ngày sinh: số sê-ri Excel (41678) hoặc chữ "8/2/2014" → "08/02/2014"
+function dob(v) {
+  v = String(v || '').trim(); if (!v) return '';
+  if (/^\d{4,6}(\.\d+)?$/.test(v)) { const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+v) * 864e5); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`; }
+  const m = v.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/); if (!m) return v;
+  return `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[3].length === 2 ? '20' + m[3] : m[3]}`;
+}
+function readXlsx(buf, unzipEntry) {
+  const rows = sheetRows(buf, unzipEntry);
+  // tìm dòng tiêu đề (bỏ qua các dòng tên trường, quốc hiệu, tiêu đề danh sách ở trên): cần cột Họ tên + Lớp (hoặc Ngày sinh)
+  const low = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+  let hi = rows.findIndex((r) => r.some((c) => /ho.*ten|^ten|hoten/.test(low(c))) && r.some((c) => /lop|ngay ?sinh/.test(low(c))));
+  let col = { name: 0, cls: 1, school: 2, pw: 3, dob: -1 };
+  if (hi >= 0) { const h = rows[hi].map(low); const f = (re) => h.findIndex((c) => re.test(c)); col = { name: f(/ho.*ten|^ten|hoten/), cls: f(/^lop|lop$/), school: f(/truong/), pw: f(/mat ?khau|^mk$|pass/), dob: f(/ngay ?sinh|ns$/) }; }
+  // không có cột Lớp → lấy lớp trong tiêu đề "DANH SÁCH HỌC SINH LỚP 7.8 - 2026-2027"
+  const title = rows.slice(0, Math.max(0, hi)).map((r) => r.join(' ')).join(' '), tcls = ((title.match(/l[ớo]p\s+([0-9]{1,2}(?:[.\/\-]?[0-9A-Za-z]{1,3})?)/i) || [])[1] || '').toUpperCase();
+  return rows.slice(hi + 1).map((r) => {
+    const d = col.dob >= 0 ? dob(r[col.dob]) : '';
+    return { name: (r[col.name] || '').replace(/\s+/g, ' ').trim(), cls: (col.cls >= 0 ? r[col.cls] || '' : tcls).toUpperCase().trim() || tcls, school: col.school >= 0 ? (r[col.school] || '').trim() : '', dob: d,
+      pw: (col.pw >= 0 ? (r[col.pw] || '').trim() : '') || d.replace(/\//g, '') }; // không có cột mật khẩu → mật khẩu là ngày sinh (vd 08022014)
+  }).filter((r) => r.name && /\s/.test(r.name));
+}
+
+class Accounts {
+  constructor(dir, { cloudConf, Fb, student }) {
+    this.file = path.join(dir, 'accounts.json'); this.cache = path.join(dir, 'login-cache.json'); this.dir = dir;
+    this.cloudConf = cloudConf; this.Fb = Fb; this.student = student; this.fb = null;
+    this.data = readJSON(this.file, { school: '', list: [] });
+  }
+  // giáo viên chỉ thấy học sinh mình phụ trách: do mình tạo (t) hoặc thuộc lớp mình dạy; quản trị viên thấy cả trường
+  static vis(a, sc) { return !sc || sc.all || a.t === sc.u || (sc.cls || []).includes(String(a.cls || '').toUpperCase()); }
+  list(sc) { return sc && !sc.all ? { ...this.data, list: this.data.list.filter((a) => Accounts.vis(a, sc)) } : this.data; }
+  find(u) { return this.data.list.find((a) => a.u === String(u || '').toLowerCase()); }
+  // giáo viên lưu cả danh sách (thêm / sửa / xoá); mật khẩu trống → 123456
+  save({ school, list }, sc) {
+    const old = new Map(this.data.list.map((a) => [a.u, a])), seen = new Set(), out = [];
+    // tài khoản của giáo viên khác (không nằm trong phạm vi) giữ nguyên, không bị xoá khi giáo viên này lưu
+    const keep = sc && !sc.all ? this.data.list.filter((a) => !Accounts.vis(a, sc)) : [];
+    for (const a of keep) seen.add(a.u);
+    for (const a of list || []) {
+      const u = String(a.u || '').toLowerCase(); if (!okUser(u) || seen.has(u)) continue; seen.add(u);
+      const pw = String(a.pw || '').trim() || '123456';
+      out.push({ u, name: String(a.name || '').slice(0, 60), cls: String(a.cls || '').toUpperCase().slice(0, 12), school: String(a.school || school || '').slice(0, 60), pw, h: accHash(u, pw), dob: String(a.dob || (old.get(u) || {}).dob || '').slice(0, 12), t: a.t || (old.get(u) || {}).t || (sc && sc.u) || '', created: (old.get(u) || {}).created || Date.now() });
+    }
+    const removed = [...old.keys()].filter((u) => !seen.has(u));
+    this.data = { school: String(school || this.data.school || '').slice(0, 60), list: [...keep, ...out] }; writeJSON(this.file, this.data);
+    this.publish(out, removed).catch(() => {});
+    return { ok: true, n: out.length };
+  }
+  fbc() { const c = this.cloudConf.get(); if (!c) return null; if (!this.fb || this.fb.cfg !== c) this.fb = new this.Fb(c, path.join(this.dir, 'cloud-auth.json')); return this.fb; }
+  async publish(list, removed = []) { // đưa mã băm lên mây để học sinh đăng nhập được tại nhà
+    const fb = this.fbc(); if (!fb) return { ok: false }; const uid = await fb.signIn();
+    for (const a of list) await fb.put(`acc/${a.u}`, { h: a.h, n: a.name, c: a.cls, s: a.school, o: uid });
+    for (const u of removed) await fb.del(`acc/${u}`).catch(() => {});
+    return { ok: true };
+  }
+  // ---------- học sinh đăng nhập ----------
+  async login(u, pw) {
+    u = String(u || '').trim().toLowerCase(); if (!okUser(u)) return { ok: false, msg: 'Tên đăng nhập không hợp lệ' };
+    const h = accHash(u, pw), good = (a, via) => { const acc = { u, name: a.name, cls: a.cls, school: a.school }; const c = readJSON(this.cache, {}); c[u] = { ...acc, h }; writeJSON(this.cache, c); return { ok: true, acc, h, via }; };
+    const mine = this.find(u); if (mine) return mine.h === h ? good(mine, 'local') : { ok: false, msg: 'Sai mật khẩu' };
+    let reached = false;
+    if (this.student && this.student.status().connected) {
+      try { const r = await this.student.request('POST', '/api/login', { u, h }, 3000); reached = true; if (r.ok) return good(r, 'lan'); if (r.msg) return { ok: false, msg: r.msg }; } catch {}
+    }
+    const fb = this.fbc();
+    if (fb) { try { await fb.signIn(); const a = await fb.get(`acc/${u}`, 5000); reached = true; if (a && a.h) return a.h === h ? good({ name: a.n, cls: a.c, school: a.s }, 'cloud') : { ok: false, msg: 'Sai mật khẩu' }; } catch {} }
+    const c = readJSON(this.cache, {})[u]; if (c && c.h === h) return { ok: true, acc: { u, name: c.name, cls: c.cls, school: c.school }, h, via: 'cache' };
+    return { ok: false, msg: reached ? 'Không có tài khoản này – hãy nhờ thầy cô tạo tài khoản' : 'Chưa kết nối được máy giáo viên hoặc Internet để kiểm tra tài khoản' };
+  }
+  lanLogin({ u, h }) { const a = this.find(u); if (!a) return { ok: false }; return a.h === h ? { ok: true, name: a.name, cls: a.cls, school: a.school } : { ok: false, msg: 'Sai mật khẩu' }; }
+  // ---------- đồng bộ tiến độ học sinh (chơi ở trường rồi về nhà chơi tiếp) ----------
+  // ---------- học sinh đăng nhập bằng Google (tự học ở nhà, tiến độ lưu theo tài khoản Google) ----------
+  async google() {
+    const c = this.cloudConf.get(); if (!c) return { ok: false, msg: 'Máy này chưa cài kết nối Internet – nhờ thầy cô cài mã kết nối, hoặc dùng tài khoản thầy cô cấp.' };
+    try { const g = await googleLogin(c, this.dir); return { ok: true, acc: { u: 'g_' + g.uid, name: g.name, email: g.email, cls: '', school: '' }, h: 'google', via: 'google' }; }
+    catch (e) { return { ok: false, msg: e.message }; }
+  }
+  gfb(u) { const c = this.cloudConf.get(); if (!c || !/^g_\w+$/.test(u)) return null; const fb = googleFb(c, this.dir, u.slice(2)); return fb.refresh ? fb : null; } // chưa có phiên thì thôi, không tạo tài khoản ẩn danh
+  async profPull(u) { const g = this.gfb(u); if (g) { try { const r = await g.get(`gprof/${u.slice(2)}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } } if (u.startsWith('g_')) return null; const fb = this.fbc(); if (!fb) return null; try { await fb.signIn(); const r = await fb.get(`prof/${u}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } }
+  async profPush(u, h, prof, look) { const g = this.gfb(u); if (g) { try { await g.put(`gprof/${u.slice(2)}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } } if (u.startsWith('g_')) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); await fb.put(`prof/${u}`, { k: h, p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } }
+}
+
+module.exports = { Accounts, readXlsx, xlsxRows, sheetRows, accHash };
+
+// tự kiểm tra: băm ổn định, không phân biệt hoa thường tên đăng nhập
+console.assert(accHash('26ALnvhung', '123456') === accHash('26alnvhung', '123456') && accHash('a', '1') !== accHash('a', '2'), 'accHash');

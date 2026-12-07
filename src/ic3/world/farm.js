@@ -1,4 +1,4 @@
-// Đảo IC3 – Nông trại (trồng, tưới, thu hoạch rau) và Chuồng thú (cho ăn, vuốt ve, nhặt trứng).
+// IT Island – Nông trại (trồng, tưới, thu hoạch rau) và Chuồng thú (cho ăn, vuốt ve, nhặt trứng).
 // Mỗi học sinh có luống rau riêng, lưu trên máy (rau vẫn lớn khi em tắt máy).
 import * as THREE from 'three';
 import { PLOTS, PENS } from './map.js';

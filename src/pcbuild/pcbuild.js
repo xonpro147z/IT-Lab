@@ -682,7 +682,7 @@ function powerOn() {
     bootTimer.push(setTimeout(() => showResult(false, d), 1800));
     return;
   }
-  say('TinHocLab UEFI BIOS  v2.26', 100);
+  say('IT Island UEFI BIOS  v2.26', 100);
   say(`Mainboard : ${p.mb.name}`, 400);
   say(`CPU       : ${p.cpu.name}  @ ${p.cpu.ghz} GHz  (${p.cpu.cores} nhân / ${p.cpu.threads} luồng)`, 700);
   say(`Bộ nhớ    : ${p.ram.size * 1024} MB ${p.ram.type}-${p.ram.mhz}  ............ OK`, 1100);

@@ -1,5 +1,9 @@
-// Đảo IC3 – Đấu trường phía học sinh: nhập mã, sảnh chờ (thấy nhân vật các bạn), trả lời câu hỏi, xếp hạng, bục vinh quang
+// IT Island – Đấu trường phía học sinh: nhập mã, sảnh chờ (thấy nhân vật các bạn), trả lời câu hỏi, xếp hạng, bục vinh quang
 import { renderQ, qText, isAnswered, answerText, TYPE_LABEL, setToast } from '../qrender.js';
+import { createTug3D } from './tug3d.js';
+import { repair, PW } from './hack.js';
+import { confetti } from '../arena-fx.js';
+const pwIc = (w) => (PW.find((p) => p[0] === w) || ['', '🔑'])[1];
 
 const $ = (s, r = document) => r.querySelector(s);
 const SKEY = 'thl.ic3.arena';
@@ -12,14 +16,14 @@ export function createArena(C) {
   let active = false, pollT = 0, polling = false, netFail = 0;
   let qKey = '', qSt = null, sending = false, endShown = false, xpGiven = false, lastPhase = '';
   let tLocal = { start: 0, dead: 0, end: 0 };
-  const UNIT = { hacker: '₿', cafe: '💰' }, MODE_NAME = { classic: '⚡ Cổ điển', team: '🤝 Đấu đội', hacker: '💻 Hacker', cafe: '☕ Quán cà phê', mastery: '🏔️ Đỉnh cao tinh thông' };
+  const UNIT = { hacker: '₿', cafe: '💰' }, MODE_NAME = { classic: '⚡ Cổ điển', team: '🤝 Đấu đội', hacker: '💻 Hacker', cafe: '☕ Quán cà phê', mastery: '🏔️ Đỉnh cao tinh thông', tug: '🪢 Kéo co' };
   let SP = { qn: -1, rewardN: -1, alert: '', lastQn: -1, fbUntil: 0, pendKey: '', sideKey: '', st: null, seq: 0 };
   const others = new Map(); // pid -> { av, look }
   const ui = $('#arenaUI');
 
   // ---------- nhập mã ----------
   function openJoin() {
-    if (!C.api) { C.modal('<div class="big">⚔️</div><h2>Đấu trường</h2><p class="muted">Đấu trường cần chạy trong ứng dụng TinHocLab, nối mạng LAN với máy giáo viên hoặc có kết nối Internet.</p><button class="btn" data-x>Đóng</button>'); return; }
+    if (!C.api) { C.modal('<div class="big">⚔️</div><h2>Đấu trường</h2><p class="muted">Đấu trường cần chạy trong ứng dụng IT Island, nối mạng LAN với máy giáo viên hoặc có kết nối Internet.</p><button class="btn" data-x>Đóng</button>'); return; }
     const box = C.modal(`<div class="big">⚔️</div><h2>Vào Đấu trường</h2><p class="muted" style="margin:0">Nhập <b>mã phòng 6 số</b> thầy cô đưa cho em.</p>
       <div class="codein">${Array.from({ length: 6 }, (_, i) => `<input maxlength="1" inputmode="numeric" data-i="${i}">`).join('')}</div>
       <div class="err" id="arErr"></div><div class="muted" id="arNet" style="font-size:13px;margin-bottom:12px"></div>
@@ -126,7 +130,10 @@ export function createArena(C) {
   }
   function podium() {
     endShown = true;
-    const top = S.players.slice(0, 3), topIds = new Set(top.map((p) => p.pid));
+    // chơi theo đội (kéo co, đấu đội): cả đội thắng đứng lên bục (2 bạn mỗi bậc, bạn điểm cao nhất ở giữa), không xếp hạng từng em
+    const win = S.teams && S.teams.length && !(S.teams[1] && S.teams[0].avg === S.teams[1].avg) ? S.teams[0].i : null;
+    const top = S.teams ? (win === null ? [] : S.players.filter((p) => p.team === win).slice(0, 6)) : S.players.slice(0, 3), topIds = new Set(top.map((p) => p.pid));
+    if (S.me && topIds.has(S.me.pid)) setTimeout(confetti, 600); // em lên bục: pháo giấy
     // các bạn còn lại đứng thành hai hàng hai bên bục, nhìn về phía bục
     const A = C.W.arena, g = A.gateA, pd0 = C.W.podium[0];
     const fwd = new THREE.Vector3(Math.cos(g), 0, Math.sin(g)), side = new THREE.Vector3(-fwd.z, 0, fwd.x);
@@ -138,8 +145,9 @@ export function createArena(C) {
       const o = others.get(p.pid); if (!o) return;
       o.av.position.copy(pos); o.av.rotation.y = Math.atan2(pd0.x - pos.x, pd0.z - pos.z); o.av.userData.pose = 'wave';
     });
-    top.forEach((p, i) => {
-      const pos = C.W.podium[i];
+    top.forEach((p, k) => {
+      const i = S.teams ? Math.floor(k / 2) : k, p0 = C.W.podium[i], off = S.teams ? (k % 2 ? 0.55 : -0.55) : 0;
+      const pos = { x: p0.x + side.x * off, y: p0.y, z: p0.z + side.z * off };
       if (p.me) { C.P.pos.set(pos.x, 0, pos.z); C.P.baseY = pos.y; C.P.lock = true; C.P.face = Math.atan2(Math.cos(C.W.arena.gateA), Math.sin(C.W.arena.gateA)); C.player.userData.pose = 'cheer'; }
       else { let o = others.get(p.pid); if (!o) { const av = C.makeAvatar(p.look); C.scene.add(av); o = { av, lk: JSON.stringify(p.look || {}) }; others.set(p.pid, o); } o.av.position.set(pos.x, pos.y, pos.z); o.av.rotation.y = Math.atan2(Math.cos(C.W.arena.gateA), Math.sin(C.W.arena.gateA)); o.av.userData.pose = 'cheer'; C.tagFor(o.av, `${['🥇', '🥈', '🥉'][i]} ${esc(p.name)}<small>${p.score} điểm</small>`); }
     });
@@ -158,7 +166,21 @@ export function createArena(C) {
       ${lost ? '<span style="color:#ffb3ad">⚠ đang kết nối lại…</span>' : ''}<button class="btn sm" id="arLeave">Rời phòng</button>`;
     $('#arLeave').onclick = () => { if (S.phase === 'end' || S.phase === 'lobby' || confirm('Rời phòng giữa trận? Em vẫn có thể vào lại bằng mã cũ.')) leave(); };
   }
-  function render() {
+  // ---------- sân kéo co 3D: đội Xanh (team 1) trái – đội Đỏ (team 0) phải ----------
+  let T3 = null, T3i = false;
+  function render() { render0(); tugSync(); }
+  function tugSync() {
+    const box = S && S.mode === 'tug' ? document.querySelector('#arMain .ar-tug3') : null;
+    if (!box) { if (T3 && (!S || S.mode !== 'tug' || S.phase === 'end' || S.phase === 'lobby' || !active)) { T3.dispose(); T3 = null; T3i = false; } return; }
+    if (!T3) T3 = createTug3D(document.createElement('div'));
+    if (T3.el.parentNode !== box) box.appendChild(T3.el);
+    const ros = S.roster || S.top || [], side = (i) => ros.filter((p) => p.team === i).map((p) => ({ id: p.pid, name: p.name, look: p.look }));
+    T3.setTeams(side(1), side(0));
+    const t = S.teams || [], R = t.find((x) => x.i === 0) || { avg: 0 }, B = t.find((x) => x.i === 1) || { avg: 0 };
+    T3.setRope((R.avg - B.avg) / Math.max(600, R.avg + B.avg));
+    if (!T3i && S.phase === 'question' && S.qi === 0 && S.startIn > 6000) { T3i = true; box.classList.add('big'); T3.intro((n) => C.tone(n === 'pop' ? [660] : [523, 784], 0.08, 'triangle', 0, 0.06)).then(() => box.classList.remove('big')); }
+  }
+  function render0() {
     const M = $('#arMain'); if (!M) return;
     const ph = S.phase, now = performance.now();
     C.P.lock = ph === 'question' || ph === 'reveal' || ph === 'end' || ph === 'play';
@@ -169,14 +191,14 @@ export function createArena(C) {
     }
     if (ph === 'question') {
       const key = 'q' + S.qi;
-      if (now < tLocal.start) { if (lastPhase !== 'count' + S.qi) { lastPhase = 'count' + S.qi; M.innerHTML = `<div class="ar-count"><div><span>Câu ${S.qi + 1}/${S.total} · ${TYPE_LABEL[S.qType] || ''}</span><b id="arCnt">3</b><span>Chuẩn bị…</span></div></div>`; C.tone([660], 0.08, 'square', 0, 0.06); } return;
+      if (now < tLocal.start) { if (lastPhase !== 'count' + S.qi) { lastPhase = 'count' + S.qi; M.innerHTML = `${S.mode === 'tug' ? '<div class="ar-tug3"></div>' : ''}<div class="ar-count"><div><span>Câu ${S.qi + 1}/${S.total} · ${TYPE_LABEL[S.qType] || ''}</span><b id="arCnt">3</b><span>Chuẩn bị…</span></div></div>`; C.tone([660], 0.08, 'square', 0, 0.06); } return;
       }
       if (S.me.answered && qKey === key && qSt && qSt.sent) { /* giữ màn hình "đã gửi" */ }
       else if (qKey !== key && S.q) {
         qKey = key; qSt = {}; const q = { ...S.q }; if (q.media || q.img) q._base = S.base;
         const kahoot = q.t === 'one' && q.o.length <= 4;
         M.innerHTML = `<div class="ar-q ${kahoot ? 'kahoot' : ''}"><div class="top"><span class="pill">Câu ${S.qi + 1}/${S.total}</span><span class="pill">${TYPE_LABEL[q.t]}</span><span class="clock" id="arClock">${S.time}</span></div>
-          <div class="tbar"><i id="arT" style="width:100%"></i></div><div class="qt">${qText(q)}</div><div id="arQ"></div>
+          <div class="tbar"><i id="arT" style="width:100%"></i></div>${S.mode === 'tug' ? '<div class="ar-tug3"></div>' : ''}<div class="qt">${qText(q)}</div><div id="arQ"></div>
           <div class="send" id="arSend">${kahoot ? '<span class="muted">Bấm vào một đáp án để chốt</span>' : '<button class="btn red" id="arOk" disabled>Chốt đáp án ✓</button>'}</div></div>`;
         const box = renderQ(q, qSt, () => { if (kahoot) send(); else $('#arOk').disabled = !isAnswered(q, qSt); });
         box.querySelector('.qtype') && box.querySelector('.qtype').remove();
@@ -190,7 +212,7 @@ export function createArena(C) {
       const L = S.me.last || { ok: false, pts: 0, none: true };
       if (C.player) C.player.userData.pose = L.ok ? 'cheer' : 'sad';
       L.ok ? C.tone([523, 659, 784, 1046], 0.1, 'triangle', 0.08) : C.tone([300, 220], 0.2, 'sawtooth', 0.14, 0.05);
-      M.innerHTML = `<div class="ar-res ${L.ok ? 'ok' : 'no'}"><div class="big">${L.ok ? '🎉 Chính xác!' : L.none ? '⏰ Hết giờ!' : '😢 Chưa đúng'}</div>
+      M.innerHTML = `<div class="ar-res ${L.ok ? 'ok' : 'no'}">${S.mode === 'tug' ? '<div class="ar-tug3"></div>' : ''}<div class="big">${L.ok ? '🎉 Chính xác!' : L.none ? '⏰ Hết giờ!' : '😢 Chưa đúng'}</div>
         <div class="pts">${L.ok ? '+' + L.pts : '+0'}</div>${S.me.streak >= 3 ? `<div>🔥 Chuỗi ${S.me.streak} câu đúng – thưởng thêm!</div>` : ''}
         <div class="ans">Đáp án: ${esc(answerText(S.q))}</div>
         <div class="muted">Em đang hạng <b>${S.me.rank}</b>/${S.n} với <b>${S.me.score}</b> điểm${S.dist ? ` · ${S.dist.right}/${S.dist.n} bạn trả lời đúng` : ''}</div>
@@ -199,7 +221,15 @@ export function createArena(C) {
     }
     if (ph === 'end' && lastPhase !== 'end') {
       lastPhase = 'end';
-      if (!xpGiven) { xpGiven = true; const xp = S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50); C.addXP(xp); C.done(); }
+      if (!xpGiven) { xpGiven = true; const xp = S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50); C.addXP(xp); C.done(); if (S.me.rank === 1 && S.n >= 2 && C.arenaWin) C.arenaWin(S.title, S.n); }
+      if (S.teams) { // kết quả theo đội
+        const t0 = S.teams[0], tie = S.teams[1] && t0.avg === S.teams[1].avg, mine = S.teams.find((t) => t.i === S.me.team);
+        M.innerHTML = `<div class="ar-end tend"><h3>${tie ? '🤝 Hai đội hoà!' : `🏆 <span style="color:${t0.color}">${esc(t0.name)}</span> chiến thắng!`}</h3>
+          <p style="margin:0 0 10px">${mine ? (tie ? 'Trận đấu ngang tài ngang sức!' : mine.i === t0.i ? '🎉 Đội em thắng rồi! Cả đội lên bục nhé!' : '💪 Đội em đã cố gắng hết sức – lần sau phục thù!') : ''} · em đúng ${S.me.correct}/${S.self ? S.me.answered : S.qi + 1} câu<br><span class="muted">+${Math.round(S.me.score / 50)} XP cho nhân vật</span></p>
+          <div class="tcols">${S.teams.map((t, k) => { const mem = S.players.filter((p) => p.team === t.i); return `<div class="tcol ${!tie && k === 0 ? 'win' : ''}" style="--c:${t.color}"><div class="th"><b>${!tie && k === 0 ? '🏆 ' : ''}${esc(t.name)}</b><span>${t.avg} điểm TB · ${t.n} em</span></div>${mem.slice(0, 12).map((p, j) => `<div class="tm ${p.me ? 'me' : ''}">${C.portrait(p.look, 24)}<span>${esc(p.name)}</span>${j === 0 && p.score > 0 ? '<em>⭐ MVP</em>' : ''}<b>${p.score}</b></div>`).join('')}${mem.length > 12 ? `<div class="muted" style="font-size:12px">+${mem.length - 12} bạn</div>` : ''}</div>`; }).join('')}</div>
+          <button class="btn red" id="arOut" style="width:100%;margin-top:12px">Rời đấu trường</button></div>`;
+        $('#arOut').onclick = () => leave(); return;
+      }
       M.innerHTML = `<div class="ar-end"><h3>🏆 Kết thúc trận đấu!</h3><p style="margin:0 0 6px">Em xếp hạng <b>${S.me.rank}/${S.n}</b> · ${S.me.correct}/${S.self ? S.me.answered : S.qi + 1} câu đúng · <b>${S.me.score}</b> ${UNIT[S.mode] || 'điểm'}<br><span class="muted">+${S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50)} XP cho nhân vật</span></p>${S.teams ? `<div class="sp-teams">${S.teams.map((t, i) => `<span style="border-color:${t.color}">${['🥇', '🥈', '🥉'][i] || i + 1} ${esc(t.name)} · ${t.avg}</span>`).join('')}</div>` : ''}
         <ol style="list-style:none;padding:0;margin:0">${S.players.slice(0, 20).map((p) => `<li style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #f2f2f2;${p.me ? 'background:#fff8e1;border-radius:8px' : ''}"><b style="width:26px;text-align:center">${['🥇', '🥈', '🥉'][p.rank - 1] || p.rank}</b>${C.portrait(p.look, 26)}<span style="flex:1">${esc(p.name)}</span><b>${S.mode === 'mastery' ? (p.mast || 0) + '/' + S.total + (p.done ? ' 🚩' : '') : p.score + ' ' + (UNIT[S.mode] || '')}</b></li>`).join('')}</ol>
         <button class="btn red" id="arOut" style="width:100%;margin-top:12px">Rời đấu trường</button></div>`;
@@ -222,8 +252,13 @@ export function createArena(C) {
     if (S.mode === 'hacker') top.innerHTML = `<span>🔑 Mật khẩu của em: <b>${esc(me.pw || '')}</b> <small>(giữ bí mật!)</small></span><span>💻 ${me.score} ₿ · hạng ${me.rank}/${S.n}</span>`;
     if (S.mode === 'cafe') top.innerHTML = `<span>☕ Quán của em: <b>${me.score} 💰</b> · hạng ${me.rank}/${S.n}</span><span class="muted">Trả lời đúng → có thêm món · bấm “Phục vụ” khi đủ món</span>`;
     if (S.mode === 'mastery') top.innerHTML = `<span>🏔️ Đã chinh phục <b>${me.mast}/${me.total}</b> câu</span><div class="sp-hill"><i style="width:${(me.mast / me.total) * 100}%"></i><b style="left:${(me.mast / me.total) * 100}%">🧗</b></div><span>hạng ${me.rank}/${S.n}</span>`;
+    if (me.reward && me.reward.n !== SP.rewardN && me.reward.all && SP.rewardN >= -1) { // lật 3 ổ dữ liệu: ổ em chọn + 2 ổ còn lại
+      const lab = (o) => (o.t === 'add' ? `+${o.v} ₿` : o.t === 'mul' ? `×${o.v} ₿` : o.t === 'hack' ? 'HACK' : o.t === 'lose' ? '💥 Virus' : '🕳️ Trống');
+      $('#spQ').innerHTML = `<div class="hk-dark"><div class="hk-h"><h2>${esc(me.reward.txt)}</h2></div><div class="hk-drives rev">${me.reward.all.map((o, i) => `<button class="${i === me.reward.pick ? 'pick' : 'dim'} t-${o.t}" disabled><span style="font-size:40px">${o.t === 'hack' ? '💻' : o.t === 'none' ? '🕳️' : o.t === 'mul' ? '✖️' : '₿'}</span><b>${lab(o)}</b></button>`).join('')}</div></div>`;
+      SP.fbUntil = now + 1600; SP.pendKey = ''; SP.qn = -1;
+    }
     if (me.reward && me.reward.n !== SP.rewardN) { if (SP.rewardN >= 0 || me.reward.n === 1) { C.toast(me.reward.txt, 2600); me.reward.good ? C.tone([660, 880, 1175], 0.08, 'triangle', 0.07) : C.tone([300, 200], 0.15, 'sawtooth', 0.1, 0.05); } SP.rewardN = me.reward.n; }
-    if (me.alert && me.alert !== SP.alert) { SP.alert = me.alert; C.toast(me.alert, 4500); C.tone([220, 180, 140], 0.15, 'square', 0.1, 0.05); }
+    if (me.alert && me.alert !== SP.alert) { SP.alert = me.alert; C.tone([220, 180, 140], 0.15, 'square', 0.1, 0.05); hackedView(me.alert); }
     const Q = $('#spQ');
     // phản hồi câu vừa trả lời
     if (me.last && me.last.qn !== SP.lastQn) {
@@ -236,14 +271,16 @@ export function createArena(C) {
         SP.qn = -1; SP.pendKey = '';
       }
     }
-    if (now >= SP.fbUntil) {
+    if (S.mode === 'hacker' && me.pwOpts) { // chọn mật khẩu bí mật trước khi chơi
+      if (SP.pendKey !== 'pw') { SP.pendKey = 'pw'; SP.qn = -1; Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>BƯỚC 1</small><h2>Chọn mật khẩu bí mật của em</h2><p>Bạn khác phải đoán đúng mật khẩu này mới hack được em!</p></div><div class="hk-pws">${me.pwOpts.map((w) => `<button data-sw="${esc(w)}"><i>${pwIc(w)}</i><b>${esc(w)}</b></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-sw]').forEach((x) => (x.disabled = true)); b.classList.add('pick'); act({ k: 'setpw', w: b.dataset.sw }); })); }
+    } else if (now >= SP.fbUntil) {
       if (me.pend) {
         const k = JSON.stringify(me.pend);
         if (k !== SP.pendKey) {
           SP.pendKey = k; SP.qn = -1;
-          if (me.pend.t === 'chest') { Q.innerHTML = `<div class="sp-pick"><h3>Chọn một rương!</h3><div class="chests">${[0, 1, 2].map((i) => `<button data-c="${i}"><i>🎁</i><span>Rương ${i + 1}</span></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-c]').forEach((x) => (x.disabled = true)); b.classList.add('open'); act({ k: 'chest', c: +b.dataset.c }); })); }
-          if (me.pend.t === 'hack') { Q.innerHTML = `<div class="sp-pick"><h3>💻 Chọn bạn để hack</h3><div class="hlist">${me.pend.list.map((x) => `<button data-p="${x.pid}"><b>${esc(x.name)}</b><span>${x.score} ₿</span></button>`).join('') || '<p class="muted">Chưa có bạn nào để hack.</p>'}</div><button class="btn ghost" data-p="">Bỏ qua</button></div>`; Q.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => act({ k: 'hack', p: b.dataset.p }))); }
-          if (me.pend.t === 'pw') { Q.innerHTML = `<div class="sp-pick"><h3>🔐 Đoán mật khẩu của ${esc(me.pend.tname)}</h3><div class="pws">${me.pend.opts.map((w) => `<button data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div></div>`; Q.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => act({ k: 'pw', w: b.dataset.w }))); }
+          if (me.pend.t === 'chest') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><h2>Chọn 1 ổ dữ liệu</h2><p>Có thể là ₿, bộ nhân ₿, ổ trống… hoặc một lượt <b>HACK</b>!</p></div><div class="hk-drives">${[0, 1, 2].map((i) => `<button data-c="${i}"><div class="hk-card"><div class="f"><i>💾</i><b>Ổ ${'ABC'[i]}</b><span class="led"></span></div></div></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-c]').forEach((x) => (x.disabled = true)); b.classList.add('open'); act({ k: 'chest', c: +b.dataset.c }); })); }
+          if (me.pend.t === 'hack') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>LƯỢT HACK</small><h2>Chọn máy muốn xâm nhập</h2></div><div class="hk-tg">${me.pend.list.map((x) => `<button data-p="${x.pid}"><b>${esc(x.name)}</b><span>${x.score} ₿</span></button>`).join('') || '<p>Chưa có bạn nào để hack.</p>'}</div><button class="hk-skip" data-p="">Bỏ qua ›</button></div>`; Q.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => act({ k: 'hack', p: b.dataset.p }))); }
+          if (me.pend.t === 'pw') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>XÂM NHẬP MÁY CỦA</small><h2>${esc(me.pend.tname)}</h2><p>Mật khẩu là gì? Chỉ 1 trong 3 là đúng.</p></div><div class="hk-pws g">${me.pend.opts.map((w) => `<button data-w="${esc(w)}"><i>${pwIc(w)}</i><b>${esc(w)}</b></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => act({ k: 'pw', w: b.dataset.w }))); }
         }
       } else if (me.done) { if (SP.qn !== -2) { SP.qn = -2; Q.innerHTML = '<div class="sp-fb ok"><div class="big">🏔️🚩 Em đã lên tới ĐỈNH!</div><div>Em đã trả lời đúng tất cả các câu. Chờ các bạn khác nhé!</div></div>'; C.tone([523, 659, 784, 1046, 1318], 0.12, 'triangle', 0.09); } }
       else if (me.q && me.qn !== SP.qn) {
@@ -268,6 +305,12 @@ export function createArena(C) {
       side.querySelectorAll('[data-sv]').forEach((b) => (b.onclick = () => { b.disabled = true; act({ k: 'serve', id: +b.dataset.sv }); }));
       side.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { b.disabled = true; act({ k: 'buy', u: b.dataset.up }); }));
     }
+  }
+  // bị hack: che màn chơi bằng một nhiệm vụ sửa máy (như Crypto Hack)
+  function hackedView(txt) {
+    const host = document.querySelector('.ar-self'); if (!host) return C.toast(txt, 4500);
+    const o = document.createElement('div'); o.className = 'hk-rec ar-rec'; o.innerHTML = `<div class="hk-alert"><i>⚠️</i><div><b>MÁY EM BỊ HACK!</b><span>${esc(txt.replace(/^⚠️\s*/, ''))} – sửa máy để chơi tiếp</span></div></div><div class="hk-task"></div>`;
+    host.appendChild(o); repair(o.querySelector('.hk-task'), () => C.tone([520], 0.06, 'triangle', 0, 0.05), () => { C.tone([523, 784, 1046], 0.08, 'triangle', 0.06); o.remove(); });
   }
   async function send() {
     if (sending || !S || !qSt || qSt.sent) return;

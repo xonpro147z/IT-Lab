@@ -1,4 +1,4 @@
-// TinHocLab – giao diện chế độ "Tháo lắp 3D" (lõi ở lib/thl/teardown.ts, đối tượng window.__td).
+// IT Island – giao diện chế độ "Tháo lắp 3D" (lõi ở lib/thl/teardown.ts, đối tượng window.__td).
 // Chọn linh kiện, kéo để rút ra theo đúng hướng, xoay, thả gần chỗ lắp để lắp lại; X-quang, mặt cắt,
 // bung rời theo lớp, góc camera đặt sẵn, nhãn chú thích có đường dẫn và trình diễn tự chạy.
 // Ý tưởng giao diện từ Teardown (https://github.com/elvarofficial/teardown, MIT).

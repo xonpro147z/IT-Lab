@@ -1,4 +1,4 @@
-// Đảo IC3 – các hoạt động: ngồi ghế (sân khấu, ghế đá, ghế bãi biển, khúc gỗ lửa trại), xích đu, bập bênh, cầu trượt,
+// IT Island – các hoạt động: ngồi ghế (sân khấu, ghế đá, ghế bãi biển, khúc gỗ lửa trại), xích đu, bập bênh, cầu trượt,
 // câu cá (ao vịt, cầu cảng), nhặt vỏ sò trên bãi biển, đá bóng, chơi đàn piano trên sân khấu.
 import * as THREE from 'three';
 

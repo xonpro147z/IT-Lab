@@ -1,4 +1,4 @@
-// Đảo IC3 – nhà trong Chuồng thú: chuồng gà (sàn cao, cầu thang), chuồng thỏ (lồng lưới trên chân), chuồng bò (nhà kho mái gãy),
+// IT Island – nhà trong Chuồng thú: chuồng gà (sàn cao, cầu thang), chuồng thỏ (lồng lưới trên chân), chuồng bò (nhà kho mái gãy),
 // chuồng heo (mái tôn, vũng bùn), chuồng cừu (mái che, rơm). Ván gỗ, mái ngói vẽ bằng canvas.
 import * as THREE from 'three';
 

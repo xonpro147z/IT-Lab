@@ -1,0 +1,20 @@
+Mô hình 3D dùng trong Đảo IC3 / 3D models used in IC3 Island
+
+Thú cưng / Pets
+- ShibaInu, Husky, Wolf, Fox, Deer, Alpaca, Donkey, Horse, Horse_White, Stag — Quaternius, "Ultimate Animated Animal Pack", CC0 1.0 (https://quaternius.com)
+- v_cat, v_fox, v_owl — Vuena, "free-low-poly-animals-cc0", CC0 1.0 (https://github.com/Vuena/free-low-poly-animals-cc0)
+
+Xe / Cars & motorbikes (models/cars, models/moto) — các thương hiệu xe là của chủ sở hữu tương ứng; không liên kết hay được tài trợ.
+- gt458.glb — "Ferrari 458 Italia" by vicent091036 (sketchfab.com/models/57bf6cc56931426e87494f554df1dab6), CC BY 4.0, via three.js examples. Modified: Draco decoded, badges removed, paint replaced.
+- concept.glb — "CarConcept" by Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0, via KhronosGroup/glTF-Sample-Assets.
+- roadster.glb — "Tesla Roadster 2020" by metarex.4d (sketchfab.com/metarex.4d), CC BY 4.0.
+- mustang17.glb — "2017 Ford Mustang GT" by IsaacOldton (Sketchfab), CC BY 4.0.
+- mustang69.glb — "Mustang John Bowe 1969" by vecarz (Sketchfab), CC BY 4.0.
+- gt500.glb — "Shelby GT500" by Jiaxing (Sketchfab), CC BY 4.0.
+- m6.glb — "BMW M6 2006" by tyrant monkey (Blend Swap), CC0.
+- gto67.glb — "Pontiac GTO 67" by thecali (Blend Swap / Benedikt Bitterli resources), CC0.
+- vintage.glb — "Old vintage car" by piopis (Blend Swap / Benedikt Bitterli resources), CC0.
+- moto/pcx.glb — "Honda PCX" by DevanirGrau (sketchfab.com/devanirgrau), CC BY 4.0.
+- moto/aerox.glb — "Yamaha Aerox Modified 155" by Pojan (sketchfab.com/fauzanahnaf13), CC BY 4.0.
+- moto/r12.glb — "BMW R 12 · interaktivní 3D manuál", Lukáš Eršil (lukasersil.com), CC BY 4.0.
+All car/moto models were simplified (fewer triangles), textures resized to 1024 px WebP, and recoloured at runtime.

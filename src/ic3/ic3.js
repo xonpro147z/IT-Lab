@@ -1,13 +1,17 @@
 // Ôn luyện IC3 GS6 – phần học sinh: đăng nhập, luyện tập, kiểm tra, thử thách, ôn câu sai, XP, huy hiệu, bảng xếp hạng
 import L1 from './bank-l1.js';
 import L2 from './bank-l2.js';
-import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, setToast, showMeme, mediaEl } from './qrender.js';
+import { SUBJECTS, GROUPS, OTHER, subjOf, isLesson, cover } from './subjects.js';
+import { showLesson, lessonCSS } from './lessonview.js';
+import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, mediaEl } from './qrender.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const api = window.desktop && window.desktop.ic3;
+// mở trong IT Island (khung nhúng) thì preload không chạy trong khung → dùng cầu nối của trang đảo
+const DESK = window.desktop || (() => { try { return window.parent !== window ? window.parent.desktop : null; } catch { return null; } })();
+const api = DESK && DESK.ic3;
 
 export const DOMAINS = [
   { id: 1, name: 'Kiến thức cơ bản về công nghệ', icon: '💻', c: '#0a84ff' },
@@ -120,15 +124,15 @@ async function loadSets() {
   if (!api || !api.sets) return;
   try {
     const r = await api.sets(); TS = r;
-    for (const st of r.sets) for (const q of st.qs) QBY[q.id] = { ...q, d: 0, _base: st.base, _set: st.id };
-    const sig = JSON.stringify(r.sets.map((x) => [x.id, x.updated, x.qs.length]));
-    if (sig !== tsSig) { const first = !tsSig; tsSig = sig; if (me && app.querySelector('.hero')) viewHome(); if (!first && r.sets.length) toast('📚 Thầy cô vừa cập nhật đề mới'); }
+    for (const st of r.sets) for (const q of st.qs || []) QBY[q.id] = { ...q, d: 0, _base: st.base, _set: st.id };
+    const sig = JSON.stringify(r.sets.map((x) => [x.id, x.updated, (x.qs || []).length, (x.slides || []).length]));
+    if (sig !== tsSig) { const first = !tsSig; tsSig = sig; if (me && app.querySelector('.hero')) viewHome(); else if (me && app.querySelector('.sjhead')) viewSubject(); /* đề về muộn khi em đang mở trang sách */ if (!first && r.sets.length) toast('📚 Thầy cô vừa cập nhật đề mới'); }
   } catch {}
 }
 if (api) { loadSets(); setInterval(loadSets, 30000); api.onStudent((e) => { if (e.type === 'status' && e.data.connected) loadSets(); }); }
-function setCards() {
-  if (!TS.sets.length) return '';
-  return `<h2 class="h2">📚 Đề của thầy cô</h2><div class="tsets">${TS.sets.map((x) => { const best = me.best['T-' + x.id]; const hasMedia = x.qs.some((q) => q.media || q.img); return `<div class="card tset"><div class="tsi">📝</div><div style="flex:1;min-width:0"><h3>${esc(x.title)}</h3><small>${x.qs.length} câu${x.exam && x.time ? ` · kiểm tra ${x.time} phút` : ''}${hasMedia ? ' · có hình ảnh' : ''}${x.memes && x.memes.ok.length + x.memes.no.length ? ' · 😂 có meme' : ''} · tốt nhất: ${best !== undefined ? best + '/1000' : 'chưa làm'}</small></div>
+function setCards(list = TS.sets, head = '📚 Đề của thầy cô') {
+  if (!list.length) return '';
+  return `${head ? `<h2 class="h2">${head}</h2>` : ''}<div class="tsets">${list.map((x) => { const best = me.best['T-' + x.id]; const hasMedia = x.qs.some((q) => q.media || q.img); return `<div class="card tset"><div class="tsi">📝</div><div style="flex:1;min-width:0"><h3>${esc(x.title)}</h3><small>${x.qs.length} câu${x.exam && x.time ? ` · kiểm tra ${x.time} phút` : ''}${hasMedia ? ' · có hình ảnh' : ''}${x.memes && x.memes.ok.length + x.memes.no.length ? ' · 😂 có meme' : ''} · tốt nhất: ${best !== undefined ? best + '/1000' : 'chưa làm'}</small></div>
     <div class="acts">${x.practice ? `<button class="btn sm ghost" data-tp="${x.id}">📘 Luyện tập</button>` : ''}${x.exam ? `<button class="btn sm" data-tx="${x.id}">📝 Kiểm tra</button>` : ''}</div></div>`; }).join('')}</div>`;
 }
 function startSet(id, mode) {
@@ -182,7 +186,9 @@ function drawMe() {
 }
 
 // ================= TRANG CHÍNH =================
-let curLevel = +(sessionStorage.getItem('thl.ic3.level') || 1);
+let curLevel = +(sessionStorage.getItem('thl.ic3.level') || 1), curSubj = sessionStorage.getItem('thl.ic3.subj') || '', curArea = sessionStorage.getItem('thl.ic3.area') || 'practice';
+// môn mặc định theo lớp của em: 3–5 → IC3 Spark, 6–8 → IC3 GS6, 9–12 → Tin học
+const subjForClass = (c) => { const g = parseInt(String(c || ''), 10); return g >= 3 && g <= 5 ? 'spark' + (g - 2) : g >= 6 && g <= 8 ? 'gs' + (g - 5) : g >= 9 && g <= 12 ? 'tin' + g : 'gs1'; };
 const ring = (v, c, size = 64) => { const r = 26, C = 2 * Math.PI * r; return `<div class="ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="#eee" stroke-width="7"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(v / 1000) * C} ${C}"/></svg><b>${v || '–'}</b></div>`; };
 function viewHome() {
   activity = 'Đang ở trang chủ'; drawMe();
@@ -198,28 +204,75 @@ function viewHome() {
           <div class="stats"><span>⭐ ${me.xp} XP</span><span>🔥 ${me.streak} ngày liên tiếp</span><span>🎖 ${nb}/${BADGES.length} huy hiệu</span><span>✔ ${me.st.answered} câu</span></div></div>
       </div>
       <div class="quick">
-        <button class="qa" id="qaChal"><span class="ic">⚡</span><b>Thử thách 60 giây</b><span>Trả lời thật nhanh, ghép combo nhân điểm</span></button>
         <button class="qa" id="qaWrong">${wrongN ? `<span class="pill">${wrongN}</span>` : ''}<span class="ic">🧠</span><b>Ôn câu sai</b><span>Sổ tay những câu em từng làm sai</span></button>
         <button class="qa" id="qaLb"><span class="ic">🏆</span><b>Bảng xếp hạng</b><span>So tài XP với các bạn cùng lớp</span></button>
         <button class="qa" id="qaBadge"><span class="ic">🎖</span><b>Huy hiệu</b><span>${nb}/${BADGES.length} đã mở khoá</span></button>
       </div>
     </div>
-    ${setCards()}
-    <div class="seg" id="lvSeg"><button data-l="1" class="${curLevel === 1 ? 'on' : ''}">Level 1</button><button data-l="2" class="${curLevel === 2 ? 'on' : ''}">Level 2</button></div>
-    <h2 class="h2">7 chủ đề IC3 GS6 – Level ${curLevel}</h2>
-    <div class="domains">${DOMAINS.map((d) => { const n = BANK[curLevel].filter((q) => q.d === d.id).length; const best = me.best[`L${curLevel}-D${d.id}`] || 0; return `<div class="card dom" style="--c:${d.c}"><div class="di">${d.icon}</div><div><small>Chủ đề ${d.id}</small><h3>${d.name}</h3><small>${n} câu · tốt nhất: ${best ? best + '/1000' : 'chưa làm'}</small></div>${ring(best, best >= PASS ? '#34c759' : best ? '#ff9f0a' : '#ddd')}<div class="acts"><button class="btn sm ghost" data-p="${d.id}">📘 Luyện tập</button><button class="btn sm" data-x="${d.id}" style="background:${d.c}">📝 Kiểm tra</button></div></div>`; }).join('')}</div>
-    <div class="card mock"><div class="ic">🎓</div><div style="flex:1"><h3>Thi thử Level ${curLevel}</h3><div class="muted">35 câu trộn từ cả 7 chủ đề · 50 phút · đạt từ 700/1000 · tốt nhất: ${me.best[`L${curLevel}-MOCK`] ? me.best[`L${curLevel}-MOCK`] + '/1000' : 'chưa làm'}</div></div><button class="btn red" id="mockGo">Vào thi thử ›</button></div>
+    ${subjectArea()}
   </div>`;
-  $('#lvSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; curLevel = +b.dataset.l; sessionStorage.setItem('thl.ic3.level', curLevel); viewHome(); };
-  app.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => startDomain(+b.dataset.p, 'practice')));
-  app.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => startDomain(+b.dataset.x, 'exam')));
-  $('#mockGo').onclick = () => startMock();
-  app.querySelectorAll('[data-tp]').forEach((b) => (b.onclick = () => startSet(b.dataset.tp, 'practice')));
-  app.querySelectorAll('[data-tx]').forEach((b) => (b.onclick = () => startSet(b.dataset.tx, 'exam')));
-  $('#qaChal').onclick = () => viewChallenge();
+  bindSubjectArea();
   $('#qaWrong').onclick = () => startNotebook();
   $('#qaLb').onclick = () => viewLeaderboard();
   $('#qaBadge').onclick = () => viewBadges();
+}
+// ---- Ôn luyện / Bài giảng theo môn & chủ đề (đề, bài giảng đều do thầy cô tải lên) ----
+// ---- Trang chủ: kệ sách các môn. Bấm một cuốn → trang riêng của môn (đề + bài giảng theo chủ đề) ----
+function subjectArea() {
+  const n = (id, les) => TS.sets.filter((t) => subjOf(t).id === id && isLesson(t) === les).length;
+  const other = TS.sets.filter((t) => subjOf(t) === OTHER).length;
+  const mine = subjForClass(me.class);
+  const book = (x) => { const a = n(x.id, false), b = n(x.id, true); return `<button data-sj="${x.id}" class="book ${x.id === mine ? 'mine' : ''}" style="--c:${x.c}">${cover(x)}${a + b ? `<i class="bk-n">${a + b}</i>` : ''}<b>${x.n}</b><small>${x.k}${a ? ` · ${a} đề` : ''}${b ? ` · ${b} bài giảng` : ''}</small></button>`; };
+  return `<h2 class="h2">📚 Chọn sách để ôn luyện</h2>
+    <div class="sjgroups" id="sjTabs">${GROUPS.map((g) => `<div class="sjg"><span>${g.n}</span><div class="sjtabs books">${g.subs.map(book).join('')}</div></div>`).join('')}${other ? `<div class="sjg"><span>Khác</span><div class="sjtabs books">${book(OTHER)}</div></div>` : ''}</div>`;
+}
+function bindSubjectArea() {
+  $('#sjTabs').onclick = (e) => { const b = e.target.closest('[data-sj]'); if (!b) return; curSubj = b.dataset.sj; sessionStorage.setItem('thl.ic3.subj', curSubj); viewSubject(); };
+}
+// lịch sử làm đề của em (lưu trong hồ sơ, tối đa 40 lần gần nhất)
+const tries = (id) => (me.hist || []).filter((h) => h.id === id);
+function viewSubject() {
+  const sj = SUBJECTS.find((x) => x.id === curSubj) || OTHER;
+  activity = 'Đang xem ' + sj.n;
+  const ALL = TS.sets.filter((t) => subjOf(t).id === sj.id), SETS = ALL.filter((x) => !isLesson(x)), LES = ALL.filter(isLesson);
+  if (curArea === 'lessons' && !LES.length && SETS.length) curArea = 'practice';
+  const list = curArea === 'lessons' ? LES : SETS;
+  const card = (x) => {
+    if (isLesson(x)) return `<div class="card tset les"><div class="tsi">🎞️</div><div style="flex:1;min-width:0"><h3>${esc(x.title)}</h3><small>${x.slides.length} trang${me.best['B-' + x.id] ? ' · ✓ đã học' : ''}</small></div><div class="acts"><button class="btn sm" data-ls="${x.id}">▶ Học bài</button></div></div>`;
+    const T = tries(x.id), best = me.best['T-' + x.id];
+    return `<div class="card tset"><div class="tsi">📝</div><div style="flex:1;min-width:0"><h3>${esc(x.title)}</h3><small>${x.qs.length} câu${x.exam && x.time ? ` · ${x.time} phút` : ''}${T.length ? ` · đã làm ${T.length} lần` : ' · chưa làm'}</small></div>
+      <div class="acts">${best !== undefined ? `<button class="btn sm best" data-hi="${x.id}" title="Xem bài làm điểm cao nhất">🏆 ${best}/1000</button>` : ''}${T.length ? `<button class="btn sm ghost" data-hs="${x.id}">🕘 Lịch sử</button>` : ''}${x.practice ? `<button class="btn sm ghost" data-tp="${x.id}">📘 Luyện tập</button>` : ''}${x.exam ? `<button class="btn sm" data-tx="${x.id}">📝 Kiểm tra</button>` : ''}</div></div>`;
+  };
+  const topics = sj.topics.map((t) => ({ t, l: list.filter((x) => x.topic === t.id) })).filter((x) => x.l.length), loose = list.filter((x) => !sj.topics.some((t) => t.id === x.topic));
+  app.innerHTML = `<div class="subjpage">
+    <div class="sjhead" style="--c:${sj.c}"><button class="btn sm ghost" id="sjBack">‹ Kệ sách</button>${cover(sj, 'big')}<div><h1>${esc(sj.n)}</h1><p class="muted">${sj.k || ''}${sj.k ? ' · ' : ''}${SETS.length} đề ôn luyện · ${LES.length} bài giảng</p>
+      <div class="area-seg"><button data-ar="practice" class="${curArea === 'practice' ? 'on' : ''}">📝 Ôn luyện (${SETS.length})</button><button data-ar="lessons" class="${curArea === 'lessons' ? 'on' : ''}">🎞️ Bài giảng (${LES.length})</button></div></div></div>
+    ${list.length ? topics.map((x) => `<h3 class="tph">${esc(x.t.n)}</h3><div class="tsets">${x.l.map(card).join('')}</div>`).join('') + (loose.length ? `<h3 class="tph">${topics.length ? 'Tổng hợp' : ''}</h3><div class="tsets">${loose.map(card).join('')}</div>` : '')
+      : `<div class="card sjempty"><div style="font-size:52px">${curArea === 'lessons' ? '🎞️' : '📝'}</div><h3>${curArea === 'lessons' ? 'Chưa có bài giảng' : 'Chưa có đề ôn luyện'}</h3><p class="muted">Khi thầy cô xuất bản, ${curArea === 'lessons' ? 'bài giảng' : 'đề'} sẽ tự hiện ở đây${sj.topics.length ? ', xếp theo từng chủ đề' : ''}.</p></div>`}</div>`;
+  $('#sjBack').onclick = () => viewHome();
+  app.querySelectorAll('[data-ar]').forEach((b) => (b.onclick = () => { curArea = b.dataset.ar; sessionStorage.setItem('thl.ic3.area', curArea); viewSubject(); }));
+  app.querySelectorAll('[data-tp]').forEach((b) => (b.onclick = () => startSet(b.dataset.tp, 'practice')));
+  app.querySelectorAll('[data-tx]').forEach((b) => (b.onclick = () => startSet(b.dataset.tx, 'exam')));
+  app.querySelectorAll('[data-hs]').forEach((b) => (b.onclick = () => viewHistory(b.dataset.hs)));
+  app.querySelectorAll('[data-hi]').forEach((b) => (b.onclick = () => { const T = tries(b.dataset.hi); const h = T.reduce((m, x) => (!m || x.score > m.score ? x : m), null); h ? viewAttempt(h) : toast('Chưa lưu chi tiết bài làm điểm cao nhất'); }));
+  app.querySelectorAll('[data-ls]').forEach((b) => (b.onclick = () => { const x = TS.sets.find((y) => y.id === b.dataset.ls); if (!x) return; lessonCSS(); activity = 'Đang học bài: ' + x.title; drawMe(); showLesson(x, x.base, { onDone: () => { if (!me.best['B-' + x.id]) { me.best['B-' + x.id] = 1; me.xp += 20; save(); toast('🎉 Học xong bài – +20 XP'); } viewSubject(); } }); }));
+}
+// danh sách các lần làm một đề
+function viewHistory(id) {
+  const x = TS.sets.find((y) => y.id === id), T = tries(id), best = Math.max(...T.map((h) => h.score));
+  app.innerHTML = `<div class="subjpage"><div class="backrow"><button class="btn sm ghost" id="bk">‹ Quay lại</button><h2 class="h2" style="margin:0">🕘 Lịch sử: ${esc(x ? x.title : T[0].title)}</h2></div>
+    <div class="card hist">${T.map((h, k) => `<div class="hrow ${h.score === best ? 'top' : ''}"><b>Lần ${T.length - k}</b><span>${new Date(h.t).toLocaleString('vi-VN')}</span><span>${h.mode === 'exam' ? 'Kiểm tra' : 'Luyện tập'}</span><span>${h.correct}/${h.total} câu · ${fmt(h.dur)}</span><em class="${h.score >= PASS ? 'ok' : 'no'}">${h.score}/1000${h.score === best ? ' 🏆' : ''}</em><button class="btn sm ghost" data-k="${k}">Xem lại</button></div>`).join('')}</div></div>`;
+  $('#bk').onclick = () => viewSubject();
+  app.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => viewAttempt(T[+b.dataset.k], () => viewHistory(id))));
+}
+// xem lại một lần làm: câu hỏi, em chọn gì, đáp án đúng
+function viewAttempt(h, back = () => viewSubject()) {
+  const x = TS.sets.find((y) => y.id === h.id), byId = new Map(((x && x.qs) || []).map((q) => [q.id, q]));
+  app.innerHTML = `<div class="subjpage"><div class="backrow"><button class="btn sm ghost" id="bk">‹ Quay lại</button><h2 class="h2" style="margin:0">${esc(h.title)}</h2></div>
+    <div class="card hsum"><b class="${h.score >= PASS ? 'ok' : 'no'}">${h.score}/1000</b><span>${h.correct}/${h.total} câu đúng · ${fmt(h.dur)} · ${new Date(h.t).toLocaleString('vi-VN')}</span></div>
+    <div class="review">${h.a.map(([qid, a, ok], i) => { const q = byId.get(qid); if (!q) return `<div class="card rv"><div class="q">${i + 1}. (câu này thầy cô đã xoá khỏi đề)</div></div>`;
+      return `<div class="card rv ${ok ? '' : 'no'}"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="a">${ok ? '✅ Đúng' : '❌ Sai'}<br><b>Em chọn:</b> ${esc(givenText(q, a))}${ok ? '' : `<br><b>Đáp án đúng:</b> ${esc(answerText(q))}`}${q.e ? '<br><i>' + esc(q.e) + '</i>' : ''}</div></div>`; }).join('')}</div></div>`;
+  $('#bk').onclick = back;
 }
 function startDomain(d, mode) {
   const dom = DOMAINS[d - 1];
@@ -327,17 +380,19 @@ async function finishQuiz() {
     S.xp = correct * 10 + (score >= PASS ? 50 : 0) + (score === 1000 ? 100 : 0);
     let c = 0; res.forEach((r) => { c = r ? c + 1 : 0; S.maxCombo = Math.max(S.maxCombo, c); });
   }
-  me.xp += S.xp; me.st.tests++; if (score === 1000) me.st.perfect++; if (exam && score >= PASS) me.st.passes++;
+  me.xp += S.xp; me.st.tests++; if (score === 1000) me.st.perfect++; if (exam && score >= PASS) { me.st.passes++; (me.passLog = me.passLog || []).push({ name: S.title || 'Bài kiểm tra', score, t: Date.now() }); } // bằng khen treo trong Nhà của em
   me.st.maxCombo = Math.max(me.st.maxCombo, S.maxCombo);
   if (S.key !== 'NOTEBOOK') me.best[S.key] = Math.max(me.best[S.key] || 0, score);
-  // điểm bài KIỂM TRA cao nhất trong ngày (dùng để mở khoá trò chơi ở Phòng tin học trên Đảo IC3)
+  const ansOf = (i) => (S.st[i] ? S.st[i].ans ?? null : null);
+  if (S.set) { me.hist = [{ id: S.set.id, title: S.title, mode: S.mode, score, correct, total, dur, t: Date.now(), a: S.qs.map((q, i) => [q.id, ansOf(i), res[i] ? 1 : 0]) }, ...(me.hist || [])].slice(0, 30); } // lịch sử từng lần làm đề của thầy cô
+  // điểm bài KIỂM TRA cao nhất trong ngày (dùng để mở khoá trò chơi ở Phòng tin học trên IT Island)
   if (exam && total >= 5) { const d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; me.examDay = me.examDay || {}; me.examDay[k] = Math.max(me.examDay[k] || 0, score); for (const x of Object.keys(me.examDay)) if (x < k && Object.keys(me.examDay).length > 30) delete me.examDay[x]; }
   touchStreak();
   const newBadges = checkBadges(); save();
   const L1v = levelInfo(me.xp).lv;
   // gửi kết quả cho giáo viên
   let sent = null;
-  if (api) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent; } catch { sent = false; } }
+  if (api) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), ans: S.set ? S.qs.map((q, i) => ansOf(i)) : undefined, setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent; } catch { sent = false; } }
   if (L1v > L0) { sfx.level(); setTimeout(() => toast(`🎉 Lên cấp ${L1v}: ${levelInfo(me.xp).title}!`, 3500), 600); } else if (score >= PASS) sfx.combo();
   newBadges.forEach((b, i) => setTimeout(() => toast(`${b.ic} Mở khoá huy hiệu: ${b.name}`, 3500), 1200 + i * 700));
   viewResult({ score, correct, total, dur, doms, res, sent, newBadges, lvUp: L1v > L0 });
@@ -371,7 +426,7 @@ function viewResult(R) {
     <div style="display:flex;gap:10px;margin-top:20px"><button class="btn red" id="again">↻ Làm lại</button><button class="btn ghost" id="toggleRv">📋 Xem lại bài làm</button>${R.res.some((r) => !r) ? '<button class="btn ghost" id="wrongNow">🧠 Ôn ngay các câu sai</button>' : ''}</div>
     <div class="review" id="rv" hidden>${S.qs.map((q, i) => `<div class="card rv ${R.res[i] ? '' : 'no'}"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="a">${R.res[i] ? '✅ Đúng' : '❌ Sai'} · <b>Đáp án:</b> ${esc(answerText(q))}<br>${esc(q.e || '')}</div></div>`).join('')}</div>
   </div>`;
-  $('#home').onclick = () => viewHome();
+  $('#home').onclick = () => (S.set ? viewSubject() : viewHome());
   $('#again').onclick = () => startQuiz({ ...S, qs: shuffle(S.qs) });
   $('#toggleRv').onclick = () => { $('#rv').hidden = !$('#rv').hidden; };
   const w = $('#wrongNow'); if (w) w.onclick = () => startQuiz({ key: 'NOTEBOOK', title: 'Ôn các câu vừa làm sai', mode: 'review', level: 0, domainId: null, qs: S.qs.filter((_, i) => !R.res[i]), time: 0 });
@@ -441,11 +496,11 @@ function viewBadges() {
   $('#home').onclick = () => viewHome();
 }
 
-// ---------- chạy bên trong Đảo IC3 (khung nhúng) ----------
+// ---------- chạy bên trong IT Island (khung nhúng) ----------
 const EMBED = new URLSearchParams(location.search).has('embed') && window.parent !== window;
 if (EMBED) {
   document.body.classList.add('embed');
-  const b = document.querySelector('#top [data-nav="../index.html"]'); if (b) { b.removeAttribute('data-nav'); b.textContent = '‹ Về Đảo IC3'; b.onclick = () => parent.postMessage('ic3-close', '*'); }
+  const b = document.querySelector('#top [data-nav="../index.html"]'); if (b) { b.removeAttribute('data-nav'); b.textContent = '‹ Về IT Island'; b.onclick = () => parent.postMessage('ic3-close', '*'); }
   const t = document.querySelector('#top [data-nav="teacher.html"]'); if (t) t.hidden = true;
 }
 // ---------- khởi động ----------

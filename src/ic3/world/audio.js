@@ -1,5 +1,6 @@
-// Đảo IC3 – âm thanh: nhạc nền tự soạn (tổng hợp bằng WebAudio, không dùng tệp nhạc có bản quyền),
+// IT Island – âm thanh: nhạc nền tự soạn (tổng hợp bằng WebAudio, không dùng tệp nhạc có bản quyền),
 // tiếng con vật, tiếng tương tác, âm thanh môi trường (sóng biển, chim hót, dế, mưa, gió, đài phun nước, lửa trại).
+import { JINGLE } from './seasons.js';
 const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function prng(seed) { let s = 0; for (const c of seed) s = (s * 31 + c.charCodeAt(0)) >>> 0; s = s || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
@@ -14,6 +15,8 @@ export const TRACKS = {
   sunset: { name: 'Chiều hoàng hôn', bpm: 84, root: 62, scale: MAJ, prog: [0, 5, 3, 4], lead: 'bell', comp: 'pad', beat: 'soft', bass: 'long' },
   night: { name: 'Đêm đầy sao', bpm: 68, root: 57, scale: MIN, prog: [0, 5, 2, 6], lead: 'musicbox', comp: 'pad', beat: 'none', bass: 'long' },
   rain: { name: 'Ngày mưa', bpm: 76, root: 64, scale: MIN, prog: [0, 3, 6, 2], lead: 'piano', comp: 'arp', beat: 'none', bass: 'long' },
+  xmas: { name: 'Jingle Bells (Giáng sinh)', bpm: 132, root: 60, scale: MAJ, prog: [0, 0, 0, 0, 3, 0, 1, 4, 0, 0, 0, 0, 3, 0, 4, 0], lead: 'bell', comp: 'strum', beat: 'shaker', bass: 'pop', song: JINGLE },
+  teacher: { name: 'Tri ân thầy cô (20/11)', bpm: 78, root: 62, scale: MAJ, prog: [0, 5, 3, 4], lead: 'musicbox', comp: 'arp', beat: 'soft', bass: 'long' },
   festival: { name: 'Lễ hội sân khấu', bpm: 122, root: 62, scale: MAJ, prog: [0, 4, 5, 3], lead: 'synth', comp: 'stab', beat: 'dance', bass: 'octave' },
 };
 // tạo giai điệu: 4 câu nhạc (A, A', B, C) mỗi câu 1 ô nhịp 16 nốt móc kép, hợp với hợp âm của ô nhịp đó
@@ -94,7 +97,7 @@ export function createAudio(store) {
     const T = TRACKS[id]; if (!T || (M.cur === id && M.out)) return;
     const old = M.out; if (old) { old.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.6); setTimeout(() => old.disconnect(), 3000); }
     const out = ctx.createGain(); out.gain.value = 0.0001; out.gain.setTargetAtTime(0.9, ctx.currentTime + 0.3, 0.8); out.connect(musicBus); send(out, 0.35);
-    Object.assign(M, { cur: id, T, out, mel: composeMelody(T, id), step: 0, next: ctx.currentTime + 0.4 });
+    Object.assign(M, { cur: id, T, out, mel: composeMelody(T, id), song: T.song ? T.song.flatMap(([n, b]) => [n, ...Array(Math.round(b * 4) - 1).fill(null)]) : null, step: 0, next: ctx.currentTime + 0.4 });
     if (!M.timer) M.timer = setInterval(schedule, 40);
   }
   function stopMusic() { if (M.out) { const o = M.out; o.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4); setTimeout(() => o.disconnect(), 2000); } M.out = null; M.cur = null; }
@@ -102,10 +105,11 @@ export function createAudio(store) {
     if (!ctx || !M.out || !cfg.on || !cfg.music) return;
     const T = M.T, s16 = 60 / T.bpm / 4, out = M.out;
     while (M.next < ctx.currentTime + 0.25) {
-      const t = M.next, st = M.step, bar = Math.floor(st / 16), i = st % 16, ci = bar % 4, deg = T.prog[ci];
+      const t = M.next, st = M.step, bar = Math.floor(st / 16), i = st % 16, ci = bar % T.prog.length, deg = T.prog[ci];
       const loop = Math.floor(bar / 4) % 4, chord = [0, 2, 4].map((k) => degToMidi(T, deg + k, 0));
       // giai điệu (tắt ở vòng thứ 4 để có đoạn nghỉ)
-      if (loop !== 3) { const ph = M.mel[[0, 1, 2][loop] ?? 0][ci][i]; if (ph !== null && ph !== undefined) { const f = midiHz(degToMidi(T, ph, 0) + 12); T.lead === 'whistle' ? INST.whistle(f / 2, t, out, 0.55, s16 * 1.8) : INST[T.lead](f, t, out, 0.5); } }
+      if (M.song) { const n = M.song[st % M.song.length]; if (n) INST[T.lead](midiHz(n + 12), t, out, 0.55); } // bài hát có sẵn (Jingle Bells)
+      else if (loop !== 3) { const ph = M.mel[[0, 1, 2][loop] ?? 0][ci][i]; if (ph !== null && ph !== undefined) { const f = midiHz(degToMidi(T, ph, 0) + 12); T.lead === 'whistle' ? INST.whistle(f / 2, t, out, 0.55, s16 * 1.8) : INST[T.lead](f, t, out, 0.5); } }
       // đệm
       if (T.comp === 'pad' && i === 0) INST.pad(chord.map(midiHz), t, s16 * 16, out, 1);
       if (T.comp === 'uke' && [0, 3, 6, 8, 11, 14].includes(i)) INST.pluck(midiHz(chord[[0, 1, 2, 1, 2, 0][[0, 3, 6, 8, 11, 14].indexOf(i)]] + (i > 7 ? 12 : 0)), t, out, 0.32);
@@ -155,6 +159,28 @@ export function createAudio(store) {
 
   // ---------- tiếng con vật ----------
   const ANIMAL = {
+    // ----- thú cưng -----
+    bark(out, t, k = 1) { for (let n = 0; n < 2; n++) { const tt = t + n * 0.22, o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(420 * k, tt); o.frequency.exponentialRampToValueAtTime(230 * k, tt + 0.11); fl.type = 'bandpass'; fl.frequency.value = 900 * k; fl.Q.value = 1.4; env(g, tt, 0.006, 0.35, 0.12); o.connect(fl); fl.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.16); noise(tt, 0.06, out, 0.12, 'bandpass', 1400 * k, 1.2); } },
+    yip(out, t) { ANIMAL.bark(out, t, 1.7); },
+    howl(out, t) { const o = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(560, t + 0.5); o.frequency.linearRampToValueAtTime(520, t + 1.3); o.frequency.linearRampToValueAtTime(380, t + 1.8);
+      v.frequency.value = 5.5; vg.gain.value = 9; v.connect(vg); vg.connect(o.frequency); fl.type = 'lowpass'; fl.frequency.value = 1600; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.25); g.gain.setValueAtTime(0.22, t + 1.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9); o.connect(fl); fl.connect(g); g.connect(out); g.connect(verb); o.start(t); v.start(t); o.stop(t + 2); v.stop(t + 2); },
+    meow(out, t) { const o = ctx.createOscillator(), f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(480, t); o.frequency.linearRampToValueAtTime(780, t + 0.18); o.frequency.linearRampToValueAtTime(560, t + 0.55);
+      f1.type = 'bandpass'; f1.frequency.setValueAtTime(700, t); f1.frequency.linearRampToValueAtTime(1600, t + 0.2); f1.frequency.linearRampToValueAtTime(900, t + 0.55); f1.Q.value = 3; f2.type = 'lowpass'; f2.frequency.value = 3200;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.06); g.gain.setValueAtTime(0.28, t + 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62); o.connect(f1); f1.connect(f2); f2.connect(g); g.connect(out); o.start(t); o.stop(t + 0.65); },
+    purr(out, t) { const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), am = ctx.createOscillator(), ag = ctx.createGain(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; fl.type = 'lowpass'; fl.frequency.value = 260; am.frequency.value = 24; ag.gain.value = 0.5; g.gain.value = 0.5;
+      am.connect(ag); ag.connect(g.gain); const e = ctx.createGain(); env(e, t, 0.15, 0.6, 1.4); s.connect(fl); fl.connect(g); g.connect(e); e.connect(out); s.start(t); am.start(t); s.stop(t + 1.6); am.stop(t + 1.6); },
+    hoot(out, t) { for (const [d, f] of [[0, 420], [0.38, 380], [0.62, 380]]) { const tt = t + d, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, tt); o.frequency.linearRampToValueAtTime(f * 0.92, tt + 0.22); env(g, tt, 0.04, 0.3, 0.22); o.connect(g); g.connect(out); g.connect(verb); o.start(tt); o.stop(tt + 0.3); } },
+    neigh(out, t) { const o = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.9); o.frequency.exponentialRampToValueAtTime(300, t + 1.2);
+      v.frequency.value = 14; vg.gain.value = 60; v.connect(vg); vg.connect(o.frequency); fl.type = 'bandpass'; fl.frequency.value = 1300; fl.Q.value = 1.2; env(g, t, 0.05, 0.25, 1.15); o.connect(fl); fl.connect(g); g.connect(out); o.start(t); v.start(t); o.stop(t + 1.25); v.stop(t + 1.25); },
+    hum(out, t) { const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(360, t + 0.3); o.frequency.linearRampToValueAtTime(310, t + 0.7); fl.type = 'bandpass'; fl.frequency.value = 700; fl.Q.value = 4; env(g, t, 0.08, 0.2, 0.7); o.connect(fl); fl.connect(g); g.connect(out); o.start(t); o.stop(t + 0.8); },
+    bleat(out, t) { const o = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(620, t); o.frequency.linearRampToValueAtTime(700, t + 0.35); v.frequency.value = 22; vg.gain.value = 40; v.connect(vg); vg.connect(o.frequency); fl.type = 'bandpass'; fl.frequency.value = 1500; fl.Q.value = 2; env(g, t, 0.03, 0.18, 0.4); o.connect(fl); fl.connect(g); g.connect(out); o.start(t); v.start(t); o.stop(t + 0.45); v.stop(t + 0.45); },
+    bloop(out, t) { for (let n = 0; n < 2; n++) { const tt = t + n * 0.16, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(260 + n * 140, tt); o.frequency.exponentialRampToValueAtTime(760 + n * 200, tt + 0.1); env(g, tt, 0.005, 0.35, 0.14); o.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.16); } },
+    beep(out, t) { [880, 1320, 990].forEach((f, n) => osc('square', f, t + n * 0.1, 0.07, out, 0.09, 0.003, 0.07)); },
+    whoo(out, t) { const o = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.linearRampToValueAtTime(520, t + 0.6); o.frequency.linearRampToValueAtTime(260, t + 1.3); v.frequency.value = 6; vg.gain.value = 18; v.connect(vg); vg.connect(o.frequency); env(g, t, 0.2, 0.2, 1.1); o.connect(g); g.connect(out); g.connect(verb); o.start(t); v.start(t); o.stop(t + 1.4); v.stop(t + 1.4); noise(t, 0.9, out, 0.04, 'bandpass', 900, 0.8, 0.2); },
+    growl(out, t) { const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(140, t + 0.3); o.frequency.linearRampToValueAtTime(80, t + 0.8); fl.type = 'lowpass'; fl.frequency.value = 700; env(g, t, 0.05, 0.35, 0.8); o.connect(fl); fl.connect(g); g.connect(out); o.start(t); o.stop(t + 0.9); noise(t, 0.8, out, 0.15, 'lowpass', 500, 0.7, 0.05); },
+    tweet(out, t) { for (let n = 0; n < 4; n++) { const tt = t + n * 0.09, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(2400 + n * 300, tt); o.frequency.exponentialRampToValueAtTime(3600, tt + 0.05); env(g, tt, 0.004, 0.12, 0.06); o.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.08); } },
+    chime(out, t) { [1046, 1318, 1568].forEach((f, n) => osc('sine', f, t + n * 0.08, 0.6, out, 0.12, 0.005, 0.6)); },
+    munch(out, t) { for (let n = 0; n < 4; n++) noise(t + n * 0.14, 0.05, out, 0.18, 'bandpass', 1800 + Math.random() * 800, 2); },
     chicken(out, t) { for (let k = 0; k < 3; k++) { const tt = t + k * 0.13; const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(520 + k * 40, tt); o.frequency.linearRampToValueAtTime(760, tt + 0.05); o.frequency.linearRampToValueAtTime(480, tt + 0.1); fl.type = 'bandpass'; fl.frequency.value = 1400; fl.Q.value = 2; env(g, tt, 0.008, 0.35, 0.1); o.connect(fl); fl.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.13); } },
     cow(out, t) { const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(105, t); o.frequency.linearRampToValueAtTime(125, t + 0.4); o.frequency.linearRampToValueAtTime(92, t + 1.3); fl.type = 'lowpass'; fl.Q.value = 6; fl.frequency.setValueAtTime(250, t); fl.frequency.linearRampToValueAtTime(900, t + 0.45); fl.frequency.linearRampToValueAtTime(350, t + 1.3); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.15); g.gain.setValueAtTime(0.5, t + 1.0); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4); o.connect(fl); fl.connect(g); g.connect(out); o.start(t); o.stop(t + 1.5); },
     pig(out, t) { for (let k = 0; k < 2; k++) { const tt = t + k * 0.22; const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(170, tt); o.frequency.linearRampToValueAtTime(240, tt + 0.06); o.frequency.linearRampToValueAtTime(150, tt + 0.15); fl.type = 'bandpass'; fl.frequency.value = 700; fl.Q.value = 3; env(g, tt, 0.01, 0.5, 0.15); o.connect(fl); fl.connect(g); g.connect(out); o.start(tt); o.stop(tt + 0.2); noise(tt, 0.12, out, 0.08, 'bandpass', 500, 2); } },
@@ -237,7 +263,9 @@ export function createAudio(store) {
       if (e.fire > 0.05) { fireT -= dt; if (fireT <= 0) { fireT = 0.05 + Math.random() * 0.3; noise(ctx.currentTime, 0.02, ambBus, 0.15 * e.fire, 'highpass', 3000); } }
       // xe & bay
       const R = e.ride, eg = A.engine;
-      if (R === 'car' || R === 'kart' || R === 'moto') { const base = R === 'moto' ? 55 : R === 'kart' ? 70 : 45; eg.o.frequency.setTargetAtTime(base + e.mps * 5, ctx.currentTime, 0.1); eg.o2.frequency.setTargetAtTime((base + e.mps * 5) * 0.5, ctx.currentTime, 0.1); eg.g.gain.setTargetAtTime(0.05 + Math.min(0.08, e.mps * 0.006), ctx.currentTime, 0.2); }
+      const GAS = ['vintage', 'gto', 'm6', 'mustang', 'mustang69', 'gt500', 'hyper', 'pcx', 'aerox', 'r12'], ELEC = ['tesla', 'blade'];
+      if (ELEC.includes(R)) { eg.o.frequency.setTargetAtTime(180 + e.mps * 22, ctx.currentTime, 0.15); eg.o2.frequency.setTargetAtTime(90 + e.mps * 11, ctx.currentTime, 0.15); eg.g.gain.setTargetAtTime(e.mps > 0.5 ? 0.02 : 0.004, ctx.currentTime, 0.2); }
+      else if (GAS.includes(R)) { const base = R === 'pcx' || R === 'aerox' ? 58 : R === 'r12' ? 48 : R === 'hyper' || R === 'gt500' ? 62 : 45; eg.o.frequency.setTargetAtTime(base + e.mps * 5, ctx.currentTime, 0.1); eg.o2.frequency.setTargetAtTime((base + e.mps * 5) * 0.5, ctx.currentTime, 0.1); eg.g.gain.setTargetAtTime(0.05 + Math.min(0.08, e.mps * 0.006), ctx.currentTime, 0.2); }
       else eg.g.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
       if (R === 'ufo' || R === 'cloud') { eg.o.frequency.setTargetAtTime(220 + Math.sin(ctx.currentTime * 3) * 30, ctx.currentTime, 0.05); eg.g.gain.setTargetAtTime(R === 'ufo' ? 0.025 : 0, ctx.currentTime, 0.3); }
       lvl(A.roll, (R === 'skate' || R === 'scooter' || R === 'bike') ? Math.min(0.12, e.mps * 0.01) : 0, 0.1);

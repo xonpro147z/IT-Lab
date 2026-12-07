@@ -1,4 +1,4 @@
-// Đảo IC3 – gặp nhau qua wifi KHÔNG cần máy giáo viên.
+// IT Island – gặp nhau qua wifi KHÔNG cần máy giáo viên.
 // Khi không tìm thấy máy giáo viên, máy học sinh mở Đảo đầu tiên trong mạng tự làm "máy chủ đảo":
 //  • mỗi máy đang làm chủ phát tín hiệu UDP (cổng 47126) mỗi giây: { id, since }
 //  • các máy khác nhận tín hiệu → gửi vị trí của mình tới máy chủ đó qua HTTP (cổng 47125)
@@ -38,7 +38,7 @@ class WorldPeer {
   tick() {
     const now = Date.now();
     for (const [id, h] of this.hosts) if (now - h.at > 5000) this.hosts.delete(id);
-    const active = now - this.lastUse < 30000; // chỉ tham gia khi đang mở Đảo IC3
+    const active = now - this.lastUse < 30000; // chỉ tham gia khi đang mở IT Island
     if (!active || this.teacherOnline()) { if (this.hosting) this.stopHost(); return; }
     const L = this.leader();
     if (this.hosting) {
@@ -65,7 +65,7 @@ class WorldPeer {
     for (const ip of lanIPs()) { try { this.sock.send(msg, PEER_UDP, bcast(ip.address, ip.netmask)); } catch {} }
     try { this.sock.send(msg, PEER_UDP, '255.255.255.255'); } catch {}
   }
-  // gọi từ Đảo IC3 khi không có máy giáo viên
+  // gọi từ IT Island khi không có máy giáo viên
   async sync(d) {
     this.lastUse = Date.now();
     if (this.hosting) { const r = this.engine.worldSync(d); return { ...r, via: 'lan', peer: 'host' }; }

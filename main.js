@@ -4,6 +4,18 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron')
 const path = require('path');
 const fs = require('fs');
 
+// Hai phần mềm cùng mã nguồn: TinHocLab (học sinh, có Đảo IC3) và TinHocLab Giáo viên (bản build đặt thlRole=teacher)
+const TEACHER = (process.env.THL_ROLE || require('./package.json').thlRole) === 'teacher';
+const HOME = TEACHER ? path.join(__dirname, 'src', 'ic3', 'teacher.html') : path.join(__dirname, 'src', 'index.html');
+// 1.48 đổi tên thành IT Island nhưng giữ nguyên thư mục dữ liệu cũ (không mất đề, điểm, tài khoản)
+if (!TEACHER) { app.setName('IT Island'); app.setPath('userData', path.join(app.getPath('appData'), 'TinHocLab')); }
+if (TEACHER) {
+  app.setName('IT Island Giáo viên');
+  app.setPath('userData', path.join(app.getPath('appData'), 'TinHocLab Giáo viên'));
+  // lần đầu mở bản Giáo viên: mang theo dữ liệu giáo viên đã có trong bản TinHocLab cũ (đề, kết quả, tài khoản, mật khẩu)
+  const from = path.join(app.getPath('appData'), 'TinHocLab', 'ic3'), to = path.join(app.getPath('userData'), 'ic3');
+  try { if (!fs.existsSync(to) && fs.existsSync(path.join(from, 'teacher.json'))) fs.cpSync(from, to, { recursive: true }); } catch (e) { console.error('Không chép được dữ liệu giáo viên cũ:', e); }
+}
 let win;
 let kbCapture = false, lastAltF4 = 0, lastCloseTry = 0;
 function setCapture(on) { kbCapture = !!on; if (win && !win.isDestroyed()) win.webContents.setIgnoreMenuShortcuts(kbCapture); }
@@ -15,8 +27,8 @@ function createWindow() {
     height: 820,
     minWidth: 1100,
     minHeight: 680,
-    title: 'TinHocLab – Thực hành Tin học',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    title: TEACHER ? 'IT Island Giáo viên' : 'IT Island – Thực hành Tin học',
+    icon: path.join(__dirname, 'build', TEACHER ? 'icon-teacher.png' : 'icon.png'),
     backgroundColor: '#f3f2f1',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -24,7 +36,7 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
-  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  win.loadFile(HOME);
   // Phòng luyện phím tắt: tạm bỏ phím tắt của menu, chặn Alt+F4 đóng ứng dụng
   win.webContents.on('before-input-event', (e, input) => {
     if (!kbCapture || input.type !== 'keyDown') return;
@@ -53,7 +65,7 @@ const menuTemplate = [
   {
     label: 'Tệp',
     submenu: [
-      { label: 'Về màn hình chính', accelerator: 'CmdOrCtrl+H', click: () => win && win.loadFile(path.join(__dirname, 'src', 'index.html')) },
+      { label: 'Về màn hình chính', accelerator: 'CmdOrCtrl+H', click: () => win && win.loadFile(HOME) },
       { label: 'Kiểm tra cập nhật…', click: () => require('./updater').checkAll(true) },
       { type: 'separator' },
       process.platform === 'darwin' ? { role: 'close', label: 'Đóng' } : { role: 'quit', label: 'Thoát' },
@@ -81,10 +93,12 @@ const menuTemplate = [
 ];
 
 app.whenReady().then(() => {
+  // macOS: giữ phím chữ (A, S, E…) sẽ hiện bảng chọn dấu và ngừng lặp phím → nhân vật trong Đảo bị khựng. Tắt riêng cho app này.
+  if (process.platform === 'darwin') try { require('electron').systemPreferences.setUserDefault('ApplePressAndHoldEnabled', 'boolean', false); } catch {}
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
   createWindow();
   require('./updater').init();
-  require('./ic3main').init();
+  require('./ic3main').init({ teacher: TEACHER });
   // Thư viện linh kiện BuildCores OpenDB (dữ liệu xử lý ở đây, giao diện chỉ nhận từng trang kết quả)
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });

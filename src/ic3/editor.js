@@ -1,6 +1,9 @@
 // Khu vực giáo viên – SOẠN ĐỀ: danh sách đề, trình soạn câu hỏi (6 dạng), ảnh/GIF/video, meme, nhập PDF/Word, xem thử
 import { renderQ, isAnswered, isCorrect, mediaEl, showMeme, TYPE_LABEL, qText } from './qrender.js';
-import { extractPdf, extractDocx, extractText, parseQuestions } from './pdfimport.js';
+import { extractPdf, extractDocx, extractText, extractHtml, csvRows, parseRows, rowsToText, parseQuestions } from './pdfimport.js';
+import { SUBJECTS, GROUPS, OTHER, subjOf, topicOf, isLesson, subjOptions, topicOptions, cover } from './subjects.js';
+import L1 from './bank-l1.js';
+import L2 from './bank-l2.js';
 
 let C; // ngữ cảnh từ teacher.js: { T, toast, sure, esc, $ }
 let lib = null, view = 'list', editId = null, openQ = -1, saveTm = null, importState = null;
@@ -24,10 +27,10 @@ function cur() { return lib.sets.find((s) => s.id === editId); }
 function touch(now) {
   const st = C.$('#saveSt'); if (st) { st.textContent = 'Đang lưu…'; st.className = 'savest'; }
   clearTimeout(saveTm);
-  const go = async () => { const s = cur(); if (!s) return; await C.T.putSet(JSON.parse(JSON.stringify(s))); const e = C.$('#saveSt'); if (e) { e.textContent = '✓ Đã lưu'; e.className = 'savest ok'; } refreshBadges(); };
+  const go = async () => { const s = cur(); if (!s) return; await C.T.putSet(JSON.parse(JSON.stringify(s))); const e = C.$('#saveSt'); if (e) { e.textContent = '✓ Đã lưu'; e.className = 'savest ok'; } };
   if (now) return go(); saveTm = setTimeout(go, 600);
 }
-function newSet(title, qs = []) { return { id: rid('s'), title: title || 'Đề mới', desc: '', practice: true, exam: true, time: 15, shuffle: true, published: false, memes: { ok: [], no: [] }, qs, updated: Date.now() }; }
+function newSet(title, qs = []) { return { id: rid('s'), title: title || 'Đề mới', subject: '', topic: '', grade: '', desc: '', practice: true, exam: true, time: 15, shuffle: true, published: false, memes: { ok: [], no: [] }, qs, updated: Date.now() }; }
 function blankQ(t) {
   const q = { id: rid('g'), t, q: '', e: '' };
   if (t === 'one') Object.assign(q, { o: ['', '', '', ''], a: 0 });
@@ -58,7 +61,7 @@ export function problems(q) {
   if (q.t === 'one' || q.t === 'multi' || q.t === 'drop') { if (q.o.length < 2) p.push('Cần ít nhất 2 phương án'); if (empty(q.o)) p.push('Có phương án đang trống'); }
   if (q.t === 'multi' && q.a.length < 2) p.push('Dạng nhiều đáp án cần ít nhất 2 đáp án đúng');
   if (q.t === 'yesno') { if (!q.s.length) p.push('Cần ít nhất 1 ý'); if (empty(q.s)) p.push('Có ý đang trống'); }
-  if (q.t === 'match') { if (q.L.length < 2) p.push('Cần ít nhất 2 cặp'); if (empty(q.L) || empty(q.R)) p.push('Có ô ghép đang trống'); if (new Set(q.R).size !== q.R.length) p.push('Hai vế phải trùng nhau'); }
+  if (q.t === 'match') { if (q.L.length < 2) p.push('Cần ít nhất 2 cặp'); if (empty(q.L) || empty(q.R)) p.push('Có ô ghép đang trống'); } // vế phải được trùng nhau: nhiều mục cùng một đáp án (vd: Hệ thống / Ứng dụng)
   if (q.t === 'order') { if (q.items.length < 2) p.push('Cần ít nhất 2 bước'); if (empty(q.items)) p.push('Có bước đang trống'); }
   if (q.t === 'hot') { if (!q.img) p.push('Chưa có ảnh'); else if (!q.box || q.box.w < 1) p.push('Chưa khoanh vùng đúng trên ảnh'); }
   return p;
@@ -81,12 +84,51 @@ async function fromTransfer(dt) {
   if (u) return [await saveUrl(u)];
   return [];
 }
-function askLink() {
+// ---------- bảng "Thêm hình ảnh": Dán / Tải lên · Dán liên kết · GIPHY ----------
+export const giphyKey = () => localStorage.getItem('thl.giphy') || '';
+export function pickMedia(o = {}) {
   return new Promise((res) => {
-    const d = h(`<div class="ic3-modal"><div class="card"><h3>Dán link ảnh / GIF / video</h3><p class="muted">Trên Google Ảnh: bấm chuột phải vào ảnh → <b>Sao chép địa chỉ hình ảnh</b>, rồi dán vào đây. Với GIF nên dùng cách này để ảnh vẫn chuyển động. Video: link trực tiếp tới tệp .mp4 / .webm.</p><input class="field" placeholder="https://…"><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-v="0">Huỷ</button><button class="btn" data-v="1">Tải về</button></div></div></div>`);
-    document.body.appendChild(d); const i = d.querySelector('input'); i.focus();
-    const done = (ok) => { d.remove(); res(ok ? i.value.trim() : ''); };
-    d.querySelectorAll('button').forEach((b) => (b.onclick = () => done(b.dataset.v === '1'))); i.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+    const d = h(`<div class="ic3-modal pkm"><div class="card"><div class="pk-h"><h3>🖼️ Thêm hình ảnh</h3><span style="flex:1"></span><button class="btn sm" data-done hidden>Xong</button><button class="wg-x" data-x>✕</button></div>
+      <div class="pk-tabs"><button data-t="up" class="on">📋 Dán / Tải lên</button><button data-t="ln">🔗 Dán liên kết</button><button data-t="gf">🔍 Tìm GIF (GIPHY)</button></div>
+      <div class="pk-b" data-p="up"><div class="pk-drop" tabindex="0"><div style="font-size:44px">📋</div><b>Nhấn <kbd>${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'}</kbd>+<kbd>V</kbd> để dán ảnh vừa sao chép</b><span class="muted">Ảnh chép từ Google (chuột phải → Sao chép hình ảnh), ảnh chụp màn hình, GIF động… hoặc kéo thả ảnh vào đây</span><button class="btn" data-f>📁 Chọn ảnh từ máy</button></div></div>
+      <div class="pk-b" data-p="ln" hidden><p class="muted">Trên Google Ảnh: chuột phải vào ảnh → <b>Sao chép địa chỉ hình ảnh</b>, rồi dán vào ô dưới. GIF nên dùng cách này để giữ chuyển động.</p><input class="field" id="pkU" placeholder="https://…/anh.gif"><div style="text-align:right;margin-top:12px"><button class="btn" data-l>Thêm ảnh</button></div></div>
+      <div class="pk-b" data-p="gf" hidden><div class="pk-gq"><input class="field" id="pkQ" placeholder="Tìm GIF: vỗ tay, chúc mừng, buồn, oops…"><button class="btn" data-q>Tìm</button></div><div class="pk-key" ${giphyKey() ? 'hidden' : ''}><p class="muted">Cần khoá GIPHY miễn phí: vào <a href="https://developers.giphy.com/dashboard/" target="_blank">developers.giphy.com</a> → <b>Create an App</b> → chọn <b>API</b> → chép khoá.</p><div class="pk-gq"><input class="field" id="pkK" placeholder="Dán khoá GIPHY"><button class="btn sm" data-k>Lưu khoá</button></div></div><div class="pk-grid" id="pkG"></div></div>
+      <div class="pk-busy" hidden>Đang tải ảnh…</div></div></div>`);
+    document.body.appendChild(d);
+    const inp = h(`<input type="file" hidden ${o.multiple ? 'multiple' : ''} accept="${o.imgOnly ? 'image/*' : 'image/*,video/mp4,video/webm'}">`); d.appendChild(inp);
+    const picked = []; // chế độ nhiều ảnh (meme): chọn liên tiếp nhiều GIF rồi bấm Xong
+    const close = (list) => { list = [...picked, ...(list || [])]; document.removeEventListener('paste', onPaste, true); d.remove(); res((list || []).filter(Boolean)); };
+    const busy = (b) => (d.querySelector('.pk-busy').hidden = !b);
+    const run = async (fn) => { busy(true); const l = await fn(); busy(false); if (l.filter(Boolean).length) close(l); };
+    const onPaste = (e) => { if (e.target.closest && e.target.closest('input')) return; e.preventDefault(); e.stopPropagation(); run(() => fromTransfer(e.clipboardData)); };
+    document.addEventListener('paste', onPaste, true);
+    const tab = (t) => { d.querySelectorAll('.pk-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); d.querySelectorAll('.pk-b').forEach((b) => (b.hidden = b.dataset.p !== t)); if (t === 'gf' && giphyKey() && !d.querySelector('#pkG').childElementCount) gif(d.querySelector('#pkQ').value.trim()); if (t === 'ln') d.querySelector('#pkU').focus(); };
+    d.querySelector('.pk-tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) tab(b.dataset.t); };
+    d.querySelector('[data-x]').onclick = () => close([]); d.querySelector('[data-done]').onclick = () => close([]);
+    d.onclick = (e) => { if (e.target === d) close([]); };
+    d.querySelector('[data-f]').onclick = () => inp.click();
+    inp.onchange = () => run(async () => { const out = []; for (const f of inp.files) out.push(await saveFile(f)); return out; });
+    const dz = d.querySelector('.pk-drop'); dz.focus();
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
+    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('over'); run(() => fromTransfer(e.dataTransfer)); };
+    const addLink = () => { const u = d.querySelector('#pkU').value.trim(); if (u) run(async () => [await saveUrl(u)]); };
+    d.querySelector('[data-l]').onclick = addLink; d.querySelector('#pkU').onkeydown = (e) => { if (e.key === 'Enter') addLink(); };
+    const gif = async (q) => {
+      const G = d.querySelector('#pkG'); G.innerHTML = '<p class="muted">Đang tìm…</p>';
+      const r = await C.T.giphy({ key: giphyKey(), q });
+      if (!r.ok) { G.innerHTML = `<p class="muted">⚠️ ${C.esc(r.msg)}</p>`; if (/key|403|401|khoá/i.test(r.msg)) d.querySelector('.pk-key').hidden = false; return; }
+      G.innerHTML = r.list.map((g, i) => `<button data-g="${i}" title="${C.esc(g.t)}"><img src="${C.esc(g.thumb)}" loading="lazy"></button>`).join('') || '<p class="muted">Không tìm thấy GIF nào.</p>';
+      G.onclick = async (e) => {
+        const b = e.target.closest('[data-g]'); if (!b || b.classList.contains('got')) return;
+        if (!o.multiple) return run(async () => [await saveUrl(r.list[+b.dataset.g].url)]);
+        busy(true); const m = await saveUrl(r.list[+b.dataset.g].url); busy(false);
+        if (m) { picked.push(m); b.classList.add('got'); const x = d.querySelector('[data-done]'); x.hidden = false; x.textContent = `✓ Xong (${picked.length})`; }
+      };
+    };
+    d.querySelector('[data-q]').onclick = () => gif(d.querySelector('#pkQ').value.trim()); d.querySelector('#pkQ').onkeydown = (e) => { if (e.key === 'Enter') gif(e.target.value.trim()); };
+    d.querySelector('[data-k]').onclick = () => { const k = d.querySelector('#pkK').value.trim(); if (!k) return; localStorage.setItem('thl.giphy', k); d.querySelector('.pk-key').hidden = true; gif(d.querySelector('#pkQ').value.trim()); };
+    if (o.q) d.querySelector('#pkQ').value = o.q;
+    if (o.tab) tab(o.tab);
   });
 }
 // Ô nhận media. opts: {value, onSet(m), onClear(), imgOnly, multiple, label, small}
@@ -105,23 +147,21 @@ function mediaSlot(o) {
       pv.appendChild(h(`<button class="mx" title="Bỏ">✕</button>`)); pv.querySelector('.mx').onclick = (e) => { e.stopPropagation(); o.onClear(); };
       el.appendChild(pv); return;
     }
-    el.appendChild(h(`<div class="mdrop"><div class="mic">${o.small ? '＋' : '🖼️'}</div>${o.small ? '' : `<div><b>${o.label || 'Thêm ảnh / GIF / video'}</b><div class="muted">Bấm vào đây rồi <kbd>Ctrl</kbd>+<kbd>V</kbd> để dán ảnh vừa sao chép, hoặc kéo thả tệp/ảnh từ trình duyệt vào.</div><div class="mbtns"><button class="btn sm ghost" data-f>📁 Chọn tệp</button><button class="btn sm ghost" data-l>🔗 Dán link</button></div></div>`}</div>`));
-    const inp = h(`<input type="file" hidden ${o.multiple ? 'multiple' : ''} accept="${o.imgOnly ? 'image/*' : 'image/*,video/mp4,video/webm'}">`); el.appendChild(inp);
-    inp.onchange = async () => { busy(true); const out = []; for (const f of inp.files) out.push(await saveFile(f)); busy(false); take(out); };
-    const fb = el.querySelector('[data-f]'); if (fb) fb.onclick = (e) => { e.stopPropagation(); inp.click(); };
-    const lb = el.querySelector('[data-l]'); if (lb) lb.onclick = async (e) => { e.stopPropagation(); const u = await askLink(); if (u) { busy(true); take([await saveUrl(u)]); busy(false); } };
-    if (o.small) el.onclick = () => inp.click();
+    el.appendChild(h(`<div class="mdrop"><div class="mic">${o.small ? '＋' : '🖼️'}</div>${o.small ? '' : `<div><b>${o.label || 'Thêm ảnh / GIF / video'}</b><div class="muted">Bấm để dán ảnh (⌘V), chọn ảnh từ máy, dán link hoặc tìm GIF – hoặc kéo thả ảnh vào đây.</div><div class="mbtns"><button class="btn sm" data-m>＋ Thêm hình ảnh</button><button class="btn sm ghost" data-g>🔍 GIF</button></div></div>`}</div>`));
+    const open = async (tab) => take(await pickMedia({ imgOnly: o.imgOnly, multiple: o.multiple, tab }));
+    el.querySelectorAll('[data-m],[data-g]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); open(b.dataset.g !== undefined ? 'gf' : 'up'); }));
+    el.onclick = () => open('up'); // bấm ô → hiện bảng Thêm hình ảnh
   };
   el.ondragover = (e) => { e.preventDefault(); el.classList.add('over'); };
   el.ondragleave = () => el.classList.remove('over');
   el.ondrop = async (e) => { e.preventDefault(); el.classList.remove('over'); busy(true); take(await fromTransfer(e.dataTransfer)); busy(false); };
   el.onpaste = async (e) => { e.preventDefault(); e.stopPropagation(); busy(true); take(await fromTransfer(e.clipboardData)); busy(false); };
-  el.addEventListener('click', () => el.focus());
   draw();
   return el;
 }
 function memeRow(list, onChange, label) {
-  const row = h(`<div class="mrow2"><div class="mlabel">${label}</div><div class="mthumbs"></div></div>`);
+  const row = h(`<div class="mrow2"><div class="mlabel">${label}<button class="btn sm ghost" data-gs title="Gợi ý GIF vui từ GIPHY">✨ Gợi ý GIPHY</button></div><div class="mthumbs"></div></div>`);
+  row.querySelector('[data-gs]').onclick = async () => { const l = await pickMedia({ multiple: true, imgOnly: true, tab: 'gf', q: /sai/.test(label) ? 'oops fail' : 'congratulations yes' }); if (l.length) { list.push(...l); onChange(); draw(); } };
   const th = row.querySelector('.mthumbs');
   const draw = () => {
     th.innerHTML = '';
@@ -131,36 +171,52 @@ function memeRow(list, onChange, label) {
   draw(); return row;
 }
 
-// ================= DANH SÁCH ĐỀ =================
-function counts(qs) { const c = {}; qs.forEach((q) => (c[q.t] = (c[q.t] || 0) + 1)); return Object.entries(c).map(([t, n]) => `${n} ${TNAME[t].split(' ').slice(1).join(' ').toLowerCase()}`).join(' · '); }
+// ================= THƯ VIỆN (kiểu Wayground) =================
+const LF = { q: '', subject: '*', st: 'all' };
+const ago = (t) => { const m = Math.round((Date.now() - (t || 0)) / 60000); return m < 1 ? 'vừa xong' : m < 60 ? m + ' phút trước' : m < 1440 ? Math.round(m / 60) + ' giờ trước' : Math.round(m / 1440) + ' ngày trước'; };
+const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+export function libFilter(o) { Object.assign(LF, { q: '', subject: '*', st: 'all' }, o); view = 'list'; if (lib) drawList(); }
+export function newSetUI() { if (!lib) return setTimeout(newSetUI, 50); createSet(); }
+export function importUI() { if (!lib) return setTimeout(importUI, 50); view = 'import'; importState = null; drawImport(); }
+async function createSet() {
+  const s = newSet('Đề mới ' + new Date().toLocaleDateString('vi-VN'), []); s.subject = LF.subject !== '*' && LF.subject !== 'other' ? LF.subject : '';
+  lib.sets.unshift(s); await C.T.putSet(s); view = 'edit'; editId = s.id; drawEdit(); typeDrawer(s);
+}
 function drawList() {
-  const S = lib.sets;
-  pane().innerHTML = '';
-  const top = h(`<div class="card edhead"><div style="flex:1"><h3 style="margin:0">📝 Đề của thầy cô</h3><div class="muted" style="font-size:13.5px;margin-top:4px">Đề bật <b>Phát cho học sinh</b> sẽ hiện ở mục “Đề của thầy cô” trên máy học sinh (cùng mạng LAN, máy này đang bật nhận kết quả). Kết quả làm bài gửi về thẻ Kết quả như bài IC3.</div></div>
-    <div class="edbtns"><button class="btn red" id="nw">＋ Tạo đề mới</button><button class="btn" id="imp">📄 Nhập từ PDF / Word</button><button class="btn ghost" id="mm">😂 Meme chung</button></div></div>`);
-  pane().appendChild(top);
-  const grid = h('<div class="setgrid"></div>');
-  if (!S.length) grid.appendChild(h(`<div class="card empty"><div style="font-size:44px">📚</div><h3>Chưa có đề nào</h3><p class="muted">Bắt đầu bằng cách tạo đề mới, hoặc nhập nhanh từ tệp PDF/Word theo mẫu.</p><div style="display:flex;gap:8px;justify-content:center"><button class="btn sm ghost" data-sample="pdf">⬇ Tải mẫu PDF</button><button class="btn sm ghost" data-sample="docx">⬇ Tải mẫu Word</button></div></div>`));
-  S.forEach((s) => {
-    const bad = s.qs.filter((q) => problems(q).length).length;
-    const c = h(`<div class="card setcard"><div class="sct"><b>${C.esc(s.title)}</b><button class="pubpill ${s.published ? 'on' : ''}" title="Phát cho học sinh">${s.published ? '● Đang phát' : '○ Chưa phát'}</button></div>
-      <div class="muted">${s.qs.length} câu${s.qs.length ? ' · ' + counts(s.qs) : ''}</div>
-      <div class="muted">${[s.practice && 'Luyện tập', s.exam && `Kiểm tra ${s.time ? s.time + ' phút' : ''}`].filter(Boolean).join(' · ')}${s.memes.ok.length + s.memes.no.length ? ` · 😂 ${s.memes.ok.length + s.memes.no.length} meme` : ''}</div>
-      ${bad ? `<div class="warnline">⚠ ${bad} câu cần sửa</div>` : ''}
-      <div class="scb"><button class="btn sm" data-e>✏️ Soạn</button><button class="btn sm ghost" data-p>👁 Xem thử</button><button class="btn sm ghost" data-d title="Nhân bản">⧉</button><button class="btn sm ghost" data-x title="Xoá" style="color:#d70015">🗑</button></div></div>`);
-    c.querySelector('[data-e]').onclick = () => { view = 'edit'; editId = s.id; openQ = -1; drawEdit(); };
-    c.querySelector('[data-p]').onclick = () => s.qs.length ? preview(s, 0) : C.toast('Đề chưa có câu nào');
-    c.querySelector('[data-d]').onclick = async () => { const n = JSON.parse(JSON.stringify(s)); n.id = rid('s'); n.title = s.title + ' (bản sao)'; n.published = false; n.qs.forEach((q) => (q.id = rid('g'))); lib.sets.unshift(n); await C.T.putSet(n); drawList(); };
-    c.querySelector('[data-x]').onclick = async () => { if (!(await C.sure('Xoá đề này?', `“${s.title}” (${s.qs.length} câu) sẽ bị xoá. Kết quả học sinh đã làm vẫn được giữ.`, 'Xoá', true))) return; await C.T.delSet(s.id); lib.sets = lib.sets.filter((x) => x.id !== s.id); drawList(); };
-    c.querySelector('.pubpill').onclick = async () => { if (!s.published && s.qs.some((q) => problems(q).length)) return C.toast('Hãy sửa các câu còn lỗi trước khi phát'); if (!s.published && !s.qs.length) return C.toast('Đề chưa có câu nào'); s.published = !s.published; await C.T.putSet(s); drawList(); C.toast(s.published ? '📡 Đã phát cho học sinh' : 'Đã ngừng phát'); };
-    grid.appendChild(c);
-  });
-  pane().appendChild(grid);
-  if (S.length) pane().appendChild(h(`<p class="muted" style="font-size:13px">Mẫu soạn đề để nhập nhanh: <a href="#" data-sample="pdf">tải mẫu PDF</a> · <a href="#" data-sample="docx">tải mẫu Word</a></p>`));
-  pane().querySelectorAll('[data-sample]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); const p = await C.T.sample(b.dataset.sample); if (p) C.toast('Đã lưu: ' + p, 4000); }));
-  C.$('#nw').onclick = async () => { const s = newSet('Đề mới ' + new Date().toLocaleDateString('vi-VN'), [blankQ('one')]); lib.sets.unshift(s); await C.T.putSet(s); view = 'edit'; editId = s.id; openQ = 0; drawEdit(); };
+  const S = lib.sets.filter((s) => !isLesson(s)), sj = LF.subject === 'other' ? OTHER : SUBJECTS.find((x) => x.id === LF.subject);
+  const inSj = S.filter((s) => LF.subject === '*' || subjOf(s).id === LF.subject), nq = norm(LF.q);
+  const shown = inSj.filter((s) => (LF.st === 'all' || (LF.st === 'pub') === !!s.published) && (!nq || norm(s.title).includes(nq))).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const cnt = (f) => inSj.filter(f).length;
+  pane().innerHTML = `<div class="lib"><aside class="lib-side"><h2>Thư viện</h2>
+      <button data-sj="*" class="${LF.subject === '*' ? 'on' : ''}"><i>📚</i>Tất cả đề<em>${S.length}</em></button>
+      ${GROUPS.map((g) => `<div class="lib-grp">${g.n}</div>` + g.subs.map((x) => `<button data-sj="${x.id}" class="${LF.subject === x.id ? 'on' : ''}">${cover(x, "sm")}<span class="sjn">${x.n}<small>${x.k}</small></span><em>${S.filter((s) => subjOf(s).id === x.id).length || ''}</em></button>`).join('')).join('')}
+      ${S.some((s) => subjOf(s) === OTHER) ? `<button data-sj="other" class="${LF.subject === 'other' ? 'on' : ''}"><i class="sjb" style="--c:#8e8e93">?</i>Chưa xếp môn<em>${S.filter((s) => subjOf(s) === OTHER).length}</em></button>` : ''}
+      <hr><button id="imp"><i>📄</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="mm"><i>😂</i>Meme chung</button></aside>
+    <section class="lib-main"><div class="lib-top"><div class="lib-search">🔍<input id="lq" placeholder="Tìm kiếm theo tên đề" value="${C.esc(LF.q)}"></div><button class="btn qzb" id="nw">＋ Tạo đề mới</button></div>
+      <h1>${sj ? sj.n + (sj.k ? ` <small class="muted">${sj.k}</small>` : '') : 'Được tạo bởi tôi'}</h1>
+      <div class="lib-tabs">${[['all', 'Tất cả', cnt(() => true)], ['pub', 'Đã xuất bản', cnt((s) => s.published)], ['draft', 'Bản nháp', cnt((s) => !s.published)]].map(([k, n, c]) => `<button data-st="${k}" class="${LF.st === k ? 'on' : ''}">${n} (${c})</button>`).join('')}</div>
+      <div class="card lib-tbl"><div class="lib-hd"><span>Chi tiết đề</span><span>Cập nhật</span><span></span></div>
+      ${shown.map((s) => { const x = subjOf(s), bad = s.qs.filter((q) => problems(q).length).length; return `<div class="lib-row" data-id="${s.id}">${cover(x, "row")}
+        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">ĐÃ XUẤT BẢN</em>' : '<em class="drafttag">NHÁP</em>'}<small>📝 ${s.qs.length} câu · ${x.n}${topicOf(s) ? ' · ' + C.esc(topicOf(s).n) : ''}${s.grade ? ' · ' + C.esc(s.grade) : ''}${s.byName ? ' · ' + C.esc(s.byName) : ''}${bad ? ` · <span class="warnline">⚠ ${bad} câu cần sửa</span>` : ''}</small></div>
+        <span class="lib-at">${ago(s.updated)}</span>
+        <span class="lib-act"><button class="btn sm ghost" data-play title="Tổ chức trò chơi với đề này">▶ Chơi</button><button class="btn sm ghost" data-pv title="Xem thử">👁</button><button class="btn sm ghost" data-d title="Nhân bản">⧉</button><button class="btn sm ghost" data-x title="Xoá">🗑</button></span></div>`; }).join('') || `<div class="lib-empty"><div style="font-size:44px">${sj ? sj.ic : '📚'}</div><h3>${S.length ? 'Không có đề nào khớp' : 'Chưa có đề nào'}</h3><p class="muted">Tạo đề mới hoặc nhập nhanh từ PDF/Word. Đề <b>xuất bản</b> sẽ hiện trong phần Ôn luyện của học sinh, đúng tab môn.</p><button class="btn qzb" data-nw2>＋ Tạo đề mới</button></div>`}</div>
+      <p class="muted" style="font-size:13px">Mẫu soạn đề để nhập nhanh: <a href="#" data-sample="pdf">tải mẫu PDF</a> · <a href="#" data-sample="docx">tải mẫu Word</a></p></section></div>`;
+  const P = pane();
+  P.querySelectorAll('[data-sj]').forEach((b) => (b.onclick = () => { LF.subject = b.dataset.sj; drawList(); }));
+  P.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { LF.st = b.dataset.st; drawList(); }));
+  const q = C.$('#lq'); q.oninput = () => { LF.q = q.value; clearTimeout(drawList.t); drawList.t = setTimeout(() => { drawList(); const n = C.$('#lq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  C.$('#nw').onclick = createSet; const n2 = P.querySelector('[data-nw2]'); if (n2) n2.onclick = createSet;
   C.$('#imp').onclick = () => { view = 'import'; importState = null; drawImport(); };
   C.$('#mm').onclick = () => { view = 'memes'; drawMemes(); };
+  P.querySelectorAll('[data-sample]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); const p = await C.T.sample(b.dataset.sample); if (p) C.toast('Đã lưu: ' + p, 4000); }));
+  P.querySelectorAll('.lib-row').forEach((row) => {
+    const s = lib.sets.find((x) => x.id === row.dataset.id);
+    row.onclick = (e) => { if (e.target.closest('button')) return; view = 'edit'; editId = s.id; drawEdit(); };
+    row.querySelector('[data-pv]').onclick = () => (s.qs.length ? preview(s, 0) : C.toast('Đề chưa có câu nào'));
+    row.querySelector('[data-play]').onclick = () => { if (!s.qs.length) return C.toast('Đề chưa có câu nào'); window.__arenaPick = s.id; C.go && C.go('arena'); };
+    row.querySelector('[data-d]').onclick = async () => { const n = JSON.parse(JSON.stringify(s)); n.id = rid('s'); n.title = s.title + ' (bản sao)'; n.published = false; n.qs.forEach((x) => (x.id = rid('g'))); lib.sets.unshift(n); await C.T.putSet(n); drawList(); };
+    row.querySelector('[data-x]').onclick = async () => { if (!(await C.sure('Xoá đề này?', `“${s.title}” (${s.qs.length} câu) sẽ bị xoá. Kết quả học sinh đã làm vẫn được giữ.`, 'Xoá', true))) return; await C.T.delSet(s.id); lib.sets = lib.sets.filter((x) => x.id !== s.id); drawList(); };
+  });
 }
 
 // ================= MEME CHUNG =================
@@ -176,90 +232,158 @@ function drawMemes() {
   C.$('#bk').onclick = () => { view = 'list'; drawList(); };
 }
 
-// ================= SOẠN ĐỀ =================
-function refreshBadges() {
-  const s = cur(); if (!s) return;
-  pane().querySelectorAll('.qitem').forEach((el) => { const q = s.qs[+el.dataset.i]; if (!q) return; const p = problems(q); const w = el.querySelector('.qwarn'); if (w) w.textContent = p.length ? '⚠ ' + p[0] : ''; const pr = el.querySelector('.qpv'); if (pr && +el.dataset.i !== openQ) pr.textContent = q.q || '(chưa có nội dung)'; });
-}
+// ================= TRÌNH SOẠN ĐỀ (kiểu Wayground) =================
+const TLABEL = { one: 'NHIỀU LỰA CHỌN', multi: 'NHIỀU ĐÁP ÁN', yesno: 'ĐÚNG HAY SAI', drop: 'THẢ XUỐNG', match: 'GHÉP ĐÔI', order: 'SẮP XẾP LẠI', hot: 'ĐIỂM ĐÁNH DẤU' };
+const TGROUPS = [
+  ['Cơ bản', [['one', '☑️', 'Nhiều lựa chọn'], ['multi', '✅', 'Nhiều đáp án'], ['yesno', '⚖️', 'Đúng hay sai'], ['drop', '🔽', 'Thả xuống'], [null, '✏️', 'Điền vào chỗ trống'], [null, '💬', 'Câu hỏi mở'], [null, '📊', 'Khảo sát']]],
+  ['Tương tác & cấp độ cao hơn', [['match', '🔗', 'Ghép đôi'], ['order', '🔢', 'Sắp xếp lại'], [null, '🗂️', 'Phân loại'], [null, '🎙️', 'Trả lời audio']]],
+  ['Học tập trực quan', [['hot', '🎯', 'Điểm đánh dấu'], [null, '🖌️', 'Vẽ']]],
+];
 function drawEdit() {
   const s = cur(); if (!s) { view = 'list'; return drawList(); }
-  pane().innerHTML = '';
-  const head = h(`<div class="card edcard">
-    <div class="edtop"><button class="btn sm ghost" id="bk">‹ Danh sách đề</button><input class="field ttl" id="ttl" value="${C.esc(s.title)}" placeholder="Tên đề"><span class="savest ok" id="saveSt">✓ Đã lưu</span>
-      <button class="btn ghost" id="pv">👁 Xem thử</button><button class="pubpill big ${s.published ? 'on' : ''}" id="pub">${s.published ? '● Đang phát cho học sinh' : '○ Phát cho học sinh'}</button></div>
-    <div class="edopts"><label class="chk"><input type="checkbox" id="oP" ${s.practice ? 'checked' : ''}> Cho làm <b>Luyện tập</b> (chấm từng câu, có meme)</label>
-      <label class="chk"><input type="checkbox" id="oE" ${s.exam ? 'checked' : ''}> Cho làm <b>Kiểm tra</b>, thời gian <input class="field mini" id="oT" type="number" min="0" max="180" value="${s.time || 0}"> phút (0 = không giới hạn)</label>
-      <label class="chk"><input type="checkbox" id="oS" ${s.shuffle ? 'checked' : ''}> Trộn thứ tự câu</label></div>
-    <details class="memebox" ${s.memes.ok.length + s.memes.no.length ? 'open' : ''}><summary>😂 Meme riêng của đề này <span class="muted">(${s.memes.ok.length + s.memes.no.length}) – để trống thì dùng Meme chung</span></summary></details></div>`);
-  pane().appendChild(head);
-  const mb = head.querySelector('.memebox');
-  mb.appendChild(memeRow(s.memes.ok, () => touch(), '🎉 Khi làm đúng'));
-  mb.appendChild(memeRow(s.memes.no, () => touch(), '😅 Khi làm sai'));
+  const x = subjOf(s);
+  pane().innerHTML = `<div class="wg"><header class="wg-top"><button class="wg-bk" id="bk" title="Về Thư viện">←</button>${cover(x, "sm")}<input id="ttl" class="wg-ttl" value="${C.esc(s.title)}" placeholder="Tên đề"><span class="savest ok" id="saveSt">✓ Đã lưu</span><span style="flex:1"></span>
+      <button class="btn ghost" id="set">⚙️ Cài đặt</button><button class="btn ghost" id="pv">👁 Xem trước</button><button class="btn ${s.published ? 'ghost pubon' : 'qzb'}" id="pub">${s.published ? '✓ Đã xuất bản' : '🚀 Xuất bản'}</button></header>
+    <div class="wg-body"><section class="wg-main"><div class="wg-sum"><b>${s.qs.length} câu hỏi</b><span>·</span><span>${x.n}</span>${s.exam ? `<span>·</span><span>Kiểm tra ${s.time ? s.time + ' phút' : 'không giới hạn'}</span>` : ''}<span style="flex:1"></span><button class="btn sm ghost" id="tgAns" title="Ẩn đáp án khi chiếu đề cho học sinh xem">${hideAns ? '👁 Hiện đáp án' : '🙈 Ẩn đáp án'}</button><button class="btn qzb" id="addq">＋ Tạo câu hỏi</button></div>
+      <div class="wg-list" id="wgl"></div>
+      <button class="wg-addbig" id="addq2">＋ Tạo câu hỏi</button></section>
+      <aside class="wg-bank"><h3>Tìm câu hỏi</h3><p class="muted">Lấy câu có sẵn từ ngân hàng IC3 và các đề khác của thầy cô.</p><div class="lib-search">🔍<input id="bq" placeholder="Tìm câu hỏi về bất kỳ chủ đề nào"></div><div id="bres"></div></aside></div></div>`;
+  const L = C.$('#wgl'); L.classList.toggle('hideans', hideAns);
+  C.$('#tgAns').onclick = (e) => { hideAns = !hideAns; L.classList.toggle('hideans', hideAns); e.target.textContent = hideAns ? '👁 Hiện đáp án' : '🙈 Ẩn đáp án'; };
+  s.qs.forEach((q, i) => L.appendChild(qCard(s, q, i)));
+  if (!s.qs.length) L.innerHTML = `<div class="wg-empty"><div style="font-size:46px">📝</div><h3>Đề chưa có câu hỏi</h3><p class="muted">Bấm <b>Tạo câu hỏi</b> để chọn dạng câu, hoặc lấy câu có sẵn ở khung <b>Tìm câu hỏi</b> bên phải.</p></div>`;
   C.$('#bk').onclick = () => { touch(true); view = 'list'; drawList(); };
   C.$('#ttl').oninput = (e) => { s.title = e.target.value; touch(); };
-  C.$('#oP').onchange = (e) => { s.practice = e.target.checked; if (!s.practice && !s.exam) { s.exam = true; C.$('#oE').checked = true; } touch(); };
-  C.$('#oE').onchange = (e) => { s.exam = e.target.checked; if (!s.practice && !s.exam) { s.practice = true; C.$('#oP').checked = true; } touch(); };
-  C.$('#oT').oninput = (e) => { s.time = Math.max(0, Math.min(180, +e.target.value || 0)); touch(); };
-  C.$('#oS').onchange = (e) => { s.shuffle = e.target.checked; touch(); };
-  C.$('#pv').onclick = () => s.qs.length ? preview(s, Math.max(0, openQ)) : C.toast('Đề chưa có câu nào');
-  C.$('#pub').onclick = () => {
-    if (!s.published) { const bad = s.qs.findIndex((q) => problems(q).length); if (!s.qs.length) return C.toast('Đề chưa có câu nào'); if (bad >= 0) { openQ = bad; drawEdit(); return C.toast(`Câu ${bad + 1}: ${problems(s.qs[bad])[0]}`); } }
-    s.published = !s.published; touch(true); const b = C.$('#pub'); b.classList.toggle('on', s.published); b.textContent = s.published ? '● Đang phát cho học sinh' : '○ Phát cho học sinh'; C.toast(s.published ? '📡 Học sinh đã thấy đề này' : 'Đã ngừng phát');
+  C.$('#set').onclick = () => settingsModal(s);
+  C.$('#pv').onclick = () => (s.qs.length ? preview(s, 0) : C.toast('Đề chưa có câu nào'));
+  C.$('#addq').onclick = C.$('#addq2').onclick = () => typeDrawer(s);
+  C.$('#pub').onclick = async () => {
+    if (s.published) { if (!(await C.sure('Huỷ xuất bản?', 'Học sinh sẽ không còn thấy đề này trong phần Ôn luyện.', 'Huỷ xuất bản', true))) return; s.published = false; touch(true); return drawEdit(); }
+    if (!s.qs.length) return C.toast('Đề chưa có câu nào');
+    const bad = s.qs.findIndex((q) => problems(q).length); if (bad >= 0) { C.toast(`Câu ${bad + 1}: ${problems(s.qs[bad])[0]}`); return qModal(s, bad); }
+    settingsModal(s, true);
   };
-
-  const list = h('<div class="qlist"></div>');
-  s.qs.forEach((q, i) => list.appendChild(qItem(s, q, i)));
-  pane().appendChild(list);
-  const add = h(`<div class="card addq"><b>＋ Thêm câu:</b>${TYPES.map(([t, l]) => `<button class="btn sm ghost" data-t="${t}">${l}</button>`).join('')}</div>`);
-  add.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { s.qs.push(blankQ(b.dataset.t)); openQ = s.qs.length - 1; touch(); drawEdit(); setTimeout(() => { const el = pane().querySelector(`.qitem[data-i="${openQ}"]`); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const ta = el && el.querySelector('textarea'); ta && ta.focus(); }, 50); }));
-  pane().appendChild(add);
+  bankSearch(s);
+  if (openQ >= 0) { const k = openQ; openQ = -1; qModal(s, k); }
 }
-function qItem(s, q, i) {
-  const open = i === openQ, p = problems(q);
-  const el = h(`<div class="card qitem ${open ? 'open' : ''}" data-i="${i}"><div class="qrow"><span class="qn">${i + 1}</span><span class="tbadge t-${q.t}">${TNAME[q.t]}</span><span class="qpv">${C.esc(q.q || '(chưa có nội dung)')}</span>${q.media || q.img ? '<span title="Có ảnh/video">🖼️</span>' : ''}${q.okm || q.nom ? '<span title="Có meme riêng">😂</span>' : ''}<span class="qwarn">${p.length ? '⚠ ' + C.esc(p[0]) : ''}</span>
-    <span class="qact"><button data-a="up" title="Lên">▲</button><button data-a="dn" title="Xuống">▼</button><button data-a="cp" title="Nhân bản">⧉</button><button data-a="rm" title="Xoá">🗑</button></span></div></div>`);
-  el.querySelector('.qrow').onclick = (e) => {
-    const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'up' && i > 0) { [s.qs[i - 1], s.qs[i]] = [s.qs[i], s.qs[i - 1]]; if (openQ === i) openQ--; touch(); return drawEdit(); }
-    if (a === 'dn' && i < s.qs.length - 1) { [s.qs[i + 1], s.qs[i]] = [s.qs[i], s.qs[i + 1]]; if (openQ === i) openQ++; touch(); return drawEdit(); }
-    if (a === 'cp') { const n = JSON.parse(JSON.stringify(q)); n.id = rid('g'); s.qs.splice(i + 1, 0, n); openQ = i + 1; touch(); return drawEdit(); }
-    if (a === 'rm') { C.sure('Xoá câu này?', `Câu ${i + 1}: ${q.q || '(chưa có nội dung)'}`, 'Xoá', true).then((ok) => { if (!ok) return; s.qs.splice(i, 1); openQ = -1; touch(); drawEdit(); }); return; }
-    if (a) return;
-    openQ = open ? -1 : i; drawEdit();
-    if (!open) setTimeout(() => { const x = pane().querySelector(`.qitem[data-i="${i}"]`); x && x.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 30);
+let hideAns = false; // ẩn đáp án khi chiếu danh sách câu cho cả lớp
+function qCard(s, q, i) {
+  const p = problems(q), one = q.t !== 'multi';
+  const opts = (q.t === 'one' || q.t === 'multi' || q.t === 'drop') ? q.o.map((o, k) => { const on = one ? q.a === k : q.a.includes(k); return `<span class="${on ? 'ok' : ''}"><i>${on ? '✓' : ''}</i>${C.esc(o) || '<em class="muted">(trống)</em>'}</span>`; }).join('')
+    : q.t === 'yesno' ? q.s.map((x, k) => `<span class="${q.a[k] ? 'ok' : 'no'}"><i>${q.a[k] ? 'Đ' : 'S'}</i>${C.esc(x)}</span>`).join('')
+    : q.t === 'match' ? q.L.map((l, k) => `<span class="ok"><i>⇄</i>${C.esc(l)} → ${C.esc(q.R[q.a[k]] || '')}</span>`).join('')
+    : q.t === 'order' ? q.items.map((x, k) => `<span class="ok"><i>${k + 1}</i>${C.esc(x)}</span>`).join('') : `<span class="ok"><i>🎯</i>${q.box ? 'Đã khoanh vùng đúng trên ảnh' : 'Chưa khoanh vùng'}</span>`;
+  const el = h(`<div class="wg-q" data-i="${i}"><div class="wg-qh"><b>${String(i + 1).padStart(2, '0')}</b><span class="tlab t-${q.t}">${TLABEL[q.t]}</span>${q.e ? '<span class="muted">· có giải thích</span>' : ''}<span style="flex:1"></span>
+      <span class="wg-ic"><button data-a="up" title="Lên" ${i ? '' : 'disabled'}>▲</button><button data-a="dn" title="Xuống" ${i < s.qs.length - 1 ? '' : 'disabled'}>▼</button><button data-a="cp" title="Nhân bản">⧉</button><button data-a="rm" title="Xoá">🗑</button></span><button class="btn sm ghost" data-a="ed">✏️ Chỉnh sửa</button></div>
+    <div class="wg-qb">${q.media || q.img ? '<div class="wg-thumb"></div>' : ''}<div class="wg-qt">${C.esc(q.q) || '<em class="muted">(chưa có nội dung câu hỏi)</em>'}</div></div>
+    <div class="wg-qo t-${q.t} ${q.t === 'one' || q.t === 'multi' || q.t === 'drop' ? 'grid' : ''}">${opts}</div>${p.length ? `<div class="warnline">⚠ ${p.map(C.esc).join(' · ')}</div>` : ''}</div>`);
+  const th = el.querySelector('.wg-thumb'); if (th) th.appendChild(mediaEl(q.media || q.img, lib.base, {}));
+  el.onclick = (e) => {
+    const a = (e.target.closest('[data-a]') || {}).dataset?.a;
+    if (a === 'up') { [s.qs[i - 1], s.qs[i]] = [s.qs[i], s.qs[i - 1]]; touch(); return drawEdit(); }
+    if (a === 'dn') { [s.qs[i + 1], s.qs[i]] = [s.qs[i], s.qs[i + 1]]; touch(); return drawEdit(); }
+    if (a === 'cp') { const n = JSON.parse(JSON.stringify(q)); n.id = rid('g'); s.qs.splice(i + 1, 0, n); touch(); return drawEdit(); }
+    if (a === 'rm') return C.sure('Xoá câu này?', `Câu ${i + 1}: ${q.q || '(chưa có nội dung)'}`, 'Xoá', true).then((ok) => { if (ok) { s.qs.splice(i, 1); touch(); drawEdit(); } });
+    qModal(s, i);
   };
-  if (open) el.appendChild(qEditor(s, q, i));
   return el;
 }
-function qEditor(s, q, i) {
-  const ed = h(`<div class="qed"></div>`);
-  const set = (k, v) => { q[k] = v; touch(); };
-  const redraw = () => { const old = pane().querySelector(`.qitem[data-i="${i}"]`); const nu = qItem(s, q, i); old.replaceWith(nu); };
-  // dạng câu
-  const tsel = h(`<div class="trow"><span class="lbl">Dạng câu</span><div class="tseg">${TYPES.map(([t, l]) => `<button data-t="${t}" class="${q.t === t ? 'on' : ''}">${l}</button>`).join('')}</div></div>`);
-  tsel.querySelectorAll('button').forEach((b) => (b.onclick = () => { if (b.dataset.t === q.t) return; s.qs[i] = convertQ(q, b.dataset.t); touch(); drawEdit(); }));
-  ed.appendChild(tsel);
-  const ta = h(`<div><span class="lbl">Câu hỏi</span><textarea class="field" rows="2" placeholder="Nhập nội dung câu hỏi…">${C.esc(q.q)}</textarea></div>`);
-  ta.querySelector('textarea').oninput = (e) => set('q', e.target.value);
-  ed.appendChild(ta);
-  if (q.t !== 'hot') {
-    const mw = h(`<div><span class="lbl">Ảnh / GIF / video minh hoạ <span class="muted">(không bắt buộc)</span></span></div>`);
-    mw.appendChild(mediaSlot({ value: q.media, onSet: (m) => { q.media = m; touch(); redraw(); }, onClear: () => { delete q.media; touch(); redraw(); } }));
-    ed.appendChild(mw);
-  }
-  ed.appendChild(answerEditor(q, () => touch(), redraw));
-  const ex = h(`<div><span class="lbl">Giải thích <span class="muted">(hiện sau khi học sinh trả lời)</span></span><textarea class="field" rows="2" placeholder="Vì sao đáp án này đúng?">${C.esc(q.e || '')}</textarea></div>`);
-  ex.querySelector('textarea').oninput = (e) => set('e', e.target.value);
-  ed.appendChild(ex);
-  const mm = h(`<details class="memebox" ${q.okm || q.nom ? 'open' : ''}><summary>😂 Meme riêng cho câu này <span class="muted">(không bắt buộc)</span></summary><div class="mm2"></div></details>`);
-  const mm2 = mm.querySelector('.mm2');
-  [['okm', '🎉 Khi làm đúng'], ['nom', '😅 Khi làm sai']].forEach(([k, l]) => { const w = h(`<div><span class="lbl">${l}</span></div>`); w.appendChild(mediaSlot({ value: q[k], label: l, onSet: (m) => { q[k] = m; touch(); redraw(); }, onClear: () => { delete q[k]; touch(); redraw(); } })); mm2.appendChild(w); });
-  ed.appendChild(mm);
-  const p = problems(q);
-  ed.appendChild(h(`<div class="qfootx">${p.length ? `<span class="warnline">⚠ ${p.map(C.esc).join(' · ')}</span>` : '<span class="okline">✓ Câu hợp lệ</span>'}<span style="flex:1"></span><button class="btn sm ghost" data-pv>👁 Xem thử câu này</button><button class="btn sm" data-done>Xong</button></div>`));
-  ed.querySelector('[data-pv]').onclick = () => preview(s, i);
-  ed.querySelector('[data-done]').onclick = () => { openQ = -1; drawEdit(); };
-  return ed;
+// ngăn kéo "Tạo câu hỏi mới": chọn dạng câu theo nhóm như Wayground
+function typeDrawer(s) {
+  const d = h(`<div class="wg-drw"><div class="wg-dp"><div class="wg-dh"><h2>Tạo câu hỏi mới</h2><button class="wg-x" data-x>✕</button></div>
+    <div class="wg-dsec"><h4>⚡ Tạo nhanh</h4><div class="wg-chips"><button data-imp>📄 Nhập nhiều câu từ tệp</button><button data-bank>🔍 Lấy câu từ ngân hàng IC3</button></div></div>
+    ${TGROUPS.map(([g, list]) => `<div class="wg-dsec"><h4>${g}</h4><div class="wg-types">${list.map(([t, ic, n]) => `<button ${t ? `data-t="${t}"` : 'disabled'}><i>${ic}</i>${n}${t ? '' : '<em>Sắp có</em>'}</button>`).join('')}</div></div>`).join('')}</div></div>`);
+  document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
+  const close = () => { d.classList.remove('in'); setTimeout(() => d.remove(), 250); };
+  d.onclick = (e) => { if (e.target === d || e.target.closest('[data-x]')) close(); };
+  d.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { close(); qModal(s, -1, blankQ(b.dataset.t)); }));
+  d.querySelector('[data-imp]').onclick = () => { close(); view = 'import'; importState = null; drawImport(); };
+  d.querySelector('[data-bank]').onclick = () => { close(); const i = C.$('#bq'); i && i.focus(); };
+}
+// ---------- hộp soạn một câu (kiểu Quizizz): sửa trên bản sao, bấm Lưu mới ghi vào đề ----------
+const OPTC = ['#2d70ae', '#2e9da6', '#efa929', '#d5546d', '#9a4292', '#5bb75b', '#e26c3c', '#7d5ba6'];
+function qModal(s, i, fresh) {
+  let q = JSON.parse(JSON.stringify(fresh || s.qs[i]));
+  const d = h(`<div class="qzm-wrap"><div class="qzm"></div></div>`); document.body.appendChild(d);
+  const M = d.firstChild, isNew = i < 0;
+  const draw = () => {
+    const p = problems(q), choice = q.t === 'one' || q.t === 'multi' || q.t === 'drop';
+    M.innerHTML = `<div class="qzm-top"><select class="field" id="qt">${Object.entries(TLABEL).map(([t, n]) => `<option value="${t}" ${q.t === t ? 'selected' : ''}>${n[0] + n.slice(1).toLowerCase()}</option>`).join('')}</select>
+        ${q.t === 'multi' ? '<span class="qzm-tip">Tích ✓ mọi đáp án đúng</span>' : choice ? '<span class="qzm-tip">Bấm ✓ để chọn đáp án đúng</span>' : ''}<span style="flex:1"></span>
+        <button class="btn ghost" data-pv>👁 Xem thử</button><button class="btn qzb" data-save>💾 Lưu câu hỏi</button><button class="wg-x" data-x title="Đóng không lưu">✕</button></div>
+      <div class="qzm-body"><div class="qzm-qrow"><div class="qzm-media"></div><textarea class="qzm-q" placeholder="Nhập câu hỏi ở đây${q.t === 'drop' ? ' – viết ____ ở chỗ cần chọn từ' : ''}">${C.esc(q.q)}</textarea></div>
+        <div class="qzm-ans"></div>
+        <details class="qzm-more" ${q.e || q.okm || q.nom ? 'open' : ''}><summary>💡 Giải thích & meme riêng (không bắt buộc)</summary><textarea class="field" id="qe" rows="2" placeholder="Vì sao đáp án này đúng? (hiện sau khi học sinh trả lời)">${C.esc(q.e || '')}</textarea><div class="mm2"></div></details></div>
+      <div class="qzm-foot">${p.length ? `<span class="warnline">⚠ ${p.map(C.esc).join(' · ')}</span>` : '<span class="okline">✓ Câu hợp lệ</span>'}</div>`;
+    M.querySelector('#qt').onchange = (e) => { q = convertQ(q, e.target.value); draw(); };
+    M.querySelector('.qzm-q').oninput = (e) => { q.q = e.target.value; foot(); };
+    M.querySelector('#qe').oninput = (e) => { q.e = e.target.value; };
+    if (q.t !== 'hot') M.querySelector('.qzm-media').appendChild(mediaSlot({ small: !q.media, value: q.media, label: 'Ảnh / video', onSet: (m) => { q.media = m; draw(); }, onClear: () => { delete q.media; draw(); } }));
+    const A = M.querySelector('.qzm-ans');
+    if (choice) {
+      const one = q.t !== 'multi';
+      A.className = 'qzm-ans opts n' + q.o.length;
+      q.o.forEach((o, k) => {
+        const on = one ? q.a === k : q.a.includes(k);
+        const c = h(`<div class="qzo ${on ? 'on' : ''}" style="--c:${OPTC[k % OPTC.length]}"><div class="qzo-top">${q.o.length > 2 ? '<button class="qzo-del" title="Xoá phương án">🗑</button>' : '<span></span>'}<button class="qzo-ok ${one ? 'one' : ''}" title="Đáp án đúng">✓</button></div><textarea placeholder="Nhập đáp án ở đây">${C.esc(o)}</textarea></div>`);
+        c.querySelector('textarea').oninput = (e) => { q.o[k] = e.target.value; foot(); };
+        c.querySelector('.qzo-ok').onclick = () => { if (one) q.a = k; else { const st = new Set(q.a); st.has(k) ? st.delete(k) : st.add(k); q.a = [...st].sort(); q.n = q.a.length; } draw(); };
+        const del = c.querySelector('.qzo-del'); if (del) del.onclick = () => { q.o.splice(k, 1); if (one) q.a = q.a === k ? 0 : q.a > k ? q.a - 1 : q.a; else { q.a = q.a.filter((x) => x !== k).map((x) => (x > k ? x - 1 : x)); q.n = q.a.length; } draw(); };
+        A.appendChild(c);
+      });
+      if (q.o.length < 8) { const b = h('<button class="qzo-add" title="Thêm phương án">＋</button>'); b.onclick = () => { q.o.push(''); draw(); }; A.appendChild(b); }
+    } else { A.className = 'qzm-ans other'; A.appendChild(answerEditor(q, foot, draw)); }
+    const mm2 = M.querySelector('.mm2');
+    [['okm', '🎉 Meme khi làm đúng'], ['nom', '😅 Meme khi làm sai']].forEach(([k, l]) => { const w = h(`<div><span class="lbl">${l}</span></div>`); w.appendChild(mediaSlot({ small: !q[k], value: q[k], label: l, onSet: (m) => { q[k] = m; draw(); }, onClear: () => { delete q[k]; draw(); } })); mm2.appendChild(w); });
+    M.querySelector('[data-x]').onclick = () => d.remove();
+    M.querySelector('[data-pv]').onclick = () => preview({ ...s, qs: [q] }, 0);
+    M.querySelector('[data-save]').onclick = () => { if (isNew) s.qs.push(q); else s.qs[i] = q; touch(); d.remove(); drawEdit(); if (isNew) setTimeout(() => { const el = pane().querySelector(`.wg-q[data-i="${s.qs.length - 1}"]`); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50); };
+    const ta = M.querySelector('.qzm-q'); if (!q.q) ta.focus();
+  };
+  const foot = () => { const p = problems(q), f = M.querySelector('.qzm-foot'); if (f) f.innerHTML = p.length ? `<span class="warnline">⚠ ${p.map(C.esc).join(' · ')}</span>` : '<span class="okline">✓ Câu hợp lệ</span>'; };
+  draw();
+}
+// ---------- cài đặt đề (tên, môn, lớp, chế độ làm bài, meme riêng); publish=true: bấm Xuất bản ----------
+function settingsModal(s, publish) {
+  const d = h(`<div class="ic3-modal"><div class="card qz-form wide"><h3>${publish ? '🚀 Xuất bản đề' : '⚙️ Cài đặt đề'}</h3>
+    <label>Tên đề<input class="field" id="sT" value="${C.esc(s.title)}"></label>
+    <div class="qz-2"><label>Môn học<select class="field" id="sS"><option value="">— Chọn môn —</option>${subjOptions(s.subject)}</select></label>
+      <label>Chủ đề<select class="field" id="sTp">${topicOptions(s.subject, s.topic)}</select></label></div>
+    <label>Lớp <small class="muted">(không bắt buộc)</small><input class="field" id="sG" value="${C.esc(s.grade || '')}" placeholder="vd: 7A"></label>
+    <label>Mô tả <small class="muted">(không bắt buộc)</small><input class="field" id="sD" value="${C.esc(s.desc || '')}"></label>
+    <label class="chk"><input type="checkbox" id="oP" ${s.practice ? 'checked' : ''}> Cho làm <b>Luyện tập</b> (chấm từng câu, có meme)</label>
+    <label class="chk"><input type="checkbox" id="oE" ${s.exam ? 'checked' : ''}> Cho làm <b>Kiểm tra</b>, thời gian <input class="field mini" id="oT" type="number" min="0" max="180" value="${s.time || 0}"> phút (0 = không giới hạn)</label>
+    <label class="chk"><input type="checkbox" id="oS" ${s.shuffle ? 'checked' : ''}> Trộn thứ tự câu</label>
+    <details class="memebox"><summary>😂 Meme riêng của đề <span class="muted">(${s.memes.ok.length + s.memes.no.length}) – để trống thì dùng Meme chung</span></summary></details>
+    ${publish ? '<p class="muted" style="font-size:13px">Sau khi xuất bản, đề hiện trong phần <b>Ôn luyện</b> của học sinh (đúng tab môn) qua mạng LAN, và qua Internet nếu trường đã cài.</p>' : ''}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>${publish ? '🚀 Xuất bản' : 'Lưu'}</button></div></div></div>`);
+  document.body.appendChild(d);
+  const mb = d.querySelector('.memebox'); mb.appendChild(memeRow(s.memes.ok, () => touch(), '🎉 Khi làm đúng')); mb.appendChild(memeRow(s.memes.no, () => touch(), '😅 Khi làm sai'));
+  d.querySelector('[data-c]').onclick = () => d.remove();
+  d.querySelector('#sS').onchange = (e) => (d.querySelector('#sTp').innerHTML = topicOptions(e.target.value, ''));
+  d.querySelector('[data-ok]').onclick = () => {
+    const v = (k) => d.querySelector('#' + k);
+    if (publish && !SUBJECTS.some((x) => x.id === v('sS').value)) return C.toast('Hãy chọn môn học để đề hiện đúng chỗ trong phần Ôn luyện của học sinh', 4000);
+    s.title = v('sT').value.trim() || s.title; s.subject = v('sS').value; s.topic = v('sTp').value; s.grade = v('sG').value.trim(); s.desc = v('sD').value.trim();
+    s.practice = v('oP').checked; s.exam = v('oE').checked; if (!s.practice && !s.exam) s.practice = true;
+    s.time = Math.max(0, Math.min(180, +v('oT').value || 0)); s.shuffle = v('oS').checked;
+    if (publish) s.published = true;
+    touch(true); d.remove(); drawEdit(); if (publish) C.toast('🚀 Đã xuất bản – học sinh đã thấy đề này trong phần Ôn luyện');
+  };
+}
+// ---------- tìm câu hỏi có sẵn: ngân hàng IC3 + các đề khác ----------
+let BANK = null;
+function bankSearch(s) {
+  if (!BANK) BANK = [...L1.map((q) => ({ q, src: 'IC3 Level 1' })), ...L2.map((q) => ({ q, src: 'IC3 Level 2' }))];
+  const inp = C.$('#bq'), out = C.$('#bres');
+  const run = () => {
+    const t = norm(inp.value.trim()), others = lib.sets.filter((x) => x.id !== s.id && !isLesson(x)).flatMap((x) => x.qs.map((q) => ({ q, src: x.title })));
+    if (!t) { out.innerHTML = `<div class="wg-bempty"><div style="font-size:40px">🔎</div><p>Gõ từ khoá, ví dụ: <a href="#" data-k="mật khẩu">mật khẩu</a>, <a href="#" data-k="Excel">Excel</a>, <a href="#" data-k="email">email</a></p></div>`; out.querySelectorAll('[data-k]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); inp.value = a.dataset.k; run(); })); return; }
+    const res = [...others, ...BANK].filter((x) => norm(x.q.q + ' ' + (x.q.o || x.q.s || x.q.items || x.q.L || []).join(' ')).includes(t) && !x.q.media && !x.q.img).slice(0, 40);
+    out.innerHTML = res.length ? res.map((x, k) => `<div class="wg-bq"><small><span class="tlab t-${x.q.t}">${TLABEL[x.q.t] || x.q.t}</span> ${C.esc(x.src)}</small><p>${C.esc(x.q.q)}</p><button class="btn sm ghost" data-k="${k}">＋ Thêm vào đề</button></div>`).join('') : '<p class="muted">Không thấy câu nào.</p>';
+    out.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { const n = JSON.parse(JSON.stringify(res[+b.dataset.k].q)); n.id = rid('g'); delete n.dom; s.qs.push(n); touch(); b.textContent = '✓ Đã thêm'; b.disabled = true; const L = C.$('#wgl'); if (L) { if (s.qs.length === 1) L.innerHTML = ''; L.appendChild(qCard(s, n, s.qs.length - 1)); C.$('.wg-sum b').textContent = s.qs.length + ' câu hỏi'; } }));
+  };
+  inp.oninput = () => { clearTimeout(run.t); run.t = setTimeout(run, 200); }; run();
 }
 function answerEditor(q, changed, redraw) {
   const box = h('<div class="ansed"></div>');
@@ -349,8 +473,8 @@ function preview(s, start) {
 function drawImport() {
   pane().innerHTML = '';
   if (importState && importState.res) return drawReview();
-  const c = h(`<div class="card edcard"><div class="edtop"><button class="btn sm ghost" id="bk">‹ Danh sách đề</button><h3 style="margin:0">📄 Nhập đề từ PDF / Word</h3></div>
-    <div class="impdrop" id="drop" tabindex="0"><div style="font-size:46px">📄</div><b>Kéo thả tệp PDF hoặc Word (.docx) vào đây</b><div class="muted">hoặc</div><button class="btn red" id="pick">Chọn tệp…</button><input type="file" id="fi" hidden accept=".pdf,.docx,.txt"><div class="muted" id="prog"></div></div>
+  const c = h(`<div class="card edcard"><div class="edtop"><button class="btn sm ghost" id="bk">‹ Danh sách đề</button><h3 style="margin:0">📄 Nhập đề từ tệp</h3></div>
+    <div class="impdrop" id="drop" tabindex="0"><div style="font-size:46px">📄</div><b>Kéo thả tệp đề vào đây</b><div class="muted" style="font-size:12px">PDF · Word · Excel/CSV · PowerPoint · TXT · HTML</div><div class="muted">hoặc</div><button class="btn red" id="pick">Chọn tệp…</button><input type="file" id="fi" hidden accept=".pdf,.docx,.dotx,.pptx,.xlsx,.xlsm,.csv,.tsv,.txt,.md,.rtf,.html,.htm,.doc,.xls,.ppt"><div class="muted" id="prog"></div></div>
     <details class="howto"><summary>Cách viết đề để ứng dụng tự nhận dạng tốt nhất</summary><div class="howgrid">
       <div><b>Mỗi câu</b> bắt đầu bằng <code>Câu 1:</code>, <code>Câu 2.</code>…</div>
       <div><b>Một / nhiều đáp án</b>: phương án <code>A.</code> <code>B.</code> <code>C.</code>… (có thể nhiều phương án trên một dòng). Đáp án ghi <code>Đáp án: B</code> hoặc <code>Đáp án: A, C</code>, hoặc <b>in đậm</b> phương án đúng.</div>
@@ -372,22 +496,35 @@ function drawImport() {
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) readFile(f); };
   C.$('#ptxt').onclick = () => { const t = C.$('#txt').value; if (!t.trim()) return C.toast('Hãy dán nội dung đề'); finishImport(extractText(t), 'Đề dán từ văn bản'); };
 }
+// đọc mọi loại tệp → { ex: {lines…} } hoặc { rows: [[ô…]] } (bảng tính); ném lỗi kèm lời nhắc dễ hiểu. Dùng chung cho Bài giảng
+export async function readAny(f, onProg = () => {}, T = C.T) {
+  const ext = (f.name.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
+  const bytes = async () => new Uint8Array(await f.arrayBuffer());
+  if (ext === 'pdf') return { ex: await extractPdf(await f.arrayBuffer(), (p, n) => onProg(`Đang đọc trang ${p}/${n}…`)) };
+  if (ext === 'docx' || ext === 'dotx') { const r = await T.readDocx(await bytes()); if (!r.ok) throw new Error(r.msg); return { ex: extractDocx(r.paras) }; }
+  if (ext === 'pptx') { const r = await T.readPptx(await bytes()); if (!r.ok) throw new Error(r.msg); const ex = extractDocx(r.paras); ex.starts = r.starts; return { ex }; }
+  if (ext === 'xlsx' || ext === 'xlsm') { const r = await T.readSheet(await bytes()); if (!r.ok) throw new Error(r.msg); return { rows: r.rows }; }
+  if (ext === 'csv' || ext === 'tsv') { const t = await f.text(); return { rows: ext === 'tsv' ? t.split(/\r?\n/).filter(Boolean).map((l) => l.split('\t')) : csvRows(t) }; }
+  if (ext === 'html' || ext === 'htm') return { ex: extractHtml(await f.text()) };
+  if (['txt', 'md', 'rtf', 'json'].includes(ext) || f.type.startsWith('text/')) return { ex: extractText(ext === 'rtf' ? (await f.text()).replace(/\\par[d]?/g, '\n').replace(/\{\\[^{}]*\}|\\[a-z]+-?\d* ?|[{}]/g, '') : await f.text()) };
+  if (ext === 'xls') { const r = await T.readSheet(await bytes()); if (!r.ok) throw new Error(r.msg); return { rows: r.rows }; }
+  if (['doc', 'ppt'].includes(ext)) throw new Error(`Tệp .${ext} là định dạng Office cũ – hãy mở bằng Word/Excel/PowerPoint rồi “Lưu thành” .${ext}x hoặc PDF`);
+  if (f.type.startsWith('image/')) throw new Error('Ảnh chụp chưa đọc được chữ (cần OCR). Hãy dùng tệp Word/PDF gốc, hoặc dán chữ vào ô bên dưới');
+  throw new Error('Không nhận dạng được loại tệp này');
+}
 async function readFile(f) {
-  const prog = C.$('#prog'), name = f.name.replace(/\.(pdf|docx|txt)$/i, '');
+  const prog = C.$('#prog'), name = f.name.replace(/\.[a-z0-9]+$/i, '');
   try {
     prog.textContent = 'Đang đọc tệp…';
-    let ex;
-    if (/\.pdf$/i.test(f.name)) ex = await extractPdf(await f.arrayBuffer(), (p, n) => (prog.textContent = `Đang đọc trang ${p}/${n}…`));
-    else if (/\.docx$/i.test(f.name)) { const r = await C.T.readDocx(new Uint8Array(await f.arrayBuffer())); if (!r.ok) throw new Error(r.msg); ex = extractDocx(r.paras); }
-    else if (/\.txt$/i.test(f.name)) ex = extractText(await f.text());
-    else throw new Error('Chỉ nhận tệp .pdf, .docx hoặc .txt (tệp .doc cũ hãy mở bằng Word rồi Lưu thành .docx/PDF)');
-    if (ex.scanned) { prog.innerHTML = '<span style="color:#d70015">PDF này là ảnh chụp/scan nên không đọc được chữ. Hãy dùng tệp Word gốc hoặc PDF xuất từ Word.</span>'; return; }
-    finishImport(ex, name);
+    const r = await readAny(f, (t) => (prog.textContent = t));
+    if (r.rows) { const pre = parseRows(r.rows); return pre ? finishImport(null, name, pre) : finishImport(rowsToText(r.rows), name); } // bảng đúng mẫu → mỗi hàng 1 câu
+    if (r.ex.scanned) { prog.innerHTML = '<span style="color:#d70015">PDF này là ảnh chụp/scan nên không đọc được chữ. Hãy dùng tệp Word gốc hoặc PDF xuất từ Word.</span>'; return; }
+    finishImport(r.ex, name);
   } catch (e) { prog.innerHTML = `<span style="color:#d70015">Không đọc được tệp: ${C.esc(e.message || e)}</span>`; }
 }
-function finishImport(ex, name) {
-  const res = parseQuestions(ex);
-  if (!res.length) { C.toast('Không tìm thấy câu hỏi nào. Mỗi câu cần bắt đầu bằng “Câu 1:”, “Câu 2:”…', 5000); return; }
+function finishImport(ex, name, pre) {
+  const res = pre || parseQuestions(ex);
+  if (!res.length) { C.toast('Không tìm thấy câu hỏi nào. Đề cần có câu hỏi và các phương án A, B, C…', 5000); return; }
   importState = { name, res: res.map((r) => ({ ...r, use: !r.skip })) };
   drawReview();
 }

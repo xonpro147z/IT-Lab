@@ -28,11 +28,11 @@ board.position.set(-W / 2, H / 2, 0); rig.add(board);
 const parts = [];
 function addPart(obj, anchor, from, range) { obj.position.copy(anchor); board.add(obj); parts.push({ obj, home: anchor.clone(), from, range }); }
 addPart(cpuModel({ brand: 'amd', name: 'AMD Ryzen 7 9800X3D' }), A('cpu'), new THREE.Vector3(-6, 10, 40), [0.14, 0.3]);
-addPart(coolerModel({ type: 'tower', label: 'TINHOCLAB' }), A('cpu'), new THREE.Vector3(0, 6, 70), [0.32, 0.48]);
+addPart(coolerModel({ type: 'tower', label: 'IT ISLAND' }), A('cpu'), new THREE.Vector3(0, 6, 70), [0.32, 0.48]);
 addPart(ramModel({ type: 'DDR5', size: 32, mhz: 6000, color: 0xe5e7eb, rgb: true, label: 'DDR5' }), A('ram'), new THREE.Vector3(14, 4, 50), [0.5, 0.62]);
 { const pitch = board.userData.ramPitch; const ram = parts[parts.length - 1].obj; if (pitch) ram.children.forEach((c, i) => { c.position.x = (i ? 1 : -1) * pitch; }); }
 addPart(m2Model({ size: 1000 }), A('m2'), new THREE.Vector3(-14, -6, 45), [0.56, 0.68]);
-addPart(gpuModel({ brand: 'nvidia', maker: 'TinHocLab', name: 'GeForce RTX 5080', length: 330, fans: 3, thick: 6, pcie: 1, h16: true, color: 0x18191c }), A('gpu'), new THREE.Vector3(10, -24, 60), [0.7, 0.88]);
+addPart(gpuModel({ brand: 'nvidia', maker: 'IT Island', name: 'GeForce RTX 5080', length: 330, fans: 3, thick: 6, pcie: 1, h16: true, color: 0x18191c }), A('gpu'), new THREE.Vector3(10, -24, 60), [0.7, 0.88]);
 
 // ảnh linh kiện tải xong thì vẽ lại khung hình
 THREE.DefaultLoadingManager.onLoad = () => { lastP = -1; };

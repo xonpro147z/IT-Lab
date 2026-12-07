@@ -1,4 +1,4 @@
-// TinHocLab – Phòng Mạng: giao diện (vẽ sơ đồ, công cụ, cửa sổ thiết bị, dòng lệnh, mô phỏng, thử thách)
+// IT Island – Phòng Mạng: giao diện (vẽ sơ đồ, công cụ, cửa sổ thiết bị, dòng lệnh, mô phỏng, thử thách)
 import { Net, TYPES, TAG_COLOR, ip2n, maskLen, sameNet, hostOk, netOf, lenMask } from './net-engine.js';
 import { MISSIONS, LEVELS, byId } from './net-missions.js';
 
@@ -453,7 +453,7 @@ function tabInfo(D, B) {
 }
 
 // ---------- dòng lệnh ----------
-function T(D) { return (term[D.id] = term[D.id] || { lines: [{ t: TYPES[D.type].kind === 'router' ? `${D.name} – gõ "help" để xem các lệnh.` : 'TinHocLab Command Prompt – gõ "help" để xem các lệnh.', c: 'vi' }], hist: [], hi: 0, busy: false }); }
+function T(D) { return (term[D.id] = term[D.id] || { lines: [{ t: TYPES[D.type].kind === 'router' ? `${D.name} – gõ "help" để xem các lệnh.` : 'IT Island Command Prompt – gõ "help" để xem các lệnh.', c: 'vi' }], hist: [], hi: 0, busy: false }); }
 function prompt(D) { return TYPES[D.type].kind === 'router' ? `${D.name}#` : 'C:\\>'; }
 function tabCmd(D, B) {
   const st = T(D);

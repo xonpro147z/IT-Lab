@@ -239,7 +239,7 @@ Xem thêm: [[danh-tinh-so|Danh tính kỹ thuật số]] · [[dat-lai-thiet-bi|�
 3. Thêm **tiêu đề, nhãn dữ liệu, chú thích** (*Chart Elements*, nút dấu cộng).
 4. Đổi loại biểu đồ: chuột phải → **Change Chart Type**.
 
-> Em có thể luyện tạo và định dạng biểu đồ trong phần **Luyện tập Office → Excel** của TinHocLab.
+> Em có thể luyện tạo và định dạng biểu đồ trong phần **Luyện tập Office → Excel** của IT Island.
 
 ## Những biểu đồ nổi tiếng trong lịch sử
 Biểu đồ đã giúp con người hiểu dữ liệu từ hơn 200 năm trước, khi chưa có máy tính:

@@ -1,4 +1,4 @@
-// Đảo IC3 – bầu trời & thời tiết: sáng / trưa / chiều / hoàng hôn / tối theo giờ thật trên máy,
+// IT Island – bầu trời & thời tiết: sáng / trưa / chiều / hoàng hôn / tối theo giờ thật trên máy,
 // nắng, nhiều mây, mưa, sương mù, giông; mặt biển có sóng, bọt sóng vỗ bờ cát, lấp lánh nắng; tia nắng ở bãi biển.
 import * as THREE from 'three';
 
@@ -6,9 +6,9 @@ const KEYS = [ // giờ, trời phía trên, chân trời, ánh sáng trời, n�
   [0, '#0b1026', '#1c2a4a', 0.35, 0.0, '#8fa8ff'],
   [4.8, '#141d40', '#2c3a66', 0.4, 0.0, '#8fa8ff'],
   [6.0, '#5b84c4', '#ffb38a', 0.8, 0.6, '#ffc58a'],
-  [7.5, '#5fb4ff', '#c8ecff', 1.2, 1.5, '#fff1d6'],
-  [12, '#3f9ff7', '#a9dcff', 1.4, 2.0, '#fffaf0'],
-  [15.5, '#5aa6f0', '#ffe8b8', 1.3, 1.8, '#fff0d0'],
+  [7.5, '#5fb4ff', '#d9ecf2', 1.2, 1.6, '#ffe6bf'],
+  [12, '#4aa3f2', '#c4e2f0', 1.35, 2.15, '#fff0d4'],
+  [15.5, '#5aa6f0', '#ffe1ad', 1.3, 2.0, '#ffdca8'],
   [17.6, '#5a6fb8', '#ff9a5a', 1.05, 1.3, '#ffa860'],
   [18.6, '#3a3f80', '#ff7a5a', 0.7, 0.5, '#ff7a4c'],
   [19.6, '#121a3a', '#2a3260', 0.38, 0.0, '#8fa8ff'],
@@ -71,7 +71,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
   for (let i = 0; i < 16; i++) {
     const g = new THREE.Group(); const n = 3 + Math.floor(Math.random() * 4);
     for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(4 + Math.random() * 4, 0), cloudM); m.position.set(k * 5 - n * 2.5, Math.random() * 2, (Math.random() - 0.5) * 6); m.scale.y = 0.6; g.add(m); }
-    const a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 120; g.position.set(Math.cos(a) * r, 48 + Math.random() * 20, Math.sin(a) * r); g.userData.v = 0.6 + Math.random() * 0.8; scene.add(g); clouds.push(g);
+    const a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 120; g.position.set(Math.cos(a) * r, 92 + Math.random() * 22, Math.sin(a) * r); /* cao hơn tầm camera isometric */ g.userData.v = 0.6 + Math.random() * 0.8; scene.add(g); clouds.push(g);
   }
   // ---------- mặt biển có sóng ----------
   const WU = { uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uFogNear: { value: 80 }, uFogFar: { value: 190 }, uDay: { value: 1 }, uRain: { value: 0 }, uR: { value: ISLAND_R }, uMoon: { value: new THREE.Vector3() }, uNight: { value: 0 } };
@@ -219,7 +219,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
     const dim = 1 - st.cloud * 0.3 - st.rain * 0.45;
     hemi.intensity = (s.hemi * (1 - st.rain * 0.42 - st.cloud * 0.1) + st.flash * 2.5);
     hemi.color.copy(new THREE.Color('#ffffff').lerp(s.sunCol, 0.35 * (1 - st.night)).lerp(new THREE.Color('#9db4ff'), st.night * 0.7).lerp(new THREE.Color('#9aa6b2'), st.rain * 0.5));
-    hemi.groundColor.copy(new THREE.Color('#88b36a').multiplyScalar(0.4 + st.day * 0.6));
+    hemi.groundColor.copy(new THREE.Color('#b0a25c') /* nắng hắt từ đồng cỏ: ấm */.multiplyScalar(0.4 + st.day * 0.6));
     const useSun = sunDir.y > 0.02, dir = useSun ? sunDir : moonDir;
     sun.intensity = useSun ? s.sun * dim * (1 - st.fog * 0.5) : 0.35 * (1 - st.cloud * 0.6);
     sun.color.copy(useSun ? s.sunCol : new THREE.Color('#9fb7ff'));

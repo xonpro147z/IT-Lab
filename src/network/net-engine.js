@@ -1,4 +1,4 @@
-// TinHocLab – Phòng Mạng: bộ mô phỏng mạng theo sự kiện rời rạc.
+// IT Island – Phòng Mạng: bộ mô phỏng mạng theo sự kiện rời rạc.
 // Mô phỏng tầng 2 (Ethernet, ARP, switch học MAC, hub, bộ phát Wi-Fi), tầng 3 (IP, router, tuyến tĩnh, TTL)
 // và một số dịch vụ: ICMP (ping, tracert), DHCP, DNS, HTTP. Thời gian tính bằng "đơn vị" – mỗi chặng dây = 1 đơn vị.
 

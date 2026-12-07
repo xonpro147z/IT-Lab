@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:">
-<title>TinHocLab</title>
+<title>IT Island</title>
 <link rel="stylesheet" href="common.css">
 <link rel="stylesheet" href="ui/mono.css">
 <link rel="stylesheet" href="ui/lab.css">
@@ -12,7 +12,7 @@
 <body class="lab">
 <header class="hd">
   <span class="badge">TH-01</span>
-  <span class="ttl">TINHOCLAB <em>//</em> PHÒNG THỰC HÀNH TIN HỌC</span>
+  <span class="ttl">IT ISLAND <em>//</em> PHÒNG THỰC HÀNH TIN HỌC</span>
   <span class="grow"></span>
   <span class="rev" id="ver">REV —</span>
   <button class="hbtn" id="btnUpdate" title="Kiểm tra phiên bản mới và kiến thức mới"><span id="updDot"></span>⟳ CẬP NHẬT</button>
@@ -61,6 +61,7 @@
         </div>
       </div>
     </div>
+    <a class="pxband" data-nav="ic3/world/world.html"><span class="pxt"><b>IT ISLAND</b>ÔN LUYỆN · THAY ĐỒ · ĐẤU TRƯỜNG CÙNG LỚP</span><span class="pxgo">VÀO ĐẢO ›</span></a>
     <div class="steps">
       <div class="step"><span class="lb">BƯỚC 01 · CHỌN PHÒNG</span><h3>Chọn một phòng học bên dưới</h3><p>Phần cứng, lập trình, kỹ năng, kiến thức hay văn phòng – mỗi phòng có bài và thử thách riêng.</p></div>
       <div class="step"><span class="lb">BƯỚC 02 · LÀM THỬ THÁCH</span><h3>Làm bài, máy chấm ngay</h3><p>Lắp đúng linh kiện, code chạy đúng, khối Scratch làm đúng việc – kết quả hiện ra liền.</p></div>
@@ -99,7 +100,7 @@
     <h2 class="sh"><span class="no">04</span><span class="tx">KIẾN THỨC &amp; AN TOÀN SỐ</span><span class="rt">MẠCH C · D</span></h2>
     <div class="cards">
       <a class="card" data-nav="wiki/wiki.html"><span class="lb">PHÒNG 09 · BÁCH KHOA</span><h3>Bách khoa Tin học</h3><p>Bài viết dễ hiểu theo cấp lớp, kèm câu hỏi kiểm tra.</p><span class="ft"><b>wiki</b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="ic3/world/world.html"><span class="lb">PHÒNG 10 · IC3</span><h3>Đảo IC3</h3><p>Điều khiển nhân vật, ôn luyện IC3 Level 1–2, thay đồ và thi đấu cùng lớp.</p><span class="ft"><b>ic3</b><span class="go">MỞ ›</span></span></a>
+      <a class="card" data-nav="ic3/world/world.html"><span class="lb">PHÒNG 10 · IC3</span><h3>IT Island</h3><p>Điều khiển nhân vật, ôn luyện IC3 Level 1–2, thay đồ và thi đấu cùng lớp.</p><span class="ft"><b>ic3</b><span class="go">MỞ ›</span></span></a>
       <a class="card" data-nav="safety/safety.html"><span class="lb">PHÒNG 11 · AN TOÀN SỐ</span><h3>An toàn số</h3><p>Nhận diện thư lừa đảo, mật khẩu mạnh, quyền riêng tư, ứng xử và pháp luật trên mạng.</p><span class="ft"><span class="bar"><i id="bSafe"></i></span><b id="mSafe"></b><span class="go">MỞ ›</span></span></a>
     </div>
   </section>
@@ -128,8 +129,10 @@
 
 <script src="common.js"></script>
 <script src="ui/motion.js"></script>
+<script src="ui/pixelbg.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
+  PixelBG.mount(document.querySelector('.pxband'));
   const nameInput = $('studentName');
   nameInput.value = Progress.student();
   nameInput.addEventListener('input', () => Progress.setStudent(nameInput.value));

@@ -1,4 +1,4 @@
-// TinHocLab – Phòng lắp ráp dùng mô hình 3D của PC Anatomy.
+// IT Island – Phòng lắp ráp dùng mô hình 3D của PC Anatomy.
 // Học sinh lấy từng linh kiện trên khay lắp vào thùng máy theo đúng trình tự, làm đúng các thao tác,
 // rồi bật nguồn. Có chế độ luyện (có gợi ý) và bài thi chấm điểm gửi về máy giáo viên qua mạng LAN.
 (function () {
@@ -539,7 +539,7 @@
   // ---------- khởi động ----------
   function boot0() {
     const want = params.get('asm');
-    if (!want) return; // chỉ bật khi mở từ TinHocLab với ?asm=...
+    if (!want) return; // chỉ bật khi mở từ IT Island với ?asm=...
     const asm = window.__asm;
     if (!asm || !asm.pieces.some((p) => p.concept === 'motherboard')) { setTimeout(boot0, 300); return; }
     buildPanel();

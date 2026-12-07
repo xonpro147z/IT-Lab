@@ -1,4 +1,4 @@
-// TinHocLab – Thi đấu qua Internet bằng Firebase Realtime Database (gói Spark miễn phí).
+// IT Island – Thi đấu qua Internet bằng Firebase Realtime Database (gói Spark miễn phí).
 // Không dùng SDK: gọi REST API + luồng sự kiện (text/event-stream) từ tiến trình chính của Electron.
 // Máy giáo viên vẫn là "trọng tài": chấm điểm, tính giờ. Firebase chỉ chuyển tin giữa các máy.
 //
@@ -23,9 +23,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function parseConfig(text) {
   text = String(text || '').trim();
   let c = null;
-  if (/^THL1\./.test(text)) { try { const o = JSON.parse(Buffer.from(text.slice(5), 'base64url').toString('utf8')); c = { apiKey: o.k, databaseURL: o.u, world: o.w !== 0 }; } catch {} }
+  if (/^THL1\./.test(text)) { try { const o = JSON.parse(Buffer.from(text.slice(5), 'base64url').toString('utf8')); c = { apiKey: o.k, databaseURL: o.u, world: o.w !== 0, googleId: o.g, googleSecret: o.gs }; } catch {} }
   else {
-    try { const o = JSON.parse(text); c = { apiKey: o.apiKey, databaseURL: o.databaseURL, world: o.world !== false }; } catch {
+    try { const o = JSON.parse(text); c = { apiKey: o.apiKey, databaseURL: o.databaseURL, world: o.world !== false, googleId: o.googleId, googleSecret: o.googleSecret }; } catch {
       const g = (k) => (text.match(new RegExp(k + '\\s*[:=]\\s*["\'`]([^"\'`]+)["\'`]')) || [])[1];
       c = { apiKey: g('apiKey'), databaseURL: g('databaseURL') };
     }
@@ -36,9 +36,10 @@ function parseConfig(text) {
   if (!/^[\w-]{20,60}$/.test(c.apiKey)) throw new Error('apiKey không hợp lệ.');
   const okUrl = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebaseio\.com|firebasedatabase\.app)$/i.test(c.databaseURL) || (ALLOW_HTTP && /^http:\/\/127\.0\.0\.1:\d+$/.test(c.databaseURL));
   if (!okUrl) throw new Error('databaseURL phải có dạng https://…firebaseio.com hoặc https://…firebasedatabase.app');
+  if (!c.googleId || !/^[\w.-]+\.apps\.googleusercontent\.com$/.test(String(c.googleId).trim())) { delete c.googleId; delete c.googleSecret; } // đăng nhập Google: OAuth client loại Desktop
   return c;
 }
-const shareCode = (c) => 'THL1.' + Buffer.from(JSON.stringify({ k: c.apiKey, u: c.databaseURL, w: c.world === false ? 0 : 1 })).toString('base64url');
+const shareCode = (c) => 'THL1.' + Buffer.from(JSON.stringify({ k: c.apiKey, u: c.databaseURL, w: c.world === false ? 0 : 1, ...(c.googleId ? { g: c.googleId, gs: c.googleSecret || '' } : {}) })).toString('base64url');
 
 class CloudConfig {
   constructor(dir, bundled) { this.file = path.join(dir, 'cloud.json'); this.bundled = bundled; }
@@ -50,7 +51,8 @@ class CloudConfig {
   }
   set(text) { const c = parseConfig(text); fs.mkdirSync(path.dirname(this.file), { recursive: true }); fs.writeFileSync(this.file, JSON.stringify(c, null, 2)); return c; }
   clear() { try { fs.unlinkSync(this.file); } catch {} }
-  info() { const c = this.get(); return c ? { on: true, src: c.src, host: c.databaseURL.replace(/^https?:\/\//, ''), share: shareCode(c), world: c.world !== false } : { on: false }; }
+  info() { const c = this.get(); return c ? { on: true, src: c.src, host: c.databaseURL.replace(/^https?:\/\//, ''), share: shareCode(c), world: c.world !== false, google: !!c.googleId, googleId: c.googleId || '' } : { on: false }; }
+  setGoogle(id, secret) { const c = this.get(); if (!c) throw new Error('Hãy cài kết nối Firebase trước.'); delete c.src; c.googleId = String(id || '').trim(); c.googleSecret = String(secret || '').trim(); const n = parseConfig(JSON.stringify(c)); if (id && !n.googleId) throw new Error('Client ID phải có dạng …apps.googleusercontent.com'); fs.mkdirSync(path.dirname(this.file), { recursive: true }); fs.writeFileSync(this.file, JSON.stringify(n, null, 2)); return this.info(); }
   setWorld(on) { const c = this.get(); if (!c || c.src !== 'user') return this.info(); c.world = !!on; delete c.src; fs.writeFileSync(this.file, JSON.stringify(c, null, 2)); return this.info(); }
 }
 
@@ -318,7 +320,7 @@ class CloudStudent {
   }
 }
 
-// ======================= ĐẢO IC3 QUA INTERNET =======================
+// ======================= IT ISLAND QUA INTERNET =======================
 // Mỗi lớp chia thành nhiều "đảo" nhỏ (tối đa 12 bạn) để tiết kiệm dung lượng miễn phí của Firebase.
 //   world/{lớp}/{đảo}/p/{uid}       { s: trạng thái (chuỗi JSON), l: bộ đồ (chuỗi JSON), t: giờ máy chủ }
 //   world/{lớp}/{đảo}/ev/{uid}/{id} { s: sự kiện (đập tay, quà), from: uid }
@@ -423,6 +425,11 @@ const RULES = {
         },
       },
     },
+    // tài khoản học sinh (chỉ có mã băm mật khẩu) và tiến độ để chơi tiếp ở nhà
+    acc: { $u: { '.read': 'auth != null', '.write': "auth != null && (!data.exists() || data.child('o').val() === auth.uid)" } },
+    // tiến độ học sinh đăng nhập bằng Google: chỉ chính em đọc / ghi
+    gprof: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': 'auth != null && auth.uid === $uid', '.validate': 'newData.child(\'p\').isString() && newData.child(\'p\').val().length < 70000' } },
+    prof: { $u: { '.read': 'auth != null', '.write': "auth != null && newData.child('k').val() === root.child('acc/' + $u + '/h').val()" } },
     arena: {
       $code: {
         '.write': "auth != null && data.child('owner').val() === auth.uid",

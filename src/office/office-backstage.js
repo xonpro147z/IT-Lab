@@ -294,14 +294,14 @@ const Office = (() => {
     },
     export(b) {
       const types = A.formats.filter((f) => !f.hideInExport);
-      b.innerHTML = `<h1>Export</h1><div class="two"><div class="places"><div class="on" data-x="pdf">📕 Create PDF/XPS Document</div><div data-x="type">🔁 Change File Type</div>${A.app === 'PowerPoint' ? '<div data-x="video">🎬 Create a Video</div>' : ''}<div data-x="dl">⬇ Download a Copy (TinHocLab)</div></div><div class="pane xpane"></div></div>`;
+      b.innerHTML = `<h1>Export</h1><div class="two"><div class="places"><div class="on" data-x="pdf">📕 Create PDF/XPS Document</div><div data-x="type">🔁 Change File Type</div>${A.app === 'PowerPoint' ? '<div data-x="video">🎬 Create a Video</div>' : ''}<div data-x="dl">⬇ Download a Copy (IT Island)</div></div><div class="pane xpane"></div></div>`;
       const pane = b.querySelector('.xpane');
       const tab = (x) => {
         b.querySelectorAll('[data-x]').forEach((d) => d.classList.toggle('on', d.dataset.x === x));
         if (x === 'pdf') { pane.innerHTML = `<h3>Create a PDF/XPS Document</h3><ul><li>Preserves layout, formatting, fonts, and images</li><li>Content can't be easily changed</li><li>Free viewers are available on the web</li></ul><button class="btn primary big2">📕<br>Create PDF/XPS</button>`; pane.querySelector('button').onclick = () => saveAs('pdf'); }
         if (x === 'type') { pane.innerHTML = `<h3>Change File Type</h3><div class="ftypes">${types.map((t) => `<div data-t="${t.ext}">${fileIcon(t.ext, 26)}<div><b>${t.label.replace(/\s*\(.*\)/, '')}</b><small>${t.desc || '*.' + t.ext}</small></div></div>`).join('')}</div><button class="btn primary big2 sa">💾<br>Save As</button>`; let pick = types[0].ext; pane.querySelectorAll('[data-t]').forEach((d) => (d.onclick = () => { pane.querySelectorAll('[data-t]').forEach((e) => e.classList.remove('on')); d.classList.add('on'); pick = d.dataset.t; })); pane.querySelector('[data-t]').classList.add('on'); pane.querySelector('.sa').onclick = () => saveAs(pick); }
         if (x === 'video') { pane.innerHTML = `<h3>Create a Video</h3><p>Save your presentation as a video that you can burn to a disc, upload to the web, or email.</p><p><select class="rs"><option>Full HD (1080p)</option><option>HD (720p)</option><option>Standard (480p)</option></select></p><p><select class="rs"><option>Don't Use Recorded Timings and Narrations</option></select></p><p>Seconds spent on each slide: <input class="rs" value="05.00" style="width:60px"></p><button class="btn primary big2">🎬<br>Create Video</button>`; pane.querySelector('button').onclick = () => saveAs('mp4'); }
-        if (x === 'dl') { pane.innerHTML = `<h3>Download a copy to this computer</h3><p>Saves a real file (.${A.nativeExt}) that you can open again in TinHocLab on any computer.</p><button class="btn primary big2">⬇<br>Download</button>`; pane.querySelector('button').onclick = () => A.download(); }
+        if (x === 'dl') { pane.innerHTML = `<h3>Download a copy to this computer</h3><p>Saves a real file (.${A.nativeExt}) that you can open again in IT Island on any computer.</p><button class="btn primary big2">⬇<br>Download</button>`; pane.querySelector('button').onclick = () => A.download(); }
       };
       b.querySelectorAll('[data-x]').forEach((d) => (d.onclick = () => tab(d.dataset.x))); tab('pdf');
     },
@@ -309,7 +309,7 @@ const Office = (() => {
       const name = Progress.student() || 'Student';
       b.innerHTML = `<h1>Account</h1><div class="two acc"><div><h3>User Information</h3><div class="user2"><i>${escapeHtml(name.trim().split(/\s+/).map((w) => w[0]).slice(-2).join('').toUpperCase())}</i><div><b>${escapeHtml(name)}</b><small>student@tinhoclab.local</small><a>Sign out</a></div></div>
         <h3>Office Background</h3><select class="rs"><option>No Background</option><option>Circles and Stripes</option><option>Clouds</option></select><h3>Office Theme</h3><select class="rs thm"><option value="">Colorful</option><option value="dark">Dark Gray</option><option value="white">White</option></select></div>
-        <div><h3>Product Information</h3><div class="prod"><b>Microsoft 365 Simulator</b><p>TinHocLab practice edition. This product contains Word, Excel and PowerPoint simulators for classroom practice.</p><p class="muted">Not affiliated with Microsoft.</p></div></div></div>`;
+        <div><h3>Product Information</h3><div class="prod"><b>Microsoft 365 Simulator</b><p>IT Island practice edition. This product contains Word, Excel and PowerPoint simulators for classroom practice.</p><p class="muted">Not affiliated with Microsoft.</p></div></div></div>`;
       const thm = b.querySelector('.thm'); thm.value = localStorage.getItem('thl.offtheme') || ''; thm.onchange = () => { localStorage.setItem('thl.offtheme', thm.value); applyTheme(); };
     },
   };

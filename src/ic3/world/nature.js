@@ -21,7 +21,7 @@ const BARK = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9
 const LEAF = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
 // một khối lá: cầu chia nhỏ, làm gồ ghề, tô màu tối dưới – sáng trên, lốm đốm
 function blob(r, base, light, rnd) {
-  const g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position, cols = new Float32Array(p.count * 3), c0 = new THREE.Color(base), c1 = new THREE.Color(light), tmp = new THREE.Color(), off = rnd() * 50;
+  const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position, cols = new Float32Array(p.count * 3), c0 = new THREE.Color(base), c1 = new THREE.Color(light), tmp = new THREE.Color(), off = rnd() * 50;
   const seen = new Map();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
@@ -66,9 +66,9 @@ export function makeTree(kind, s = 1, rnd = Math.random) {
     }
     crown.position.copy(top);
     // tàu lá: sống lá cong rủ + hai hàng lá chét
-    const nf = 11;
+    const nf = 9;
     for (let f = 0; f < nf; f++) {
-      const a = (f / nf) * Math.PI * 2 + rnd() * 0.3, len = (2.6 + rnd() * 0.8) * s, droop = 0.35 + rnd() * 0.5, n = 14;
+      const a = (f / nf) * Math.PI * 2 + rnd() * 0.3, len = (2.6 + rnd() * 0.8) * s, droop = 0.35 + rnd() * 0.5, n = 8;
       const lg = new THREE.Color().setHSL(0.27 + rnd() * 0.04, 0.55, 0.28 + rnd() * 0.08), lg2 = lg.clone().offsetHSL(0, 0, 0.1);
       let px = 0, py = 0;
       for (let i = 0; i < n; i++) {
@@ -116,8 +116,8 @@ export function makeTree(kind, s = 1, rnd = Math.random) {
     }
     if (cherry) { // chùm hoa nổi lên trên tán + cánh hoa rụng dưới gốc
       const pk = [new THREE.Color('#ffffff'), new THREE.Color('#ffd6e7'), new THREE.Color('#ff9cc2')];
-      for (let i = 0; i < 90; i++) { const tp = tips[i % tips.length], a = rnd() * 6.28, r = (0.6 + rnd() * 0.9) * s; leaf.push([new THREE.IcosahedronGeometry((0.06 + rnd() * 0.05) * s, 1), MX(tp.x + Math.cos(a) * r, tp.y + 0.2 * s + (rnd() - 0.1) * 1.1 * s, tp.z + Math.sin(a) * r), pk[i % 3]]); }
-      for (let i = 0; i < 70; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 2.3 * s; leaf.push([new THREE.CircleGeometry(0.06 + rnd() * 0.05, 5).rotateX(-Math.PI / 2), MX(Math.cos(a) * r, 0.03 + rnd() * 0.01, Math.sin(a) * r, 0, rnd() * 6), pk[1 + (i % 2)]]); }
+      for (let i = 0; i < 30; i++) { const tp = tips[i % tips.length], a = rnd() * 6.28, r = (0.6 + rnd() * 0.9) * s; leaf.push([new THREE.IcosahedronGeometry((0.08 + rnd() * 0.05) * s, 0), MX(tp.x + Math.cos(a) * r, tp.y + 0.2 * s + (rnd() - 0.1) * 1.1 * s, tp.z + Math.sin(a) * r), pk[i % 3]]); }
+      for (let i = 0; i < 24; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 2.3 * s; leaf.push([new THREE.CircleGeometry(0.06 + rnd() * 0.05, 5).rotateX(-Math.PI / 2), MX(Math.cos(a) * r, 0.03 + rnd() * 0.01, Math.sin(a) * r, 0, rnd() * 6), pk[1 + (i % 2)]]); }
     }
     if (fruit) for (let i = 0; i < 12; i++) { const tp = tips[i % tips.length]; leaf.push([new THREE.SphereGeometry(0.13 * s, 8, 6), MX(tp.x + (rnd() - 0.5) * 1.8 * s, tp.y - 0.1 + rnd() * 0.9 * s, tp.z + (rnd() - 0.5) * 1.8 * s), new THREE.Color(rnd() > 0.5 ? '#ff7a1a' : '#f4c430')]); }
     SWAY.push({ o: crown, a: 0.018, f: 1 + rnd() * 0.5, p: rnd() * 6 });

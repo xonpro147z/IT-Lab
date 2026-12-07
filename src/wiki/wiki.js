@@ -190,7 +190,7 @@ function home() {
   <section class="band"><h2 class="h2">Bạn có biết?</h2><div class="facts">${pick.map(([ic, f, id, c]) => `<a class="fact" href="#/a/${id}" style="--c:${c}"><span class="fi">${ic}</span><p>${esc(f)}</p><em>Tìm hiểu thêm ›</em></a>`).join('')}</div></section>
   ${CATS.map((c) => `<section class="band"><div class="bandhd"><h2 class="h2"><span class="cdot" style="background:${gradCss(c.id)}">${c.icon}</span>${c.name}.</h2><a href="#/c/${c.id}">Xem tất cả ›</a></div><div class="grid">${ARTS.filter((a) => a.cat === c.id).map((a) => card(a)).join('')}</div></section>`).join('')}`;
   $('#bigSearch').onclick = () => $('#q').focus();
-  document.title = 'Bách khoa Tin học – TinHocLab';
+  document.title = 'Bách khoa Tin học – IT Island';
 }
 function catPage(id) {
   const c = CATS.find((x) => x.id === id); if (!c) return home();

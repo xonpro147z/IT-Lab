@@ -1,4 +1,4 @@
-// Việt hoá giao diện PC Anatomy (TinHocLab). Dịch các chuỗi hiển thị ngay trên trang, không sửa mã gốc.
+// Việt hoá giao diện PC Anatomy (IT Island). Dịch các chuỗi hiển thị ngay trên trang, không sửa mã gốc.
 // Nội dung linh kiện (tên, mô tả, thông số) được dịch sẵn trong dữ liệu: tools/anatomy-vi-concepts.json.
 (function () {
   const D = {
@@ -153,13 +153,13 @@
     let n; while ((n = tw.nextNode())) { if (n.nodeType === 3) fixText(n); else fixAttrs(n); }
   }
   function start() {
-    document.documentElement.lang = 'vi'; document.title = 'Giải phẫu máy tính – TinHocLab';
+    document.documentElement.lang = 'vi'; document.title = 'Giải phẫu máy tính – IT Island';
     walk(document.body);
     new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') fixText(m.target); else if (m.type === 'attributes') fixAttrs(m.target); else m.addedNodes.forEach(walk); } })
       .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title'] });
-    // nút quay về TinHocLab + ghi công
+    // nút quay về IT Island + ghi công
     if (window.top !== window) return; // đang nằm trong phòng lắp ráp: đã có nút quay lại
-    const back = document.createElement('a'); back.href = '../index.html'; back.textContent = '‹ TinHocLab'; back.className = 'thl-back'; document.body.appendChild(back);
+    const back = document.createElement('a'); back.href = '../index.html'; back.textContent = '‹ IT Island'; back.className = 'thl-back'; document.body.appendChild(back);
   }
   const css = document.createElement('style');
   css.textContent = '.feedback-button{display:none!important} .thl-back{position:fixed;left:10px;bottom:10px;z-index:9999;font:600 13px system-ui,sans-serif;color:#a1d9e2;background:rgba(10,12,14,.8);padding:6px 10px;border-radius:8px;text-decoration:none}';

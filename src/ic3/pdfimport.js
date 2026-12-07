@@ -67,7 +67,7 @@ export async function extractPdf(buf, onProgress) {
   const pdfjs = await import('../vendor/pdfjs/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: new URL('../vendor/pdfjs/standard_fonts/', import.meta.url).href }).promise;
-  const pages = []; let textChars = 0;
+  const pages = []; let textChars = 0, wide = false;
   for (let p = 1; p <= doc.numPages; p++) {
     onProgress && onProgress(p, doc.numPages);
     const page = await doc.getPage(p);
@@ -103,14 +103,14 @@ export async function extractPdf(buf, onProgress) {
     }
     // gom các mục thành dòng (theo y), giữ khoảng trắng hợp lý
     const toLines = (arr) => {
-      const out = []; let cur = [], lastY = null, lastX = null, top = null;
-      const push = () => { if (cur.length) { const L = makeLine(cur); if (L.t) { L.y = top; out.push(L); } } cur = []; top = null; };
+      const out = []; let cur = [], lastY = null, lastX = null, top = null, hh = 0;
+      const push = () => { if (cur.length) { const L = makeLine(cur); if (L.t) { L.y = top; L.h = hh; out.push(L); } } cur = []; top = null; hh = 0; }; // h: cỡ chữ (nhận đề mục bài giảng)
       for (const m of arr) {
         if (lastY !== null && Math.abs(m.y - lastY) > Math.max(2, m.h * 0.55)) { push(); lastX = null; }
         if (m.it.str) {
           const prev = cur.length ? cur[cur.length - 1].s : '';
           if (cur.length && lastX !== null && m.x - lastX > m.h * 0.2 && !/\s$/.test(prev) && !/^\s/.test(m.it.str) && !/^[̀-ͯ]/.test(m.it.str)) cur.push({ s: ' ', b: false });
-          cur.push({ s: m.it.str, b: m.b, c: m.c }); if (top === null) top = m.y;
+          cur.push({ s: m.it.str, b: m.b, c: m.c }); if (top === null) top = m.y; if (m.it.str.trim()) hh = Math.max(hh, m.h);
         }
         lastY = m.y; lastX = m.x + m.w;
         if (m.it.hasEOL) { push(); lastY = null; lastX = null; }
@@ -129,7 +129,7 @@ export async function extractPdf(buf, onProgress) {
       L.y = +rk + 0.01; L.row = cells.length; lines.push(L);
     }
     // ảnh minh hoạ trong trang
-    const vp = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 1 }); if (p === 1) wide = vp.width > vp.height; // trang ngang ≈ slide trình chiếu
     const imgs = G.imgs.filter((g) => g.x1 - g.x0 > 50 && g.y1 - g.y0 > 30 && g.y1 < vp.height * 0.9);
     for (const g of imgs) lines.push({ t: '', b: [], c: [], y: g.y1, img: g });
     lines.sort((a, b) => b.y - a.y);
@@ -158,11 +158,50 @@ export async function extractPdf(buf, onProgress) {
     }
     lines.push({ t: '', b: [], c: [], page: true });
   }
-  return { lines, pages: doc.numPages, scanned: textChars < 20 * doc.numPages };
+  return { lines, pages: doc.numPages, scanned: textChars < 20 * doc.numPages, wide };
 }
 
+// giữ nguyên từng trang PDF (slide xuất ra PDF, sách…) thành ảnh – dùng cho Bài giảng "giữ nguyên trang gốc"
+export async function pdfPageImages(buf, onProg = () => {}, maxW = 1600) {
+  const pdfjs = await import('../vendor/pdfjs/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, standardFontDataUrl: new URL('../vendor/pdfjs/standard_fonts/', import.meta.url).href }).promise;
+  const out = [];
+  for (let i = 1; i <= Math.min(doc.numPages, 200); i++) {
+    onProg(i, doc.numPages);
+    const page = await doc.getPage(i), v0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.min(3, maxW / v0.width) });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    const tc = await page.getTextContent().catch(() => ({ items: [] })), first = (tc.items.find((x) => x.str && x.str.trim().length > 2) || {}).str || '';
+    out.push({ img: cv.toDataURL('image/jpeg', 0.86), t: first.trim().slice(0, 120), wide: v0.width > v0.height });
+    page.cleanup();
+  }
+  return out;
+}
 export function extractDocx(paras) {
-  return { lines: paras.map((sp) => makeLine(sp)), pages: 1, scanned: false };
+  return { lines: paras.map((sp) => (sp.img ? { t: '', b: [], c: [], img: sp.img } : makeLine(sp))), pages: 1, scanned: false };
+}
+// HTML (lưu từ web / Google Docs): bỏ thẻ, giữ xuống dòng; chữ <b>/<strong>/<u> coi như đánh dấu
+export function extractHtml(html) {
+  const doc = new DOMParser().parseFromString(String(html), 'text/html'), lines = [];
+  doc.querySelectorAll('script,style').forEach((x) => x.remove());
+  doc.querySelectorAll('br').forEach((x) => x.replaceWith('\n'));
+  for (const el of doc.body.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,tr,div:not(:has(p,li,div,tr,table))')) {
+    if (el.tagName === 'TR') { lines.push([{ s: [...el.cells].map((c) => c.textContent.trim()).join(CELL), b: false }]); continue; }
+    if (el.closest('tr')) continue;
+    for (const part of [...(function* walk(n) { for (const c of n.childNodes) { if (c.nodeType === 3) yield { s: c.textContent, b: !!c.parentElement.closest('b,strong,u,mark') }; else if (c.nodeType === 1 && !/^(P|LI|DIV|TR|TABLE)$/.test(c.tagName)) yield* walk(c); } })(el)].reduce((acc, sp) => { sp.s.split('\n').forEach((x, i) => { if (i) acc.push([]); acc[acc.length - 1].push({ s: x, b: sp.b }); }); return acc; }, [[]])) lines.push(part);
+  }
+  return { lines: lines.map(makeLine), pages: 1, scanned: false };
+}
+// CSV (Excel / Google Sheets xuất ra): tách hàng, ô có ngoặc kép
+export function csvRows(txt) {
+  const rows = [], d = /;/.test(String(txt).split('\n')[0]) && !/,/.test(String(txt).split('\n')[0]) ? ';' : ','; let row = [], cell = '', q = false;
+  for (let i = 0; i < txt.length; i++) { const ch = txt[i];
+    if (q) { if (ch === '"' && txt[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; continue; }
+    if (ch === '"') q = true; else if (ch === d) { row.push(cell.trim()); cell = ''; } else if (ch === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; } else if (ch !== '\r') cell += ch; }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x));
 }
 
 export function extractText(txt) {
@@ -170,11 +209,11 @@ export function extractText(txt) {
 }
 
 // ---------------- 2) NHẬN DẠNG CÂU HỎI ----------------
-const Q_RE = /^(?:câu\s*hỏi|câu|question|bài)\s*(\d{1,3})\s*[:.)\-–]?\s*/i;
-const NUM_RE = /^(\d{1,3})\s*[.)]\s+/;
+const Q_RE = /^(?:câu\s*hỏi|câu\s*số|câu|question|bài|c|q)\s*(\d{1,3})\s*[:.)\-–\/]?\s*/i;
+const NUM_RE = /^(\d{1,3})\s*[.)\/]\s+/;
 const OPT_RE = /^[*✓✔√]?\s*([A-H])\s*[.)]\s+/;
 const STMT_RE = /^[*✓✔√]?\s*([a-h])\s*[.)]\s+/;
-const ANS_RE = /^(?:đáp\s*án(?:\s*đúng)?|đ\/a|answer|key)\s*[:：\-–]\s*(.*)$/i;
+const ANS_RE = /^(?:đáp\s*án(?:\s*đúng)?(?:\s*câu\s*\d{1,3})?|đ\/a|answer|key)\s*[:：\-–]\s*(.*)$/i;
 const EXP_RE = /^(?:giải\s*thích|lời\s*giải|hướng\s*dẫn(?:\s*giải)?|gợi\s*ý)\s*[:：\-–]?\s*(.*)$/i;
 const PAIR_RE = /\s(?:=|→|->|=>|⇒|⟶|\|)\s/;
 const ITEM_RE = /^(?:[-•●▪◦+–]|\d{1,2}\s*[.)])\s+/;
@@ -223,7 +262,34 @@ function splitOptions(L) {
   });
 }
 
+// các kiểu ghi phương án khác nhau → "A. " (giữ nguyên độ dài để mảng đậm/màu theo ký tự vẫn khớp)
+const MK = /(^|\s)(?:\(([A-Ha-h])\)|([A-Ha-h])[\/:])(?=\s)/g;
+function normOpts(L) {
+  const n = (L.t.match(MK) || []).length; if (!n) return L;
+  if (!(n >= 2 || /^\s*(?:\([A-Ha-h]\)|[A-Ha-h][\/:])\s/.test(L.t))) return L;
+  return { ...L, t: L.t.replace(MK, (m, p, a, b) => p + (a ? a + '. ' : b + '.')) };
+}
+const KEY_PAIRS = /(?:câu\s*)?(\d{1,3})\s*[.:)\-–]?\s*([A-H])(?![\p{L}])/giu;
+// đề không đánh số câu: câu mới bắt đầu ở dòng chữ thường ngay sau phương án / đáp án của câu trước
+function blocksNoNumber(lines) {
+  const blocks = []; let cur = null, after = true, n = 0;
+  for (const L of lines) {
+    if (L.img) { if (cur && !cur.img) cur.img = L.img; continue; }
+    if (!L.t) continue;
+    const isOpt = OPT_RE.test(L.t) || STMT_RE.test(L.t), isAns = ANS_RE.test(L.t) || EXP_RE.test(L.t);
+    if (!isOpt && !isAns && (after || !cur)) { cur = { num: ++n, sec: null, head: { t: L.t, b: L.b, c: L.c }, lines: [] }; blocks.push(cur); after = false; continue; }
+    if (isOpt || isAns) after = true;
+    if (cur) cur.lines.push(L);
+  }
+  return blocks.filter((B) => B.lines.some((L) => OPT_RE.test(L.t) || STMT_RE.test(L.t)));
+}
 function blockLines(lines) {
+  // hàng bảng kiểu "Câu hỏi ‖ A. … ‖ B. …": tách mỗi ô thành một dòng để nhận phương án
+  lines = lines.flatMap((L) => {
+    if (!L.t || !L.t.includes(CELL)) return [L];
+    const parts = L.t.split(CELL); if (parts.filter((x) => OPT_RE.test(normOpts({ t: x.trim(), b: [] }).t)).length < 2) return [L];
+    let k = 0; return parts.map((x) => { const o = { t: x, b: (L.b || []).slice(k, k + x.length), c: (L.c || []).slice(k, k + x.length) }; k += x.length + CELL.length; return o; });
+  }).map((L) => (L.t ? normOpts(L) : L));
   const hasCau = lines.some((L) => Q_RE.test(L.t));
   const startRe = hasCau ? Q_RE : NUM_RE;
   const blocks = []; let cur = null, sec = null, key = null;
@@ -236,14 +302,17 @@ function blockLines(lines) {
     if (/^(?:trang\s*\d+|\d+\s*\/\s*\d+|-\s*\d+\s*-)$/i.test(L.t)) continue; // số trang
     const st = sectionType(L.t);
     if (st !== undefined) { sec = st; cur = null; continue; }
-    const m = L.t.match(startRe);
+    // đề trộn "Câu 3:" với "1." (Word tự đánh số): "1." chỉ mở câu mới khi câu trước đã có phương án
+    const m = L.t.match(startRe) || (hasCau && (!cur || cur.lines.some((x) => OPT_RE.test(x.t))) && L.t.match(NUM_RE));
     if (m) { const off = m[0].length; cur = { num: +m[1], sec, head: { t: L.t.slice(off), b: L.b.slice(off) }, lines: [] }; blocks.push(cur); continue; }
+    const am = L.t.match(ANS_RE); if (am && [...am[1].matchAll(KEY_PAIRS)].length >= 2) { key = am[1]; cur = null; continue; } // "Đáp án: 1B, 2A, 3C" = bảng đáp án
     if (cur) cur.lines.push(L);
   }
   // bảng đáp án cuối đề: "1.B 2.C 3.A,C" hoặc "Câu 1: B"
   const keys = {};
   if (key) for (const m of key.matchAll(/(?:câu\s*)?(\d{1,3})\s*[.:)\-–]?\s*([A-H](?:\s*[,;và]+\s*[A-H])*)(?![\p{L}])/giu)) keys[+m[1]] = m[2];
   if (key) for (const m of key.matchAll(/(?:câu\s*)?(\d{1,3})\s*[.:)\-–]?\s*((?:đúng|sai|đ|s)(?:[\s,;\-–]+(?:[a-h]\s*[).:\-–]?\s*)?(?:đúng|sai|đ|s))+)(?![\p{L}])/giu)) keys[+m[1]] = m[2];
+  if (!blocks.length) blocks.push(...blocksNoNumber(lines));
   return { blocks, hasCau, keys };
 }
 
@@ -372,6 +441,44 @@ function parseBlock(B, keyAns) {
   if (!out.q) warn.push('Thiếu nội dung câu hỏi');
   return { num: B.num, q: out, warn };
 }
+
+// ---------------- 3) BẢNG TÍNH (Excel/CSV): mỗi hàng một câu ----------------
+// Nhận cột theo tiêu đề (Câu hỏi | A | B | C | D | Đáp án | Giải thích); không có tiêu đề thì đoán
+// (cột đầu là câu hỏi, cột cuối là chữ cái đáp án). Bảng không giống mẫu → đọc như văn bản.
+const low = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+export function parseRows(rows) {
+  rows = rows.map((r) => r.map((x) => String(x ?? '').trim()));
+  const isLet = (x) => /^[A-Ha-h](\s*[,;và&]+\s*[A-Ha-h])*$/.test(x.trim());
+  let hi = rows.findIndex((r) => r.some((c) => /cau ?hoi|noi dung|question|de bai|^cau$/.test(low(c))));
+  let col = null;
+  if (hi >= 0) {
+    const h = rows[hi].map(low), f = (re) => h.findIndex((c) => re.test(c));
+    const opt = h.map((c, i) => (/^(?:phuong an|lua chon|dap an|option|pa|lc)?\s*[a-h]$/.test(c) ? i : -1)).filter((i) => i >= 0);
+    col = { q: f(/cau ?hoi|noi dung|question|de bai|^cau$/), o: opt, a: h.findIndex((c, i) => !opt.includes(i) && /dap an|answer|key|^da$/.test(c)), e: f(/giai thich|loi giai|explain|huong dan/) };
+    if (col.o.length < 2) col = null;
+  }
+  if (!col) { // không tiêu đề: cột cuối là chữ cái đáp án ở phần lớn các hàng
+    const n = Math.max(...rows.map((r) => r.length));
+    if (n >= 4 && rows.filter((r) => isLet(r[r.length - 1] || '')).length >= rows.length * 0.6) { hi = -1; col = { q: 0, o: Array.from({ length: n - 2 }, (_, i) => i + 1), a: n - 1, e: -1 }; }
+  }
+  if (!col) return null;
+  const out = [];
+  rows.slice(hi + 1).forEach((r, k) => {
+    const q = r[col.q] || ''; if (!q) return;
+    const o = col.o.map((i) => r[i] || '').filter(Boolean), raw = col.a >= 0 ? r[col.a] || '' : '', warn = [];
+    if (o.length < 2) return out.push({ skip: true, num: k + 1, q, why: 'Cần ít nhất 2 phương án' });
+    let a = isLet(raw) ? raw.toUpperCase().match(/[A-H]/g).map((x) => x.charCodeAt(0) - 65) : /^\d+([,; ]+\d+)*$/.test(raw) ? raw.match(/\d+/g).map((x) => +x - 1) : o.map((x, i) => (raw && low(x) === low(raw) ? i : -1));
+    a = [...new Set(a.filter((i) => i >= 0 && i < o.length))];
+    if (!a.length) { warn.push('Chưa tìm thấy đáp án đúng – hãy chọn lại'); a = [0]; }
+    const item = a.length > 1 ? { t: 'multi', q, o, a, n: a.length } : { t: 'one', q, o, a: a[0] };
+    if (item.t === 'one' && BLANK.test(q)) item.t = 'drop';
+    if (col.e >= 0 && r[col.e]) item.e = r[col.e];
+    out.push({ num: k + 1, q: item, warn });
+  });
+  return out;
+}
+// bảng tính không theo mẫu → ghép các ô thành dòng chữ rồi nhận dạng như văn bản
+export const rowsToText = (rows) => ({ lines: rows.map((r) => makeLine([{ s: r.filter(Boolean).join(r.length > 1 && r.filter(Boolean).length > 1 ? CELL : ''), b: false }])), pages: 1, scanned: false });
 
 export function parseQuestions(extracted) {
   const { blocks, keys } = blockLines(extracted.lines);

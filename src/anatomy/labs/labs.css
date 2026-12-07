@@ -1,4 +1,4 @@
-/* TinHocLab – Thực hành theo bài */
+/* IT Island – Thực hành theo bài */
 [hidden] { display: none !important; }
 body.labs, body.labs3d { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 #top { height: 52px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 18px; background: rgba(251, 251, 253, .82); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); z-index: 5; }

@@ -1,4 +1,4 @@
-/* TinHocLab – phong cách "sổ tay kỹ thuật": thanh đầu đen + nhãn vàng, nút xanh dương, khung 3D xanh đêm,
+/* IT Island – phong cách "sổ tay kỹ thuật": thanh đầu đen + nhãn vàng, nút xanh dương, khung 3D xanh đêm,
    thẻ màu kem viền đậm, chữ đơn cách JetBrains Mono. */
 :root {
   --paper: #f4f1e8; --card: #fbf9f2; --ink: #141414; --ink2: #3b3b3b; --mute: #7a776e;
@@ -109,3 +109,14 @@ section[style*="--yellow"] .sh .no { color: #111; }
   .ttl { font-size: 15px; }
   .hin { width: 150px; }
 }
+
+/* dải cảnh pixel động dẫn vào IT Island */
+.pxband { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; height: 150px; margin-top: 24px; border: 2px solid var(--ink, #111); box-shadow: 6px 6px 0 var(--ink, #111); overflow: hidden; cursor: pointer; text-decoration: none; padding: 14px 18px; transition: transform .15s, box-shadow .15s; }
+.pxband:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink, #111); }
+.pxband > span { position: relative; z-index: 1; background: #111; color: #fff; padding: 8px 12px; font-size: 12px; letter-spacing: .12em; }
+.pxband .pxt b { display: block; font-size: 20px; letter-spacing: .08em; color: #ffd400; }
+.pxband .pxgo { background: #ffd400; color: #111; font-weight: 700; animation: pxblink 1.2s steps(2) infinite; }
+@keyframes pxblink { 50% { box-shadow: 0 0 0 3px #111 inset; } }
+/* vào trang: hiện dần */
+body.lab { animation: pgfade .35s ease-out; } @keyframes pgfade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.lab, .pxband .pxgo { animation: none; } }

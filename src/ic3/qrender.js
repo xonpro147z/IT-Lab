@@ -79,29 +79,34 @@ export function renderQ(q, st, onChange) {
   }
   if (q.t === 'match') {
     if (!st.ans) st.ans = q.L.map(() => null);
-    st.rperm = st.rperm || shuffle(q.R.map((_, i) => i));
+    // vế phải trùng chữ → gộp thành một thẻ dùng nhiều lần (ghép nhiều mục vào cùng một nhóm)
+    const uniq = q.R.map((r, i) => i).filter((i) => q.R.findIndex((x) => String(x).trim() === String(q.R[i]).trim()) === i);
+    const reuse = uniq.length < q.L.length;
+    st.rperm = st.rperm || shuffle(uniq);
     const wrap = document.createElement('div'); wrap.className = 'match';
     const left = document.createElement('div'), bank = document.createElement('div'); bank.className = 'bank';
     let picked = null;
-    const chipEl = (ri) => { const c = document.createElement('div'); c.className = 'chip'; c.draggable = true; c.dataset.ri = ri; c.textContent = q.R[ri]; c.ondragstart = (e) => { e.dataTransfer.setData('text', ri); }; c.onclick = (e) => { e.stopPropagation(); if (st.locked) return; picked = picked === ri ? null : ri; draw(); }; return c; };
-    const place = (li, ri) => { if (st.locked) return; st.ans = st.ans.map((x) => (x === ri ? null : x)); if (li !== null) st.ans[li] = ri; picked = null; draw(); ch(); };
+    const chipEl = (ri) => { const c = document.createElement('div'); c.className = 'chip'; c.draggable = true; c.dataset.ri = ri; c.textContent = q.R[ri]; c.ondragstart = (e) => { const s = c.closest('.slot'); e.dataTransfer.setData('text', ri + '|' + (s ? s.dataset.li : '')); }; c.onclick = (e) => { e.stopPropagation(); if (st.locked) return; picked = picked === ri ? null : ri; draw(); }; return c; };
+    const place = (li, ri, from = '') => { if (st.locked) return; if (!reuse) st.ans = st.ans.map((x) => (x === ri ? null : x)); else if (from !== '') st.ans[+from] = null; if (li !== null) st.ans[li] = ri; picked = null; draw(); ch(); };
+    const dropped = (e) => { const [ri, from] = e.dataTransfer.getData('text').split('|'); return [+ri, from || '']; };
     const draw = () => {
-      left.innerHTML = ''; bank.innerHTML = '<div class="ttl">KÉO CÁC THẺ NÀY VÀO Ô BÊN TRÁI</div>';
+      left.innerHTML = ''; bank.innerHTML = `<div class="ttl">${reuse ? 'KÉO THẺ VÀO Ô BÊN TRÁI – MỖI THẺ DÙNG ĐƯỢC NHIỀU LẦN' : 'KÉO CÁC THẺ NÀY VÀO Ô BÊN TRÁI'}</div>`;
       q.L.forEach((l, li) => {
         const row = document.createElement('div'); row.className = 'mrow';
         row.innerHTML = `<div class="ml">${esc(l)}</div>`;
         const slot = document.createElement('div'); slot.className = 'slot'; slot.dataset.li = li;
-        if (st.ans[li] !== null) slot.appendChild(chipEl(st.ans[li]));
+        if (st.ans[li] !== null) { const c = chipEl(st.ans[li]); if (reuse) c.onclick = (e) => { e.stopPropagation(); if (st.locked) return; if (picked !== null) return place(li, picked); st.ans[li] = null; draw(); ch(); }; slot.appendChild(c); }
         slot.ondragover = (e) => { e.preventDefault(); slot.classList.add('over'); }; slot.ondragleave = () => slot.classList.remove('over');
-        slot.ondrop = (e) => { e.preventDefault(); slot.classList.remove('over'); place(li, +e.dataTransfer.getData('text')); };
+        slot.ondrop = (e) => { e.preventDefault(); slot.classList.remove('over'); const [ri, from] = dropped(e); place(li, ri, from); };
         slot.onclick = () => { if (picked !== null) place(li, picked); };
-        if (st.revealed) slot.classList.add(st.ans[li] === q.a[li] ? 'right' : 'wrong');
+        const same = st.ans[li] !== null && String(q.R[st.ans[li]]).trim() === String(q.R[q.a[li]]).trim();
+        if (st.revealed) slot.classList.add(same ? 'right' : 'wrong');
         row.appendChild(slot);
-        if (st.revealed && st.ans[li] !== q.a[li]) row.insertAdjacentHTML('beforeend', `<small style="color:#1f8a3b">✓ ${esc(q.R[q.a[li]])}</small>`);
+        if (st.revealed && !same) row.insertAdjacentHTML('beforeend', `<small style="color:#1f8a3b">✓ ${esc(q.R[q.a[li]])}</small>`);
         left.appendChild(row);
       });
-      st.rperm.filter((ri) => !st.ans.includes(ri)).forEach((ri) => { const c = chipEl(ri); if (picked === ri) c.classList.add('pick'); bank.appendChild(c); });
-      bank.ondragover = (e) => e.preventDefault(); bank.ondrop = (e) => { e.preventDefault(); place(null, +e.dataTransfer.getData('text')); };
+      st.rperm.filter((ri) => reuse || !st.ans.includes(ri)).forEach((ri) => { const c = chipEl(ri); if (picked === ri) c.classList.add('pick'); bank.appendChild(c); });
+      bank.ondragover = (e) => e.preventDefault(); bank.ondrop = (e) => { e.preventDefault(); const [ri, from] = dropped(e); if (reuse) { if (from !== '') place(null, ri, from); } else place(null, ri); };
     };
     st.reveal = () => { st.revealed = true; draw(); };
     draw(); wrap.append(left, bank); box.appendChild(wrap);
@@ -167,7 +172,8 @@ export function isCorrect(q, st) {
   switch (q.t) {
     case 'one': case 'drop': return a === q.a;
     case 'multi': return a.length === q.a.length && q.a.every((x) => a.includes(x));
-    case 'yesno': case 'match': return a.every((x, i) => x === q.a[i]);
+    case 'yesno': return a.every((x, i) => x === q.a[i]);
+    case 'match': return a.every((x, i) => x !== null && String(q.R[x]).trim() === String(q.R[q.a[i]]).trim()); // so theo chữ: vế phải trùng nhau vẫn đúng
     case 'order': return a.every((x, i) => x === i);
     case 'hot': return a.id === (q.img ? 'box' : q.a);
   }
@@ -175,6 +181,20 @@ export function isCorrect(q, st) {
 }
 
 
+// câu trả lời của học sinh dạng chữ (xem lại lịch sử bài làm)
+export function givenText(q, a) {
+  const E = '(bỏ trống)';
+  if (a === undefined || a === null || (Array.isArray(a) && !a.length)) return E;
+  switch (q.t) {
+    case 'one': case 'drop': return q.o[a] ?? E;
+    case 'multi': return a.map((i) => q.o[i]).join('; ');
+    case 'yesno': return a.map((v) => (v === true ? (q.lab || ['Đúng'])[0] : v === false ? (q.lab || [0, 'Sai'])[1] : '—')).join(' – ');
+    case 'match': return q.L.map((l, i) => `${l} → ${a[i] !== null && a[i] !== undefined ? q.R[a[i]] : '?'}`).join('; ');
+    case 'order': return a.map((i) => q.items[i]).join(' → ');
+    case 'hot': return a && a.id ? 'Đã bấm một vị trí trên hình' : E;
+  }
+  return E;
+}
 export function answerText(q) {
   switch (q.t) {
     case 'one': case 'drop': return q.o[q.a];
@@ -186,3 +206,13 @@ export function answerText(q) {
   }
 }
 
+// 🪢 Kéo co: dây lệch về đội đang thắng. teams = [{ i, name, color, avg, n }] (đội 0 = Đỏ bên phải, đội 1 = Xanh bên trái)
+export function tugHTML(teams) {
+  if (!teams) return '';
+  const R = teams.find((t) => t.i === 0) || { avg: 0, n: 0, name: 'Đội Đỏ' }, B = teams.find((t) => t.i === 1) || { avg: 0, n: 0, name: 'Đội Xanh' };
+  const p = Math.max(-1, Math.min(1, (R.avg - B.avg) / Math.max(600, R.avg + B.avg)));
+  const kids = (n, c) => Array.from({ length: Math.max(1, Math.min(4, n || 1)) }, () => `<i style="--c:${c}"></i>`).join('');
+  return `<div class="tug"><div class="tug-sc b"><b>🔵 ${esc(B.name)}</b><span>${B.avg}</span></div>
+    <div class="tug-field"><div class="tug-mid"></div><div class="tug-rope" style="--p:${p.toFixed(3)}"><span class="tug-kids b">${kids(B.n, '#0a84ff')}</span><span class="tug-line"></span><span class="tug-knot">🎀</span><span class="tug-line"></span><span class="tug-kids r">${kids(R.n, '#ff3b30')}</span></div></div>
+    <div class="tug-sc r"><b>${esc(R.name)} 🔴</b><span>${R.avg}</span></div></div>`;
+}

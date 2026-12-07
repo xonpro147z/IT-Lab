@@ -1,4 +1,4 @@
-// TinHocLab Space – viết code như VS Code, chạy ngay trong ứng dụng, vượt thử thách tự chấm.
+// IT Island Space – viết code như VS Code, chạy ngay trong ứng dụng, vượt thử thách tự chấm.
 import { TRACKS, LEVELS, CHALLENGES, byId } from './challenges.js';
 import { PyRunner } from './run/py.js';
 import { buildDoc } from './run/web.js';
@@ -73,7 +73,7 @@ function pyHint(err) {
   if (m(/KeyError/)) return 'Khoá này không có trong từ điển (dict).';
   if (m(/AttributeError/)) return 'Đối tượng không có thuộc tính hoặc phương thức này. Kiểm tra tên hàm, ví dụ .append(), .split().';
   if (m(/RecursionError/)) return 'Hàm gọi lại chính nó quá nhiều lần (đệ quy không dừng).';
-  if (m(/ModuleNotFoundError/)) return 'Thư viện này chưa có trong TinHocLab. Các thư viện chuẩn của Python (math, random…) và turtle dùng được.';
+  if (m(/ModuleNotFoundError/)) return 'Thư viện này chưa có trong IT Island. Các thư viện chuẩn của Python (math, random…) và turtle dùng được.';
   return '';
 }
 const errLine = (err) => { const all = [...String(err).matchAll(/File "main\.py", line (\d+)/g)]; return all.length ? +all[all.length - 1][1] : 0; };
@@ -99,7 +99,7 @@ function home() {
   const p = prog(), total = CHALLENGES.length, done = CHALLENGES.filter((c) => p.done[c.id]).length;
   app.innerHTML = `<div class="docs">${navHtml('home')}<main class="page">
     <h1>Space</h1>
-    <p>Viết code, chạy thử và vượt thử thách – ngay trong TinHocLab, <b>không cần mạng</b>. Trình soạn thảo dùng chính lõi của <b>Visual Studio Code</b>: tô màu cú pháp, gợi ý, tự thụt lề.</p>
+    <p>Viết code, chạy thử và vượt thử thách – ngay trong IT Island, <b>không cần mạng</b>. Trình soạn thảo dùng chính lõi của <b>Visual Studio Code</b>: tô màu cú pháp, gợi ý, tự thụt lề.</p>
     <p>Mở một thử thách và bắt đầu:</p>
     <pre class="codebox">chọn thử thách  →  viết code  →  ▶ Chạy  <span class="c">(Ctrl+Enter)</span>
                                →  ✓ Nộp bài <span class="c">(Ctrl+Shift+Enter)</span></pre>

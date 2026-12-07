@@ -1,4 +1,4 @@
-// Đảo IC3 – các trò chơi pixel trên máy tính ở Phòng tin học: Rắn săn mồi, Phá gạch, Chim vượt ống, Xếp gạch, Bắn phi thuyền.
+// IT Island – các trò chơi pixel trên máy tính ở Phòng tin học: Rắn săn mồi, Phá gạch, Chim vượt ống, Xếp gạch, Bắn phi thuyền.
 // Màn hình 160×120 điểm ảnh, phóng to kiểu pixel. Phím: mũi tên / W A S D, Space; Esc để thoát.
 export const GAMES = [
   { id: 'snake', name: 'Rắn săn mồi', icon: '🐍', help: 'Mũi tên để đổi hướng, ăn táo để dài ra' },

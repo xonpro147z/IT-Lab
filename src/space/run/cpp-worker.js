@@ -1,4 +1,4 @@
-// TinHocLab Space – biên dịch C++ bằng Clang chạy trong WebAssembly (không cần cài trình biên dịch)
+// IT Island Space – biên dịch C++ bằng Clang chạy trong WebAssembly (không cần cài trình biên dịch)
 import { runClang } from '../../vendor/clang/bundle.js';
 const FLAGS = ['clang++', '-std=c++17', '-O1', '-fno-exceptions', '-Wall', '-fno-color-diagnostics', 'main.cpp', '-o', 'main.wasm'];
 let warmed = false;

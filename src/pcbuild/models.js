@@ -234,7 +234,7 @@ function screenTex(on) {
   return cachedTex('hyteScreen' + on, () => textTexture((ctx, W, H) => {
     const gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, on ? '#1d2b64' : '#06070a'); gr.addColorStop(1, on ? '#0b0f1e' : '#030304'); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
     if (!on) return;
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 110px Segoe UI, Arial'; ctx.fillText('10:09', W / 2, 190); ctx.font = '38px Segoe UI'; ctx.fillStyle = '#9fb6ff'; ctx.fillText('TinHocLab', W / 2, 245);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 110px Segoe UI, Arial'; ctx.fillText('10:09', W / 2, 190); ctx.font = '38px Segoe UI'; ctx.fillStyle = '#9fb6ff'; ctx.fillText('IT Island', W / 2, 245);
     const g = (y, t, v, c) => { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(40, y, W - 80, 150); ctx.fillStyle = '#cfd8ff'; ctx.font = '32px Segoe UI'; ctx.textAlign = 'left'; ctx.fillText(t, 64, y + 48); ctx.fillStyle = c; ctx.font = 'bold 70px Segoe UI'; ctx.fillText(v, 64, y + 125); ctx.fillRect(W - 210, y + 110, 150 * Math.random() + 20, 12); };
     g(330, 'CPU', '42°C', '#5eead4'); g(510, 'GPU', '38°C', '#fca5a5'); g(690, 'FAN', '920 RPM', '#fde68a');
     for (let i = 0; i < 6; i++) { ctx.fillStyle = `hsl(${i * 55},90%,60%)`; ctx.beginPath(); ctx.arc(80 + i * 72, 940, 24, 0, 7); ctx.fill(); }

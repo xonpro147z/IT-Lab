@@ -1,14 +1,24 @@
-// Đảo IC3 – thế giới 3D cho học sinh: đi lại (đi bộ, xe), Khu ôn luyện, Tủ đồ, Đấu trường, Bảng vàng,
+// IT Island – thế giới 3D cho học sinh: đi lại (đi bộ, xe), Khu ôn luyện, Tủ đồ, Đấu trường, Bảng vàng,
 // Nông trại, Chuồng thú, Trạm xe, Sân khấu… và gặp các bạn cùng lớp.
 import * as THREE from 'three';
-import { buildWorld, ZONES, ISLAND_R, ROAD_R, drawBoard, PENS, ISLANDS, ISLAND2, BRIDGE, LAB, HALL, COURTS, STADIUM, SCHOOL } from './map.js';
+import { HOMEI, HOME_BRIDGE } from './homeisland.js';
+import { buildWorld, ZONES, ISLAND_R, ROAD_R, drawBoard, PENS, ISLANDS, ISLAND2, ISLAND2B, WINGS, BRIDGE, LAB, HALL, COURTS, STADIUM, SCHOOL } from './map.js';
+import { fbm } from './terrain.js';
 import { createNPCs } from './npc.js';
 import { createSea } from './sea.js';
 import { createSecret } from './secret.js';
 import { screenTex } from './school.js';
-import { makeAvatar, animate, CATALOG, DEFAULT, sanitize, unlocked, itemNeed, needText, disposeAvatar, randomLook, setRiding, RIDE_SPEED, auraClock } from './avatar.js';
+import { makeAvatar, animate, CATALOG, DEFAULT, sanitize, unlocked, itemNeed, needText, disposeAvatar, randomLook, setRiding, RIDE_SPEED, auraClock, makeRide, setRideEnv, setRideDay } from './avatar.js';
+import { RoomEnvironment } from '../../vendor/three/RoomEnvironment.js';
+import { createQuests } from './quests.js';
+import { openHome } from './home.js';
+import { createPets, makePet, animPet } from './pets.js';
 import { portrait, itemIcon } from './portrait.js';
+import { ico } from '../../ui/icons.js';
+document.querySelectorAll('[data-ico]').forEach((e) => (e.innerHTML = ico(e.dataset.ico, e.tagName === 'BUTTON' ? 20 : 22)));
 import { createArena } from './arena-client.js';
+import { createModes } from './modes.js';
+import { seasonOf, createSeason } from './seasons.js';
 import { createNav, walkable, inSwim, seabed } from './nav.js';
 import { createGames, GAMES } from './games.js';
 import { createTyping } from './typing.js';
@@ -17,6 +27,7 @@ import { createSocial, CHAT, EMOTES } from './social.js';
 import { createAudio, TRACKS } from './audio.js';
 import { createSky, PHASES, WEATHER, SHOWS } from './sky.js';
 import { createActivities } from './activities.js';
+// mô hình glTF thú cưng & xe tải khi cần (makePet / makeRide tự lắp vào sau) – nhẹ RAM cho máy 4 GB
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -51,25 +62,32 @@ const markDaily = (k) => { const d = daily(); if (!d[k]) { d[k] = true; store.se
 
 // ======================= KHỞI TẠO 3D =======================
 const canvas = $('#cv');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+// máy yếu (≤4 GB RAM hoặc ≤4 nhân CPU, hoặc em chọn "Thấp"): tắt khử răng cưa, bóng đổ nhẹ, cỏ thưa hơn
+const LOW = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || (store.get('thl.ic3.prefs', {}).quality === 'low');
+globalThis.THL_LOW = LOW; // scenery.js đọc để giảm mật độ cỏ document.body.classList.toggle("lowfx", LOW);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 0.85 : 1.5));
 // chất lượng đồ hoạ tự động: máy yếu thì giảm độ phân giải để nhân vật đi mượt hơn
-const Q = { pr: Math.min(devicePixelRatio, 1.5), acc: 0, n: 0, cool: 3 };
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const Q = { pr: Math.min(devicePixelRatio, LOW ? 0.85 : 1.5), acc: 0, n: 0, cool: 3, drops: 0 };
+renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
+// ảnh phản chiếu studio cho sơn xe, crôm, kính (chỉ gán vào vật liệu xe, không ảnh hưởng cảnh)
+const RIDE_ENV = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; setRideEnv(RIDE_ENV);
 scene.background = new THREE.Color('#a9dcff'); scene.fog = new THREE.Fog('#a9dcff', 80, 190);
 const audio = createAudio(store);
-const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 500);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 600);
 const hemi = new THREE.HemisphereLight('#ffffff', '#88b36a', 1.35); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff6e0', 1.9); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 130 }); sun.shadow.bias = -0.0006;
+sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 130 }); sun.shadow.bias = -0.0006;
 scene.add(sun, sun.target);
 const W = buildWorld(scene);
 const nav = createNav(W, ISLAND_R);
 // lưới riêng cho các lầu của trường (lầu 1–3 cùng mặt bằng): tường chung + lan can, bàn ghế của lầu 1
-const navUp = W.storeys ? createNav(W, ISLAND_R, 0.6, { region: W.storeys.nav, filter: (c) => c.y0 === undefined || (c.y0 > 3 && c.y0 < 4) }) : null;
-const onUpper = () => navUp && P.ground > 1.5 && P.pos.x > W.storeys.B.x0 && P.pos.x < W.storeys.B.x1 && P.pos.z > W.storeys.B.z0 && P.pos.z < W.storeys.B.z1;
+// mỗi dãy nhà (A, B, C) có lưới tìm đường riêng cho các lầu (mọi lầu cùng mặt bằng)
+const navUps = (W.wings || []).map((wg) => createNav(W, ISLAND_R, 0.6, { region: wg.nav, filter: (c) => c.y0 === undefined || (c.y0 > 3 && c.y0 < 4) })), navUp = navUps[0] || null;
+const wingAt = (x = P.pos.x, z = P.pos.z) => (W.wings || []).findIndex((wg) => x > wg.B.x0 && x < wg.B.x1 && z > wg.B.z0 && z < wg.B.z1);
+const navHere = () => { const i = P.ground > 1.5 ? wingAt() : -1; return i >= 0 ? navUps[i] : nav; };
 const farm = createFarm({ scene, W, store, toast, tone, audio });
 const sky = createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat: W.mat, store });
 sky.onThunder = () => audio.sfx('thunder');
@@ -86,11 +104,12 @@ let player = null, riding = false;
 function spawnPlayer() {
   const wasRiding = riding;
   if (player) { dropTag(player); scene.remove(player); disposeAvatar(player); }
-  player = makeAvatar(myLook()); scene.add(player);
+  player = makeAvatar(myLook(), { name: me.name, cls: me.class, school: me.school }); scene.add(player);
   riding = wasRiding && setRiding(player, true);
   tagFor(player, esc(me.name), true);
 }
-const cam = { yaw: Math.PI * 0.22, pitch: 0.82, dist: 26, look: new THREE.Vector3(), focus: null };
+// camera isometric nhìn từ trên cao như MMORPG hành động
+const cam = { yaw: Math.PI * 0.25, pitch: 0.98, dist: 48, look: new THREE.Vector3(), focus: null };
 
 // ---------- điều khiển ----------
 // Bàn phím chống lỗi bộ gõ tiếng Việt: ưu tiên e.code (vị trí phím); khi Unikey/EVKey/Telex gửi ký tự đã bỏ dấu
@@ -110,7 +129,9 @@ function codeOf(e) {
   return { c, soft: true };
 }
 const pressed = (c) => keys.has(c);
-function pruneKeys() { const now = performance.now(); for (const [c, v] of keys) if (now - v.t > (v.soft ? 600 : 3000)) keys.delete(c); }
+// phím thật: chỉ nhả khi có keyup / mất focus (không tự nhả theo giờ – macOS giữ phím chữ có dấu không lặp lại, trước đây làm nhân vật khựng).
+// phím "ảo" của bộ gõ: lần đầu chờ 0,9 s (độ trễ lặp phím của hệ điều hành), khi đã lặp thì nhả sau 0,25 s không nhắc lại
+function pruneKeys() { const now = performance.now(); for (const [c, v] of keys) if (v.soft && now - v.t > (v.rep ? 250 : 900)) keys.delete(c); }
 // phím tắt chữ (T, O, B, L, N, G, C, F, H, 1–6) tắt sẵn để khỏi bấm nhầm – bật trong ⚙️ Cài đặt
 const prefs = Object.assign({ hotkeys: false, quality: 'auto' }, store.get('thl.ic3.prefs', {}));
 const setPref = (k, v) => { prefs[k] = v; store.set('thl.ic3.prefs', prefs); document.body.classList.toggle('hk', prefs.hotkeys); };
@@ -123,10 +144,10 @@ addEventListener('keydown', (e) => {
   if (snap) { if (c === 'Space' || c === 'Enter') { e.preventDefault(); shootSelfie(); } return; }
   if (overlayOpen() || !me) return;
   if (MOVE.includes(c) || c === 'Space') e.preventDefault();
-  const was = keys.get(c); keys.set(c, { t: performance.now(), soft });
+  const was = keys.get(c); keys.set(c, { t: performance.now(), soft, rep: !!was });
   if (e.repeat || (was && soft)) return;
   switch (c) {
-    case 'KeyE': case 'Enter': if (near) act(near); break;
+    case 'KeyE': case 'Enter': if (quests && quests.tryVault()) break; if (near) act(near); break;
     case 'KeyM': openMap(); break;
     case 'KeyQ': cam.yaw -= Math.PI / 8; break; case 'KeyR': cam.yaw += Math.PI / 8; break;
     case 'Space': if (acts.mode === 'hoop') acts.shoot(); else jump(); break;
@@ -141,21 +162,21 @@ addEventListener('keydown', (e) => {
   }
   if (MOVE.includes(c)) { P.target = null; if (mark) mark.visible = false; }
 });
-addEventListener('keyup', (e) => { const { c } = codeOf(e); if (c) keys.delete(c); if (c === 'KeyV') clearTimeout(vHold); if (e.code) keys.delete(e.code); });
+addEventListener('keyup', (e) => { const { c } = codeOf(e); if (c) keys.delete(c); if (e.key === 'Meta') keys.clear(); /* macOS không gửi keyup của phím khác khi đang giữ ⌘ */ if (c === 'KeyV') clearTimeout(vHold); if (e.code) keys.delete(e.code); });
 addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => keys.clear());
 // sau khi đóng một cửa sổ, trả bàn phím về cho trò chơi (tránh phím Space/Enter bấm nhầm nút cũ, hoặc phím bị "kẹt" trong khung ôn luyện)
-function refocus() { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); window.focus(); keys.clear(); }
+function refocus(keep) { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); window.focus(); if (!keep) keys.clear(); }
 new MutationObserver(() => { if (!overlayOpen()) refocus(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
 let drag = null;
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('pointerdown', (e) => { refocus(); drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: false, btn: e.button }; canvas.setPointerCapture(e.pointerId); $('#pop').hidden = true; });
+canvas.addEventListener('pointerdown', (e) => { refocus(true); /* vừa giữ W vừa xoay camera vẫn đi tiếp */ drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: false, btn: e.button }; canvas.setPointerCapture(e.pointerId); $('#pop').hidden = true; });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.hypot(dx, dy) > 6) drag.moved = true;
   if (drag.moved && snap) { snap.off = (drag.so ?? (drag.so = snap.off)) - dx * 0.006; snap.h = Math.max(-0.1, Math.min(0.9, (drag.sh ?? (drag.sh = snap.h)) + dy * 0.004)); return; }
-  if (drag.moved) { cam.yaw = drag.yaw - dx * 0.006; cam.pitch = Math.max(0.3, Math.min(1.3, drag.pitch + dy * 0.004)); }
+  if (drag.moved) { cam.yaw = drag.yaw - dx * 0.006; cam.pitch = Math.max(0.62, Math.min(1.32, drag.pitch + dy * 0.004)); }
 });
 canvas.addEventListener('pointerup', (e) => {
   const d = drag; drag = null; if (!d || d.moved || d.btn !== 0 || P.lock || overlayOpen() || !me) return;
@@ -163,7 +184,7 @@ canvas.addEventListener('pointerup', (e) => {
   const ray = new THREE.Raycaster(); ray.setFromCamera(v, camera);
   const hit = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(P.ground > 1 ? P.ground : 0)), hit)) walkTo(hit.x, hit.z, null);
 });
-canvas.addEventListener('wheel', (e) => { if (snap) { snap.dist = Math.max(2.2, Math.min(14, snap.dist + e.deltaY * 0.01)); return; } cam.dist = Math.max(10, Math.min(48, cam.dist + e.deltaY * 0.02)); }, { passive: true });
+canvas.addEventListener('wheel', (e) => { if (snap) { snap.dist = Math.max(2.2, Math.min(14, snap.dist + e.deltaY * 0.01)); return; } cam.dist = Math.max(12, Math.min(70, cam.dist + e.deltaY * 0.02)); }, { passive: true });
 // gợn nước khi bơi
 const splashes = [];
 const splashGeo = new THREE.RingGeometry(0.5, 0.62, 24); splashGeo.rotateX(-Math.PI / 2);
@@ -176,28 +197,34 @@ function clickMark(x, z) {
 }
 // đi tới (x, z) theo đường tìm được, tự vòng qua vật cản
 function walkTo(x, z, onArrive) {
-  const path = (onUpper() ? navUp : nav).find(P.pos.x, P.pos.z, x, z);
+  const path = navHere().find(P.pos.x, P.pos.z, x, z);
   if (!path) { toast('Không có lối đi tới chỗ đó'); return false; }
   P.goal = new THREE.Vector3(x, 0, z); P.path = path; P.onArrive = onArrive; P.stuck = 0; P.repath = 0; clickMark(x, z); stopEmote();
   return true;
 }
 
 // ---------- di chuyển & va chạm ----------
-function collide(p, R) {
+function collide(p, R, sw = 0) { // sw: thu hẹp cầu (khi đi xe)
   for (let pass = 0; pass < 2; pass++) for (const c of W.colliders) { const dx = p.x - c.x, dz = p.z - c.z; if (Math.abs(dx) > c.r + R || Math.abs(dz) > c.r + R) continue; if (c.y1 !== undefined && (P.y < c.y0 || P.y > c.y1)) continue; const d = Math.hypot(dx, dz), m = c.r + R; if (d < m && d > 1e-4) { p.x = c.x + (dx / d) * m; p.z = c.z + (dz / d) * m; } }
   const wr = W.walkRects.find((r) => p.x > r.x0 - 0.6 && p.x < r.x1 + 0.6 && p.z > r.z0 - 0.4 && p.z < r.z1 + 0.4);
   if (wr && Math.hypot(p.x, p.z) > ISLAND_R - 3) { p.x = Math.max(wr.x0, Math.min(wr.x1 + 2, p.x)); p.z = Math.max(wr.z0, Math.min(wr.z1, p.z)); return; }
-  if (!walkable(W, p.x, p.z, 2.2)) { // ra ngoài mép đảo / cầu: kéo về điểm gần nhất còn đi được
+  if (!walkable(W, p.x, p.z, 2.2, sw)) { // ra ngoài mép đảo / cầu: kéo về điểm gần nhất còn đi được
     let best = null, bd = 1e9;
     for (const I of W.islands) { const dx = p.x - I.x, dz = p.z - I.z, d = Math.hypot(dx, dz) || 1, r = I.r - 2.25; const q = [I.x + (dx / d) * r, I.z + (dz / d) * r], dd = Math.hypot(q[0] - p.x, q[1] - p.z); if (dd < bd) { bd = dd; best = q; } }
-    for (const sg of W.segs) { const [ax, az] = sg.a, [bx, bz] = sg.b, dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.z - az) * dz) / L2)), cx = ax + dx * t, cz = az + dz * t, ox = p.x - cx, oz = p.z - cz, od = Math.hypot(ox, oz) || 1, w = sg.w - 0.05; const q = od > w ? [cx + (ox / od) * w, cz + (oz / od) * w] : [p.x, p.z], dd = Math.hypot(q[0] - p.x, q[1] - p.z); if (dd < bd) { bd = dd; best = q; } }
+    for (const sg of W.segs) { const [ax, az] = sg.a, [bx, bz] = sg.b, dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.z - az) * dz) / L2)), cx = ax + dx * t, cz = az + dz * t, ox = p.x - cx, oz = p.z - cz, od = Math.hypot(ox, oz) || 1, w = sg.w - 0.05 - sw; const q = od > w ? [cx + (ox / od) * w, cz + (oz / od) * w] : [p.x, p.z], dd = Math.hypot(q[0] - p.x, q[1] - p.z); if (dd < bd) { bd = dd; best = q; } }
     if (W.swim) { const S = W.swim, r = Math.hypot(p.x, p.z), an = Math.atan2(p.z, p.x), d = Math.atan2(Math.sin(an - S.a), Math.cos(an - S.a)), a2 = S.a + Math.max(-S.da + 0.01, Math.min(S.da - 0.01, d)), r2 = Math.max(S.r0 + 0.1, Math.min(S.r1 - 0.15, r)), q = [Math.cos(a2) * r2, Math.sin(a2) * r2], dd = Math.hypot(q[0] - p.x, q[1] - p.z); if (dd < bd) { bd = dd; best = q; } } // giữ trong vùng tắm biển
     if (best) { p.x = best[0]; p.z = best[1]; }
   }
   if (P.bounds) { const b = P.bounds, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d > b.r) { p.x = b.x + (dx / d) * b.r; p.z = b.z + (dz / d) * b.r; } }
 }
+// xe dài ~4 m: kiểm tra va chạm ở mũi, đuôi và giữa xe (không chỉ một điểm giữa) để mũi xe không thò qua tường
+function collideRide(p) {
+  const fx = Math.sin(P.face), fz = Math.cos(P.face);
+  // giữa xe: thân rộng ~2 m nên cách lan can cầu 0,9 m; mũi/đuôi hẹp hơn
+  for (const [o, R, sw] of [[1.3, 0.8, 0.35], [-1.3, 0.8, 0.35], [0, 1.0, 0.9]]) { const q = { x: p.x + fx * o, z: p.z + fz * o }; collide(q, R, sw); p.x = q.x - fx * o; p.z = q.z - fz * o; }
+}
 const onBridge = (x, z) => { const [ax, az] = BRIDGE.a, [bx, bz] = BRIDGE.b, dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = ((x - ax) * dx + (z - az) * dz) / L2; return t >= -0.02 && t <= 1.02 && Math.hypot(x - ax - dx * t, z - az - dz * t) < 3; };
-const baseGround = (x, z) => { const s = W.stage; if (s && Math.abs(x - s.x) < s.w && Math.abs(z - s.z) < s.d) return s.y; if (onBridge(x, z)) return BRIDGE.y; for (const r of W.walkRects) if (x > r.x0 && x < r.x1 + 1 && z > r.z0 - 0.4 && z < r.z1 + 0.4) return r.y; if (W.swim && inSwim(W.swim, x, z)) { const r = Math.hypot(x, z); if (r > ISLAND_R - 1) return Math.max(seabed(r, ISLAND_R), SWIM_Y); } return 0; };
+const baseGround = (x, z) => { const s = W.stage; if (s && Math.abs(x - s.x) < s.w && Math.abs(z - s.z) < s.d) return s.y; if (onBridge(x, z)) return BRIDGE.y; for (const r of W.walkRects) if (x > r.x0 && x < r.x1 + 1 && z > r.z0 - 0.4 && z < r.z1 + 0.4) return r.y; if (W.swim && inSwim(W.swim, x, z)) { const r = Math.hypot(x, z); if (r > ISLAND_R - 1) return Math.max(seabed(r, ISLAND_R), SWIM_Y); } return W.hAt ? W.hAt(x, z) : 0; }; // đồi núi: bám theo địa hình
 const SWIM_Y = -1.05; // độ cao khi bơi (đầu nhô khỏi mặt nước)
 const inWater = () => W.swim && inSwim(W.swim, P.pos.x, P.pos.z) && seabed(Math.hypot(P.pos.x, P.pos.z), ISLAND_R) < -0.72;
 // mặt sàn cao nhất mà chân em với tới (cy = độ cao hiện tại): sàn các tầng, chiếu nghỉ, bậc thang
@@ -238,14 +265,16 @@ function step(dt) {
   const speed = (riding ? (RIDE_SPEED[player.userData.L.ride] || 12) * (run ? 1.15 : 1) : run ? 10.5 : 7.2) * (P.swim ? 0.5 : 1);
   P.vel.lerp(dir.multiplyScalar(speed), 1 - Math.exp(-dt * (riding ? 5 : 11)));
   const before = P.pos.clone();
-  P.pos.addScaledVector(P.vel, dt); collide(P.pos, riding ? 1.0 : 0.55);
+  // đi từng bước nhỏ (≤0,3 m) để xe chạy nhanh / máy yếu (dt lớn) không "nhảy" xuyên qua tường mỏng
+  const disp = P.vel.clone().multiplyScalar(dt), nSub = Math.min(12, Math.max(1, Math.ceil(disp.length() / 0.3)));
+  for (let k = 0; k < nSub; k++) { P.pos.addScaledVector(disp, 1 / nSub); if (riding) collideRide(P.pos); else collide(P.pos, 0.55); }
   const moved = before.distanceTo(P.pos);
   if (P.path) {
     P.stuck = moved < speed * dt * 0.25 ? P.stuck + dt : 0;
     if (P.stuck > 0.9) { // kẹt: tìm đường lại; kẹt mãi thì đưa thẳng tới nơi
       P.stuck = 0; P.repath++;
       const g = P.goal, cb = P.onArrive;
-      const np = P.repath < 3 && (onUpper() ? navUp : nav).find(P.pos.x, P.pos.z, g.x, g.z);
+      const np = P.repath < 3 && navHere().find(P.pos.x, P.pos.z, g.x, g.z);
       if (np) P.path = np; else { P.pos.set(g.x, 0, g.z); collide(P.pos, 0.55); P.target = null; if (mark) mark.visible = false; if (cb) cb(); }
     }
   }
@@ -293,7 +322,7 @@ function toggleRide(force) {
   const L = player.userData.L; const on = force ?? !riding;
   if (on && L.ride === 'none') { toast('🚲 Em chưa chọn xe – ghé Trạm xe để chọn nhé!'); goTo('garage'); return; }
   riding = setRiding(player, on); stopEmote(); P.y = Math.max(P.y, P.ground);
-  if (riding) { tone([392, 523, 659], 0.07, 'square', 0.05, 0.04); if (['bike', 'moto', 'scooter'].includes(L.ride) && L.hat !== 'helmet' && !helmetTip) { helmetTip = true; setTimeout(() => toast('⛑️ Nhớ đội mũ bảo hiểm khi đi xe nhé! (Tủ đồ → Mũ → Mũ bảo hiểm)', 4200), 600); } }
+  if (riding) { tone([392, 523, 659], 0.07, 'square', 0.05, 0.04); if (['bike', 'scooter', 'pcx', 'aerox', 'r12'].includes(L.ride) && L.hat !== 'helmet' && !helmetTip) { helmetTip = true; setTimeout(() => toast('⛑️ Nhớ đội mũ bảo hiểm khi đi xe nhé! (Tủ đồ → Mũ → Mũ bảo hiểm)', 4200), 600); } }
   drawActs();
 }
 
@@ -307,16 +336,17 @@ function highFive() {
 }
 function onSocialEvent(ev, o) {
   const who = (o && o.n) || ev.n || 'Một bạn';
+  if (modes && modes.onEvent(ev)) return;
   if (ev.type === 'hi5') { emote('highfive', 1600); if (o) P.face = Math.atan2(o.av.position.x - P.pos.x, o.av.position.z - P.pos.z); toast(`🙌 ${who} đập tay với em!`); markDaily('hi5'); }
   if (ev.type === 'gift' && ev.data && ITEMS[ev.data.item]) { farm.give(ev.data.item); const it = ITEMS[ev.data.item]; toast(`🎁 ${who} tặng em 1 ${it.icon} ${it.name}!`, 3600); audio.sfx('gift'); setTimeout(() => emote('heart', 2000), 700); drawBagBtn(); }
 }
 const social = createSocial({
   THREE, scene, api, esc, toast, makeAvatar, animate, setRiding, disposeAvatar, tagFor: (av, h) => tagFor(av, h, false), dropTag,
   getMe: () => (me ? { id: worldId(), name: me.name, class: me.class, look: myLook() } : null),
-  getState: () => { const r = (v) => Math.round(v * 100) / 100; return { x: r(P.pos.x), z: r(P.pos.z), y: r(P.y + (P.baseY || 0)), f: r(P.face), p: player ? player.userData.pose : 'idle', r: riding ? player.userData.L.ride : '', fl: player && player.userData.fly ? 1 : 0, ch: P.chat, g: r(P.ground), nt: P.notes.length ? P.notes : undefined, fw: secret && secret.last() ? secret.last() : undefined }; },
+  getState: () => { const r = (v) => Math.round(v * 100) / 100; return { x: r(P.pos.x), z: r(P.pos.z), y: r(P.y + (P.baseY || 0)), f: r(P.face), p: player ? player.userData.pose : 'idle', r: riding ? player.userData.L.ride : '', fl: player && player.userData.fly ? 1 : 0, ch: P.chat, g: r(P.ground), nt: P.notes.length ? P.notes : undefined, fw: secret && secret.last() ? secret.last() : undefined , rm: modes ? modes.hostState() : undefined}; },
   myPos: () => P.pos, bubble, onEvent: onSocialEvent, audio, onFireworks: (x, z) => secret && secret.show(x, z, true),
 });
-let secret = null, sea = null, fwView = null; // fwView: camera ngẩng lên xem pháo hoa
+let season = null, quests = null, secret = null, sea = null, fwView = null, pets = null, petsReady = false, modes = null; // fwView: camera ngẩng lên xem pháo hoa
 
 // ---------- hoạt động: ngồi, xích đu, cầu trượt, câu cá, vỏ sò, đá bóng, piano ----------
 const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -336,22 +366,25 @@ const ACT = {
   lab: { ic: '💻', t: 'Phòng tin học', s: 'Máy tính, trò chơi pixel, góc lắp ráp PC', b: 'Vào phòng' },
   hall: { ic: '🏟️', t: 'Nhà thi đấu đa năng', s: 'Bóng rổ, khán đài, bóng bàn', b: 'Vào nhà thi đấu' },
   pc: { ic: '🖥️', t: 'Máy tính', s: 'Ngồi vào máy: trò chơi, lắp ráp PC, ôn luyện IC3', b: 'Bật máy' },
-  school: { ic: '🏫', t: 'Trường THCS Đảo IC3', s: 'Trệt + 3 lầu · 22 lớp học, thư viện, văn phòng · cầu thang ở hai đầu nhà', b: 'Vào trường' },
+  school: { ic: '🏫', t: 'Trường THCS IT Island', s: 'Trệt + 3 lầu · 22 lớp học, thư viện, văn phòng · cầu thang ở hai đầu nhà', b: 'Vào trường' },
   pcbench: { ic: '🛠️', t: 'Bàn lắp ráp máy tính', s: 'Tháo lắp linh kiện PC trong 3D', b: 'Lắp ráp' },
   arena: { ic: '⚔️', t: 'Đấu trường', s: 'Nhập mã phòng thầy cô cho để thi đấu', b: 'Vào thi đấu', red: true },
   closet: { ic: '👕', t: 'Tủ đồ thời trang', s: 'Thay tóc, áo, mũ, cánh, hiệu ứng, xe', b: 'Thay đồ' },
   board: { ic: '🏆', t: 'Bảng vàng', s: 'Xếp hạng XP và gõ phím của lớp em', b: 'Xem bảng' },
   garage: { ic: '🚲', t: 'Trạm xe', s: 'Chọn xe đạp, ván trượt, xe hơi… để đi khắp đảo', b: 'Chọn xe' },
   stage: { ic: '🎤', t: 'Sân khấu', s: 'Lên sân khấu nhảy cùng các bạn', b: 'Nhảy nào!' },
-  home: { ic: '🏠', t: 'Cổng TinHocLab', s: 'Về trang chủ TinHocLab', b: 'Ra cổng' },
+  home: { ic: '🏠', t: 'Cổng IT Island', s: 'Về trang chủ IT Island', b: 'Ra cổng' },
+  house: { ic: '🏡', t: 'Nhà của em', s: 'Ngủ, ngồi học, trang trí phòng, chơi với thú cưng', b: 'Vào nhà' },
 };
 function promptFor(t) {
+  if (t.pr) return t.pr; // vật trang trí theo mùa
   const ap = acts.promptFor(t); if (ap) return ap;
   if (t.id === 'plot') {
     const s = farm.plotState(t.i);
     const b = s.state === 'empty' ? 'Gieo hạt' : s.state === 'ripe' ? 'Thu hoạch' : !s.watered ? 'Tưới nước 💧' : '';
     return { ic: '🌱', t: `Luống rau số ${t.i + 1}`, s: s.text, b, green: true };
   }
+  if (t.id === 'pet') return pets ? pets.promptFor(t) : null;
   if (t.id === 'pen') { const p = PENS.find((x) => x.id === t.pen); return { ic: p.icon, t: p.name, s: `Cho ăn, vuốt ve${p.id === 'chicken' && farm.eggs ? ` · có ${farm.eggs} quả trứng 🥚` : ''}`, b: 'Chăm sóc' }; }
   if (t.id === 'camp') return (W.fireLight || 0) > 0.15 ? { ic: '🔥', t: 'Lửa trại', s: 'Ngồi quây quần bên lửa trại cùng các bạn', b: 'Ngồi xuống' } : { ic: '🪵', t: 'Lửa trại', s: 'Lửa trại được đốt vào buổi tối – quay lại sau 18 giờ nhé!', b: '' };
   if (t.id === 'npc') { const n = npcs && npcs.get(t.i); if (n) return { ic: n.kind === 'foot' ? '⚽' : '🧑‍🎓', t: n.name, s: `${n.cls} · ${n.kind === 'pc' ? 'đang dùng máy tính' : n.kind === 'sit' ? 'đang học bài' : n.kind === 'foot' ? 'đang đá bóng' : 'bạn cùng trường'}`, b: 'Trò chuyện' }; }
@@ -375,6 +408,8 @@ function act(t) {
   if (typeof t === 'string') t = { id: t };
   P.target = null; keys.clear();
   const id = t.id;
+  if (t.fn) return t.fn();
+  if (id === 'pet') { if (riding) toggleRide(false); return pets && pets.interact(t.i, 'pet'); }
   if (['seat', 'slide', 'piano', 'shell', 'fish', 'hoop'].includes(id)) {
     if (riding) toggleRide(false); const r = acts.act(t);
     const st = id === 'seat' && W.seats[t.i];
@@ -391,13 +426,19 @@ function act(t) {
   if (['study', 'arena', 'closet'].includes(id) && riding) toggleRide(false);
   if (id === 'study') openStudy();
   if (id === 'closet') openCloset();
-  if (id === 'arena') arena.openJoin();
+  if (id === 'arena') modes.openHub();
   if (id === 'board') showBoard();
   if (id === 'garage') openGarage();
   if (id === 'stage') { if (riding) toggleRide(false); walkTo(W.stage.x + (Math.random() - 0.5) * 8, W.stage.z + (Math.random() - 0.5) * 4, () => emote('dance', 8000)); }
   if (id === 'plot') actPlot(t.i);
   if (id === 'pen') openPen(t.pen);
+  if (id === 'house') return openMyHome();
   if (id === 'home') { document.body.classList.add('leaving'); setTimeout(() => (location.href = '../../index.html'), 150); }
+}
+function openMyHome() {
+  if (riding) toggleRide(false); loadMe(); P.lock = true; P.path = null;
+  openHome({ me, saveMe, lv: levelInfo(me.xp).lv, toast, esc, audio, makeAvatar, animate, disposeAvatar, makePet, animPet, look: myLook(), who: { name: me.name, cls: me.class, school: me.school },
+    petAct: (i, k) => pets && pets.act(i, k), addXP: (x) => { me.xp += x; saveMe(); drawMe(); }, onStudy: () => openStudy(), onClose: () => { P.lock = false; refocus(); drawMe(); } });
 }
 function goTo(id) {
   if (arena.active()) { toast('Em đang ở trong Đấu trường – bấm "Rời phòng" trước nhé.'); return; }
@@ -456,26 +497,54 @@ function openBag() {
 }
 
 // ---------- Trạm xe ----------
+// hạng xe theo cấp mở khoá: càng hiếm càng nhanh và càng đẹp
+const RARITY = (lv) => (lv >= 10 ? ['leg', 'Huyền thoại', '#ffb300'] : lv >= 7 ? ['epic', 'Sử thi', '#a259ff'] : lv >= 4 ? ['rare', 'Hiếm', '#2f80ff'] : ['com', 'Thường', '#8e8e93']);
+let garageView = null;
 function openGarage() {
-  const st = stats(), L = myLook(), C = CATALOG.ride;
+  const st = stats(), L = myLook(), C = CATALOG.ride, items = C.items.filter((x) => x[0] !== 'none');
   let pick = L.ride === 'none' ? 'bike' : L.ride, color = L.rideColor;
-  const draw = () => {
-    modal(`<div class="big">🚲</div><h2>Trạm xe</h2><p class="muted" style="margin:0 0 12px">Chọn xe để đi khắp đảo – <b>giữ</b> <kbd>V</kbd> (hoặc bấm nút 🚲 Lên xe) để lên / xuống xe. Lên cấp để mở thêm xe mới!</p>
-      <div class="seeds">${C.items.filter((x) => x[0] !== 'none').map(([id, name]) => { const ok = unlocked('ride', id, st), n = itemNeed('ride', id); return `<button data-r="${id}" class="${pick === id ? 'on' : ''} ${ok ? '' : 'lock'}"><i>${itemIcon('ride', id, L, 42)}</i><b>${name}</b><small>${ok ? `${Math.round(RIDE_SPEED[id] * 3.6)} km/h` : '🔒 ' + needText(n)}</small></button>`; }).join('')}</div>
-      <div class="sw" style="justify-content:center;margin-top:12px">${CATALOG.rideColor.colors.map((c) => `<button data-c="${c}" class="${color === c ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px"><button class="btn ghost" data-x>Đóng</button><button class="btn red" id="gGo">🚀 Lên xe</button></div>`, 'dlg wide');
-    const o = $('#ovModal');
-    o.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { if (b.classList.contains('lock')) { toast('🔒 ' + needText(itemNeed('ride', b.dataset.r)) + ' để mở xe này'); return; } pick = b.dataset.r; draw(); }));
-    o.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { color = b.dataset.c; draw(); }));
-    $('#gGo').onclick = () => { const nl = { ...myLook(), ride: pick, rideColor: color }; saveLook(nl); o.hidden = true; riding = true; spawnPlayer(); arena.lookChanged(); drawActs(); toggleRide(true); };
+  const lvOf = (id) => { const n = itemNeed('ride', id); return n && n.lv ? n.lv : 1; };
+  const maxSp = Math.max(...items.map(([id]) => RIDE_SPEED[id] || 10));
+  const owned = items.filter(([id]) => unlocked('ride', id, st)).length;
+  modal(`<div class="garage"><div class="gshow"><canvas id="gCv"></canvas><div class="gtop"><span class="gbadge" id="gBadge"></span><span class="gown">🔑 ${owned}/${items.length} xe</span></div>
+      <div class="ginfo"><h2 id="gName"></h2><div class="gstat"><span>Tốc độ</span><i><b id="gSp"></b></i><em id="gSpT"></em></div><div class="gstat"><span>Mở khoá</span><i><b id="gLv"></b></i><em id="gLvT"></em></div>
+      <div class="sw gcol">${CATALOG.rideColor.colors.map((c) => `<button data-c="${c}" style="background:${c}"></button>`).join('')}</div>
+      <div class="gbtns"><button class="btn ghost" data-x>Đóng</button><button class="btn red" id="gGo"></button></div></div></div>
+    <div class="glist"><h3>🚗 Trạm xe</h3><p class="muted">Lên cấp bằng cách ôn luyện, làm nhiệm vụ để mở khoá xe hiếm hơn!</p><div class="gcards">${items.map(([id, name]) => { const ok = unlocked('ride', id, st), [rk, rn] = RARITY(lvOf(id)); return `<button data-r="${id}" class="gcard ${rk} ${ok ? '' : 'lock'}"><i>${itemIcon('ride', id, L, 42)}</i><b>${name}</b><small>${ok ? `${Math.round((RIDE_SPEED[id] || 10) * 3.6)} km/h` : '🔒 ' + needText(itemNeed('ride', id))}</small><span class="rk">${rn}</span></button>`; }).join('')}</div></div></div>`, 'dlg garagew');
+  const o = $('#ovModal'), cv = $('#gCv');
+  // phòng trưng bày 3D: bục xoay, đèn studio, phản chiếu
+  const rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); rr.setPixelRatio(Math.min(devicePixelRatio, 2)); rr.outputColorSpace = THREE.SRGBColorSpace; rr.toneMapping = THREE.ACESFilmicToneMapping; rr.toneMappingExposure = 1.05; rr.shadowMap.enabled = true;
+  const sc = new THREE.Scene(); sc.environment = RIDE_ENV;
+  const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(4, 8, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); sc.add(key, new THREE.HemisphereLight('#dfe9ff', '#2a2a35', 0.6));
+  const rim = new THREE.DirectionalLight('#7fb6ff', 1.6); rim.position.set(-6, 3, -6); sc.add(rim);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.75, 0.22, 64), new THREE.MeshPhysicalMaterial({ color: '#20232b', metalness: 0.6, roughness: 0.25, clearcoat: 1, envMap: RIDE_ENV })); disc.position.y = -0.11; disc.receiveShadow = true; sc.add(disc);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.68, 0.035, 8, 96), new THREE.MeshBasicMaterial({ color: '#ffffff' })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.01; sc.add(ring);
+  const cm = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  const spin = new THREE.Group(); sc.add(spin); let car = null, rot = 0.6, drag = null;
+  cv.onpointerdown = (e) => { drag = e.clientX; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = (e) => { if (drag !== null) { rot += (e.clientX - drag) * 0.01; drag = e.clientX; } }; cv.onpointerup = () => (drag = null);
+  const show = () => {
+    if (car) { spin.remove(car); car.traverse((x) => x.geometry && x.geometry.dispose()); }
+    car = makeRide(pick, color); car.traverse((x) => { if (x.isMesh) x.castShadow = true; }); spin.add(car);
+    const bb = new THREE.Box3().setFromObject(car), sz = bb.getSize(new THREE.Vector3()), rad = Math.max(1.2, Math.hypot(Math.max(sz.x, sz.z), sz.y) / 2), d = rad / Math.sin(THREE.MathUtils.degToRad(cm.fov / 2) * Math.min(1, cm.aspect)) * 1.12;
+    cm.position.set(0, d * 0.42, d * 0.91); cm.lookAt(0, sz.y * 0.4, 0);
+    const ok = unlocked('ride', pick, st), lv = lvOf(pick), [rk, rn, rc] = RARITY(lv), name = (items.find((x) => x[0] === pick) || [, ''])[1];
+    $('#gName').textContent = name; const b = $('#gBadge'); b.textContent = rn; b.className = 'gbadge ' + rk; ring.material.color.set(rc);
+    const sp = Math.round((RIDE_SPEED[pick] || 10) * 3.6); $('#gSp').style.width = ((RIDE_SPEED[pick] || 10) / maxSp) * 100 + '%'; $('#gSpT').textContent = sp + ' km/h';
+    $('#gLv').style.width = Math.min(100, (lv / 12) * 100) + '%'; $('#gLvT').textContent = 'Cấp ' + lv;
+    const go = $('#gGo'); go.disabled = !ok; go.textContent = ok ? (L.ride === pick && L.rideColor === color ? '🚀 Lên xe' : '✅ Chọn xe này') : '🔒 ' + needText(itemNeed('ride', pick));
+    o.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('on', x.dataset.r === pick)); o.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('on', x.dataset.c === color));
   };
-  draw();
+  o.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { pick = b.dataset.r; show(); }));
+  o.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { color = b.dataset.c; show(); }));
+  $('#gGo').onclick = () => { if (!unlocked('ride', pick, st)) return; const nl = { ...myLook(), ride: pick, rideColor: color }; saveLook(nl); closeGarage(); o.hidden = true; riding = true; spawnPlayer(); arena.lookChanged(); drawActs(); toggleRide(true); toast('🚗 Đã chọn ' + $('#gName').textContent + '!'); };
+  show();
+  garageView = { rr, sc, cm, cv, tick: (dt) => { if (o.hidden) return closeGarage(); if (drag === null) rot += dt * 0.35; spin.rotation.y = rot; const w = cv.clientWidth, h = cv.clientHeight; if (w && h && (w !== garageView.w || h !== garageView.h)) { garageView.w = w; garageView.h = h; rr.setSize(w, h, false); cm.aspect = w / h; cm.updateProjectionMatrix(); } rr.render(sc, cm); } };
 }
+function closeGarage() { if (!garageView) return; garageView.rr.dispose(); garageView = null; }
 
 // ---------- toà nhà: mái ẩn, tường mờ khi em ở bên trong ----------
 function updateRoofs() {
-  const S = W.storeys;
-  if (S) {
+  for (const S of W.wings || []) {
     const B = S.B, inside = P.pos.x > B.x0 && P.pos.x < B.x1 && P.pos.z > B.z0 && P.pos.z < B.z1, k = Math.max(0, Math.min(S.n - 1, Math.floor((P.ground + 0.4) / S.h)));
     S.roof.visible = !inside;
     S.groups.forEach((g, j) => { g.visible = !inside || j <= k; const o = inside && j === k ? 0.22 : 1; for (const m of [S.wallMs[j], S.trimMs[j]]) { m.opacity += (o - m.opacity) * 0.2; m.depthWrite = m.opacity > 0.9; } });
@@ -544,7 +613,7 @@ function desktop(win) {
       <button data-app="today"><i>📊</i><span>Kết quả hôm nay</span></button>
     </div>
     <div class="win" id="pcWin"></div>
-    <div class="task"><span class="st">🪟 TinHocLab OS</span><span class="who">👤 ${esc(me.name)} · Lớp ${esc(me.class)}</span><span class="lock ${ok ? 'on' : ''}">${ok ? '🎮 Đã mở khoá trò chơi' : `🔒 Trò chơi: cần ${GAME_PASS} điểm`}</span><span class="clk">${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}</span><button class="off" data-x title="Tắt máy">⏻</button></div></div>`;
+    <div class="task"><span class="st">🪟 IT Island OS</span><span class="who">👤 ${esc(me.name)} · Lớp ${esc(me.class)}</span><span class="lock ${ok ? 'on' : ''}">${ok ? '🎮 Đã mở khoá trò chơi' : `🔒 Trò chơi: cần ${GAME_PASS} điểm`}</span><span class="clk">${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}</span><button class="off" data-x title="Tắt máy">⏻</button></div></div>`;
   scr.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => openApp(b.dataset.app)));
   openApp(win || (ok ? 'games' : 'today'));
 }
@@ -580,7 +649,8 @@ function openApp(app) {
 }
 
 // ---------- nhãn công trình, tên người chơi, bong bóng ----------
-const labelEls = W.labels.map((l) => { const d = document.createElement('div'); d.className = 'lbl'; d.innerHTML = `<i style="background:${ZONES[l.id].color}">${l.icon}</i>${esc(l.text)}`; d.onclick = () => goTo(l.id); $('#labels').appendChild(d); return d; });
+const mkLabel = (l) => { const d = document.createElement('div'); d.className = 'lbl'; d.innerHTML = `<i style="background:${ZONES[l.id] ? ZONES[l.id].color : '#7a8f5c'}">${l.icon}</i>${esc(l.text)}`; if (ZONES[l.id]) d.onclick = () => goTo(l.id); else d.classList.add('poi'); /* điểm khám phá */ $('#labels').appendChild(d); return d; };
+const labelEls = W.labels.map(mkLabel);
 const tags = new Map();
 export function tagFor(av, html, me) { let el = tags.get(av); if (!el) { el = document.createElement('div'); el.className = 'tag' + (me ? ' me' : ''); $('#labels').appendChild(el); tags.set(av, el); } el.innerHTML = html; return el; }
 function dropTag(av) { const el = tags.get(av); if (el) { el.remove(); tags.delete(av); } const b = bubbles.get(av); if (b) { b.el.remove(); bubbles.delete(av); } }
@@ -594,24 +664,50 @@ function project(p, el, dy = 0, maxD = 1e9) {
   if (vis) el.style.transform = `translate(${(v3.x * 0.5 + 0.5) * innerWidth}px, ${(-v3.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
 }
 function drawLabels() {
-  W.labels.forEach((l, i) => { project(l.pos, labelEls[i], 0, 95); labelEls[i].style.opacity = arena.active() ? 0 : 1; });
-  for (const [av, el] of tags) { if (!av.parent) { dropTag(av); continue; } if (!av.visible) { el.style.display = 'none'; continue; } project(av.position, el, (av.userData.ride ? 4.2 : 3.7) + (av.userData.baseY || 0), 70); }
+  W.labels.forEach((l, i) => { if (!labelEls[i]) labelEls[i] = mkLabel(l); /* nhãn thêm sau (trang trí theo mùa) */ project(l.pos, labelEls[i], 0, 95); labelEls[i].style.opacity = arena.active() ? 0 : 1; });
+  for (const [av, el] of tags) { if (!av.parent) { dropTag(av); continue; } if (!av.visible) { el.style.display = 'none'; continue; } project(av.position, el, av.userData.tagY ?? ((av.userData.ride ? 4.2 : 3.7) + (av.userData.baseY || 0)), 70); }
   const now = performance.now();
-  for (const [av, b] of bubbles) { if (now > b.until || !av.parent) { b.el.remove(); bubbles.delete(av); continue; } project(av.position, b.el, 4.9 + (av.userData.baseY || 0), 70); }
+  for (const [av, b] of bubbles) { if (now > b.until || !av.parent) { b.el.remove(); bubbles.delete(av); continue; } project(av.position, b.el, av.userData.tagY !== undefined ? av.userData.tagY + 0.9 : 4.9 + (av.userData.baseY || 0), 70); }
 }
 
 // ---------- bản đồ nhỏ (theo người chơi) & bản đồ lớn ----------
 const mini = $('#mini'), mg = mini.getContext('2d');
+// tên ngắn trên bản đồ
+const SHORT = { house: 'Nhà của em', study: 'Ôn luyện', arena: 'Đấu trường', closet: 'Tủ đồ', board: 'Bảng vàng', farm: 'Nông trại', zoo: 'Chuồng thú', garage: 'Trạm xe', stage: 'Sân khấu', beach: 'Bãi biển', field: 'Sân mini', lab: 'Phòng máy', school: 'Dãy A', hall: 'Nhà thi đấu', court: 'Bóng rổ', camp: 'Lửa trại', stadium: 'Sân bóng', park: 'Sân chơi', home: 'Cổng' };
+// ảnh nền đảo chính vẽ từ địa hình thật (đồi, rừng, suối, đường), dựng một lần
+let terrImg = null;
+function terrainImage() {
+  if (terrImg || !W.hAt) return terrImg; const R = ISLAND_R, N = 368, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+  const sc = (2 * R) / N; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = -R + (i + 0.5) * sc, z = -R + (j + 0.5) * sc, r = Math.hypot(x, z), o = (j * N + i) * 4; if (r > R) { d[o + 3] = 0; continue; }
+    const h = W.hAt(x, z), sh = (W.hAt(x + 1, z - 1) - h) * 22, ang = Math.atan2(z, x), beach = Math.abs(Math.atan2(Math.sin(ang - Math.PI), Math.cos(ang - Math.PI))) < Math.PI * 0.22 && r > R - 27;
+    let c3 = beach ? [240, 222, 170] : h > 4.2 ? [111, 146, 86] : h > 1.4 ? [132, 172, 92] : [156, 196, 104];
+    const rv = W.river ? W.river.riverY(x, z)[0] : 9, tr = W.trailD ? W.trailD(x, z) : 9, rd = Math.abs(r - ROAD_R);
+    if (rd < 2.7) c3 = [214, 186, 140]; if (tr < 1.1) c3 = [205, 176, 128]; if (rv < 1.8 && h < 8) c3 = [95, 180, 220];
+    const k2 = Math.max(0.72, Math.min(1.18, 1 - sh * 0.05)); d[o] = c3[0] * k2; d[o + 1] = c3[1] * k2; d[o + 2] = c3[2] * k2; d[o + 3] = 255; }
+  g.putImageData(im, 0, 0); terrImg = c; return c;
+}
+// ảnh đảo Học đường (vẽ một lần): cỏ, sân, đường, mái nhà các dãy, sân thể thao, cây
+let sch2 = null;
+function school2Image() {
+  if (sch2) return sch2; const C2 = [ISLAND2, ISLAND2B], x0 = Math.min(...C2.map((c) => c.x - c.r)), x1 = Math.max(...C2.map((c) => c.x + c.r)), z0 = Math.min(...C2.map((c) => c.z - c.r)), z1 = Math.max(...C2.map((c) => c.z + c.r)), S = 3, N = Math.ceil((x1 - x0) * S), M = Math.ceil((z1 - z0) * S);
+  const c = document.createElement('canvas'); c.width = N; c.height = M; const g = c.getContext('2d'), im = g.createImageData(N, M), d = im.data;
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const x = x0 + i / S, z = z0 + j / S, o = (j * N + i) * 4, e = Math.max(...C2.map((q) => q.r - Math.hypot(x - q.x, z - q.z))); if (e < 0) continue; const n = fbm(x * 0.05, z * 0.05), dry = Math.max(0, fbm(x * 0.025 + 9, z * 0.025) - 0.55) * 2; let r = 132 + n * 40 + dry * 50, gg = 176 + n * 22 + dry * 10, b = 92 + n * 10; if (e < 2.5) { r = 214; gg = 196; b = 150; } d.set([r, gg, b, 255], o); }
+  g.putImageData(im, 0, 0); g.setTransform(S, 0, 0, S, -x0 * S, -z0 * S);
+  const R = (a, b, w, h, col) => { g.fillStyle = col; g.fillRect(a, b, w, h); }, box = (B, col, label) => { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(B.x0 + 0.8, B.z0 + 0.8, B.x1 - B.x0, B.z1 - B.z0); R(B.x0, B.z0, B.x1 - B.x0, B.z1 - B.z0, col); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 0.5; g.strokeRect(B.x0, B.z0, B.x1 - B.x0, B.z1 - B.z0); if (label) { g.fillStyle = '#fff'; g.font = '800 7px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, (B.x0 + B.x1) / 2, (B.z0 + B.z1) / 2); } };
+  g.strokeStyle = '#d8c9a6'; g.lineCap = 'round'; for (const [a, b, e, f, w] of [[94, -94, 104, -104, 6], [104, -104, 93, -142, 3], [104, -104, 111, -128, 3], [111, -128, 111, -167, 3], [111, -132, 182, -133, 3], [104, -104, 130, -111, 3], [104, -167, 104, -228, 3.4], [172, -167, 172, -228, 3.4], [84, -228.5, 208, -228.5, 4]]) { g.lineWidth = w; g.beginPath(); g.moveTo(a, b); g.lineTo(e, f); g.stroke(); }
+  R(108, -183.5, 60, 16.5, '#dccdb2'); g.fillStyle = '#e6dfd2'; g.beginPath(); g.arc(104, -104, 9, 0, 7); g.fill();
+  for (const Ct of COURTS) { R(Ct.x - Ct.w, Ct.z - Ct.d, Ct.w * 2, Ct.d * 2, '#e88d3a'); R(Ct.x - Ct.w + 1, Ct.z - Ct.d + 1, Ct.w * 2 - 2, Ct.d * 2 - 2, '#3d7ec9'); }
+  R(STADIUM.x - STADIUM.w - 3.5, STADIUM.z - STADIUM.d - 3, STADIUM.w * 2 + 7, STADIUM.d * 2 + 6, '#c0533a'); R(STADIUM.x - STADIUM.w, STADIUM.z - STADIUM.d, STADIUM.w * 2, STADIUM.d * 2, '#4caf50'); g.strokeStyle = '#fff'; g.lineWidth = 0.4; g.strokeRect(STADIUM.x - STADIUM.w + 0.6, STADIUM.z - STADIUM.d + 0.6, STADIUM.w * 2 - 1.2, STADIUM.d * 2 - 1.2);
+  box(LAB, '#5c8fd6'); box(HALL, '#3f6fb5'); for (const w of WINGS) box(w, '#c0453a', 'DÃY ' + w.name);
+  g.fillStyle = 'rgba(44,94,48,.85)'; for (const cl of W.colliders) if (cl.r === 0.5 && C2.some((q) => Math.hypot(cl.x - q.x, cl.z - q.z) < q.r)) { g.beginPath(); g.arc(cl.x, cl.z, 1.5, 0, 7); g.fill(); }
+  return (sch2 = { c, x0, x1, z0, z1 });
+}
 function drawZonesOn(g, k, rot) {
   g.strokeStyle = '#bcaaa4'; g.lineWidth = Math.max(3, 6 * k); g.beginPath(); g.moveTo(BRIDGE.a[0] * k, BRIDGE.a[1] * k); g.lineTo(BRIDGE.b[0] * k, BRIDGE.b[1] * k); g.stroke();
-  g.fillStyle = '#8fd46a'; g.beginPath(); g.arc(0, 0, ISLAND_R * k, 0, 7); g.fill(); g.beginPath(); g.arc(ISLAND2.x * k, ISLAND2.z * k, ISLAND2.r * k, 0, 7); g.fill();
-  const rr = (B, c) => { g.fillStyle = c; g.fillRect(B.x0 * k, B.z0 * k, (B.x1 - B.x0) * k, (B.z1 - B.z0) * k); };
-  rr({ x0: SCHOOL.x0, x1: SCHOOL.x1, z0: SCHOOL.z0, z1: SCHOOL.z1 }, '#ffe082'); rr({ x0: SCHOOL.x0, x1: SCHOOL.x1, z0: SCHOOL.z1, z1: -167 }, '#e0d3bb'); rr(LAB, '#ffffff'); rr(HALL, '#ef9a9a');
-  for (const C of COURTS) rr({ x0: C.x - C.w, x1: C.x + C.w, z0: C.z - C.d, z1: C.z + C.d }, '#ffb74d'); rr({ x0: STADIUM.x - STADIUM.w - 3, x1: STADIUM.x + STADIUM.w + 3, z0: STADIUM.z - STADIUM.d - 3, z1: STADIUM.z + STADIUM.d }, '#c0533a'); rr({ x0: STADIUM.x - STADIUM.w, x1: STADIUM.x + STADIUM.w, z0: STADIUM.z - STADIUM.d, z1: STADIUM.z + STADIUM.d }, '#66bb6a');
-  g.fillStyle = '#f3dfae'; g.beginPath(); g.arc(0, 0, ISLAND_R * k, Math.PI * 0.78, Math.PI * 1.22); g.arc(0, 0, (ISLAND_R - 26) * k, Math.PI * 1.22, Math.PI * 0.78, true); g.fill();
-  g.strokeStyle = '#6b7178'; g.lineWidth = Math.max(2, 5 * k); g.beginPath(); g.arc(0, 0, ROAD_R * k, 0, 7); g.stroke();
+  const t2 = school2Image(); g.drawImage(t2.c, t2.x0 * k, t2.z0 * k, (t2.x1 - t2.x0) * k, (t2.z1 - t2.z0) * k);
+  const ti = terrainImage(); if (ti) g.drawImage(ti, -ISLAND_R * k, -ISLAND_R * k, 2 * ISLAND_R * k, 2 * ISLAND_R * k); else { g.fillStyle = '#9cc468'; g.beginPath(); g.arc(0, 0, ISLAND_R * k, 0, 7); g.fill(); }
   g.fillStyle = '#e6dfd2'; g.beginPath(); g.arc(0, 0, 7 * k, 0, 7); g.fill();
-  g.strokeStyle = '#e6dfd2'; g.lineWidth = Math.max(2, 3 * k); g.beginPath(); g.moveTo(0, 6 * k); g.lineTo(0, (ISLAND_R - 3) * k); g.moveTo(6 * k, 0); g.lineTo(48 * k, 2 * k); g.moveTo(0, -6 * k); g.lineTo(0, -54 * k); g.stroke();
+  { const I = HOMEI, B = HOME_BRIDGE; g.strokeStyle = '#a77b52'; g.lineWidth = Math.max(2, 2.6 * k); g.beginPath(); g.moveTo(B.a[0] * k, B.a[1] * k); g.lineTo(B.b[0] * k, B.b[1] * k); g.stroke(); g.fillStyle = '#ecd9a8'; g.beginPath(); g.arc(I.x * k, I.z * k, (I.r + 1.5) * k, 0, 7); g.fill(); g.fillStyle = '#7fb069'; g.beginPath(); g.arc(I.x * k, I.z * k, (I.r - 2.5) * k, 0, 7); g.fill(); g.fillStyle = '#c0533a'; g.save(); g.translate((I.x + Math.cos(Math.atan2(I.z, I.x)) * 2.5) * k, (I.z + Math.sin(Math.atan2(I.z, I.x)) * 2.5) * k); g.rotate(-Math.atan2(I.z, I.x) + Math.PI / 2); g.fillRect(-4.5 * k, -4 * k, 9 * k, 8 * k); g.restore(); }
   g.fillStyle = '#c8b07a'; g.fillRect((ZONES.farm.pos[0] - 14) * k, (ZONES.farm.pos[1] - 11) * k, 28 * k, 22 * k);
   g.fillStyle = '#4fc3f7'; g.beginPath(); g.arc(12 * k, 30 * k, 5 * k, 0, 7); g.fill();
 }
@@ -631,11 +727,17 @@ $('#mini').onclick = () => openMap();
 function openMap() {
   const o = $('#ovMap'); o.hidden = false; $('#prompt').hidden = true;
   const S = Math.min(620, innerHeight - 140), MX = (Math.min(...ISLANDS.map((I) => I.x - I.r)) + Math.max(...ISLANDS.map((I) => I.x + I.r))) / 2, MZ = (Math.min(...ISLANDS.map((I) => I.z - I.r)) + Math.max(...ISLANDS.map((I) => I.z + I.r))) / 2, span = Math.max(...ISLANDS.map((I) => Math.max(Math.abs(I.x - MX), Math.abs(I.z - MZ)) + I.r)), k = (S / 2 - 10) / span;
-  o.innerHTML = `<div class="pane mapp"><div class="mh"><h2>🗺️ Bản đồ Đảo IC3</h2><span class="muted">Bấm vào một khu để tự đi tới đó · phím <kbd>M</kbd></span><button class="btn sm ghost" id="mapX">Đóng</button></div><canvas id="bigMap" width="${S}" height="${S}"></canvas><div class="mleg">${Object.entries(ZONES).map(([id, z]) => `<button data-z="${id}">${z.icon} ${z.name}</button>`).join('')}</div></div>`;
-  const g = $('#bigMap').getContext('2d'); g.fillStyle = '#5ec8f2'; g.fillRect(0, 0, S, S); g.save(); g.translate(S / 2 - MX * k, S / 2 - MZ * k);
+  o.innerHTML = `<div class="pane mapp"><div class="mh"><h2>🗺️ Bản đồ</h2><span class="muted">Bấm vào một khu để tự đi tới đó · phím <kbd>M</kbd></span><button class="btn sm ghost" id="mapX">Đóng</button></div><canvas id="bigMap" width="${S}" height="${S}"></canvas><div class="mleg">${Object.entries(ZONES).map(([id, z]) => `<button data-z="${id}">${z.icon} ${SHORT[id] || z.name}</button>`).join('')}</div></div>`;
+  const g = $('#bigMap').getContext('2d'); g.fillStyle = '#4fb6e3'; g.fillRect(0, 0, S, S); g.save(); g.translate(S / 2 - MX * k, S / 2 - MZ * k);
   drawZonesOn(g, k);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const z of Object.values(ZONES)) { const x = z.pos[0] * k, y = z.pos[1] * k; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill(); g.font = '20px system-ui'; g.fillText(z.icon, x, y + 1); g.font = '700 12px system-ui'; g.fillStyle = '#1d1d1f'; g.fillText(z.name, x, y + 27); }
+  const placed = [], pois = [...Object.entries(ZONES).map(([id, z]) => [SHORT[id] || z.name, z.icon, z.pos[0], z.pos[1], z.color]), ...W.labels.filter((l) => !ZONES[l.id]).map((l) => [l.text, l.icon, l.pos.x, l.pos.z, '#7a8f5c'])];
+  for (const [, , wx, wz] of pois) placed.push([wx * k - 15, wz * k - 15, 30, 30]); // biểu tượng cũng là vật cản cho nhãn
+  for (const [name, icon, wx, wz, colr] of pois) { const x = wx * k, y = wz * k; g.font = '700 12px system-ui'; const tw = g.measureText(name).width + 14;
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.arc(x, y + 2, 14, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); g.strokeStyle = colr; g.lineWidth = 3; g.stroke(); g.font = '16px system-ui'; g.fillStyle = '#000'; g.fillText(icon, x, y + 1);
+    // nhãn: thử dưới, trên, phải, trái – lấy chỗ đầu tiên không đè nhãn khác
+    let best = null; for (const [ox, oy] of [[0, 25], [0, -25], [tw / 2 + 18, 0], [-tw / 2 - 18, 0], [tw / 2 + 14, 20], [-tw / 2 - 14, 20], [tw / 2 + 14, -20], [-tw / 2 - 14, -20], [0, 42], [0, -42]]) { const b = [x + ox - tw / 2, y + oy - 9, tw, 18]; if (!placed.some((p) => b[0] < p[0] + p[2] && b[0] + b[2] > p[0] && b[1] < p[1] + p[3] && b[1] + b[3] > p[1])) { best = b; break; } }
+    if (!best) best = [x - tw / 2, y - 37, tw, 18]; /* hết chỗ trống: vẫn hiện tên phía trên */ placed.push(best); g.fillStyle = 'rgba(255,255,255,.94)'; g.beginPath(); g.roundRect(best[0], best[1], best[2], best[3], 9); g.fill(); g.fillStyle = '#1d1d1f'; g.font = '700 12px system-ui'; g.fillText(name, best[0] + best[2] / 2, best[1] + 9.5); }
   for (const p of social.list()) { g.fillStyle = '#1e88e5'; g.beginPath(); g.arc(p.x * k, p.z * k, 6, 0, 7); g.fill(); g.font = '600 11px system-ui'; g.fillText(p.n.split(' ').pop(), p.x * k, p.z * k - 12); }
   g.fillStyle = '#ff3b30'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(P.pos.x * k, P.pos.z * k, 8, 0, 7); g.fill(); g.stroke(); g.restore();
   const close = () => { o.hidden = true; };
@@ -655,35 +757,52 @@ let questMin = false;
 function drawQuest() {
   const d = daily(), n = Math.min(10, me.st.answered - d.base);
   const q = [
-    { ic: '📚', t: 'Ôn luyện 10 câu', s: `${n}/10 câu hôm nay`, p: n / 10, go: 'study' },
-    { ic: '🥕', t: 'Chăm Nông trại', s: d.farm ? 'Đã xong ✓' : 'Thu hoạch rau hoặc cho thú ăn', p: d.farm ? 1 : 0, go: 'farm' },
-    { ic: '🙌', t: 'Đập tay một bạn', s: d.hi5 ? 'Đã xong ✓' : 'Đứng gần bạn, bấm F', p: d.hi5 ? 1 : 0 },
-    { ic: '🎣', t: 'Vui chơi trên đảo', s: d.play ? 'Đã xong ✓' : 'Câu cá, nhặt vỏ sò, đá bóng, cầu trượt…', p: d.play ? 1 : 0, go: 'beach' },
-    { ic: '👕', t: 'Thay một bộ đồ mới', s: d.closet ? 'Đã xong ✓' : 'Ghé Tủ đồ thời trang', p: d.closet ? 1 : 0, go: 'closet' },
-    { ic: '⚔️', t: 'Tham gia Đấu trường', s: d.arena ? 'Đã xong ✓' : 'Khi thầy cô mở phòng', p: d.arena ? 1 : 0, go: 'arena' },
+    { ic: 'book', t: 'Ôn luyện 10 câu', s: `${n}/10 câu hôm nay`, p: n / 10, go: 'study' },
+    { ic: 'leaf', t: 'Chăm Nông trại', s: d.farm ? 'Đã xong ✓' : 'Thu hoạch rau hoặc cho thú ăn', p: d.farm ? 1 : 0, go: 'farm' },
+    { ic: 'hand', t: 'Đập tay một bạn', s: d.hi5 ? 'Đã xong ✓' : 'Đứng gần bạn, bấm F', p: d.hi5 ? 1 : 0 },
+    { ic: 'fish', t: 'Vui chơi trên đảo', s: d.play ? 'Đã xong ✓' : 'Câu cá, nhặt vỏ sò, đá bóng, cầu trượt…', p: d.play ? 1 : 0, go: 'beach' },
+    { ic: 'shirt', t: 'Thay một bộ đồ mới', s: d.closet ? 'Đã xong ✓' : 'Ghé Tủ đồ thời trang', p: d.closet ? 1 : 0, go: 'closet' },
+    { ic: 'swords', t: 'Tham gia Đấu trường', s: d.arena ? 'Đã xong ✓' : 'Khi thầy cô mở phòng', p: d.arena ? 1 : 0, go: 'arena' },
   ];
   const el = $('#hudQuest'); el.className = 'hud hud-quest card2' + (questMin ? ' min' : '');
-  el.innerHTML = `<h4>NHIỆM VỤ HÔM NAY <button id="qMin">${questMin ? 'Mở' : 'Thu gọn'}</button></h4>${q.map((x) => `<div class="q" ${x.go ? `data-go="${x.go}"` : ''}><i>${x.ic}</i><span style="flex:1"><b>${x.t}</b><small>${x.s}</small><div class="bar"><u style="width:${x.p * 100}%"></u></div></span></div>`).join('')}`;
+  const nr = quests ? quests.ready() : 0;
+  el.innerHTML = `<button class="qbookbtn" id="qBook">${ico('scroll', 18)} Sổ nhiệm vụ${nr ? `<span>${nr}</span>` : ''}</button><h4>NHIỆM VỤ HÔM NAY <button id="qMin">${questMin ? 'Mở' : 'Thu gọn'}</button></h4>${q.map((x) => `<div class="q" ${x.go ? `data-go="${x.go}"` : ''}><i>${ico(x.ic, 20)}</i><span style="flex:1"><b>${x.t}</b><small>${x.s}</small><div class="bar"><u style="width:${x.p * 100}%"></u></div></span></div>`).join('')}`;
   $('#qMin').onclick = (e) => { e.stopPropagation(); questMin = !questMin; drawQuest(); };
+  $('#qBook').onclick = (e) => { e.stopPropagation(); quests && quests.open(); };
   el.querySelectorAll('.q[data-go]').forEach((x) => (x.onclick = () => goTo(x.dataset.go)));
 }
 async function drawNet() {
   const el = $('#hudNet'); if (!api) { el.innerHTML = '<i></i>Một máy'; return; }
   const s = await api.status(); const v = social.via, n = social.count;
   el.className = 'chip' + (s.connected || v === 'internet' || v === 'lan' ? ' on' : '');
-  el.innerHTML = `<i></i>${v === 'lan' ? (s.connected ? `Phòng máy · ${n} bạn trên đảo` : `📶 Cùng wifi · ${n} bạn trên đảo`) : v === 'internet' ? `🌐 Internet · ${n} bạn trên đảo` : s.connected ? 'Đã nối máy giáo viên' : 'Chơi một mình'}`;
+  el.innerHTML = `<i></i>${v === 'lan' ? (s.connected ? `Phòng máy · ${n} bạn trên đảo` : `Cùng wifi · ${n} bạn trên đảo`) : v === 'internet' ? `Internet · ${n} bạn trên đảo` : s.connected ? 'Đã nối máy giáo viên' : 'Chơi một mình'}`;
 }
 function drawActs() {
   const L = player ? player.userData.L : DEFAULT;
-  $('#hudActs').innerHTML = `<button id="actBag" title="Túi đồ (G)"><i>🎒</i><span>Túi đồ</span><b class="n"></b></button>
-    <button id="actEmo" title="Biểu cảm (1-6)"><i>😀</i><span>Biểu cảm</span></button>
-    <button id="actChat" title="Nói (C)"><i>💬</i><span>Nói</span></button>
-    <button id="actHi5" title="Đập tay (F)"><i>🙌</i><span>Đập tay</span></button>
-    <button id="actRide" class="${riding ? 'on' : ''}" title="Lên / xuống xe (V)"><i>${L.ride !== 'none' ? itemIcon('ride', L.ride, L, 34) : '🚲'}</i><span>${riding ? 'Xuống xe' : 'Lên xe'}</span></button>
-    <button id="actMap" title="Bản đồ (M)"><i>🗺️</i><span>Bản đồ</span></button>
-    <button id="actSnap" title="Chụp ảnh selfie"><i>📸</i><span>Chụp ảnh</span></button>`;
-  $('#actBag').onclick = openBag; $('#actEmo').onclick = () => openPop('emote'); $('#actChat').onclick = () => openPop('chat'); $('#actHi5').onclick = highFive; $('#actRide').onclick = () => toggleRide(); $('#actMap').onclick = openMap; $('#actSnap').onclick = () => openSelfie();
+  $('#hudActs').innerHTML = `<button id="actBag" title="Túi đồ (G)"><i>${ico('bag')}</i><span>Túi đồ</span><b class="n"></b></button>
+    <button id="actEmo" title="Biểu cảm (1-6)"><i>${ico('smile')}</i><span>Biểu cảm</span></button>
+    <button id="actChat" title="Nói (C)"><i>${ico('chat')}</i><span>Nói</span></button>
+    <button id="actHi5" title="Đập tay (F)"><i>${ico('hand')}</i><span>Đập tay</span></button>
+    <button id="actRide" class="${riding ? 'on' : ''}" title="Lên / xuống xe (V)"><i>${ico('bike')}</i><span>${riding ? 'Xuống xe' : 'Lên xe'}</span></button>
+    <button id="actHome" title="Nhà của em"><i>${ico('house')}</i><span>Nhà</span></button>
+    <button id="actPet" title="Thú cưng"><i>${ico('paw')}</i><span>Thú cưng</span></button>
+    <button id="actMap" title="Bản đồ (M)"><i>${ico('map')}</i><span>Bản đồ</span></button>${secret && secret.unlocked() ? `<button id="actFw" title="Bắn pháo hoa (buổi tối)"><i>${ico('spark')}</i><span>Pháo hoa</span></button>` : ''}
+    <button id="actSnap" title="Chụp ảnh selfie"><i>${ico('camera')}</i><span>Chụp ảnh</span></button>`;
+  $('#actBag').onclick = openBag; $('#actEmo').onclick = () => openPop('emote'); $('#actChat').onclick = () => openPop('chat'); $('#actHi5').onclick = highFive; $('#actRide').onclick = () => toggleRide(); $('#actMap').onclick = openMap; $('#actPet').onclick = () => pets && pets.openPanel(); if ($('#actFw')) $('#actFw').onclick = () => secret.launch(); $('#actHome').onclick = () => goTo('house'); $('#actSnap').onclick = () => openSelfie();
   drawBagBtn();
+}
+// Pháo hoa: camera lùi ra sau lưng nhân vật, hạ thấp và ngước lên bầu trời; hết màn bắn thì trượt về góc cũ
+function fov(f, k) { camera.fov += (f - camera.fov) * k; camera.updateProjectionMatrix(); }
+function fwCam(dt) {
+  const k = 1 - Math.exp(-dt * 1.8), ang = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  fwView.t += dt; if (!fwView.back && (fwView.t > 12 || snap)) { fwView.back = fwView.t; cam.focus = null; document.body.classList.remove('fwview'); P.lock = false; }
+  if (fwView.back) { const S = fwView.save; fov(32, k); cam.yaw = ang(cam.yaw, S.yaw); cam.pitch += (S.pitch - cam.pitch) * k; cam.dist += (S.dist - cam.dist) * k; if (fwView.t - fwView.back > 2.2 || snap) { Object.assign(cam, S); fov(32, 1); fwView = null; } return; }
+  document.body.classList.add('fwview');
+  const dx = fwView.x - P.pos.x, dz = fwView.z - P.pos.z, d = Math.hypot(dx, dz) || 1;
+  P.face = Math.atan2(dx, dz); player.rotation.y = P.face;
+  // máy quay thấp sau lưng (cách 6 m, cao 1.7 m), ống kính rộng 55°, ngước 18° → thấy vai nhân vật và cả bầu trời
+  cam.focus = new THREE.Vector3(P.pos.x + (dx / d) * 10, P.ground + 5.3, P.pos.z + (dz / d) * 10);
+  cam.yaw = ang(cam.yaw, P.face + Math.PI); cam.pitch += (-0.314 - cam.pitch) * k; cam.dist += (16.8 - cam.dist) * k; fov(55, k);
 }
 // ======================= CHỤP ẢNH SELFIE =======================
 // Camera quay ra trước mặt nhân vật, chọn dáng & khung, đếm 3-2-1 rồi chụp (ảnh 3D không có chữ / nút); lưu về máy hoặc album
@@ -753,8 +872,8 @@ function composeSelfie(raw, frame) {
         const deco = { flower: ['🌸', '🌼', '🌷'], beach: ['🌴', '🐚', '🌊'], school: ['📚', '✏️', '🏫'], star: ['⭐', '✨', '🌟'], polaroid: [] }[frame];
         g.font = '64px system-ui'; deco.forEach((e, i) => { g.fillText(e, 10 + i * 6, 70 + i * 4); g.fillText(e, c.width - 80 - i * 6, H0 + pad - 10 - i * 30); });
         g.fillStyle = frame === 'star' ? '#ffe58a' : '#1d1d1f'; g.font = "700 46px 'Segoe Print', 'Comic Sans MS', system-ui"; g.textAlign = 'left';
-        g.fillText(`${me ? me.name : ''} · Đảo IC3`, pad + 6, H0 + pad + 72); g.textAlign = 'right'; g.font = '600 32px system-ui'; g.fillStyle = frame === 'star' ? '#cfd8ff' : '#6e6e73'; g.fillText(date, c.width - pad - 6, H0 + pad + 70);
-      } else { g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 30px system-ui'; g.textAlign = 'right'; g.fillText(`📸 Đảo IC3 · ${date}`, c.width - 20, c.height - 22); }
+        g.fillText(`${me ? me.name : ''} · IT Island`, pad + 6, H0 + pad + 72); g.textAlign = 'right'; g.font = '600 32px system-ui'; g.fillStyle = frame === 'star' ? '#cfd8ff' : '#6e6e73'; g.fillText(date, c.width - pad - 6, H0 + pad + 70);
+      } else { g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 30px system-ui'; g.textAlign = 'right'; g.fillText(`📸 IT Island · ${date}`, c.width - 20, c.height - 22); }
       res(c.toDataURL('image/jpeg', 0.92));
     }; im.src = raw;
   });
@@ -782,7 +901,7 @@ function showHUD(on) { HUD_ALL.forEach((s) => ($(s).hidden = !on)); }
 // ---------- âm thanh nhỏ ----------
 
 export function tone(freqs, dur = 0.12, type = 'sine', gap = 0.09, vol = 0.15) { audio.tone(freqs, dur, type, gap, vol); }
-const soundIcon = () => ($('#bSound').textContent = audio.cfg.on ? '🔊' : '🔇');
+const soundIcon = () => ($('#bSound').innerHTML = ico(audio.cfg.on ? 'sound' : 'mute', 20));
 soundIcon(); $('#bSound').onclick = () => openSettings();
 // ---------- cài đặt: âm thanh, thời gian, thời tiết ----------
 function openSettings() {
@@ -798,7 +917,7 @@ function openSettings() {
       <div class="row"><span>🔔 Hiệu ứng</span>${range('sfx', a.sfx)}</div>
       <div class="row"><span>🌿 Âm thanh thiên nhiên</span>${range('amb', a.amb)}</div>
       <div class="row"><span>🎼 Bài nhạc</span><select id="sTrack"><option value="auto">Tự chọn theo khu vực & giờ</option>${Object.entries(TRACKS).map(([id, t]) => `<option value="${id}" ${a.track === id ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div>
-      <p class="muted np">Đang phát: <b id="sNow">${audio.playing ? TRACKS[audio.playing].name : '—'}</b> · nhạc do TinHocLab tự soạn</p>
+      <p class="muted np">Đang phát: <b id="sNow">${audio.playing ? TRACKS[audio.playing].name : '—'}</b> · nhạc do IT Island tự soạn</p>
       <div class="row"><b>🕐 Thời gian</b><div class="chips" id="sTime"><button data-v="real">Giờ thật</button>${PHASES.map(([id, n, ic]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}${SHOWS.map(([id, n, ic]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}</div></div>
       <div class="row"><b>🌦️ Thời tiết</b><div class="chips" id="sWeather"><button data-v="auto">Tự động</button>${Object.entries(WEATHER).map(([id, [n, ic]]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}</div></div>
       <p class="muted" style="font-size:12.5px">"Giờ thật" lấy theo đồng hồ máy tính. "Tự động": thời tiết đổi mỗi 2 giờ, giống nhau trên máy của cả lớp. Đổi ở đây chỉ áp dụng cho máy của em.</p>
@@ -815,14 +934,14 @@ function openSettings() {
   $('#sTime').onclick = (e) => { const b = e.target.closest('button'); if (b) { sky.set('time', b.dataset.v); mark(); if (b.dataset.v === 'rise' || b.dataset.v === 'set') { $('#ovModal').hidden = true; cam.yaw = b.dataset.v === 'rise' ? -Math.PI / 2 : Math.PI / 2; cam.pitch = 0.1; cam.dist = Math.max(cam.dist, 14); toast(b.dataset.v === 'rise' ? '🌄 Mặt trời mọc ở phía Đông – tua nhanh, xem lại liên tục. Chọn “Giờ thật” để trở về.' : '🌇 Mặt trời lặn xuống biển phía Tây – ra bãi biển ngồi ghế ngắm cho đẹp nhé!', 5000); } } };
   $('#sWeather').onclick = (e) => { const b = e.target.closest('button'); if (b) { sky.set('weather', b.dataset.v); mark(); } };
 }
-function drawSky() { const l = sky.label(); const el = $('#hudSky'); if (el) el.innerHTML = `<i>${l.icon}</i><b>${l.clock}</b><span>${l.phase} · ${l.weather}</span>`; }
+function drawSky() { const l = sky.label(); const el = $('#hudSky'); if (el) el.innerHTML = `<i>${ico(W.fireLight > 0.45 ? 'moon' : 'sun', 17)}</i><b>${l.clock}</b><span>${l.phase} · ${l.weather}</span>`; }
 $('#bHelp').onclick = () => help();
 $('#hudSky').onclick = () => openSettings();
 function help() {
   modal(`<div class="big">🗺️</div><h2>Cách chơi</h2><div class="helpg">
     <div><b>🚶 Đi lại</b><span><kbd>W A S D</kbd> / mũi tên · <b>bấm chuột</b> xuống đất · giữ <kbd>Shift</kbd> chạy nhanh</span></div>
     <div><b>🦘 Nhảy, bay</b><span><kbd>Space</kbd> · có <b>cánh</b>: bấm thêm để vỗ cánh, giữ để lượn · có <b>ba lô phản lực</b>: giữ để bay</span></div>
-    <div><b>🚲 Đi xe</b><span>Trạm xe có thêm xe điện mini, SUV điện, bán tải thép, xe mui trần, siêu xe GT, siêu xe nêm, xe máy điện tay ga (mở khoá theo cấp) · <b>giữ</b> <kbd>V</kbd> hoặc nút 🚲 để lên / xuống xe · chọn xe ở <b>Trạm xe</b> hoặc Tủ đồ</span></div>
+    <div><b>🚗 Đi xe</b><span>Trạm xe có ô tô và xe máy dựng từ mô hình thật: xe cổ 1930, Pontiac GTO, BMW M6, Mustang GT, Tesla Roadster, Mustang 1969, Shelby GT500, siêu xe mui trần, xe ý tưởng; Honda PCX, Yamaha Aerox, mô tô cổ BMW R12 (mở khoá theo cấp) · <b>giữ</b> <kbd>V</kbd> hoặc nút 🚲 để lên / xuống xe</span></div>
     <div><b>🎥 Góc nhìn</b><span>kéo chuột hoặc <kbd>Q</kbd> / <kbd>R</kbd> · lăn chuột để phóng to</span></div>
     <div><b>✋ Tương tác</b><span>đến gần rồi bấm <kbd>E</kbd> · <kbd>M</kbd> bản đồ · các nút ở thanh dưới: túi đồ, biểu cảm, nói, đập tay, 📸 chụp ảnh</span></div>
     <div><b>👫 Với bạn bè</b><span>bấm nút Biểu cảm, Nói, Đập tay ở thanh dưới (bật phím tắt để dùng <kbd>1</kbd>–<kbd>6</kbd>, <kbd>C</kbd>, <kbd>F</kbd>) · tặng rau trong Túi đồ · bấm <kbd>E</kbd> cạnh bạn NPC để trò chuyện</span></div>
@@ -831,6 +950,7 @@ function help() {
     <div><b>📶 Gặp bạn cùng lớp</b><span>các máy dùng chung wifi tự thấy nhau (cùng tên lớp). Có máy giáo viên thì nối vào máy giáo viên; không có thì máy mở Đảo đầu tiên tự làm máy chủ. Lần đầu máy hỏi quyền mạng → chọn <b>Cho phép</b>.</span></div>
     <div><b>🏫 Đảo Học đường</b><span>qua cầu ở phía Đông Bắc · <b>Trường THCS</b> trệt + 3 lầu, lên lầu bằng cầu thang ở hai đầu nhà · nói chuyện với các bạn học sinh (<kbd>E</kbd>) · <b>Phòng tin học</b> 48 máy: ngồi vào máy để chơi game pixel (cần 1 bài kiểm tra IC3 ≥ 850 điểm trong ngày), góc lắp ráp PC · <b>Nhà thi đấu</b>, <b>sân bóng rổ</b> (ném rổ bằng <kbd>E</kbd>/<kbd>Space</kbd>), <b>sân bóng đá</b> có khán đài</span></div>
     <div><b>🌦️ Bầu trời</b><span>ngày đêm theo giờ thật, thời tiết đổi mỗi 2 giờ · bấm ô giờ ở trên cùng để đổi nhạc, giờ, thời tiết</span></div>
+    <div><b>📜 Mô hình 3D</b><span>Thú cưng: Quaternius, Vuena (CC0) · Xe ô tô & xe máy: vicent091036, Eric Chadwick/Khronos, metarex.4d, IsaacOldton, vecarz, Jiaxing, DevanirGrau, Pojan, Lukáš Eršil (CC BY 4.0); tyrant monkey, thecali, piopis (CC0) – chi tiết trong models/CREDITS.txt</span></div>
     <div><b>⚡ Phím tắt</b><span>mặc định đã <b>tắt</b> để không bấm nhầm (nhất là khi máy bật bộ gõ tiếng Việt). Bật trong ⚙️ Cài đặt để dùng <kbd>T</kbd> Tủ đồ · <kbd>O</kbd> Ôn luyện · <kbd>B</kbd> Đấu trường · <kbd>L</kbd> Bảng vàng · <kbd>N</kbd> Nông trại</span></div></div>
     <button class="btn red" data-x style="margin-top:16px">Đã hiểu!</button>`, 'dlg wide');
 }
@@ -851,31 +971,59 @@ function closeOverlays() {
 // ======================= ĐĂNG NHẬP =======================
 function viewLogin() {
   showHUD(false);
-  const recent = Object.values(profiles).sort((a, b) => (b.lastLogin || 0) - (a.lastLogin || 0)).slice(0, 8);
+  const recent = Object.entries(profiles).filter(([k, p]) => p.u === k).sort((a, b) => (b[1].lastLogin || 0) - (a[1].lastLogin || 0)).slice(0, 6);
   const L = looks();
   const o = $('#ovLogin'); o.hidden = false;
-  o.innerHTML = `<div class="pane login2"><h1>Chào mừng tới Đảo IC3! 🏝️</h1><p class="muted" style="margin:0">Nhập họ tên và lớp để tạo nhân vật của em. Thầy cô sẽ xem được kết quả ôn luyện và thi đấu.</p>
-    <label>Họ và tên</label><input class="field" id="lgName" placeholder="Ví dụ: Nguyễn Văn An" maxlength="50" autocomplete="off">
-    <div class="row"><div><label>Trường (không bắt buộc)</label><input class="field" id="lgSchool" placeholder="THCS …" maxlength="50"></div><div><label>Lớp</label><input class="field" id="lgClass" placeholder="7A" maxlength="10" style="text-transform:uppercase"></div></div>
-    <button class="btn red" id="lgGo" style="width:100%;margin-top:20px">Vào đảo ›</button>
-    ${recent.length ? `<label>Hoặc chọn tên đã dùng trên máy này</label><div class="recent">${recent.map((p) => { const k = keyOf(p.name, p.class); return `<button data-k="${esc(k)}"><span class="pav">${portrait(sanitize(L[k] || DEFAULT), 28)}</span>${esc(p.name)} · ${esc(p.class)}</button>`; }).join('')}</div>` : ''}</div>`;
-  const go = (name, cls, school) => {
-    name = name.trim().replace(/\s+/g, ' '); cls = cls.trim().toUpperCase();
-    if (name.split(' ').length < 2) return toast('Hãy nhập đầy đủ họ và tên');
-    if (!cls) return toast('Hãy nhập lớp');
-    meKey = keyOf(name, cls); me = profiles[meKey] || newProfile(name, cls, school);
-    if (school) me.school = school; me.lastLogin = Date.now(); saveMe();
-    sessionStorage.setItem('thl.ic3.me', meKey);
-    o.hidden = true; enter(!looks()[meKey]);
+  o.innerHTML = `<div class="pane login2 login3"><div class="lg-logo">🏝️</div><h1>IT Island</h1><p class="muted" style="margin:0 0 6px">Đăng nhập bằng tài khoản thầy cô đã cấp cho em.</p>
+    <label>Tên đăng nhập</label><input class="field" id="lgUser" placeholder="Ví dụ: 26alnvhung" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label>Mật khẩu</label><div class="lg-pw"><input class="field" id="lgPass" type="password" placeholder="••••••" maxlength="40"><button id="lgEye" title="Hiện mật khẩu">👁️</button></div>
+    <div class="lg-err" id="lgErr" hidden></div>
+    <button class="btn red" id="lgGo" style="width:100%;margin-top:16px">Vào đảo ›</button>
+    ${recent.length ? `<label>Tài khoản đã dùng trên máy này</label><div class="recent">${recent.map(([k, p]) => `<button data-u="${esc(k)}"><span class="pav">${portrait(sanitize(L[k] || DEFAULT), 28)}</span><span><b>${esc(p.name)}</b><small>${k.startsWith('g_') ? 'Google' : esc(k)} · ${esc(p.class)}</small></span></button>`).join('')}</div>` : ''}
+    <p class="muted lg-help">Quên mật khẩu? Nhờ thầy cô đặt lại trong phần mềm <b>IT Island Giáo viên</b>.</p></div>`;
+  const err = (m) => { const e = $('#lgErr'); e.textContent = m; e.hidden = !m; };
+  const go = async () => {
+    const u = $('#lgUser').value.trim().toLowerCase(), pw = $('#lgPass').value; if (!u) return err('Hãy nhập tên đăng nhập'); if (!pw) return err('Hãy nhập mật khẩu');
+    if (!api || !api.accLogin) return err('Cần mở bằng ứng dụng IT Island');
+    const b = $('#lgGo'); b.disabled = true; b.textContent = 'Đang kiểm tra…'; err('');
+    const r = await api.accLogin(u, pw).catch((e) => ({ ok: false, msg: e.message }));
+    b.disabled = false; b.textContent = 'Vào đảo ›'; if (!r.ok) return err('❌ ' + (r.msg || 'Đăng nhập không được'));
+    enterAs(r);
   };
-  $('#lgGo').onclick = () => go($('#lgName').value, $('#lgClass').value, $('#lgSchool').value.trim());
-  o.querySelectorAll('.recent button').forEach((b) => (b.onclick = () => { const p = profiles[b.dataset.k]; go(p.name, p.class, p.school); }));
-  o.querySelectorAll('.field').forEach((f) => f.addEventListener('keydown', (e) => e.key === 'Enter' && $('#lgGo').click()));
-  setTimeout(() => $('#lgName').focus(), 50);
+  // chung cho tài khoản thầy cô cấp và tài khoản Google
+  const enterAs = async (r) => {
+    const a = r.acc; profiles = store.get('thl.ic3.profiles', {});
+    // tiến độ cũ (đăng nhập bằng họ tên + lớp trước đây) chuyển sang tài khoản mới
+    if (!profiles[a.u]) { const old = profiles[keyOf(a.name, a.cls)]; profiles[a.u] = old ? { ...old } : newProfile(a.name, a.cls, a.school); const lk = looks(); if (old && lk[keyOf(a.name, a.cls)] && !lk[a.u]) { lk[a.u] = lk[keyOf(a.name, a.cls)]; store.set('thl.ic3.looks', lk); } }
+    meKey = a.u; me = profiles[a.u];
+    const remote = await api.accPull(a.u).catch(() => null); // chơi ở máy khác (ở nhà / ở trường) thì lấy tiến độ mới hơn
+    if (remote && remote.prof && (remote.prof.xp || 0) > (me.xp || 0)) { me = remote.prof; if (remote.look) { const lk = looks(); lk[a.u] = remote.look; store.set('thl.ic3.looks', lk); } }
+    if (!a.cls) a.cls = me.class || ''; // tài khoản Google: lớp em tự nhập một lần
+    if (!a.cls) { a.cls = await askClass(o, a.name); if (!a.cls) return; me.class = a.cls; }
+    Object.assign(me, { u: a.u, name: a.name, class: a.cls, school: a.school || me.school, lastLogin: Date.now() }); saveMe();
+    sessionStorage.setItem('thl.ic3.me', meKey); sessionStorage.setItem('thl.ic3.h', r.h);
+    o.hidden = true; enter(!looks()[meKey]); pushProf();
+  };
+  $('#lgGo').onclick = go; $('#lgEye').onclick = () => { const f = $('#lgPass'); f.type = f.type === 'password' ? 'text' : 'password'; };
+  o.querySelectorAll('.recent button').forEach((b) => (b.onclick = () => { if (b.dataset.u.startsWith('g_')) return $('#lgGoogle').click(); $('#lgUser').value = b.dataset.u; $('#lgPass').focus(); }));
+  o.querySelectorAll('.field').forEach((f) => f.addEventListener('keydown', (e) => e.key === 'Enter' && go()));
+  setTimeout(() => $('#lgUser').focus(), 50);
 }
+// tài khoản Google chưa có lớp: hỏi một lần
+function askClass(o, name) {
+  return new Promise((res) => {
+    o.querySelector('.pane').innerHTML = `<div class="lg-logo">👋</div><h1>Chào ${esc(name)}!</h1><p class="muted">Em học lớp nào? (để vào đúng lớp, gặp các bạn và nhận đề của thầy cô)</p>
+      <label>Lớp</label><input class="field" id="lgCls" placeholder="Ví dụ: 7A" maxlength="12"><button class="btn red" id="lgClsGo" style="width:100%;margin-top:16px">Vào đảo ›</button>`;
+    const ok = () => { const v = $('#lgCls').value.trim(); if (!v) return $('#lgCls').focus(); res(v); };
+    $('#lgClsGo').onclick = ok; $('#lgCls').onkeydown = (e) => e.key === 'Enter' && ok(); setTimeout(() => $('#lgCls').focus(), 50);
+  });
+}
+// đưa tiến độ lên mạng (nếu thầy cô bật Internet) để về nhà chơi tiếp; 60 giây/lần
+async function pushProf() { const h = sessionStorage.getItem('thl.ic3.h'); if (!api || !api.accPush || !me || !me.u || !h) return; api.accPush({ u: me.u, h, prof: me, look: looks()[meKey] || null }).catch(() => {}); }
+setInterval(pushProf, 60000);
 function enter(firstTime) {
   farm.setUser(meKey);
-  spawnPlayer(); P.pos.set(0, 0, 9); P.face = 0;
+  spawnPlayer(); P.pos.set(0, 0, 9); P.face = 0; if (W.buildMyHouse) W.buildMyHouse(meKey, me.name);
   showHUD(true); drawMe(); drawQuest(); drawActs(); drawNet(); refreshBoard();
   if (firstTime) { saveLook(DEFAULT); setTimeout(() => openCloset(true), 400); }
   else if (!store.get('thl.ic3.helped4', false)) { store.set('thl.ic3.helped4', true); help(); }
@@ -889,7 +1037,7 @@ function openStudy() {
   else try { f.contentWindow.__ic3 && f.contentWindow.__ic3.me && f.contentWindow.__ic3.viewHome(); } catch {}
   $('#ovStudy').hidden = false; $('#prompt').hidden = true; near = null;
 }
-function closeStudy() {
+function closeStudy() { loadMe(); setTimeout(() => drawQuest(), 0);
   $('#ovStudy').hidden = true; refocus();
   const old = me.xp; loadMe(); if (!me) return viewLogin();
   drawMe(); drawQuest(); refreshBoard();
@@ -940,7 +1088,7 @@ function showBoard(tab = 'xp') {
 
 // ======================= TỦ ĐỒ THỜI TRANG =======================
 let closet = null;
-const TABS = [['hair', '💇 Tóc', ['hair', 'hairColor']], ['face', '😊 Mặt & da', ['face', 'skin']], ['top', '👕 Áo', ['top', 'topColor', 'print']], ['bottom', '👖 Quần & giày', ['bottom', 'bottomColor', 'shoes', 'shoeColor']], ['hat', '🧢 Mũ', ['hat', 'hatColor']], ['acc', '🕶️ Phụ kiện', ['acc']], ['back', '🪽 Cánh & lưng', ['back', 'backColor']], ['aura', '✨ Hiệu ứng', ['aura', 'auraColor']], ['ride', '🚲 Xe', ['ride', 'rideColor']]];
+const TABS = [['hair', '💇 Tóc', ['hair', 'hairColor']], ['face', '😊 Mặt & da', ['face', 'skin']], ['top', '👕 Áo', ['top', 'topColor', 'print']], ['bottom', '👖 Quần & giày', ['bottom', 'bottomColor', 'shoes', 'shoeColor']], ['hat', '🧢 Mũ', ['hat', 'hatColor']], ['acc', '🕶️ Phụ kiện', ['acc', 'badge']], ['hand', '✋ Cầm tay', ['hand']], ['back', '🪽 Cánh & lưng', ['back', 'backColor']], ['aura', '✨ Hiệu ứng', ['aura', 'auraColor']], ['ride', '🚲 Xe', ['ride', 'rideColor']]];
 function openCloset(first) {
   $('#prompt').hidden = true; near = null;
   const o = $('#ovCloset'); o.hidden = false;
@@ -956,7 +1104,7 @@ function openCloset(first) {
   Object.assign(closet, { rr, sc, cm, rot: 0.4, spin: true, rideOn: false });
   let dg = null; cv.onpointerdown = (e) => { dg = { x: e.clientX, r: closet.rot }; closet.spin = false; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = (e) => { if (dg) closet.rot = dg.r + (e.clientX - dg.x) * 0.01; }; cv.onpointerup = () => (dg = null);
-  const rebuild = () => { if (closet.av) { sc.remove(closet.av); disposeAvatar(closet.av); } closet.av = makeAvatar(closet.L); closet.av.userData.pose = closet.pose || 'idle'; if (closet.rideOn) setRiding(closet.av, true); sc.add(closet.av); };
+  const rebuild = () => { if (closet.av) { sc.remove(closet.av); disposeAvatar(closet.av); } closet.av = makeAvatar(closet.L, { name: me.name, cls: me.class, school: me.school }); closet.av.userData.pose = closet.pose || 'idle'; if (closet.rideOn) setRiding(closet.av, true); sc.add(closet.av); };
   closet.rebuild = rebuild; rebuild();
   const tabs = () => { $('#clTabs').innerHTML = TABS.map(([k, t]) => `<button data-t="${k}" class="${closet.tab === k ? 'on' : ''}">${t}</button>`).join(''); };
   const items = () => {
@@ -1001,6 +1149,7 @@ const arena = createArena({
   get me() { return me; }, get look() { return myLook(); }, get player() { return player; }, P, cam,
   addXP(x) { if (!x) return; loadMe(); me.xp += x; saveMe(); drawMe(); },
   done() { markDaily('arena'); },
+  arenaWin(title, n) { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: title || 'Đấu trường', n, t: Date.now() }); saveMe(); toast('🥇 Hạng nhất Đấu trường! Bằng khen đã được treo trong Nhà của em.', 5000); },
   showHUD(on) { if (!on && riding) toggleRide(false); ['#hudQuest', '#hudSkills', '#hudHome', '#hudTop', '#hudMap', '#hudActs'].forEach((s) => ($(s).hidden = !on)); },
 });
 
@@ -1018,12 +1167,13 @@ function updateAudio(dt, st) {
   else if (near('farm', 26) || near('zoo', 28)) want = 'farm';
   else if (Math.hypot(x - ISLAND2.x, z - ISLAND2.z) < ISLAND2.r) want = st.hour >= 17 && st.hour < 19.3 ? 'sunset' : 'beach';
   else if (st.hour >= 17 && st.hour < 19.3) want = 'sunset';
+  if (season) want = season.want(want);
   const fd = Math.min(99, ...(W.fires || [W.fire]).filter((f) => f && (!f.night || st.night > 0.15)).map((f) => Math.hypot(x - f.x, z - f.z)));
   const animals = farm.animals().filter((a) => Math.abs(a.pos.x - x) < 34 && Math.abs(a.pos.z - z) < 34);
   const groundType = x < -60 && r > ISLAND_R - 27 ? 'sand' : Math.abs(r - ROAD_R) < 2.7 ? 'road' : 'grass';
   audio.setListener(x, z, cam.yaw);
   audio.update(dt, {
-    want, rain: st.rain, wind: 0.3 + st.storm, shore: Math.max(...W.islands.map((I) => Math.min(1, Math.max(0, 1 - (I.r - Math.hypot(x - I.x, z - I.z)) / 16))), x < -55 ? 0.8 : 0, onBridge(x, z) ? 1 : 0), fount: Math.max(0, 1 - r / 14), fire: Math.max(0, 1 - fd / 14) * (0.4 + st.night * 0.6),
+    want, rain: st.rain, wind: 0.3 + st.storm, shore: Math.max(Math.min(1, Math.max(0, 1 - Math.max(...W.islands.map((I) => I.r - Math.hypot(x - I.x, z - I.z))) / 16)), x < -55 ? 0.8 : 0, onBridge(x, z) ? 1 : 0), fount: Math.max(0, 1 - r / 14), fire: Math.max(0, 1 - fd / 14) * (0.4 + st.night * 0.6),
     day: st.day, night: st.night, ride: riding ? L.ride : '', mps: u.mps || 0, jet: L.back === 'jetpack' && u.fly && keys.has('Space'), step: (u.mps || 0) / 2.5, onGround: P.y <= P.ground + 0.05, ground: groundType, animals,
     duck: !$('#ovStudy').hidden ? 0.25 : arena.active() ? 0.5 : 1,
   });
@@ -1036,21 +1186,22 @@ function applyQuality(force) {
 function tuneQuality(rawDt) {
   if (prefs.quality !== 'auto') return; Q.acc += rawDt; Q.n++; Q.cool -= rawDt;
   if (Q.acc < 2 || Q.cool > 0) return; const ms = (Q.acc / Q.n) * 1000; Q.acc = 0; Q.n = 0;
-  const max = Math.min(devicePixelRatio, 1.5);
-  if (ms > 24 && Q.pr > 0.75) { Q.pr = Math.max(0.75, Q.pr - 0.25); applyQuality(); Q.cool = 3; }
-  else if (ms < 13 && Q.pr < max) { Q.pr = Math.min(max, Q.pr + 0.25); applyQuality(); Q.cool = 6; }
+  const max = Math.min(devicePixelRatio, LOW ? 1 : 1.5);
+  if (ms > 24 && Q.pr > 0.75) { Q.pr = Math.max(0.75, Q.pr - 0.25); applyQuality(); Q.cool = 3; Q.drops++; }
+  else if (ms < 13 && Q.pr < max && Q.drops < 2) { /* đã phải hạ 2 lần thì giữ nguyên, khỏi lên xuống liên tục gây giật */ Q.pr = Math.min(max, Q.pr + 0.25); applyQuality(); Q.cool = 6; }
 }
 function loop(now) {
   requestAnimationFrame(loop);
   tuneQuality(Math.min(0.25, (now - last) / 1000));
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; auraClock.value = T;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt; auraClock.value = T; /* máy yếu (<20 khung/giây) vẫn đi đúng tốc độ, không bị "chậm như quay chậm" */
   const skySt = sky.update(dt, T, cam.look); W.fireLight = skySt.night;
+  const nightUI = skySt.night > 0.45; if (nightUI !== document.body.classList.contains('night')) document.body.classList.toggle('night', nightUI);
   if (me && player) {
     step(dt); acts.update(dt, T); if (acts.busy()) { player.position.set(P.pos.x, P.y, P.pos.z); player.rotation.y = P.face; } animate(player, dt); updateNear();
-    updateAudio(dt, skySt);
-    arena.update(dt); social.setVisible(!arena.active()); social.update(dt); if (npcs) npcs.update(dt, T, { hide: arena.active() }); if (sea) sea.update(dt, T); if (secret) secret.update(dt);
+    W.ppos = P.pos; updateAudio(dt, skySt); if (season) season.update(dt, T, skySt, P.pos); setRideDay(skySt.day);
+    arena.update(dt); social.setVisible(!arena.active()); social.update(dt); if (npcs) npcs.update(dt, T, { hide: arena.active() }); if (sea) sea.update(dt, T); if (secret) secret.update(dt); if (quests) quests.update(dt); if (modes) modes.update(dt); if (pets) { if (!petsReady) { petsReady = true; pets.sync(); } pets.update(dt); }
     if (snap) selfieCam();
-    if (fwView) { if (performance.now() > fwView.until || snap) { Object.assign(cam, fwView.save); cam.focus = null; fwView = null; } else { cam.focus = new THREE.Vector3(fwView.x, 13, fwView.z); cam.dist = 30; cam.pitch = 0.04; } }
+    if (fwView) fwCam(dt);
     const tgt = cam.focus || player.position;
     cam.look.lerp(new THREE.Vector3(tgt.x, cam.focus ? 1.6 + (cam.focus.y || 0) : 1.6 + P.ground + Math.max(0, P.y - P.ground) * 0.6, tgt.z), 1 - Math.exp(-dt * (cam.focus && cam.focus.fast ? 3 : 7)));
     const cd = cam.dist * (riding ? 1.12 : 1), cp = Math.cos(cam.pitch);
@@ -1065,6 +1216,7 @@ function loop(now) {
   W.mannequins.forEach((m) => animate(m, dt));
   if (mark && mark.visible) { mark.userData.t += dt; mark.scale.setScalar(1 + (mark.userData.t % 1) * 0.8); mark.material.opacity = Math.max(0, 0.9 - (mark.userData.t % 1)); }
   renderer.render(scene, camera);
+  if (garageView) garageView.tick(dt);
   if (closet) {
     closet.av.rotation.y = closet.rot; if (closet.spin) closet.rot += dt * 0.6; animate(closet.av, dt);
     // khung hình luôn vừa: đo lại kích thước canvas và lùi camera cho vừa nhân vật + xe
@@ -1078,10 +1230,17 @@ function loop(now) {
 }
 applyQuality(true);
 sea = createSea({ scene, audio, P });
-secret = createSecret({ scene, W, P, store, toast, audio, modal, esc, isNight: () => (W.fireLight || 0) > 0.3, onShow: (x, z) => { fwView = { until: performance.now() + 7500, x, z, save: fwView ? fwView.save : { dist: cam.dist, pitch: cam.pitch, yaw: cam.yaw } }; } });
+secret = createSecret({ scene, W, P, store, toast, audio, modal, esc, isNight: () => (W.fireLight || 0) > 0.3, onUnlock: () => drawActs(), onShow: (x, z) => { if (riding) toggleRide(false); P.path = null; P.vel.set(0, 0, 0); P.lock = true; fwView = { t: 0, x, z, save: fwView ? fwView.save : { dist: cam.dist, pitch: cam.pitch, yaw: cam.yaw } }; } });
+quests = createQuests({ W, P, getMe: () => me, saveMe, addXP: (x) => { me.xp += x; saveMe(); drawMe(); drawQuest(); }, toast, modal, esc, audio, isNight: () => (W.fireLight || 0) > 0.3 });
+// trang trí theo mùa (Giáng sinh, 20/11…): chế độ do admin chọn, mặc định tự động theo ngày
+(async () => { const mode = api && api.season ? await api.season().catch(() => 'auto') : 'auto'; season = createSeason(seasonOf(new URLSearchParams(location.search).get('season') || mode), { scene, W, audio, toast, modal, esc, getMe: () => me, addXP: (x) => { me.xp += x; saveMe(); drawMe(); }, say: (t) => player && bubble(player, t) }); if (season) window.__world.season = () => season; })();
+modes = createModes({ esc, toast, modal, social, api, getMe: () => (me ? { id: worldId(), name: me.name } : null), look: () => myLook(), portrait, audio, openTeacher: () => arena.openJoin(),
+  addXP: (x) => { loadMe(); me.xp += x; saveMe(); drawMe(); }, onWin: (t, n) => { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: t, n, t: Date.now() }); saveMe(); toast('🥇 Chiến thắng! Bằng khen đã được treo trong Nhà của em.', 4500); }, lock: (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } } });
+pets = createPets({ scene, W, P, getMe: () => me, saveMe, lv: () => levelInfo(me.xp).lv, toast, esc, modal, audio, tagFor: (av, h) => tagFor(av, h, false), bubble, player: () => player, walkTo });
 npcs = createNPCs({ W, nav, P, scene, esc, night: () => W.fireLight || 0, tagFor: (av, h) => tagFor(av, h, false), bubble, balls: () => acts.balls() });
 requestAnimationFrame(loop);
 setTimeout(() => $('#loading').classList.add('done'), 300);
 loadMe();
 if (me) enter(!looks()[meKey]); else viewLogin();
-window.__world = { THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };
+window.__openGarage = () => openGarage();
+window.__world = { _W: W, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };

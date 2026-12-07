@@ -1,4 +1,4 @@
-// TinHocLab Space – chạy Python (Pyodide) trong Web Worker để không treo giao diện và dừng được bất cứ lúc nào.
+// IT Island Space – chạy Python (Pyodide) trong Web Worker để không treo giao diện và dừng được bất cứ lúc nào.
 // Nhận: { id, code, stdin, turtle }  →  gửi lại: { id, type: 'out'|'err'|'done'|'ready'|'turtle', ... }
 importScripts('../../vendor/pyodide/pyodide.js');
 let py = null;

@@ -1,4 +1,4 @@
-// TinHocLab – Phòng Hướng nghiệp (mạch G)
+// IT Island – Phòng Hướng nghiệp (mạch G)
 import { GROUPS, ROOMS, CAREERS, QUIZ, DIMS } from './career-data.js';
 import { MAILS as SMAILS, CASES as SCASES } from '../safety/safety-data.js';
 
@@ -77,7 +77,7 @@ function renderDetail() {
     <h5>MÔN HỌC NÊN HỌC TỐT</h5><div class="tagl">${c.subjects.map((s) => `<span>${esc(s)}</span>`).join('')}</div>
     <h5>NGÀNH HỌC THAM KHẢO</h5><div class="tagl">${c.majors.map((s) => `<span>${esc(s)}</span>`).join('')}</div>
     ${c.certs.length ? `<h5>CHỨNG CHỈ CÓ THỂ HỮU ÍCH</h5><div class="tagl">${c.certs.map((s) => `<span>${esc(s)}</span>`).join('')}</div>` : ''}
-    <h5>THỬ NGAY TRONG TINHOCLAB</h5><div class="tagl">${roomLinks(c.rooms)}</div>`;
+    <h5>THỬ NGAY TRONG IT ISLAND</h5><div class="tagl">${roomLinks(c.rooms)}</div>`;
 }
 $('#chips').onclick = (e) => { const b = e.target.closest('[data-g]'); if (b) { grp = b.dataset.g; renderMap(); } };
 $('#cgrid').onclick = (e) => { const c = e.target.closest('.cc'); if (c) { cur = c.dataset.id; renderMap(); } };
@@ -90,7 +90,7 @@ function renderQuiz() {
   $('#quiz').innerHTML = `<div class="qbox"><div class="qcard">${QUIZ.map(([q], i) => `<div class="qrow"><span class="n">${String(i + 1).padStart(2, '0')}</span><span>${esc(q)}</span><span class="lk">${LK.map((l, v) => `<button data-q="${i}" data-v="${v}" class="${ST.quiz[i] === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>`).join('')}</div>
     <div class="side"><span class="lb">KẾT QUẢ (${n}/${QUIZ.length})</span>
       <div class="bars" style="margin-top:10px">${Object.entries(DIMS).map(([k, t]) => `<div style="--c:${DIMC[k]}"><b>${t}<span>${Math.round(dq[k] * 100)}%</span></b><i><u style="width:${dq[k] * 100}%"></u></i></div>`).join('')}</div>
-      ${n >= 6 ? `<span class="lb" style="display:block;margin-top:14px">3 NGHỀ GỢI Ý CHO EM</span><ul class="top3">${top.map((x) => `<li data-id="${x.c.id}"><b>${x.c.icon} ${esc(x.c.name)}</b><small>${esc(x.c.short)}</small></li>`).join('')}</ul><p style="font-size:12px;color:var(--mute);margin:6px 0 0">Gợi ý dựa trên sở thích (65%) và kết quả em đã làm trong các phòng TinHocLab (35%). Đây chỉ là tham khảo – sở thích của em sẽ còn thay đổi!</p>`
+      ${n >= 6 ? `<span class="lb" style="display:block;margin-top:14px">3 NGHỀ GỢI Ý CHO EM</span><ul class="top3">${top.map((x) => `<li data-id="${x.c.id}"><b>${x.c.icon} ${esc(x.c.name)}</b><small>${esc(x.c.short)}</small></li>`).join('')}</ul><p style="font-size:12px;color:var(--mute);margin:6px 0 0">Gợi ý dựa trên sở thích (65%) và kết quả em đã làm trong các phòng IT Island (35%). Đây chỉ là tham khảo – sở thích của em sẽ còn thay đổi!</p>`
         : '<p style="font-size:12.5px;color:var(--mute);margin-top:12px">Trả lời ít nhất 6 câu để xem nghề gợi ý.</p>'}
       <button class="bb ghost" id="qReset" style="margin-top:12px">LÀM LẠI</button></div></div>`;
   $$('#quiz [data-q]').forEach((b) => (b.onclick = () => { ST.quiz[+b.dataset.q] = +b.dataset.v; save(); renderQuiz(); }));

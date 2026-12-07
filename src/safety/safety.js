@@ -1,4 +1,4 @@
-// TinHocLab – Phòng An toàn số (mạch D)
+// IT Island – Phòng An toàn số (mạch D)
 import { MAILS, COMMON, POST, CASES } from './safety-data.js';
 
 const $ = (s, r = document) => r.querySelector(s);

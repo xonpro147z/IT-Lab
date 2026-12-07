@@ -10,8 +10,9 @@ const hudNow = box.querySelector('[data-hud=now]');
 const hudTo = box.querySelector('[data-hud=to]');
 const tagLayer = box.querySelector('.tags');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const LOW = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4; // máy 4GB RAM: tắt khử răng cưa, giảm độ phân giải
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, alpha: true });
+renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
@@ -22,7 +23,7 @@ const rim = new THREE.DirectionalLight(0x5ea8ff, 3); rim.position.set(-40, 10, -
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 800);
 
 const H = 30.5, W = 24.4;
-const board = motherboardModel({ form: 'ATX', socket: 'AM5', color: 0x101114, accent: 0x2346ff, label: 'TINHOCLAB', chipset: 'X870E' });
+const board = motherboardModel({ form: 'ATX', socket: 'AM5', color: 0x101114, accent: 0x2346ff, label: 'IT ISLAND', chipset: 'X870E' });
 const A = (k) => (board.userData.anchors?.[k] || BOARD_ANCHORS[k]).clone();
 board.position.set(-W / 2, H / 2, 0); scene.add(board);
 
@@ -30,11 +31,11 @@ board.position.set(-W / 2, H / 2, 0); scene.add(board);
 const parts = [];
 function addPart(obj, anchor, from, info) { obj.position.copy(anchor); board.add(obj); parts.push({ obj, home: anchor.clone(), from, ...info }); }
 addPart(cpuModel({ brand: 'amd', name: 'AMD Ryzen 7 9800X3D' }), A('cpu'), new THREE.Vector3(-6, 10, 34), { tag: 'CPU', now: 'CPU AMD RYZEN 7 9800X3D', to: '→ SOCKET AM5 · KHỚP TAM GIÁC VÀNG', col: 0xffd400 });
-addPart(coolerModel({ type: 'tower', label: 'TINHOCLAB' }), A('cpu'), new THREE.Vector3(0, 8, 56), { tag: 'TẢN NHIỆT', now: 'TẢN NHIỆT THÁP', to: '→ PHỦ KEO · BẮT 4 VÍT CHÉO', col: 0x38e1ff });
+addPart(coolerModel({ type: 'tower', label: 'IT ISLAND' }), A('cpu'), new THREE.Vector3(0, 8, 56), { tag: 'TẢN NHIỆT', now: 'TẢN NHIỆT THÁP', to: '→ PHỦ KEO · BẮT 4 VÍT CHÉO', col: 0x38e1ff });
 addPart(ramModel({ type: 'DDR5', size: 32, mhz: 6000, color: 0xe5e7eb, rgb: true, label: 'DDR5' }), A('ram'), new THREE.Vector3(16, 4, 40), { tag: 'RAM', now: 'RAM DDR5 2 × 16 GB', to: '→ KHE A2 + B2 · NGHE "TÁCH"', col: 0x7dff9a });
 { const pitch = board.userData.ramPitch; const ram = parts[parts.length - 1].obj; if (pitch) ram.children.forEach((c, i) => { c.position.x = (i ? 1 : -1) * pitch; }); }
 addPart(m2Model({ size: 1000 }), A('m2'), new THREE.Vector3(-16, -6, 36), { tag: 'SSD M.2', now: 'SSD NVME M.2 1 TB', to: '→ KHE M.2 · NGHIÊNG 30° RỒI ẤN', col: 0xff7ad9 });
-addPart(gpuModel({ brand: 'nvidia', maker: 'TinHocLab', name: 'GeForce RTX 5080', length: 330, fans: 3, thick: 6, pcie: 1, h16: true, color: 0x18191c }), A('gpu'), new THREE.Vector3(10, -24, 48), { tag: 'GPU', now: 'CARD ĐỒ HOẠ RTX 5080', to: '→ KHE PCIE X16 · CẮM NGUỒN 16-PIN', col: 0xff9f3a });
+addPart(gpuModel({ brand: 'nvidia', maker: 'IT Island', name: 'GeForce RTX 5080', length: 330, fans: 3, thick: 6, pcie: 1, h16: true, color: 0x18191c }), A('gpu'), new THREE.Vector3(10, -24, 48), { tag: 'GPU', now: 'CARD ĐỒ HOẠ RTX 5080', to: '→ KHE PCIE X16 · CẮM NGUỒN 16-PIN', col: 0xff9f3a });
 
 // ---- khung dây: viền cạnh cho từng khối ----
 const edgesOf = new Map();

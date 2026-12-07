@@ -3,10 +3,10 @@
 // vùng tắm biển (hình quạt ngoài bờ cát)
 export function inSwim(S, x, z) { const r = Math.hypot(x, z); if (r < S.r0 || r > S.r1) return false; const d = Math.atan2(Math.sin(Math.atan2(z, x) - S.a), Math.cos(Math.atan2(z, x) - S.a)); return Math.abs(d) < S.da; }
 export const seabed = (r, R) => { const d = Math.max(0, r - (R - 1)); return -Math.pow(Math.min(1, d / 13.2), 1.3) * 1.8 - Math.max(0, d - 13.2) * 0.05; };
-export function walkable(W, x, z, m = 2.6) {
+export function walkable(W, x, z, m = 2.6, sw = 0) { // sw: thu hẹp cầu (xe rộng hơn người)
   if (W.swim && inSwim(W.swim, x, z)) return true;
   for (const I of W.islands) if (Math.hypot(x - I.x, z - I.z) < I.r - m) return true;
-  for (const s of W.segs) { const [ax, az] = s.a, [bx, bz] = s.b, dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < s.w) return true; }
+  for (const s of W.segs) { const [ax, az] = s.a, [bx, bz] = s.b, dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < s.w - sw) return true; }
   return false;
 }
 export function createNav(W, R, pad = 0.65, opt = {}) {

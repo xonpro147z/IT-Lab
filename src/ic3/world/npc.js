@@ -24,8 +24,8 @@ export function createNPCs(C) {
     const look = randomLook(); look.back = 'none'; look.aura = 'none'; look.ride = 'none'; if (Math.random() < 0.75) { look.hat = 'none'; look.acc = 'none'; }
     if (Math.random() < 0.7) { look.top = 'uniform'; look.topColor = '#ffffff'; look.print = 'none'; look.bottomColor = pick(['#1a237e', '#263238', '#0d47a1', '#37474f']); }
     if (kind === 'foot') { look.top = 'jersey'; look.topColor = o.team > 0 ? '#e53935' : '#1e88e5'; look.hat = 'none'; }
-    const av = makeAvatar(look); (o.grp || C.scene).add(av); av.userData.pose = 'idle';
     const name = names[ni++ % names.length], cls = o.cls || `Lớp ${6 + Math.floor(Math.random() * 4)}${'ABCDEF'[Math.floor(Math.random() * 6)]}`;
+    const av = makeAvatar(look, { name, cls }); (o.grp || C.scene).add(av); av.userData.pose = 'idle';
     const n = { i: list.length, kind, av, name, cls, x: 0, z: 0, y: 0, face: 0, wait: Math.random() * 4, path: null, speed: 2.3 + Math.random() * 0.9, poseT: 0, talkT: 0, hiT: 0, ...o };
     C.tagFor(av, `${C.esc(name)} <small style="opacity:.7">${C.esc(n.cls)}</small>`, false);
     n.trig = { id: 'npc', i: n.i, x: 0, z: 0, r: 1.7, fy: 0 }; W.triggers.push(n.trig);
@@ -35,10 +35,10 @@ export function createNPCs(C) {
 
   // --- đi dạo ---
   const spots = W.npcSpots || [];
-  for (let k = 0; k < 10 && spots.length; k++) { const n = make('walk'); const s = spots[(k * 7) % spots.length]; n.x = s[0] + Math.random(); n.z = s[1] + Math.random(); }
+  for (let k = 0; k < 16 && spots.length; k++) { const n = make('walk'); const s = spots[(k * 7) % spots.length]; n.x = s[0] + Math.random(); n.z = s[1] + Math.random(); }
   // --- ngồi học trong lớp (rải ở các tầng) ---
   const cs = [...(W.classSeats || [])].sort(() => Math.random() - 0.5).slice(0, 11);
-  for (const c of cs) { const s = W.seats[c.si], room = (W.storeyRooms || []).find((r) => r.k === c.k && s.x > r.x0 && s.x < r.x1); const n = make('sit', { grp: W.storeys && W.storeys.groups[c.k], cls: room ? room.name.replace(/^[^A-Za-zÀ-ỹ]+/, '') : '', storey: c.k }); seatAt(n, s, 'sit'); }
+  for (const c of cs) { const s = W.seats[c.si], room = (W.storeyRooms || []).find((r) => r.w === (c.w || 0) && r.k === c.k && s.x > r.x0 && s.x < r.x1); const n = make('sit', { grp: W.wings && W.wings[c.w || 0].groups[c.k], cls: room ? room.name.replace(/^[^A-Za-zÀ-ỹ]+/, '') : '', storey: c.k }); seatAt(n, s, 'sit'); }
   // --- ngồi máy trong Phòng tin học ---
   const pcs = [...(W.pcs || [])].sort(() => Math.random() - 0.5).slice(0, 7);
   for (const p of pcs) { const n = make('pc'); seatAt(n, { x: p.x, z: p.z, y: p.y, face: p.face, pc: p.i }, 'piano'); n.pc = p.i; }
@@ -97,7 +97,7 @@ export function createNPCs(C) {
       // chỉ vẽ khi ở gần và tầng đang hiện
       const vis = !opts.hide && dp < 46 && (!n.grp || n.grp.visible);
       n.av.visible = vis;
-      if (vis) { n.av.position.set(n.x, n.y, n.z); n.av.rotation.y = n.face; u.speed = n.mv / 7.2; u.mps = n.mv; u.groundY = n.y; animate(n.av, dt); }
+      if (vis) { n.av.position.set(n.x, n.y + (W.hAt ? W.hAt(n.x, n.z) : 0), n.z); n.av.rotation.y = n.face; u.speed = n.mv / 7.2; u.mps = n.mv; u.groundY = n.y; animate(n.av, dt); }
     }
   }
   function talk(i) {
