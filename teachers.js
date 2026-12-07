@@ -156,8 +156,10 @@ class Teachers {
 
 // Luật Firebase cho phần trên (gộp vào RULES trong cloud.js)
 const WHO = "root.child('tses/' + auth.uid + '/u').val()";
-const IS_T = `auth != null && root.child('tch/' + ${WHO}).exists()`;
-const IS_A = `auth != null && root.child('tch/' + ${WHO} + '/r').val() === 'admin'`;
+// có phiên GV rồi mới ghép đường dẫn: 'tch/' + null làm lỗi cả biểu thức (kể cả vế || phía sau) → HS bị chặn đọc hồ sơ của mình
+const HAS_T = "root.child('tses/' + auth.uid + '/u').isString()";
+const IS_T = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO}).exists()`;
+const IS_A = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO} + '/r').val() === 'admin'`;
 // HS đang có phiên hợp lệ đúng trường $sid và đúng tên $u
 const SELF = "auth != null && root.child('sses/' + auth.uid + '/u').val() === $u && root.child('sses/' + auth.uid + '/sid').val() === $sid";
 const BOOT = "auth != null && !root.child('tch').exists()";
@@ -172,8 +174,8 @@ const TEACHER_RULES = {
   // spw/{sid}/{u}: khoá đăng nhập HS – không ai đọc được, chỉ GV ghi; sses/{uid}: phiên, chỉ ghi được khi khoá khớp spw
   spw: { $sid: { $u: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length === 64)' } } },
   sses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': `auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('k').isString() && newData.child('k').val() === root.child('spw/' + newData.child('sid').val() + '/' + newData.child('u').val()).val()))` } },
-  sacc: { $sid: { $u: { '.read': `(${IS_T}) || (${SELF})`, '.write': IS_T } } },
-  prog: { $sid: { $u: { '.read': `(${IS_T}) || (${SELF})`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } },
+  sacc: { $sid: { $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': IS_T } } },
+  prog: { $sid: { $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } },
   // đề giáo viên xuất bản: học sinh ở nhà cũng ôn được
   sets: { '.read': 'auth != null', $id: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 400000)' } },
   smedia: { '.read': 'auth != null', $f: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 900000)' } },
