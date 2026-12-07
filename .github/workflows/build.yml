@@ -71,4 +71,5 @@ jobs:
       - name: Tạo Release và đính kèm file cài đặt
         uses: softprops/action-gh-release@v2
         with:
-          files: out/*
+          # tệp nằm trong out/dist/… và out/dist-teacher/… (mỗi máy tải lên giữ nguyên thư mục) → lấy mọi cấp
+          files: out/**/*
