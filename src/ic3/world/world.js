@@ -987,8 +987,22 @@ function viewLogin() {
     if (!api || !api.accLogin) return err('Cần mở bằng ứng dụng IT Island');
     const b = $('#lgGo'); b.disabled = true; b.textContent = 'Đang kiểm tra…'; err('');
     const r = await api.accLogin(u, pw).catch((e) => ({ ok: false, msg: e.message }));
-    b.disabled = false; b.textContent = 'Vào đảo ›'; if (!r.ok) return err('❌ ' + (r.msg || 'Đăng nhập không được'));
+    b.disabled = false; b.textContent = 'Vào đảo ›'; if (!r.ok) { err('❌ ' + (r.msg || 'Đăng nhập không được')); if (/Chưa kết nối/.test(r.msg || '')) fixNet(); return; }
     enterAs(r);
+  };
+  // máy học sinh chưa biết máy giáo viên / Internet của trường: cho dán mã kết nối hoặc nhập địa chỉ máy giáo viên
+  const fixNet = () => {
+    if ($('#lgFix')) return;
+    $('#lgErr').insertAdjacentHTML('afterend', `<div class="lg-fix" id="lgFix"><b>Cách khắc phục (chỉ cần làm 1 lần trên máy này):</b>
+      <label>① Mã kết nối của trường <small class="muted">(bắt đầu bằng THL1. – thầy cô lấy ở Quản trị › Kết nối Internet; dùng được cả ở nhà)</small></label><textarea class="field" id="lgCode" rows="2" placeholder="THL1.…"></textarea>
+      <label>② Hoặc địa chỉ máy giáo viên <small class="muted">(cùng mạng ở trường – xem ở mục Máy chủ lớp trên máy thầy cô)</small></label><input class="field" id="lgHost" placeholder="Ví dụ: 192.168.1.10">
+      <button class="btn" id="lgSave" style="width:100%;margin-top:10px">Lưu và đăng nhập lại</button></div>`);
+    $('#lgSave').onclick = async () => {
+      const code = $('#lgCode').value.trim(), host = $('#lgHost').value.trim(); if (!code && !host) return err('Hãy dán mã kết nối hoặc nhập địa chỉ máy giáo viên');
+      if (code) { const r = await api.cloudSet(code).catch((e) => ({ ok: false, msg: e.message })); if (r && r.ok === false) return err('❌ Mã kết nối không đúng: ' + (r.msg || '')); }
+      if (host) await api.setHost(host).catch(() => {});
+      $('#lgFix').remove(); go();
+    };
   };
   // chung cho tài khoản thầy cô cấp và tài khoản Google
   const enterAs = async (r) => {
