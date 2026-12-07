@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { ref, get, set, remove } from 'firebase/database';
 const require = createRequire(import.meta.url);
-const { sesKey, accHash } = require('../../accounts.js');
+const { sesKey } = require('../../accounts.js');
 const { H } = require('../../teachers.js');
 
 let env;
@@ -22,12 +22,13 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     const d = c.database();
     await set(R(d, '/'), {
-      tch: { gva: { n: 'Cô A', r: 'teacher' }, adm: { n: 'Admin', r: 'admin' } },
-      tpw: { gva: H('gva', 'gvpass'), adm: H('adm', 'admpass') },
+      tch: { gva: { n: 'Cô A', r: 'teacher' }, gvb: { n: 'Thầy B', r: 'teacher' }, adm: { n: 'Admin', r: 'admin' } },
+      tpw: { gva: H('gva', 'gvpass'), gvb: H('gvb', 'gvbpass'), adm: H('adm', 'admpass') },
       spw: { main: { hs1: sesKey('hs1', '123456'), hs2: sesKey('hs2', '111111') }, s2: { hs3: sesKey('hs3', '222222') } },
-      sacc: { main: { hs1: { n: 'Em Một', c: '7A' }, hs2: { n: 'Em Hai', c: '7B' } }, s2: { hs3: { n: 'Em Ba', c: '7A' } } },
+      sacc: { main: { hs1: { n: 'Em Một', c: '7A', k: '7A' }, hs2: { n: 'Em Hai', c: '7B', k: '7B' } }, s2: { hs3: { n: 'Em Ba', c: '7A', k: '7A' } } },
+      asg: { main: { '7A': { d1: true } } },
       prog: { main: { hs2: { p: '{"xp":5}', t: 1 } } },
-      acc: { hs1: { h: accHash('hs1', '123456'), n: 'Em Một' } }, // nhánh cũ còn công khai tới 1.51
+      setsBy: { d1: 'gva' }, sets: { d1: '{"t":"Đề cô A"}' },
     });
   });
 });
@@ -61,12 +62,11 @@ test('đăng nhập HS: đúng mật khẩu mới tạo được phiên', async 
   await assertFails(studentSession('u4', 'hs3', '222222', 'main')); // đúng mật khẩu nhưng sai trường
 });
 
-test('không giả phiên bằng mã băm công khai ở acc/ (A1)', async () => {
+test('nhánh cũ acc/prof đã đóng (A1)', async () => {
   const d = db('evil');
-  const h = (await get(R(d, 'acc/hs1'))).val().h; // nhánh cũ vẫn đọc được
-  await assertFails(set(R(d, 'sses/evil'), { sid: 'main', u: 'hs1', k: h, t: 1 }));
+  await assertFails(get(R(d, 'acc/hs1'))); await assertFails(set(R(d, 'acc/x'), { h: 'x' }));
+  await assertFails(get(R(d, 'prof/hs1'))); await assertFails(set(R(d, 'prof/hs1'), { k: 'x', p: '{}' }));
 });
-
 test('không ghi phiên cho uid người khác', async () => {
   await assertFails(set(R(db('u1'), 'sses/u2'), { sid: 'main', u: 'hs1', k: sesKey('hs1', '123456'), t: 1 }));
   await assertFails(get(R(db('u1'), 'sses/u2')));
@@ -106,4 +106,40 @@ test('giáo viên đọc được tiến độ HS, người lạ thì không', a
 test('kích thước tiến độ bị giới hạn', async () => {
   await studentSession('u1', 'hs1', '123456');
   await assertFails(set(R(db('u1'), 'prog/main/hs1'), { p: 'x'.repeat(70001), t: 1 }));
+});
+
+test('đề: GV khác không sửa/xoá/chiếm được đề của GV chủ', async () => {
+  await teacherSession('ub', 'gvb', 'gvbpass'); const d = db('ub');
+  await assertFails(set(R(d, 'sets/d1'), '{"t":"bị sửa"}'));
+  await assertFails(remove(R(d, 'sets/d1')));
+  await assertFails(set(R(d, 'setsBy/d1'), 'gvb'));
+  await assertFails(remove(R(d, 'setsBy/d1')));
+});
+test('đề: GV tạo đề mới của mình, sửa và xoá được', async () => {
+  await teacherSession('ub', 'gvb', 'gvbpass'); const d = db('ub');
+  await assertFails(set(R(d, 'setsBy/d2'), 'gva')); // không ghi tên người khác
+  await assertSucceeds(set(R(d, 'setsBy/d2'), 'gvb'));
+  await assertSucceeds(set(R(d, 'sets/d2'), '{"t":"Đề thầy B"}'));
+  await assertSucceeds(remove(R(d, 'sets/d2'))); await assertSucceeds(remove(R(d, 'setsBy/d2')));
+});
+test('đề: chủ đề và admin sửa được; HS/người lạ không ghi được', async () => {
+  await teacherSession('ua'); await assertSucceeds(set(R(db('ua'), 'sets/d1'), '{"t":"sửa"}'));
+  await teacherSession('ad', 'adm', 'admpass'); await assertSucceeds(set(R(db('ad'), 'sets/d1'), '{"t":"admin"}'));
+  await studentSession('s1', 'hs1', '123456');
+  await assertFails(set(R(db('s1'), 'sets/d1'), '{}')); await assertFails(set(R(db('s1'), 'setsBy/d9'), 'hs1'));
+  await assertFails(set(R(db('evil'), 'sets/d1'), '{}'));
+});
+
+test('giao đề theo lớp: HS chỉ đọc đề giao cho đúng lớp mình', async () => {
+  await studentSession('s1', 'hs1', '123456'); await studentSession('s2', 'hs2', '111111'); await studentSession('s3', 'hs3', '222222', 's2');
+  await assertSucceeds(get(R(db('s1'), 'asg/main/7A'))); await assertSucceeds(get(R(db('s1'), 'sets/d1')));
+  await assertFails(get(R(db('s2'), 'asg/main/7A'))); await assertFails(get(R(db('s2'), 'sets/d1')));
+  await assertSucceeds(get(R(db('s2'), 'asg/main/7B')));
+  await assertFails(get(R(db('s3'), 'asg/main/7A'))); await assertFails(get(R(db('s3'), 'sets/d1'))); // cùng tên lớp, khác trường
+  await assertFails(get(R(db('s1'), 'sets'))); await assertFails(get(R(db('evil'), 'sets/d1'))); // không liệt kê/đọc lén
+  await assertFails(set(R(db('s1'), 'asg/main/7A/d9'), true));
+});
+test('giao đề: chỉ GV chủ đề mới giao/thu hồi được', async () => {
+  await teacherSession('ub', 'gvb', 'gvbpass'); await assertFails(set(R(db('ub'), 'asg/main/7B/d1'), true)); await assertFails(remove(R(db('ub'), 'asg/main/7A/d1')));
+  await teacherSession('ua'); await assertSucceeds(set(R(db('ua'), 'asg/main/7B/d1'), true)); await assertSucceeds(remove(R(db('ua'), 'asg/main/7A/d1')));
 });

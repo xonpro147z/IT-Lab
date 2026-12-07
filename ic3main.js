@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const { TeacherServer, StudentClient, lanIPs } = require('./lan');
 const { WorldPeer } = require('./peer');
 const { CloudConfig, CloudTeacher, CloudStudent, CloudWorld, testConfig, parseConfig, niceErr, RULES, Fb } = require('./cloud');
-const { Accounts, readXlsx, sheetRows } = require('./accounts');
+const { Accounts, readXlsx, sheetRows, cid } = require('./accounts');
 const { Teachers, TEACHER_RULES, cloudSets } = require('./teachers');
 
 let accounts, tch, me = null, teacher, student, authed = false, cloudConf, cloudT, cloudS, cloudW, via = null, viaCode = null;
@@ -127,7 +127,8 @@ function init({ teacher: teacherApp } = {}) {
 
   // ----- học sinh -----
   ipcMain.handle('ic3:status', () => student.status());
-  ipcMain.handle('ic3:acc:login', (_e, { u, pw }) => accounts.login(u, pw));
+  let curCls = ''; // lớp HS đang đăng nhập: chọn đề được giao + tách cache khi đổi tài khoản
+  ipcMain.handle('ic3:acc:login', async (_e, { u, pw }) => { curCls = ''; const r = await accounts.login(u, pw); if (r && r.ok && r.acc) curCls = r.acc.cls || ''; return r; });
   ipcMain.handle('ic3:acc:google', () => accounts.google());
   ipcMain.handle('ic3:acc:pull', (_e, u) => accounts.profPull(String(u || '').toLowerCase()));
   ipcMain.handle('ic3:acc:push', (_e, { u, h, prof, look }) => accounts.profPush(String(u || '').toLowerCase(), h, prof, look));
@@ -140,8 +141,8 @@ function init({ teacher: teacherApp } = {}) {
     let memes = { ...r.memes, base: fileURL(r.dir) };
     // máy này cũng là máy giáo viên: dùng luôn đề của mình (không cần mạng)
     // Internet chậm thì dùng bản đã lưu, không bắt học sinh chờ 20 giây
-    const cached = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'cloud-sets.json'), 'utf8')); } catch { return []; } };
-    if (cloudConf.get()) for (const x of await Promise.race([cloudSets(cloudConf, path.join(dir, 'cloud-auth.json'), dir), new Promise((ok) => setTimeout(() => ok(cached()), 4000))])) if (!sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(r.dir) });
+    const cached = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, `cloud-sets-${cid(curCls) || '_'}.json`), 'utf8')); } catch { return []; } };
+    if (cloudConf.get()) for (const x of await Promise.race([cloudSets(cloudConf, path.join(dir, 'cloud-auth.json'), dir, curCls), new Promise((ok) => setTimeout(() => ok(cached()), 4000))])) if (!sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(r.dir) });
     const own = teacher.publicLib();
     // bản Giáo viên cài trên chính máy này (thư mục dữ liệu riêng): đọc thẳng đề đã xuất bản, không cần mạng
     if (!teacherApp) { try { const td = path.join(app.getPath('appData'), 'TinHocLab Giáo viên', 'ic3'), L = JSON.parse(fs.readFileSync(path.join(td, 'sets.json'), 'utf8'));

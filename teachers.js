@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { Fb, niceErr } = require('./cloud');
 const { googleLogin } = require('./google');
+const { cid } = require('./accounts');
 const clsList = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/)).map((x) => String(x).trim().toUpperCase()).filter(Boolean))].slice(0, 40); // lớp giáo viên phụ trách
 const okMail = (g) => !g || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g);
 
@@ -137,17 +138,20 @@ class Teachers {
     this.remember(u, String(next), this.me); return { ok: true };
   }
   // đề đã xuất bản → lên Firebase để học sinh ở nhà cũng ôn được; huỷ xuất bản/xoá → gỡ xuống
+  asgCls(set) { return [...new Set([...(Array.isArray(set.cls) ? set.cls : []), ...((this.me && this.me.cls) || [])].map(cid).filter(Boolean))]; }
   async publish(set, mediaDir) {
     const fb = this.fb(); if (!fb || !this.me || this.me.local || this.me.offline || !set || !set.id) return;
     const key = String(set.id).replace(/[.#$\[\]/]/g, '_');
-    if (!set.published || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) return fb.del(`sets/${key}`).catch(() => {}); // đề hoặc bài giảng
+    if (!set.published || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) { for (const c of this.asgCls(set)) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); return fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); } // đề hoặc bài giảng
     const up = (this.T.cfg.smediaUp = this.T.cfg.smediaUp || {});
     for (const f of new Set(JSON.stringify(set).match(MEDIA_RE) || [])) {
       if (up[f]) continue; const p = path.join(mediaDir, f); if (!fs.existsSync(p) || fs.statSync(p).size > 600 * 1024) continue;
       await fb.put(`smedia/${f.replace('.', '_')}`, fs.readFileSync(p).toString('base64'), 60000); up[f] = 1;
     }
     this.T.saveCfg();
+    await fb.put(`setsBy/${key}`, this.me.u);
     await fb.put(`sets/${key}`, JSON.stringify({ ...set, by: this.me.u, byName: this.me.n }), 60000);
+    for (const c of this.asgCls(set)) await fb.put(`asg/main/${c}/${key}`, true); // shortcut: giao cho mọi lớp GV phụ trách (set.cls nếu có); chưa có UI chọn lớp
   }
   // cài đặt chung cả trường (chủ đề theo mùa…): ai cũng đọc, admin mới ghi
   async getCfg() { const fb = this.fb(); if (!fb) return null; try { return await fb.get('cfg'); } catch { return null; } }
@@ -162,6 +166,7 @@ const IS_T = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO}).exists()`;
 const IS_A = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO} + '/r').val() === 'admin'`;
 // HS đang có phiên hợp lệ đúng trường $sid và đúng tên $u
 const SELF = "auth != null && root.child('sses/' + auth.uid + '/u').val() === $u && root.child('sses/' + auth.uid + '/sid').val() === $sid";
+const SU = "auth != null && root.child('sses/' + auth.uid + '/u').isString() && root.child('sses/' + auth.uid + '/sid').isString()", SS = "root.child('sses/' + auth.uid + '/sid').val()", SN = "root.child('sses/' + auth.uid + '/u').val()";
 const BOOT = "auth != null && !root.child('tch').exists()";
 const TEACHER_RULES = {
   tch: { '.read': 'auth != null', $u: { '.write': `(${IS_A}) || (${BOOT})` } },
@@ -177,16 +182,22 @@ const TEACHER_RULES = {
   sacc: { $sid: { $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': IS_T } } },
   prog: { $sid: { $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } },
   // đề giáo viên xuất bản: học sinh ở nhà cũng ôn được
-  sets: { '.read': 'auth != null', $id: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 400000)' } },
+  // setsBy/{id} = GV chủ đề: ghi trước sets/{id}; chỉ chủ (hoặc admin) sửa/xoá được đề của mình
+  setsBy: { '.read': 'auth != null', $id: { '.write': `(${IS_A}) || (${IS_T} && (!data.exists() || data.val() === ${WHO}) && (!newData.exists() || newData.val() === ${WHO}))` } },
+  // asg/{sid}/{classId}/{setId}: đề giao cho lớp. HS chỉ đọc danh sách và đề của đúng lớp mình (sacc.k)
+  asg: { $sid: { $c: { '.read': `(${IS_T}) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() === $c && ${SS} === $sid)`, $id: { '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})` } } } },
+  sets: { $id: { '.read': `(${IS_T}) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').isString() && root.child('asg/' + ${SS} + '/' + root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() + '/' + $id).exists())`, '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})`, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 400000)' } },
   smedia: { '.read': 'auth != null', $f: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 900000)' } },
 };
 
 // máy học sinh: lấy đề đã xuất bản trên Firebase (khi không có máy giáo viên trong mạng LAN)
-async function cloudSets(conf, store, dir) {
+async function cloudSets(conf, store, dir, cls) {
   const c = conf.get(); if (!c) return [];
-  const fb = new Fb(c, store), mdir = path.join(dir, 'media-cache'), cacheF = path.join(dir, 'cloud-sets.json');
+  const fb = new Fb(c, store), mdir = path.join(dir, 'media-cache'), cacheF = path.join(dir, `cloud-sets-${cid(cls) || '_'}.json`);
   try {
-    const t = (await fb.get('sets', 20000)) || {}, out = [];
+    const ck = cid(cls); if (!ck) throw new Error('no class'); // chưa đăng nhập HS online: dùng bản đã lưu
+    const t = {}, out = [];
+    for (const id of Object.keys((await fb.get(`asg/main/${ck}`, 20000)) || {})) { const v = await fb.get(`sets/${id}`, 20000).catch(() => null); if (v) t[id] = v; }
     for (const v of Object.values(t)) { try { const s = JSON.parse(v); if (s && s.id && Array.isArray(s.qs)) out.push(s); } catch {} }
     fs.mkdirSync(mdir, { recursive: true });
     for (const f of new Set(JSON.stringify(out).match(MEDIA_RE) || [])) {

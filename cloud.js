@@ -426,10 +426,8 @@ const RULES = {
       },
     },
     // tài khoản học sinh (chỉ có mã băm mật khẩu) và tiến độ để chơi tiếp ở nhà
-    acc: { $u: { '.read': 'auth != null', '.write': "auth != null && (!data.exists() || data.child('o').val() === auth.uid)" } },
     // tiến độ học sinh đăng nhập bằng Google: chỉ chính em đọc / ghi
     gprof: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': 'auth != null && auth.uid === $uid', '.validate': 'newData.child(\'p\').isString() && newData.child(\'p\').val().length < 70000' } },
-    prof: { $u: { '.read': 'auth != null', '.write': "auth != null && newData.child('k').val() === root.child('acc/' + $u + '/h').val()" } },
     arena: {
       $code: {
         '.write': "auth != null && data.child('owner').val() === auth.uid",
