@@ -7,6 +7,7 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { regrade } = require('./grade');
 
 const HTTP_PORT = 47123, UDP_PORT = 47124, MAGIC = 'TINHOCLAB-IC3';
 
@@ -342,7 +343,18 @@ class TeacherServer {
       ans: Array.isArray(r.ans) ? JSON.parse(JSON.stringify(r.ans.slice(0, 200))) : undefined,
     };
     if (!rec.name || !rec.class) return null;
+    // không tin số liệu máy HS tự khai: kẹp trong giới hạn hợp lệ, đề có trên máy GV thì total ≤ số câu thật
+    const set = rec.setId && this.lib && this.lib.sets ? this.lib.sets.find((x) => x.id === rec.setId) : null;
+    const cl = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v || 0)));
+    rec.total = cl(rec.total, set && set.qs && set.qs.length ? set.qs.length : 500); rec.correct = cl(rec.correct, rec.total);
+    const g = set && regrade(set, rec.qids, rec.ans); // đề của thầy cô: chấm lại bằng đáp án trên máy GV
+    if (g) Object.assign(rec, { correct: g.correct, total: g.total, score: g.score, wrong: g.wrong, xp: g.xp, graded: 'host' });
+    rec.xp = cl(rec.xp, 1000); rec.duration = cl(rec.duration, 864e5); if (rec.at > Date.now() + 6e4) rec.at = Date.now();
+    if (JSON.stringify(rec.domains).length > 5000) rec.domains = {};
     if (this.results.some((x) => x.id === rec.id)) return 'dup'; // gửi lại do mất mạng: bỏ qua bản trùng
+    // chống bắn kết quả liên tục bằng id mới: cùng HS + cùng bài trong 5 giây coi là trùng
+    const who = (rec.u || rec.name.toLowerCase()) + '|' + rec.class + '|' + rec.testId + '|' + rec.mode;
+    if (this.results.some((x) => rec.receivedAt - x.receivedAt < 5000 && (x.u || x.name.toLowerCase()) + '|' + x.class + '|' + x.testId + '|' + x.mode === who)) return 'dup';
     this.results.push(rec); writeJSON(this.file, this.results);
     this.onEvent('result', rec);
     return rec;

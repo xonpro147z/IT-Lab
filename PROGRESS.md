@@ -8,14 +8,19 @@
 - P0-b (1.51.0): giao đề theo lớp `asg/{sid}/{classId}/{setId}`; `sets` không còn liệt kê công khai: HS chỉ đọc đề giao đúng lớp+trường (`sacc.k`), GV đọc tất cả (kho chung); chỉ GV chủ giao/thu hồi. Cache đề tách theo lớp (`cloud-sets-{classId}.json`).
 - P2: SHARD_MAX=12 chỉ áp cho đường Internet (Firebase); LAN không dùng → 48 HS LAN giữ nguyên. Không đổi.
 
+- 1.51.0: 15/15 test rules PASS trên Actions (run 47868672610).
+- 1.51.1: máy chủ LAN `addResult` kẹp total/correct/xp/duration (total ≤ số câu thật của đề), chống gửi kết quả liên tục (cùng HS+bài trong 5 giây). Test đơn vị `test/unit/lan.test.js` (3/3 PASS tại máy), thêm vào workflow rules.
+- 1.52.0: `grade.js` chấm lại bài ở máy GV (LAN); thêm AUDIT/ROADMAP/CHANGELOG/TEST_REPORT/KNOWN_ISSUES.
+
 ## File đã sửa
-cloud.js, accounts.js, teachers.js, ic3main.js, package.json, test/rules/rules.test.mjs
+cloud.js, accounts.js, teachers.js, ic3main.js, lan.js, package.json, test/rules/rules.test.mjs, test/unit/lan.test.js, grade.js, test/unit/grade.test.js, .github/workflows/rules.yml
 
 ## Test
 - 15 test: thêm 3 test chéo 2 GV cho sets, 2 test giao đề 2 lớp/2 trường; test A1 đổi thành "acc/prof đã đóng".
 - Tại máy chỉ kiểm cú pháp + build rules. Kết quả emulator: chờ Actions "rules".
 
 ## Việc còn lại
+- Đáp án vẫn nằm trên máy HS (chấm điểm ở máy HS) – muốn giấu đáp án đề kiểm tra phải chấm ở máy GV (LAN) / Worker (Internet).
 - classId hiện = mã lớp chuẩn hoá (chưa có bảng classes riêng); GV chưa bị giới hạn chỉ giao cho lớp mình phụ trách.
 - Chưa có UI chọn lớp khi giao (giao cho mọi lớp trong `tch.cls`).
 - results online gửi đúng GV phụ trách; kiểm quyền LAN /api/result, /api/sets.
@@ -23,4 +28,5 @@ cloud.js, accounts.js, teachers.js, ic3main.js, package.json, test/rules/rules.t
 - Tách cache theo UID. P1 ngân hàng, P2 SHARD_MAX.
 
 ## Bước tiếp
+A6: đề `exam` gửi xuống HS không kèm đáp án, chấm ở máy GV. (Xem ROADMAP.md)
 Actions rules xanh → kết quả online theo GV phụ trách + kiểm quyền LAN.

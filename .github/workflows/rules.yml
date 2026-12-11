@@ -1,7 +1,7 @@
 name: Test phân quyền Firebase
 on:
   push:
-    paths: ['cloud.js', 'teachers.js', 'accounts.js', 'test/rules/**', '.github/workflows/rules.yml']
+    paths: ['cloud.js', 'teachers.js', 'accounts.js', 'test/rules/**', 'lan.js', 'grade.js', 'test/unit/**', '.github/workflows/rules.yml']
   pull_request:
   workflow_dispatch:
 jobs:
@@ -13,6 +13,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
+      - name: Test đơn vị (LAN, không cần emulator)
+        run: node --test test/unit/*.test.js
       - name: Cài công cụ test
         working-directory: test/rules
         run: npm install --no-audit --no-fund
