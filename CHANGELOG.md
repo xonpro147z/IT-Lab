@@ -1,4 +1,5 @@
 # CHANGELOG
+- 1.61.2: sửa lỗi không gõ được ở ô Đăng nhập giáo viên (và ô tìm kho đề, ô lớp khi đăng nhập Google ở Đảo): handler `onkeydown = e => e.key==='Enter' && go()` trả về false với mọi phím khác → trình duyệt huỷ phím. Đổi sang `{ if (...) }`. Đã tái hiện và xác nhận cách sửa trên máy Mac thật.
 - 1.61.1: sửa lỗi lúc tự tải bản cập nhật: thẻ "Đang tải phiên bản…" dựng lại hàng chục lần mỗi giây làm cửa sổ nhấp nháy, không gõ được, Cmd+Q không ăn. Giờ chỉ báo tiến độ khi tăng ≥1% (tối đa 2 lần/giây) và chỉ nhích thanh tiến độ, không dựng lại thẻ.
 - 1.61.0: địa chỉ trường: Quản trị › Trường học thêm/sửa địa chỉ + quận/huyện, nhập Excel cột C = địa chỉ; mọi GV xem "🏫 Danh bạ trường" (tìm theo tên/quận/địa chỉ); bấm địa chỉ mở Google Maps; ô chọn trường hiện địa chỉ trường đã chọn; GV thêm trường mới kèm địa chỉ.
 - 1.60.1: nhập danh bạ trường từ CSV đọc đúng tên trường có dấu phẩy (trong ngoặc kép).

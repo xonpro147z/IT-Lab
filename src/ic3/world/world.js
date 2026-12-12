@@ -1046,7 +1046,7 @@ function askClass(o, name) {
     o.querySelector('.pane').innerHTML = `<div class="lg-logo">👋</div><h1>Chào ${esc(name)}!</h1><p class="muted">Em học lớp nào? (để vào đúng lớp, gặp các bạn và nhận đề của thầy cô)</p>
       <label>Lớp</label><input class="field" id="lgCls" placeholder="Ví dụ: 7A" maxlength="12"><button class="btn red" id="lgClsGo" style="width:100%;margin-top:16px">Vào đảo ›</button>`;
     const ok = () => { const v = $('#lgCls').value.trim(); if (!v) return $('#lgCls').focus(); res(v); };
-    $('#lgClsGo').onclick = ok; $('#lgCls').onkeydown = (e) => e.key === 'Enter' && ok(); setTimeout(() => $('#lgCls').focus(), 50);
+    $('#lgClsGo').onclick = ok; $('#lgCls').onkeydown = (e) => { if (e.key === 'Enter') ok(); }; setTimeout(() => $('#lgCls').focus(), 50);
   });
 }
 // đưa tiến độ lên mạng (nếu thầy cô bật Internet) để về nhà chơi tiếp; 60 giây/lần

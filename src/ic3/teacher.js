@@ -81,7 +81,7 @@ async function lock(useLocal) {
       <label>Tên đăng nhập<input class="field" id="lu" autocomplete="username"></label><label>Mật khẩu<input class="field" type="password" id="lp" autocomplete="current-password"></label>
       <div class="pwmsg" id="pwmsg"></div><button class="btn qzb" id="go">Đăng nhập</button><div class="qzl-or"><span>hoặc</span></div><button class="btn gbtn" id="gg">${ico('google', 20)} Đăng nhập bằng Google</button><button class="linkbtn" id="loc">Chưa có tài khoản? Dùng mật khẩu riêng của máy này</button>`);
     const go = async () => { $('#go').disabled = true; const r = await T.acct.login($('#lu').value, $('#lp').value); $('#go').disabled = false; r.ok ? main(r.me) : (msg(r.msg), $('#lp').select()); };
-    $('#go').onclick = go; app.querySelectorAll('input').forEach((i) => (i.onkeydown = (e) => e.key === 'Enter' && go())); $('#lu').focus();
+    $('#go').onclick = go; app.querySelectorAll('input').forEach((i) => (i.onkeydown = (e) => { if (e.key === 'Enter') go(); })); $('#lu').focus();
   } else {
     const has = st.has;
     app.innerHTML = shell(`<h2>${has ? 'Mở khoá' : 'Tạo mật khẩu giáo viên'}</h2><p class="muted">${has ? 'Nhập mật khẩu giáo viên của máy này.' : 'Lần đầu sử dụng: đặt mật khẩu để học sinh không vào được.'}${st.denied ? '<br><small style="color:#b25000">⚠ Firebase của trường chưa có luật mới cho tài khoản giáo viên. Vào bằng mật khẩu máy, rồi mở <b>Quản trị → Kết nối Internet</b> để sao chép luật mới dán vào Firebase.</small>' : ''}${st.cloud ? '' : '<br><small>Muốn dùng <b>tài khoản giáo viên</b> cho cả trường: sau khi vào, mở <b>Quản trị → Kết nối Internet</b>.</small>'}</p>
@@ -249,7 +249,7 @@ function pageHome() {
   app.querySelector('[data-a="up"]').onclick = () => { go('library'); setTimeout(() => importUI(), 0); };
   app.querySelector('[data-a="play"]').onclick = () => go('arena');
   app.querySelector('[data-a="les"]').onclick = () => go('lessons');
-  $('#hgo').onclick = () => toLib({ q: $('#hq').value }); $('#hq').onkeydown = (e) => e.key === 'Enter' && toLib({ q: $('#hq').value });
+  $('#hgo').onclick = () => toLib({ q: $('#hq').value }); $('#hq').onkeydown = (e) => { if (e.key === 'Enter') toLib({ q: $('#hq').value }); };
   app.querySelectorAll('[data-sj]').forEach((b) => (b.onclick = () => toLib({ subject: b.dataset.sj })));
 }
 
