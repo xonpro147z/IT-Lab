@@ -799,3 +799,8 @@ body.lowfx { --gl-blur: blur(10px); }
 .ar-self.m-hacker .sp-top { font-size: 16px; padding: 12px 18px; }
 .ar-self.m-hacker .pill { background: #0b2a17; color: #7dffa8; border: 1px solid #2c8a50; }
 .ar-self.m-hacker .ar-q .qt, .ar-self.m-hacker .ar-q .opt { font-family: var(--sf, system-ui); } /* chữ tiếng Việt có dấu đọc rõ hơn font mono */
+/* Mất mạng trên Đảo: lớp phủ vàng "Đang kết nối lại" */
+.net-ov { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(20, 16, 0, .55); }
+.net-ov .pane { background: #fff8db; border: 3px solid #f5b800; border-radius: 20px; padding: 22px 28px; max-width: 420px; text-align: center; }
+.net-ov h3 { margin: 8px 0 4px; } .net-ov .spin { width: 34px; height: 34px; margin: 0 auto; border: 4px solid #f5d76e; border-top-color: #b98900; border-radius: 50%; animation: netspin 1s linear infinite; }
+@keyframes netspin { to { transform: rotate(360deg); } }

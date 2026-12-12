@@ -221,8 +221,8 @@ function draw() {
   }
   if (page === 'arena') { app.innerHTML = `<div class="qz-page">${head()}<div id="pane"></div></div>`; return paneArena({ ...C, L1, L2 }); }
   if (page === 'admin') {
-    app.innerHTML = `<div class="qz-page">${head()}${subtabs('admin', [['teachers', 'Giáo viên'], ['season', 'Chủ đề Đảo theo mùa'], ['cloud', 'Kết nối Internet'], ['server', 'Máy chủ lớp']])}<div id="pane"></div></div>`; bindSub('admin');
-    return ({ teachers: paneTeachers, season: paneSeason, cloud: () => { $('#pane').innerHTML = '<div class="card arcloud" id="arCloud"></div>'; renderCloud(C); }, server: () => { $('#pane').innerHTML = '<div class="card srvcard" id="topcard"></div>'; drawTop(); } })[sub.admin]();
+    app.innerHTML = `<div class="qz-page">${head()}${subtabs('admin', [['overview', 'Tổng quan'], ['teachers', 'Giáo viên'], ['studs', 'Học sinh'], ['log', 'Nhật ký'], ['season', 'Chủ đề Đảo theo mùa'], ['cloud', 'Kết nối Internet'], ['server', 'Máy chủ lớp']])}<div id="pane"></div></div>`; bindSub('admin');
+    return ({ overview: paneOverview, studs: paneStuds, log: paneLog, teachers: paneTeachers, season: paneSeason, cloud: () => { $('#pane').innerHTML = '<div class="card arcloud" id="arCloud"></div>'; renderCloud(C); }, server: () => { $('#pane').innerHTML = '<div class="card srvcard" id="topcard"></div>'; drawTop(); } })[sub.admin]();
   }
   if (page === 'settings') { app.innerHTML = `<div class="qz-page">${head()}<div id="pane"></div></div>`; return paneSettings(); }
 }
@@ -250,6 +250,30 @@ function pageHome() {
 }
 
 // ======================= QUẢN TRỊ: GIÁO VIÊN =======================
+// ---------- Quản trị: tổng quan, khoá HS, nhật ký (luật Firebase chỉ cho admin đọc các nhánh này) ----------
+const noCloud = (P) => { P.innerHTML = '<div class="card qz-empty"><div style="font-size:44px">🌐</div><h3>Cần đăng nhập tài khoản quản trị qua Internet</h3><p class="muted">Các số liệu này lấy từ Firebase của trường.</p></div>'; };
+async function paneOverview() {
+  const P = $('#pane'); if (ME.local) return noCloud(P); P.innerHTML = '<div class="card" style="padding:20px">Đang tải…</div>';
+  const s = await T.acct.stats(); if (!s || s.ok === false) return (P.innerHTML = `<div class="card" style="padding:20px">${esc((s && s.msg) || 'Không tải được số liệu (kiểm tra mạng hoặc dán lại luật Firebase mới).')}</div>`);
+  const K = (ic, n, l, warn) => `<div class="adk${warn ? ' warn' : ''}"><i>${ic}</i><b>${n}</b><span>${l}</span></div>`;
+  P.innerHTML = `<div class="adk-grid">${K('🟢', s.online, 'đang trên Đảo (2 phút qua)')}${K('🎓', s.students, 'tài khoản học sinh')}${K('🏫', s.classes, 'lớp có học sinh')}${K('👩‍🏫', s.teachers, 'giáo viên')}${K('🛡️', s.admins, 'quản trị viên')}${K('📚', s.sets, 'đề đã xuất bản')}${K('📌', s.assigned, 'lượt giao bài cho lớp')}${K('🙋', s.reqs, 'GV chờ duyệt', s.reqs > 0)}${K('🔒', s.tLocked + s.sLocked, 'tài khoản đang khoá', s.tLocked + s.sLocked > 0)}</div>
+    <div class="card" style="padding:16px 20px"><b>Firebase gói miễn phí (Spark)</b><p class="muted" style="margin:6px 0 0">Giới hạn: 100 kết nối cùng lúc, 1 GB dữ liệu, 10 GB tải xuống/tháng. Mức dùng thật xem ở <b>Firebase Console → Realtime Database → Usage</b> (phần mềm không đọc được số này bằng tài khoản thường). Tại trường nên tổ chức Đấu trường qua <b>LAN</b> để không tốn hạn mức.</p></div>
+    <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost" id="pvS">👀 Xem thử giao diện học sinh</button><span class="muted" style="align-self:center;font-size:13px">mở cửa sổ học sinh trên máy này – không đổi quyền tài khoản</span></div>`;
+  $('#pvS').onclick = () => (T.preview ? T.preview('student') : toast('Hãy mở phần mềm IT Island (bản học sinh) để xem thử.'));
+}
+async function paneStuds() {
+  const P = $('#pane'); if (ME.local) return noCloud(P);
+  P.innerHTML = '<div class="card" style="padding:16px"><input class="field" id="sq" placeholder="Tìm theo tên đăng nhập, họ tên hoặc lớp…" style="max-width:360px"><div id="sl" style="margin-top:12px">Đang tải…</div></div>';
+  const load = async () => { const L = await T.acct.students($('#sq').value); if (!Array.isArray(L)) return ($('#sl').textContent = (L && L.msg) || 'Không tải được.');
+    $('#sl').innerHTML = L.length ? `<table class="tbl"><tr><th>Học sinh</th><th>Tên đăng nhập</th><th>Lớp</th><th>Trạng thái</th><th></th></tr>${L.map((x) => `<tr><td>${esc(x.n || '')}</td><td><code>${esc(x.u)}</code></td><td>${esc(x.c || '')}</td><td>${x.lk ? '<span class="rolep lk">🔒 Đã khoá</span>' : '<span class="muted">hoạt động</span>'}</td><td><button class="btn sm ghost" data-u="${esc(x.u)}" data-on="${x.lk ? '' : '1'}">${x.lk ? 'Mở khoá' : 'Khoá'}</button></td></tr>`).join('')}</table>` : '<p class="muted">Không có học sinh nào khớp.</p>';
+    $('#sl').querySelectorAll('[data-u]').forEach((b) => (b.onclick = async () => { const r = await T.acct.slock(b.dataset.u, !!b.dataset.on); if (r && r.ok === false) return toast(r.msg); load(); })); };
+  let tm; $('#sq').oninput = () => { clearTimeout(tm); tm = setTimeout(load, 300); }; load();
+}
+async function paneLog() {
+  const P = $('#pane'); if (ME.local) return noCloud(P); P.innerHTML = '<div class="card" style="padding:20px">Đang tải…</div>';
+  const L = await T.acct.logs(); if (!Array.isArray(L)) return (P.innerHTML = `<div class="card" style="padding:20px">${esc((L && L.msg) || 'Không tải được.')}</div>`);
+  P.innerHTML = `<div class="card" style="padding:16px">${L.length ? `<table class="tbl"><tr><th>Thời gian</th><th>Người làm</th><th>Việc</th><th>Chi tiết</th></tr>${L.map((x) => `<tr><td>${new Date(x.t).toLocaleString('vi-VN')}</td><td><code>${esc(x.by)}</code></td><td><b>${esc(x.a)}</b></td><td>${esc(x.d || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Chưa có hoạt động nào được ghi.</p>'}<p class="muted" style="font-size:12px">Nhật ký chỉ thêm, không sửa/xoá được; ghi: duyệt/khoá/sửa/xoá tài khoản, giao bài, đưa tài khoản học sinh lên mạng.</p></div>`;
+}
 async function paneTeachers() {
   const P = $('#pane'), st = await T.acct.status();
   if (!st.cloud || ME.local) { P.innerHTML = `<div class="card qz-empty"><div style="font-size:44px">🌐</div><h3>Chưa dùng tài khoản giáo viên</h3><p class="muted">Tài khoản giáo viên dùng chung cho cả trường được lưu trên Firebase. Hãy cài ở thẻ <b>Kết nối Internet</b> (nhớ dán lại luật mới), rồi đăng xuất và đăng nhập lại để tạo tài khoản quản trị đầu tiên.</p><button class="btn qzb" id="toCloud">Mở Kết nối Internet</button></div>`; $('#toCloud').onclick = () => go('admin', 'cloud'); return; }
@@ -257,9 +281,10 @@ async function paneTeachers() {
   const list = await T.acct.list(), reqs = [].concat(await T.acct.reqs().catch(() => []) || []).filter((q) => q && q.k); /* không phải admin / chưa có luật mới → rỗng */
   P.innerHTML = `${reqs.length ? `<div class="card treqs"><b>🙋 ${reqs.length} giáo viên xin vào trường (đăng nhập bằng Google)</b>${reqs.map((q) => `<div class="treq"><span class="av sm" style="background:${color(q.n)}">${esc(String(q.n).split(/\s+/).pop()[0])}</span><span><b>${esc(q.n)}</b><small class="muted"> ${esc(q.g)}</small></span><span style="flex:1"></span><button class="btn sm" data-ok="${esc(q.k)}">✓ Duyệt</button><button class="btn sm ghost" data-no="${esc(q.k)}">Từ chối</button></div>`).join('')}</div>` : ''}<div class="card qz-tbl"><div class="qz-tbar"><b>${list.length} tài khoản</b><span style="flex:1"></span><button class="btn qzb" id="tAdd">＋ Thêm giáo viên</button></div>
     <table class="tbl"><tr><th>Giáo viên</th><th>Tên đăng nhập</th><th>Quyền</th><th>Lớp phụ trách</th><th>Ngày tạo</th><th></th></tr>${list.map((t) => `<tr><td><span class="av sm" style="background:${color(t.n)}">${esc(t.n.split(/\s+/).pop()[0])}</span> <b>${esc(t.n)}</b>${t.u === ME.u ? ' <small class="muted">(bạn)</small>' : ''}</td><td><code>${esc(t.u)}</code>${t.g ? `<br><small class="muted">${ico("google", 12)} ${esc(t.g)}</small>` : ""}</td>
-      <td><span class="rolep ${t.r}">${t.r === 'admin' ? '🛡️ Quản trị' : 'Giáo viên'}</span></td><td>${t.r === 'admin' ? '<small class="muted">toàn trường</small>' : (t.cls || []).length ? esc(t.cls.join(', ')) : '<small style="color:#b25000">chưa giao lớp</small>'}</td><td>${t.at ? new Date(t.at).toLocaleDateString('vi-VN') : ''}</td>
-      <td class="acts"><button class="btn sm ghost" data-e="${esc(t.u)}">Sửa</button>${t.u === ME.u ? '' : `<button class="btn sm ghost" data-x="${esc(t.u)}" style="color:#d70015">Xoá</button>`}</td></tr>`).join('')}</table></div>
+      <td><span class="rolep ${t.r}">${t.r === 'admin' ? '🛡️ Quản trị' : 'Giáo viên'}</span>${t.lk ? ' <span class="rolep lk">🔒 Đã khoá</span>' : ''}</td><td>${t.r === 'admin' ? '<small class="muted">toàn trường</small>' : (t.cls || []).length ? esc(t.cls.join(', ')) : '<small style="color:#b25000">chưa giao lớp</small>'}</td><td>${t.at ? new Date(t.at).toLocaleDateString('vi-VN') : ''}</td>
+      <td class="acts"><button class="btn sm ghost" data-e="${esc(t.u)}">Sửa</button>${t.u === ME.u ? '' : `<button class="btn sm ghost" data-lk="${esc(t.u)}" data-on="${t.lk ? '' : '1'}">${t.lk ? 'Mở khoá' : 'Khoá'}</button><button class="btn sm ghost" data-x="${esc(t.u)}" style="color:#d70015">Xoá</button>`}</td></tr>`).join('')}</table></div>
     <p class="muted" style="font-size:13px">Giáo viên đăng nhập phần mềm <b>IT Island Giáo viên</b> trên bất kì máy nào có Internet bằng tài khoản này. Quản trị viên thêm/xoá giáo viên, đổi chủ đề Đảo theo mùa.</p>`;
+  P.querySelectorAll('[data-lk]').forEach((b) => (b.onclick = async () => { if (b.dataset.on && !(await sure(`Khoá tài khoản ${b.dataset.lk}? Giáo viên này sẽ mất mọi quyền cho tới khi được mở khoá.`))) return; const r = await T.acct.lock(b.dataset.lk, !!b.dataset.on); if (r && r.ok === false) return toast(r.msg); paneTeachers(); }));
   const form = (t) => {
     const d = document.createElement('div'); d.className = 'ic3-modal';
     d.innerHTML = `<div class="card qz-form"><h3>${t ? 'Sửa tài khoản' : 'Thêm giáo viên'}</h3>

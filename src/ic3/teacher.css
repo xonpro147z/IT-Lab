@@ -481,3 +481,8 @@ body.arproj #rail { display: none; } body.arproj #app, body.arproj main { margin
 .armt { position: relative; height: min(46vh, 440px); border-radius: 16px; overflow: hidden; background: #bfe3ee; margin-bottom: 12px; }
 .armt canvas { position: absolute; inset: 0; display: block; }
 .arh { display: inline-block; width: 80px; height: 8px; border-radius: 99px; background: #e5eef2; margin-right: 6px; vertical-align: middle; overflow: hidden; } .arh i { display: block; height: 100%; background: linear-gradient(90deg, #66bb6a, #2e7d32); }
+/* Quản trị: thẻ số liệu tổng quan */
+.adk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.adk { background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 2px 10px rgba(0,0,0,.06); display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+.adk i { font-style: normal; font-size: 26px; grid-row: span 2; } .adk b { font-size: 28px; line-height: 1; } .adk span { color: #6b7280; font-size: 13px; }
+.adk.warn { background: #fff4e5; } .rolep.lk { background: #fde2e2; color: #b42318; }

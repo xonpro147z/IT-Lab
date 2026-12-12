@@ -143,3 +143,25 @@ test('giao đề: chỉ GV chủ đề mới giao/thu hồi được', async () 
   await teacherSession('ub', 'gvb', 'gvbpass'); await assertFails(set(R(db('ub'), 'asg/main/7B/d1'), true)); await assertFails(remove(R(db('ub'), 'asg/main/7A/d1')));
   await teacherSession('ua'); await assertSucceeds(set(R(db('ua'), 'asg/main/7B/d1'), true)); await assertSucceeds(remove(R(db('ua'), 'asg/main/7A/d1')));
 });
+
+test('quản trị: chỉ admin khoá được GV; GV bị khoá mất quyền ghi', async () => {
+  await teacherSession('ua'); await assertFails(set(R(db('ua'), 'tch/gvb/lk'), true)); // GV thường không khoá được ai
+  await teacherSession('ad', 'adm', 'admpass'); await assertSucceeds(set(R(db('ad'), 'tch/gva/lk'), true));
+  await assertFails(set(R(db('ua'), 'sets/d1'), '{"t":"sau khi bị khoá"}'));
+  await assertFails(set(R(db('ua'), 'sacc/main/hs9'), { n: 'x' }));
+  await assertSucceeds(set(R(db('ad'), 'tch/gva/lk'), null)); await assertSucceeds(set(R(db('ua'), 'sets/d1'), '{"t":"mở khoá rồi"}'));
+});
+test('quản trị: HS bị khoá không tạo được phiên đăng nhập', async () => {
+  await teacherSession('ad', 'adm', 'admpass'); await assertSucceeds(set(R(db('ad'), 'sacc/main/hs1/lk'), true));
+  await assertFails(studentSession('s1', 'hs1', '123456'));
+  await assertSucceeds(set(R(db('ad'), 'sacc/main/hs1/lk'), null)); await assertSucceeds(studentSession('s1', 'hs1', '123456'));
+});
+test('quản trị: chỉ admin đọc danh sách HS/nhật ký; nhật ký chỉ thêm, đúng tên người ghi', async () => {
+  await teacherSession('ua'); await teacherSession('ad', 'adm', 'admpass');
+  await assertFails(get(R(db('ua'), 'sacc/main'))); await assertSucceeds(get(R(db('ad'), 'sacc/main')));
+  await assertFails(get(R(db('ua'), 'log'))); await assertSucceeds(get(R(db('ad'), 'log')));
+  await assertFails(set(R(db('ua'), 'log/x1'), { a: 'giả', by: 'adm', t: 1 })); // không ghi tên người khác
+  await assertSucceeds(set(R(db('ua'), 'log/x1'), { a: 'giao bài', by: 'gva', t: 1 }));
+  await assertFails(set(R(db('ua'), 'log/x1'), { a: 'sửa', by: 'gva', t: 2 })); await assertFails(set(R(db('ad'), 'log/x1'), null)); // không sửa/xoá
+  await assertFails(set(R(db('stranger'), 'log/x2'), { a: 'x', by: 'stranger', t: 1 }));
+});

@@ -45,6 +45,7 @@ class Teachers {
       await fb.signIn();
       await fb.put(`tses/${fb.uid}`, { u, k: H(u, pw), t: { '.sv': 'timestamp' } });
       const p = await fb.get(`tch/${u}`); if (!p) { await fb.del(`tses/${fb.uid}`).catch(() => {}); return { ok: false, msg: 'Tài khoản đã bị xoá.' }; }
+      if (p.lk) { await fb.del(`tses/${fb.uid}`).catch(() => {}); return { ok: false, msg: 'Tài khoản đã bị quản trị viên khoá.' }; }
       this.me = { u, n: p.n, r: p.r === 'admin' ? 'admin' : 'teacher', cls: clsList(p.cls) }; this.remember(u, pw, this.me);
       return { ok: true, me: this.me };
     } catch (e) {
@@ -82,6 +83,7 @@ class Teachers {
       }
       await fb.put(`tses/${fb.uid}`, { u, g: g.email, t: { '.sv': 'timestamp' } });
       this._fb = fb; this._k = c.apiKey + c.databaseURL;
+      if (all[u].lk) { await fb.del(`tses/${fb.uid}`).catch(() => {}); return { ok: false, msg: 'Tài khoản đã bị quản trị viên khoá.' }; }
       this.me = { u, n: all[u].n || g.name, r: all[u].r === 'admin' ? 'admin' : 'teacher', g: g.email, cls: clsList(all[u].cls) };
       return { ok: true, me: this.me };
     } catch (e) { return { ok: false, msg: isDenied(e) ? 'Firebase chưa có quy tắc mới cho đăng nhập Google – vào Quản trị › Kết nối Internet, sao chép lại Quy tắc và dán vào Firebase.' : niceErr(e) }; }
@@ -92,7 +94,7 @@ class Teachers {
   async list() {
     const fb = this.fb(); if (!fb || !this.me || this.me.local) return [];
     const t = (await fb.get('tch')) || {};
-    return Object.entries(t).map(([u, p]) => ({ u, n: p.n, r: p.r, at: p.at, g: p.g || '', cls: clsList(p.cls) })).sort((a, b) => (a.r === b.r ? a.n.localeCompare(b.n, 'vi') : a.r === 'admin' ? -1 : 1));
+    return Object.entries(t).map(([u, p]) => ({ u, n: p.n, r: p.r, at: p.at, g: p.g || '', cls: clsList(p.cls), lk: !!p.lk })).sort((a, b) => (a.r === b.r ? a.n.localeCompare(b.n, 'vi') : a.r === 'admin' ? -1 : 1));
   }
   async add({ u, n, pw, r, g, cls }) {
     const fb = this.admin(); u = String(u || '').trim().toLowerCase(); n = String(n || '').trim().slice(0, 60); pw = String(pw || ''); g = String(g || '').trim().toLowerCase();
@@ -113,21 +115,43 @@ class Teachers {
     if (g !== undefined) { g = String(g).trim().toLowerCase(); if (!okMail(g)) return { ok: false, msg: 'Email Google không hợp lệ.' }; up[`tch/${u}/g`] = g || null; }
     if (pw) { if (String(pw).length < 6) return { ok: false, msg: 'Mật khẩu cần ít nhất 6 ký tự.' }; up[`tpw/${u}`] = H(u, String(pw)); }
     if (Object.keys(up).length) await fb.patch('', up);
+    await this.log('sửa GV', `${u}${r ? ' → ' + r : ''}`);
     return { ok: true };
   }
   // yêu cầu tham gia từ giáo viên đăng nhập Google lần đầu
   async reqs() { const fb = this.admin(); const t = (await fb.get('treq')) || {}; return Object.entries(t).map(([k, v]) => ({ k, ...v })).sort((a, b) => b.at - a.at); }
   async approve(k, ok) {
     const fb = this.admin(); const q = await fb.get(`treq/${k}`); if (!q) return { ok: false, msg: 'Yêu cầu không còn.' };
-    if (!ok) { await fb.del(`treq/${k}`); return { ok: true }; }
+    if (!ok) { await fb.del(`treq/${k}`); await this.log('từ chối GV', q.g); return { ok: true }; }
     const all = (await fb.get('tch')) || {}; let u = String(q.g).split('@')[0].toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 36); if (u.length < 3) u += '.gv';
     for (let i = 2; all[u]; i++) u = u.replace(/\d*$/, '') + i; // trùng tên đăng nhập thì thêm số
     await fb.patch('', { [`tch/${u}`]: { n: String(q.n || u).slice(0, 60), r: 'teacher', g: String(q.g).toLowerCase(), at: Date.now(), cls: [] }, [`treq/${k}`]: null });
+    await this.log('duyệt GV', `${u} (${q.g})`);
     return { ok: true, u };
   }
+  // ---- Tổng quan quản trị: đếm từ Firebase (chỉ admin đọc được theo luật), không tải dữ liệu bài làm ----
+  async stats() {
+    const fb = this.admin(), [tch, sacc, setsBy, asg, treq] = await Promise.all(['tch', 'sacc/main', 'setsBy', 'asg/main', 'treq'].map((k) => fb.get(k, 20000).catch(() => null)));
+    const T = Object.values(tch || {}), S = Object.values(sacc || {}), now = Date.now(); let online = 0;
+    // đảo chia phòng theo lớp (cloud.js roomKey): chỉ đọc phòng của các lớp đã có HS. shortcut: lớp chưa có tài khoản HS thì không đếm
+    const rooms = [...new Set(S.map((x) => 'c' + String(x.c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)))];
+    const world = Object.fromEntries(await Promise.all(rooms.map(async (r) => [r, await fb.get(`world/${r}`, 15000).catch(() => null)])));
+    for (const room of Object.values(world || {})) for (const isl of Object.values(room || {})) for (const p of Object.values((isl && isl.p) || {})) if (p && now - (+p.t || 0) < 120000) online++; // có mặt trên đảo trong 2 phút
+    const cls = new Set(S.map((x) => x.k).filter(Boolean));
+    return { teachers: T.filter((x) => x.r !== 'admin').length, admins: T.filter((x) => x.r === 'admin').length, tLocked: T.filter((x) => x.lk).length, students: S.length, sLocked: S.filter((x) => x.lk).length, classes: cls.size, sets: Object.keys(setsBy || {}).length, assigned: Object.values(asg || {}).reduce((n, c) => n + Object.keys(c || {}).length, 0), reqs: Object.keys(treq || {}).length, online };
+  }
+  async lock(u, on) { // khoá/mở tài khoản giáo viên: luật coi GV bị khoá như không có quyền
+    const fb = this.admin(); if (u === this.me.u) return { ok: false, msg: 'Không tự khoá tài khoản đang dùng được.' };
+    await fb.put(`tch/${u}/lk`, on ? true : null); await this.log(on ? 'khoá GV' : 'mở khoá GV', u); return { ok: true };
+  }
+  async students(q) { const fb = this.admin(); const S = (await fb.get('sacc/main', 20000)) || {}; q = String(q || '').toLowerCase(); return Object.entries(S).filter(([u, x]) => !q || (u + ' ' + (x.n || '') + ' ' + (x.c || '')).toLowerCase().includes(q)).slice(0, 200).map(([u, x]) => ({ u, n: x.n, c: x.c, lk: !!x.lk })); }
+  async lockStudent(u, on) { const fb = this.admin(); await fb.put(`sacc/main/${u}/lk`, on ? true : null); await this.log(on ? 'khoá HS' : 'mở khoá HS', u); return { ok: true }; }
+  // nhật ký: chỉ thêm, không sửa/xoá (luật), chỉ admin đọc
+  async log(a, d) { const fb = this.fb(); if (!fb || !this.me || this.me.local) return; await fb.put(`log/${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}`, { a: String(a).slice(0, 40), d: String(d || '').slice(0, 200), by: this.me.u, t: { '.sv': 'timestamp' } }).catch(() => {}); }
+  async logs() { const fb = this.admin(); const L = (await fb.get('log', 20000)) || {}; return Object.values(L).sort((a, b) => b.t - a.t).slice(0, 200); }
   async remove(u) {
     const fb = this.admin(); if (u === this.me.u) return { ok: false, msg: 'Không tự xoá tài khoản đang dùng được.' };
-    await fb.patch('', { [`tch/${u}`]: null, [`tpw/${u}`]: null }); return { ok: true };
+    await fb.patch('', { [`tch/${u}`]: null, [`tpw/${u}`]: null }); await this.log('xoá GV', u); return { ok: true };
   }
   async changePw(old, next) {
     const fb = this.fb(); if (!fb || !this.me || this.me.local) return { ok: false, msg: 'Chưa đăng nhập tài khoản giáo viên.' };
@@ -152,7 +176,7 @@ class Teachers {
     this.T.saveCfg();
     await fb.put(`setsBy/${key}`, this.me.u);
     await fb.put(`sets/${key}`, JSON.stringify({ ...set, by: this.me.u, byName: this.me.n }), 60000);
-    for (const c of this.asgCls(set)) await fb.put(`asg/main/${c}/${key}`, true); // shortcut: giao cho mọi lớp GV phụ trách (set.cls nếu có); chưa có UI chọn lớp
+    for (const c of this.asgCls(set)) await fb.put(`asg/main/${c}/${key}`, true); await this.log('giao bài', `${set.title || key} → ${this.asgCls(set).join(', ')}`); // shortcut: giao cho mọi lớp GV phụ trách (set.cls nếu có); chưa có UI chọn lớp
   }
   // cài đặt chung cả trường (chủ đề theo mùa…): ai cũng đọc, admin mới ghi
   async getCfg() { const fb = this.fb(); if (!fb) return null; try { return await fb.get('cfg'); } catch { return null; } }
@@ -163,8 +187,8 @@ class Teachers {
 const WHO = "root.child('tses/' + auth.uid + '/u').val()";
 // có phiên GV rồi mới ghép đường dẫn: 'tch/' + null làm lỗi cả biểu thức (kể cả vế || phía sau) → HS bị chặn đọc hồ sơ của mình
 const HAS_T = "root.child('tses/' + auth.uid + '/u').isString()";
-const IS_T = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO}).exists()`;
-const IS_A = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO} + '/r').val() === 'admin'`;
+const IS_T = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO}).exists() && !root.child('tch/' + ${WHO} + '/lk').exists()`; // bị khoá = mất quyền GV
+const IS_A = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO} + '/r').val() === 'admin' && !root.child('tch/' + ${WHO} + '/lk').exists()`;
 // HS đang có phiên hợp lệ đúng trường $sid và đúng tên $u
 const SELF = "auth != null && root.child('sses/' + auth.uid + '/u').val() === $u && root.child('sses/' + auth.uid + '/sid').val() === $sid";
 const SU = "auth != null && root.child('sses/' + auth.uid + '/u').isString() && root.child('sses/' + auth.uid + '/sid').isString()", SS = "root.child('sses/' + auth.uid + '/sid').val()", SN = "root.child('sses/' + auth.uid + '/u').val()";
@@ -179,14 +203,15 @@ const TEACHER_RULES = {
   // ---- GĐ1a: phiên học sinh được luật xác minh (thay acc/prof có mã băm công khai) ----
   // spw/{sid}/{u}: khoá đăng nhập HS – không ai đọc được, chỉ GV ghi; sses/{uid}: phiên, chỉ ghi được khi khoá khớp spw
   spw: { $sid: { $u: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length === 64)' } } },
-  sses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': `auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('k').isString() && newData.child('k').val() === root.child('spw/' + newData.child('sid').val() + '/' + newData.child('u').val()).val()))` } },
-  sacc: { $sid: { $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': IS_T } } },
+  sses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': `auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('k').isString() && newData.child('k').val() === root.child('spw/' + newData.child('sid').val() + '/' + newData.child('u').val()).val() && !root.child('sacc/' + newData.child('sid').val() + '/' + newData.child('u').val() + '/lk').exists()))` } },
+  log: { '.read': IS_A, $id: { '.write': `(${IS_T}) && !data.exists()`, '.validate': `newData.child('by').val() === ${WHO} && newData.child('a').isString() && newData.child('a').val().length <= 40 && newData.child('t').isNumber()` } }, // nhật ký chỉ thêm
+  sacc: { $sid: { '.read': IS_A, $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': IS_T } } },
   prog: { $sid: { $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } },
   // đề giáo viên xuất bản: học sinh ở nhà cũng ôn được
   // setsBy/{id} = GV chủ đề: ghi trước sets/{id}; chỉ chủ (hoặc admin) sửa/xoá được đề của mình
   setsBy: { '.read': 'auth != null', $id: { '.write': `(${IS_A}) || (${IS_T} && (!data.exists() || data.val() === ${WHO}) && (!newData.exists() || newData.val() === ${WHO}))` } },
   // asg/{sid}/{classId}/{setId}: đề giao cho lớp. HS chỉ đọc danh sách và đề của đúng lớp mình (sacc.k)
-  asg: { $sid: { $c: { '.read': `(${IS_T}) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() === $c && ${SS} === $sid)`, $id: { '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})` } } } },
+  asg: { $sid: { '.read': IS_A, $c: { '.read': `(${IS_T}) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() === $c && ${SS} === $sid)`, $id: { '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})` } } } },
   sets: { $id: { '.read': `(${IS_T}) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').isString() && root.child('asg/' + ${SS} + '/' + root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() + '/' + $id).exists())`, '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})`, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 400000)' } },
   smedia: { '.read': 'auth != null', $f: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 900000)' } },
 };

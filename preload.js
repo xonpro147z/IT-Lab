@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('desktop', {
     cloudGoogle: (id, secret) => ipcRenderer.invoke('ic3:cloud:google', { id, secret }),
     worldSync: (d) => ipcRenderer.invoke('ic3:world:sync', d),
     accLogin: (u, pw) => ipcRenderer.invoke('ic3:acc:login', { u, pw }),
+    net: () => ipcRenderer.invoke('ic3:net'), // 'online' | 'lan' | 'offline': đã thử chạm máy chủ thật, không chỉ navigator.onLine
     accGoogle: () => ipcRenderer.invoke('ic3:acc:google'),
     accPull: (u) => ipcRenderer.invoke('ic3:acc:pull', u),
     accPush: (d) => ipcRenderer.invoke('ic3:acc:push', d),
@@ -48,6 +49,11 @@ contextBridge.exposeInMainWorld('desktop', {
       hasPassword: () => ipcRenderer.invoke('ic3:t:hasPassword'),
       acct: {
         status: () => ipcRenderer.invoke('ic3:t:acct:status'),
+        stats: () => ipcRenderer.invoke('ic3:t:acct:stats'),
+        lock: (u, on) => ipcRenderer.invoke('ic3:t:acct:lock', { u, on }),
+        students: (q) => ipcRenderer.invoke('ic3:t:acct:students', q),
+        slock: (u, on) => ipcRenderer.invoke('ic3:t:acct:slock', { u, on }),
+        logs: () => ipcRenderer.invoke('ic3:t:acct:logs'),
         login: (u, pw) => ipcRenderer.invoke('ic3:t:acct:login', { u, pw }),
         google: () => ipcRenderer.invoke('ic3:t:acct:google'),
         boot: (d) => ipcRenderer.invoke('ic3:t:acct:boot', d),

@@ -130,6 +130,31 @@
 <script src="common.js"></script>
 <script src="ui/motion.js"></script>
 <script src="ui/pixelbg.js"></script>
+<style>
+  .netpill { position: fixed; right: 14px; bottom: 14px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; font: 700 13px system-ui, sans-serif; background: #fff; color: #333; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+  .netpill i { width: 10px; height: 10px; border-radius: 50%; background: #9aa0a6; }
+  .netpill.online i { background: #22c55e; } .netpill.lan i { background: #3b82f6; } .netpill.offline i { background: #f59e0b; } .netpill.wait i { background: #facc15; }
+  [data-nav="ic3/world/world.html"].netlock { filter: grayscale(.85); opacity: .75; cursor: not-allowed; position: relative; }
+  [data-nav="ic3/world/world.html"].netlock::after { content: '🔒'; position: absolute; right: 12px; top: 10px; font-size: 22px; }
+</style>
+<div class="netpill wait" id="netPill" role="status" aria-live="polite"><i></i><span>Đang kiểm tra kết nối…</span></div>
+<script>
+  // Trạng thái mạng thật (đã chạm máy GV / Firebase). Mất mạng chỉ khoá IT Island, mọi phòng thực hành vẫn dùng được
+  (() => {
+    const api = window.desktop && window.desktop.ic3, pill = document.getElementById('netPill');
+    const OFF = 'IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.';
+    const L = { online: 'Online · Internet', lan: 'LAN · nối máy giáo viên', offline: 'Offline · Đảo tạm khoá' };
+    let mode = 'wait';
+    const msg = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;top:20px;transform:translateX(-50%);background:#fff4d6;border:2px solid #f5b800;color:#5b4300;padding:12px 18px;border-radius:14px;font:600 14px system-ui;z-index:60;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.2)'; document.body.appendChild(d); setTimeout(() => d.remove(), 6000); };
+    const off = sessionStorage.getItem('thl.offmsg'); if (off) { sessionStorage.removeItem('thl.offmsg'); setTimeout(() => msg('⚠️ Đã rời Đảo vì mất kết nối quá 30 giây. ' + off), 400); }
+    const apply = () => { pill.className = 'netpill ' + mode; pill.lastElementChild.textContent = L[mode] || 'Đang kiểm tra kết nối…'; document.querySelectorAll('[data-nav="ic3/world/world.html"]').forEach((a) => { a.classList.toggle('netlock', mode === 'offline'); a.title = mode === 'offline' ? OFF : ''; }); };
+    // chặn trước motion.js (capture) để không chuyển trang khi Đảo đang khoá
+    document.addEventListener('click', (e) => { const a = e.target.closest('[data-nav="ic3/world/world.html"]'); if (a && mode === 'offline') { e.preventDefault(); e.stopImmediatePropagation(); msg('🔒 ' + OFF); } }, true);
+    if (!api || !api.net) { pill.hidden = true; return; }
+    const tick = async () => { mode = (await api.net().catch(() => ({ mode: 'offline' }))).mode; apply(); setTimeout(tick, mode === 'offline' ? 6000 : 20000); };
+    tick();
+  })();
+</script>
 <script>
   const $ = (id) => document.getElementById(id);
   PixelBG.mount(document.querySelector('.pxband'));

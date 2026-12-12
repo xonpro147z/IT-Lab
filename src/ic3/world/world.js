@@ -774,6 +774,19 @@ function drawQuest() {
   $('#qBook').onclick = (e) => { e.stopPropagation(); quests && quests.open(); };
   el.querySelectorAll('.q[data-go]').forEach((x) => (x.onclick = () => goTo(x.dataset.go)));
 }
+// Mất mạng khi đang trên Đảo: khoá di chuyển, thử nối lại 30 giây, không được thì về màn hình chính
+const NET_GRACE = 30;
+let netLost = 0, netBusy = false;
+async function netWatch() {
+  if (!api || !api.net || netBusy || !me) return; netBusy = true;
+  const n = await api.net().catch(() => ({ mode: 'offline' })); netBusy = false;
+  const ov = $('#netOv') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'netOv', className: 'net-ov', hidden: true }));
+  if (n.mode !== 'offline') { if (netLost) { netLost = 0; ov.hidden = true; P.lock = false; toast('✅ Đã kết nối lại'); } return; }
+  if (!netLost) netLost = Date.now();
+  const left = Math.max(0, NET_GRACE - Math.round((Date.now() - netLost) / 1000)); P.lock = true;
+  ov.hidden = false; ov.innerHTML = `<div class="pane"><div class="spin"></div><h3>Đang kết nối lại…</h3><p>Mất kết nối tới máy giáo viên / Internet. Còn <b>${left}</b> giây.</p><p class="muted">Tiến độ đã lưu trên máy em; phần thưởng chỉ được cộng khi máy chủ xác nhận.</p></div>`;
+  if (!left) { try { sessionStorage.setItem('thl.offmsg', 'IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.'); } catch {} location.href = '../../index.html'; }
+}
 async function drawNet() {
   const el = $('#hudNet'); if (!api) { el.innerHTML = '<i></i>Một máy'; return; }
   const s = await api.status(); const v = social.via, n = social.count;
@@ -990,6 +1003,7 @@ function viewLogin() {
     if (!api || !api.accLogin) return err('Cần mở bằng ứng dụng IT Island');
     const b = $('#lgGo'); b.disabled = true; b.textContent = 'Đang kiểm tra…'; err('');
     const r = await api.accLogin(u, pw).catch((e) => ({ ok: false, msg: e.message }));
+    if (r.ok && api.net) { const n = await api.net().catch(() => ({ mode: 'offline' })); if (n.mode === 'offline') { b.disabled = false; b.textContent = 'Vào đảo ›'; err('🔒 IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.'); fixNet(); return; } } // Đảo là thế giới trực tuyến: phải chạm được máy GV hoặc Firebase
     b.disabled = false; b.textContent = 'Vào đảo ›'; if (!r.ok) { err('❌ ' + (r.msg || 'Đăng nhập không được')); if (/Chưa kết nối/.test(r.msg || '')) fixNet(); return; }
     enterAs(r);
   };
@@ -1245,7 +1259,7 @@ function loop(now) {
     camera.lookAt(cam.look);
     sun.position.set(cam.look.x + 18, 34, cam.look.z + 12); sun.target.position.set(cam.look.x, 0, cam.look.z);
     drawMini(); drawLabels(); updateRoofs(); pcCamCheck(); updSplash(dt);
-    netT += dt; if (netT > 3) { netT = 0; drawNet(); } skyT -= dt; if (skyT <= 0) { skyT = 1; drawSky(); }
+    netT += dt; if (netT > 3) { netT = 0; drawNet(); netWatch(); } skyT -= dt; if (skyT <= 0) { skyT = 1; drawSky(); }
   } else { camera.position.set(Math.sin(T * 0.1) * 80, 45, Math.cos(T * 0.1) * 80); camera.lookAt(0, 0, 0); }
   for (const f of W.updaters) f(T);
   farm.update(dt, T);

@@ -127,6 +127,16 @@ function init({ teacher: teacherApp } = {}) {
 
   // ----- học sinh -----
   ipcMain.handle('ic3:status', () => student.status());
+  // Trạng thái mạng thật: LAN = đang nối máy giáo viên; ONLINE = đọc được Firebase; còn lại OFFLINE (Đảo bị khoá)
+  let netC = { at: 0, v: 'offline' };
+  ipcMain.handle('ic3:net', async () => {
+    if (student.status().connected) return { mode: 'lan' };
+    if (Date.now() - netC.at < 8000) return { mode: netC.v };
+    let v = 'offline'; const fb = accounts.fbc();
+    if (fb) { try { await fb.signIn(); await fb.get(`sses/${fb.uid}`, 4000); v = 'online'; } catch {} }
+    if (v === 'offline' && peer && peer.leader() && !peer.hosting) v = 'lan'; // đang chơi đảo LAN do máy bạn khác giữ khi máy GV vừa rời
+    netC = { at: Date.now(), v }; return { mode: v };
+  });
   let curCls = ''; // lớp HS đang đăng nhập: chọn đề được giao + tách cache khi đổi tài khoản
   ipcMain.handle('ic3:acc:login', async (_e, { u, pw }) => { curCls = ''; const r = await accounts.login(u, pw); if (r && r.ok && r.acc) curCls = r.acc.cls || ''; return r; });
   ipcMain.handle('ic3:acc:google', () => accounts.google());
@@ -247,6 +257,11 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:t:acct:reqs', asAdmin(() => tch.reqs()));
   ipcMain.handle('ic3:t:acct:approve', asAdmin(({ k, ok }) => tch.approve(k, ok)));
   ipcMain.handle('ic3:t:acct:pw', asAdmin((d) => tch.changePw(d.old, d.next)));
+  ipcMain.handle('ic3:t:acct:stats', asAdmin(() => tch.stats()));
+  ipcMain.handle('ic3:t:acct:lock', asAdmin(({ u, on }) => tch.lock(u, on)));
+  ipcMain.handle('ic3:t:acct:students', asAdmin((q) => tch.students(q)));
+  ipcMain.handle('ic3:t:acct:slock', asAdmin(({ u, on }) => tch.lockStudent(u, on)));
+  ipcMain.handle('ic3:t:acct:logs', asAdmin(() => tch.logs()));
   // chủ đề theo mùa của Đảo: lưu trên máy (học sinh trong LAN) và trên Firebase (cả trường)
   ipcMain.handle('ic3:t:season', asAdmin(async (season) => {
     if (season !== undefined) {
@@ -346,7 +361,7 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:t:acc:list', () => { guard(); return accounts.list(scope()); });
   ipcMain.handle('ic3:t:acc:save', (_e, d) => { guard(); return accounts.save(d, scope()); });
   ipcMain.handle('ic3:t:acc:readXlsx', (_e, bytes) => { guard(); try { return { ok: true, rows: readXlsx(Buffer.from(bytes), unzipEntry) }; } catch (e) { return { ok: false, msg: e.message }; } });
-  ipcMain.handle('ic3:t:acc:publish', async () => { guard(); try { return await accounts.publish(accounts.list().list); } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
+  ipcMain.handle('ic3:t:acc:publish', async () => { guard(); try { const L = accounts.list().list; tch.log('đưa TK HS lên mạng', `${L.length} tài khoản`); return await accounts.publish(L); } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
   // ----- đấu trường (giáo viên) -----
   ipcMain.handle('ic3:t:arena', (_e, { op, arg }) => {
     guard();

@@ -10,6 +10,7 @@
 | 2026-12-12 | Ảnh chụp cảnh núi (Chrome headless, giữa đường + lên đỉnh) | máy làm việc | vẽ đúng, không lỗi console |
 | 2026-12-12 | test/unit (12) + ảnh chụp 3 ngọn núi (Chrome headless) | máy làm việc | 12/12 PASS, 3 cảnh vẽ đúng, không lỗi |
 | 2026-12-12 | test/unit (18, thêm hacker 3 + cafe 3) + ảnh chụp cảnh quán (Chrome headless) | máy làm việc | 18/18 PASS, cảnh quán vẽ đúng |
+| 2026-12-12 | Rules: thêm 3 test quản trị (khoá GV/HS, nhật ký) | chưa chạy tại máy (emulator bị chặn) – chờ GitHub Actions | – |
 | – | Hacker/Café trong app thật, nhiều máy | chưa chạy | – |
 | – | Đỉnh cao tinh thông trong app thật, 48 HS | chưa chạy | – |
 | – | Electron E2E, 48 HS LAN, build Windows | chưa chạy | – |
