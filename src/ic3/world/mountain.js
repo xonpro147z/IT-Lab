@@ -173,7 +173,7 @@ export function createMountain(cv, opt = {}) {
   function frame(now) {
     if (dead || !cv.isConnected) return destroy(); // rời màn hình: tự dọn vòng lặp
     raf = requestAnimationFrame(frame);
-    if (lite && now - gate < 33) return; gate = now; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!cv.offsetWidth || (lite && now - gate < 33)) return; gate = now; const dt = Math.min(0.05, (now - last) / 1000); last = now;
     for (const c of C.values()) { c.shown += (c.t - c.shown) * Math.min(1, dt * 2.5); if (c.hop > 0) c.hop = Math.max(0, c.hop - dt * 2.2); }
     if (!lite) for (const c of sc.clouds) c.x = ((c.x + c.v * dt + 200) % (W + 400)) - 200;
     sky(now); sc.clouds.slice(0, 3).forEach((c) => cloud(c.x, c.y, c.s, 0.9)); farHills(); mountain(); forest(); trail();

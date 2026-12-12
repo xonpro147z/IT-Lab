@@ -5,7 +5,7 @@ import { repair } from './hack.js';
 import { confetti } from '../arena-fx.js';
 import { createMountain, hueOf } from './mountain.js';
 import { createCafe } from './cafe.js';
-const pinBox = (w) => `<span class="pin">${String(w).split('').map((d) => `<i>${esc(d)}</i>`).join('')}</span>`;
+const pinBox = (w) => `<span class="pin">${String(w).replace(/[^\d-]/g, '').split('').map((d) => `<i>${d}</i>`).join('')}</span>`; // chỉ chữ số: không cần esc (esc nằm trong createArena)
 
 const $ = (s, r = document) => r.querySelector(s);
 const SKEY = 'thl.ic3.arena';
@@ -255,7 +255,8 @@ export function createArena(C) {
       v.querySelector('#cfShopBtn').onclick = () => { const sh = v.querySelector('#cfShop'); sh.hidden = !sh.hidden; };
     }
     if (S.mode === 'mastery' && !M.querySelector('.mt-view')) { // cảnh leo núi Canvas 2D (tự dọn khi rời màn hình)
-      const v = document.createElement('div'); v.className = 'mt-view'; v.innerHTML = '<canvas></canvas><div class="mt-hud" id="mtHud"></div><div class="mt-lb" id="mtLb"></div>';
+      const v = document.createElement('div'); v.className = 'mt-view'; v.innerHTML = '<canvas></canvas><div class="mt-hud" id="mtHud"></div><div class="mt-lb" id="mtLb"></div><button class="mt-go" id="mtGo">Tiếp tục leo ›</button>';
+      v.querySelector('#mtGo').onclick = () => { v.classList.remove('show'); clearTimeout(SP.mtT); };
       M.querySelector('.sp-body').prepend(v); SP.mt = createMountain(v.querySelector('canvas'), { map: S.map, lite: !!globalThis.THL_TINY, padRight: () => v.querySelector('.mt-lb').offsetWidth }); SP.mtCp = me.cp || 0; SP.mtDone = !!me.done;
     }
     // dòng trên: thông tin riêng từng chế độ
@@ -272,6 +273,11 @@ export function createArena(C) {
       top.innerHTML = `<span>🏔️ <b>${me.mast}/${need}</b> câu nắm vững</span><div class="mt-bar"><i style="width:${pct}%"></i>${[25, 50, 75].map((c, k) => `<em class="${me.cp > k ? 'on' : ''}" style="left:${c}%">⛺</em>`).join('')}<em class="${me.done ? 'on' : ''}" style="left:100%">🚩</em></div>${me.rope ? '<span class="mt-item" title="Sai 1 câu không mất chuỗi">🪢 Dây bảo hiểm</span>' : ''}${me.retries ? `<span class="mt-item re">🔁 ${me.retries} câu cần làm lại</span>` : ''}<span>${me.score} điểm · hạng ${me.rank}/${S.n}</span>`;
       const others = (S.top || []).filter((p) => !p.me).map((p) => ({ pid: p.pid, name: p.name, t: (p.mast || 0) / need, done: p.done, hue: hueOf(p.pid) }));
       if (SP.mt) SP.mt.update({ climbers: [...others, { pid: me.pid, name: 'Em', t: me.mast / need, me: true, done: me.done, hue: hueOf(me.pid) }] });
+      // bản đồ núi chỉ hiện sau mỗi 3 câu (và khi tới trạm/lên đỉnh) để em biết mình đang ở đâu
+      const mv = $('.mt-view'), showMap = (ms) => { if (!mv) return; mv.classList.add('show'); clearTimeout(SP.mtT); SP.mtT = setTimeout(() => mv.classList.remove('show'), ms); };
+      if (me.answered !== SP.mtAns) { const first = SP.mtAns === undefined; SP.mtAns = me.answered; if (!first && me.answered % 3 === 0) setTimeout(() => showMap(3500), 900); }
+      if (SP.mt && (me.cp || 0) > SP.mtCp) showMap(4000);
+      if (SP.mt && me.done && !SP.mtDone) showMap(6000);
       if (SP.mt && (me.cp || 0) > SP.mtCp) { SP.mtCp = me.cp; SP.mt.celebrate(`⛺ TRẠM ${me.cp} · +150 điểm`); C.tone([523, 659, 784], 0.1, 'triangle', 0.07); }
       if (SP.mt && me.done && !SP.mtDone) { SP.mtDone = true; SP.mt.celebrate('peak'); confetti && confetti(); C.tone([523, 659, 784, 1047], 0.12, 'triangle', 0.08); }
       const hud = $('#mtHud'); if (hud) { const h = `<div class="c1"><b>${me.mast}</b>/${need}<span>đã nắm vững</span></div><div class="c2"><b>${me.retries || 0}</b><span>câu cần làm lại</span></div>`; if (hud.dataset.k !== h) { hud.dataset.k = h; hud.innerHTML = h; } }

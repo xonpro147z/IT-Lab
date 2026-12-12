@@ -477,3 +477,7 @@ body.arproj #rail { display: none; } body.arproj #app, body.arproj main { margin
 .treqs { padding: 16px 20px; margin-bottom: 16px; border: 2px solid #ffcc00; } .treq { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 8px; }
 .lgimg { width: 44px; height: 44px; flex: none; margin: -6px 2px -6px -6px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.18)); }
 .tbl td.warn { color: #d12; font-weight: 800; } /* HS chính xác < 50%: cần giúp đỡ */
+/* Đỉnh cao tinh thông trên bảng GV: cùng cảnh núi với HS */
+.armt { position: relative; height: min(46vh, 440px); border-radius: 16px; overflow: hidden; background: #bfe3ee; margin-bottom: 12px; }
+.armt canvas { position: absolute; inset: 0; display: block; }
+.arh { display: inline-block; width: 80px; height: 8px; border-radius: 99px; background: #e5eef2; margin-right: 6px; vertical-align: middle; overflow: hidden; } .arh i { display: block; height: 100%; background: linear-gradient(90deg, #66bb6a, #2e7d32); }
