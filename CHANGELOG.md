@@ -1,4 +1,5 @@
 # CHANGELOG
+- 1.61.1: sửa lỗi lúc tự tải bản cập nhật: thẻ "Đang tải phiên bản…" dựng lại hàng chục lần mỗi giây làm cửa sổ nhấp nháy, không gõ được, Cmd+Q không ăn. Giờ chỉ báo tiến độ khi tăng ≥1% (tối đa 2 lần/giây) và chỉ nhích thanh tiến độ, không dựng lại thẻ.
 - 1.61.0: địa chỉ trường: Quản trị › Trường học thêm/sửa địa chỉ + quận/huyện, nhập Excel cột C = địa chỉ; mọi GV xem "🏫 Danh bạ trường" (tìm theo tên/quận/địa chỉ); bấm địa chỉ mở Google Maps; ô chọn trường hiện địa chỉ trường đã chọn; GV thêm trường mới kèm địa chỉ.
 - 1.60.1: nhập danh bạ trường từ CSV đọc đúng tên trường có dấu phẩy (trong ngoặc kép).
 - 1.60.0: danh bạ trường (Firebase `schools/`): Quản trị › Trường học (tìm theo tên/quận, thêm trường kèm quận/huyện cũ TP.HCM + Bình Dương + BR-VT, nhập từ Excel, xoá); tài khoản GV chọn "Trường ▾ + Lớp" nhiều dòng, gõ tên trường chưa có thì thêm ngay kèm quận/huyện; bảng GV có ô chọn trường → hiện các lớp GV quản lý ở trường đó; ô Trường ở Tài khoản học sinh gợi ý từ danh bạ. Rules emulator 25/25 PASS.

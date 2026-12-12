@@ -152,13 +152,17 @@ window.addEventListener('DOMContentLoaded', () => {
     }));
   };
   const card = (key, icon, title, desc, extra = '') => `<div class="card"><button class="x" data-act="close-app" data-key="${key}">✕</button><div class="t">${icon} ${title}</div>${desc ? `<div class="d">${desc}</div>` : ''}${extra}</div>`;
+  let lastKey = '';
   ipcRenderer.on('upd:state', (_e, s) => {
     clearTimeout(hideApp);
     const key = s.phase + (s.version || '');
     if (hidden[key]) return;
+    // đang tải: chỉ nhích thanh tiến độ, không dựng lại thẻ (dựng lại = chạy lại hiệu ứng hiện ra → nhấp nháy)
+    if (s.phase === 'downloading' && key === lastKey) { const i = root.querySelector('.bar i'), d = root.querySelector('.pct'); if (i) i.style.width = (s.percent || 0) + '%'; if (d) d.textContent = (s.percent || 0) + '%'; return; }
+    lastKey = key;
     const v = esc(s.version);
     if (s.phase === 'checking') appCard = s.manual ? card(key, '<span class="spin"></span>', 'Đang kiểm tra cập nhật…', '') : '';
-    else if (s.phase === 'downloading') appCard = card(key, '⬇️', `Đang tải phiên bản ${v}`, 'Em vẫn dùng phần mềm bình thường trong lúc tải.', `<div class="bar"><i style="width:${s.percent || 0}%"></i></div><div class="d">${s.percent || 0}%</div>`);
+    else if (s.phase === 'downloading') appCard = card(key, '⬇️', `Đang tải phiên bản ${v}`, 'Em vẫn dùng phần mềm bình thường trong lúc tải.', `<div class="bar"><i style="width:${s.percent || 0}%"></i></div><div class="d pct">${s.percent || 0}%</div>`);
     else if (s.phase === 'ready') appCard = card(key, '✨', `Phiên bản ${v} đã sẵn sàng`, esc(s.notes) || 'Khởi động lại để dùng bản mới. Nếu để sau, bản mới sẽ được cài khi em tắt phần mềm.', `<div class="row"><button class="p" data-act="install">Khởi động lại &amp; cập nhật</button><button data-act="close-app" data-key="${key}">Để sau</button></div>`);
     else if (s.phase === 'manual') appCard = s.file
       ? card(key, '📦', `Đã tải bộ cài ${v}`, `Bộ cài đã nằm trong thư mục Tải xuống. Hãy đóng phần mềm rồi mở bộ cài để cập nhật.`, `<div class="row"><button class="p" data-act="install">Mở bộ cài</button><button data-act="folder">Xem trong thư mục</button></div>`)

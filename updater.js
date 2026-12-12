@@ -49,7 +49,9 @@ if (autoUpdater) {
   autoUpdater.on('checking-for-update', () => set({ phase: 'checking', error: null }));
   autoUpdater.on('update-available', (i) => set({ phase: 'downloading', version: i.version, notes: notesOf(i.releaseNotes), percent: 0 }));
   autoUpdater.on('update-not-available', () => set({ phase: 'latest', version: null }));
-  autoUpdater.on('download-progress', (p) => set({ phase: 'downloading', percent: Math.round(p.percent) }));
+  // tiến độ tải bắn hàng chục lần/giây: chỉ báo khi tăng ≥1% và tối đa 2 lần/giây (trước đây làm cửa sổ nhấp nháy, đơ bàn phím)
+  let lastP = -1, lastT = 0;
+  autoUpdater.on('download-progress', (p) => { const v = Math.floor(p.percent || 0), now = Date.now(); if (S.phase === 'downloading' && (v === lastP || now - lastT < 500)) return; lastP = v; lastT = now; set({ phase: 'downloading', percent: v }); });
   autoUpdater.on('update-downloaded', (i) => set({ phase: 'ready', version: i.version, percent: 100, notes: notesOf(i.releaseNotes) }));
   autoUpdater.on('error', (e) => { if (S.mode === 'auto') { S.mode = 'manual'; manualCheck().catch((er) => set({ phase: 'error', error: String(er.message || er) })); } else set({ phase: 'error', error: String(e && e.message ? e.message : e) }); });
 }
