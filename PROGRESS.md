@@ -11,6 +11,7 @@
 - 1.51.0: 15/15 test rules PASS trên Actions (run 47868672610).
 - 1.51.1: máy chủ LAN `addResult` kẹp total/correct/xp/duration (total ≤ số câu thật của đề), chống gửi kết quả liên tục (cùng HS+bài trong 5 giây). Test đơn vị `test/unit/lan.test.js` (3/3 PASS tại máy), thêm vào workflow rules.
 - 1.52.0: `grade.js` chấm lại bài ở máy GV (LAN); thêm AUDIT/ROADMAP/CHANGELOG/TEST_REPORT/KNOWN_ISSUES.
+- 1.53.0 (A6): `grade.js` hideAnswers/isOfficial; LAN `/api/sets` bỏ đáp án đề chính thức, `/api/result` trả điểm do máy GV chấm; `ic3.js` nộp trước rồi hiện điểm máy GV báo, ẩn xem lại đáp án; `teachers.js` không đưa đề chính thức lên Firebase; `editor.js` ghi chú.
 
 ## File đã sửa
 cloud.js, accounts.js, teachers.js, ic3main.js, lan.js, package.json, test/rules/rules.test.mjs, test/unit/lan.test.js, grade.js, test/unit/grade.test.js, .github/workflows/rules.yml
@@ -28,5 +29,5 @@ cloud.js, accounts.js, teachers.js, ic3main.js, lan.js, package.json, test/rules
 - Tách cache theo UID. P1 ngân hàng, P2 SHARD_MAX.
 
 ## Bước tiếp
-A6: đề `exam` gửi xuống HS không kèm đáp án, chấm ở máy GV. (Xem ROADMAP.md)
+A7 kết quả online về GV phụ trách, A8 phần thưởng XP/coin, A10 LAN /api/sets theo lớp. (Xem ROADMAP.md)
 Actions rules xanh → kết quả online theo GV phụ trách + kiểm quyền LAN.

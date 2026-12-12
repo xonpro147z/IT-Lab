@@ -22,3 +22,20 @@ test('máy chủ LAN dùng điểm chấm lại, không dùng điểm HS khai', 
   const r = T.addResult({ name: 'An', class: '7A', setId: 's', testId: 's', qids: ['a', 'f'], ans: [0, 0], correct: 2, total: 2, score: 1000, xp: 999 });
   assert.deepStrictEqual([r.correct, r.total, r.score, r.xp, r.graded], [1, 2, 500, 10, 'host']);
 });
+test('đề chính thức: giao xuống không kèm đáp án, máy GV vẫn chấm đúng', () => {
+  const { hideAnswers, isOfficial } = require('../../grade.js');
+  const set = { id: 'k', exam: true, practice: false, qs: [...Q, { id: 'h', t: 'hot', img: 'x.png', box: { x: 10, y: 10, w: 20, h: 20 } }] };
+  assert.ok(isOfficial(set) && !isOfficial({ exam: true, practice: true }));
+  const H = hideAnswers(set), json = JSON.stringify(H.qs);
+  assert.ok(H.hidden && !/"a":|"box":|"e":/.test(json), json);
+  const o = H.qs.find((q) => q.id === 'e'), back = ['1', '2', '3'].map((v) => o.items.indexOf(v)); // HS xếp đúng thứ tự gốc
+  const g = regrade(set, ['a', 'e', 'h'], [1, back, { id: 'box', x: 50, y: 50 }], true);
+  assert.deepStrictEqual([g.correct, g.total, g.wrong], [2, 3, ['h']]); // bấm ngoài vùng dù máy HS khai 'box'
+  assert.strictEqual(regrade(set, ['h'], [{ id: null, x: 15, y: 25 }], true).correct, 1);
+});
+test('LAN: đề chính thức chỉ báo điểm tối đa 3 lần cho một HS', () => {
+  const os = require('os'), fs = require('fs'), path = require('path'); const { TeacherServer } = require('../../lan.js');
+  const T = new TeacherServer(fs.mkdtempSync(path.join(os.tmpdir(), 'o')), () => {}); T.lib = { sets: [{ id: 'k', exam: true, practice: false, qs: Q }], memes: [] };
+  const shows = [0, 1, 2, 3].map((i) => { const r = T.addResult({ name: 'An', class: '7A', setId: 'k', testId: 'k' + i, qids: ['a'], ans: [1], score: 0 }); return [r.score, r.show]; });
+  assert.deepStrictEqual(shows, [[1000, true], [1000, true], [1000, true], [1000, false]]);
+});

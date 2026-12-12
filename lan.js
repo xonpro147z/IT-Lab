@@ -7,7 +7,7 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { regrade } = require('./grade');
+const { regrade, isOfficial, hideAnswers } = require('./grade');
 
 const HTTP_PORT = 47123, UDP_PORT = 47124, MAGIC = 'TINHOCLAB-IC3';
 
@@ -347,14 +347,18 @@ class TeacherServer {
     const set = rec.setId && this.lib && this.lib.sets ? this.lib.sets.find((x) => x.id === rec.setId) : null;
     const cl = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v || 0)));
     rec.total = cl(rec.total, set && set.qs && set.qs.length ? set.qs.length : 500); rec.correct = cl(rec.correct, rec.total);
-    const g = set && regrade(set, rec.qids, rec.ans); // đề của thầy cô: chấm lại bằng đáp án trên máy GV
+    const off = isOfficial(set), g = set && regrade(set, rec.qids, rec.ans, off); // đề của thầy cô: chấm lại bằng đáp án trên máy GV
     if (g) Object.assign(rec, { correct: g.correct, total: g.total, score: g.score, wrong: g.wrong, xp: g.xp, graded: 'host' });
+    else if (off) Object.assign(rec, { correct: 0, score: 0, xp: 0 }); // đề chính thức mà không chấm được: không tin điểm máy HS
     rec.xp = cl(rec.xp, 1000); rec.duration = cl(rec.duration, 864e5); if (rec.at > Date.now() + 6e4) rec.at = Date.now();
     if (JSON.stringify(rec.domains).length > 5000) rec.domains = {};
     if (this.results.some((x) => x.id === rec.id)) return 'dup'; // gửi lại do mất mạng: bỏ qua bản trùng
     // chống bắn kết quả liên tục bằng id mới: cùng HS + cùng bài trong 5 giây coi là trùng
     const who = (rec.u || rec.name.toLowerCase()) + '|' + rec.class + '|' + rec.testId + '|' + rec.mode;
     if (this.results.some((x) => rec.receivedAt - x.receivedAt < 5000 && (x.u || x.name.toLowerCase()) + '|' + x.class + '|' + x.testId + '|' + x.mode === who)) return 'dup';
+    // đề chính thức: chỉ báo điểm cho HS tối đa `tries` lần (mặc định 3) – chống dò đáp án bằng nộp thử
+    // shortcut: tên/lớp do HS khai nên đổi tên vẫn nộp thêm được (GV thấy hết trong sổ), khi có phiên LAN theo tài khoản thì khoá theo u
+    if (off && g) { const n = this.results.filter((x) => x.setId === rec.setId && x.graded && (x.u || x.name.toLowerCase()) + '|' + x.class === (rec.u || rec.name.toLowerCase()) + '|' + rec.class).length; rec.show = n < (+set.tries || 3); }
     this.results.push(rec); writeJSON(this.file, this.results);
     this.onEvent('result', rec);
     return rec;
@@ -407,7 +411,7 @@ class TeacherServer {
     const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(v)); };
     const u = new URL(req.url, 'http://x');
     if (req.method === 'GET' && u.pathname === '/api/ping') return json(200, { ok: true, magic: MAGIC, room: this.cfg.room, teacher: this.cfg.teacher });
-    if (req.method === 'GET' && u.pathname === '/api/sets') return json(200, { ok: true, ...this.publicLib() });
+    if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(); return json(200, { ok: true, ...L, sets: L.sets.map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); }
     if (req.method === 'GET' && u.pathname === '/api/cfg') return json(200, { ok: true, season: this.cfg.season || 'auto' });
     if (req.method === 'GET' && u.pathname.startsWith('/media/')) {
       const f = u.pathname.slice(7); const p = path.join(this.mediaDir, f);
@@ -438,8 +442,8 @@ class TeacherServer {
         const name = normName(d.name), cls = normName(d.class).toUpperCase();
         if (name && cls) { this.online.set(name.toLowerCase() + '|' + cls, { name, class: cls, ip, activity: String(d.activity || '').slice(0, 120), at: Date.now() }); this.onEvent('online', this.info().online); }
         if (u.pathname === '/api/hello') return json(200, { ok: true });
-        const r = this.addResult(d, ip);
-        json(r ? 200 : 400, { ok: !!r });
+        const r = this.addResult(d, ip), x = typeof r === 'object' ? r : r === 'dup' ? this.results.find((y) => y.id === d.id) : null;
+        json(r ? 200 : 400, { ok: !!r, g: x && x.graded && x.show !== false ? { correct: x.correct, total: x.total, score: x.score, xp: x.xp } : null });
       });
       return;
     }
@@ -494,7 +498,7 @@ class StudentClient {
     result.id = result.id || crypto.randomUUID();
     this.outbox.push(result); writeJSON(this.outboxFile, this.outbox);
     await this.flush();
-    return { sent: !this.outbox.some((r) => r.id === result.id), status: this.status() };
+    return { sent: !this.outbox.some((r) => r.id === result.id), g: (this.graded || {})[result.id] || null, status: this.status() };
   }
   async flush() {
     if (!this.teacher || !this.outbox.length || this.flushing) return;
@@ -504,6 +508,7 @@ class StudentClient {
         const r = this.outbox[0];
         const res = await this.request('POST', '/api/result', r);
         if (!res.ok && res.ok !== false) break;
+        if (res.g) (this.graded = this.graded || {})[r.id] = res.g;
         this.outbox.shift(); writeJSON(this.outboxFile, this.outbox);
       }
     } catch { /* mất kết nối: giữ lại để gửi sau */ }

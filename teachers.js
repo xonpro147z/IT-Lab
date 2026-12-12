@@ -10,6 +10,7 @@ const path = require('path');
 const { Fb, niceErr } = require('./cloud');
 const { googleLogin } = require('./google');
 const { cid } = require('./accounts');
+/* đề kiểm tra chính thức (isOfficial trong grade.js) không đưa lên Firebase: chưa có máy chủ chấm để giấu đáp án, chỉ làm qua LAN */
 const clsList = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/)).map((x) => String(x).trim().toUpperCase()).filter(Boolean))].slice(0, 40); // lớp giáo viên phụ trách
 const okMail = (g) => !g || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g);
 
@@ -142,7 +143,7 @@ class Teachers {
   async publish(set, mediaDir) {
     const fb = this.fb(); if (!fb || !this.me || this.me.local || this.me.offline || !set || !set.id) return;
     const key = String(set.id).replace(/[.#$\[\]/]/g, '_');
-    if (!set.published || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) { for (const c of this.asgCls(set)) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); return fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); } // đề hoặc bài giảng
+    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) { for (const c of this.asgCls(set)) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); return fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); } // đề hoặc bài giảng
     const up = (this.T.cfg.smediaUp = this.T.cfg.smediaUp || {});
     for (const f of new Set(JSON.stringify(set).match(MEDIA_RE) || [])) {
       if (up[f]) continue; const p = path.join(mediaDir, f); if (!fs.existsSync(p) || fs.statSync(p).size > 600 * 1024) continue;

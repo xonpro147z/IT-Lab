@@ -367,17 +367,23 @@ function checkPractice() {
 // ================= KẾT QUẢ =================
 async function finishQuiz() {
   clearInterval(timerIv);
-  const exam = S.mode === 'exam';
-  const res = S.qs.map((q, i) => (exam ? isCorrect(q, S.st[i]) : !!S.checked[i]));
-  const correct = res.filter(Boolean).length, total = S.qs.length;
-  const score = Math.round((correct / total) * 1000);
-  const dur = Math.round((Date.now() - S.t0) / 1000);
+  const exam = S.mode === 'exam', dur = Math.round((Date.now() - S.t0) / 1000);
+  // đề kiểm tra chính thức: máy em không có đáp án, máy giáo viên chấm rồi báo điểm
+  const hidden = !!(S.set && S.set.hidden); let G = null, sentH = null;
+  if (hidden) {
+    const r = api ? await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, total: S.qs.length, duration: dur, qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => (S.st[i] ? S.st[i].ans ?? null : null)), setId: S.set.id, subject: S.set.subject, u: me.u || undefined, at: Date.now() }).catch(() => null) : null;
+    G = r && r.g; sentH = !!(r && r.sent);
+    if (!G) { toast(sentH ? 'Đã nộp bài. Em đã hết lượt xem điểm – thầy cô sẽ công bố kết quả.' : 'Đã lưu bài làm – bài sẽ tự gửi và được chấm khi kết nối lại máy giáo viên.', 5000); return S.set ? viewSubject() : viewHome(); }
+  }
+  const res = hidden ? S.qs.map(() => null) : S.qs.map((q, i) => (exam ? isCorrect(q, S.st[i]) : !!S.checked[i]));
+  const correct = hidden ? G.correct : res.filter(Boolean).length, total = hidden ? G.total : S.qs.length;
+  const score = hidden ? G.score : Math.round((correct / total) * 1000);
   const doms = {}; S.qs.forEach((q, i) => { doms[q.d] = doms[q.d] || [0, 0]; doms[q.d][1]++; if (res[i]) doms[q.d][0]++; });
   const L0 = levelInfo(me.xp).lv;
   if (exam) {
     me.st.answered += total; me.st.correct += correct;
-    S.qs.forEach((q, i) => { if (!res[i]) me.wrong[q.id] = (me.wrong[q.id] || 0) + 1; else if (q.t === 'hot') me.st.hotOk++; });
-    S.xp = correct * 10 + (score >= PASS ? 50 : 0) + (score === 1000 ? 100 : 0);
+    if (!hidden) S.qs.forEach((q, i) => { if (!res[i]) me.wrong[q.id] = (me.wrong[q.id] || 0) + 1; else if (q.t === 'hot') me.st.hotOk++; });
+    S.xp = hidden ? G.xp : correct * 10 + (score >= PASS ? 50 : 0) + (score === 1000 ? 100 : 0);
     let c = 0; res.forEach((r) => { c = r ? c + 1 : 0; S.maxCombo = Math.max(S.maxCombo, c); });
   }
   me.xp += S.xp; me.st.tests++; if (score === 1000) me.st.perfect++; if (exam && score >= PASS) { me.st.passes++; (me.passLog = me.passLog || []).push({ name: S.title || 'Bài kiểm tra', score, t: Date.now() }); } // bằng khen treo trong Nhà của em
@@ -391,11 +397,11 @@ async function finishQuiz() {
   const newBadges = checkBadges(); save();
   const L1v = levelInfo(me.xp).lv;
   // gửi kết quả cho giáo viên
-  let sent = null;
-  if (api) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), ans: S.set ? S.qs.map((q, i) => ansOf(i)) : undefined, setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent; } catch { sent = false; } }
+  let sent = hidden ? sentH : null;
+  if (api && !hidden) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), ans: S.set ? S.qs.map((q, i) => ansOf(i)) : undefined, setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent; } catch { sent = false; } }
   if (L1v > L0) { sfx.level(); setTimeout(() => toast(`🎉 Lên cấp ${L1v}: ${levelInfo(me.xp).title}!`, 3500), 600); } else if (score >= PASS) sfx.combo();
   newBadges.forEach((b, i) => setTimeout(() => toast(`${b.ic} Mở khoá huy hiệu: ${b.name}`, 3500), 1200 + i * 700));
-  viewResult({ score, correct, total, dur, doms, res, sent, newBadges, lvUp: L1v > L0 });
+  viewResult({ score, correct, total, dur, doms, res, sent, newBadges, lvUp: L1v > L0, hidden });
   if (exam) { const [ml, mb] = memeFor({}, score >= PASS); setTimeout(() => showMeme(ml, mb, score >= PASS, 4500, score >= PASS ? '🎉 Đạt rồi! ' + score + '/1000' : '💪 Cố lên lần sau nhé!'), 400); }
 }
 function gaugeSVG(score) {
@@ -423,12 +429,12 @@ function viewResult(R) {
       <div class="card reward"><span class="ic">🔥</span><div><b>${me.streak} ngày</b><span class="muted">học liên tiếp</span></div></div>
       ${R.newBadges.map((b) => `<div class="card reward"><span class="ic">${b.ic}</span><div><b>${b.name}</b><span class="muted">Huy hiệu mới!</span></div></div>`).join('')}
     </div>
-    <div style="display:flex;gap:10px;margin-top:20px"><button class="btn red" id="again">↻ Làm lại</button><button class="btn ghost" id="toggleRv">📋 Xem lại bài làm</button>${R.res.some((r) => !r) ? '<button class="btn ghost" id="wrongNow">🧠 Ôn ngay các câu sai</button>' : ''}</div>
-    <div class="review" id="rv" hidden>${S.qs.map((q, i) => `<div class="card rv ${R.res[i] ? '' : 'no'}"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="a">${R.res[i] ? '✅ Đúng' : '❌ Sai'} · <b>Đáp án:</b> ${esc(answerText(q))}<br>${esc(q.e || '')}</div></div>`).join('')}</div>
+    <div style="display:flex;gap:10px;margin-top:20px"><button class="btn red" id="again">↻ Làm lại</button>${R.hidden ? '<span class="muted" style="align-self:center">🔒 Đề kiểm tra chính thức – đáp án do thầy cô công bố</span>' : '<button class="btn ghost" id="toggleRv">📋 Xem lại bài làm</button>'}${!R.hidden && R.res.some((r) => !r) ? '<button class="btn ghost" id="wrongNow">🧠 Ôn ngay các câu sai</button>' : ''}</div>
+    <div class="review" id="rv" hidden>${R.hidden ? '' : S.qs.map((q, i) => `<div class="card rv ${R.res[i] ? '' : 'no'}"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="a">${R.res[i] ? '✅ Đúng' : '❌ Sai'} · <b>Đáp án:</b> ${esc(answerText(q))}<br>${esc(q.e || '')}</div></div>`).join('')}</div>
   </div>`;
   $('#home').onclick = () => (S.set ? viewSubject() : viewHome());
   $('#again').onclick = () => startQuiz({ ...S, qs: shuffle(S.qs) });
-  $('#toggleRv').onclick = () => { $('#rv').hidden = !$('#rv').hidden; };
+  if ($('#toggleRv')) $('#toggleRv').onclick = () => { $('#rv').hidden = !$('#rv').hidden; };
   const w = $('#wrongNow'); if (w) w.onclick = () => startQuiz({ key: 'NOTEBOOK', title: 'Ôn các câu vừa làm sai', mode: 'review', level: 0, domainId: null, qs: S.qs.filter((_, i) => !R.res[i]), time: 0 });
 }
 // ================= THỬ THÁCH 60 GIÂY =================
