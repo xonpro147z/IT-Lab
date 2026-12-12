@@ -1,14 +1,17 @@
-# Phân quyền IT Island (1.57.0)
+# Phân quyền IT Island (1.59.0)
 
 Ba loại tài khoản. Quyền được kiểm ở **luật Firebase** (`teachers.js` TEACHER_RULES), **IPC** (`ic3main.js` guard/asAdmin) và **máy chủ LAN** (`lan.js`) – không chỉ ẩn nút.
 
 | Vai trò | Đăng nhập | Lưu ở | Được | Không được |
 |---|---|---|---|---|
 | ADMIN | app Giáo viên, tên+mật khẩu hoặc Google | `tch/{u}.r = 'admin'` | mọi quyền GV; thêm/sửa/xoá/duyệt/khoá GV; khoá HS; xem Tổng quan, danh sách HS, Nhật ký | – |
-| TEACHER | app Giáo viên | `tch/{u}.r = 'teacher'`, lớp ở `tch/{u}.cls` | tạo TK HS, giao đề cho lớp mình, sửa/xoá đề của mình, xem tiến độ HS | đọc danh sách toàn trường, nhật ký; sửa đề GV khác; tự nâng quyền |
+| TEACHER | app Giáo viên | `tch/{u}.r = 'teacher'`, lớp ở `tcls/{u}` | tạo TK HS lớp mình, giao đề cho lớp mình, sửa/xoá đề của mình, xem tiến độ HS lớp mình | đọc danh sách toàn trường, nhật ký; sửa đề GV khác; tự nâng quyền |
 | STUDENT | app học sinh, tên+mật khẩu do GV tạo | `sacc/main/{u}` | đọc hồ sơ/tiến độ của mình, đề giao cho lớp mình | đọc HS khác, đề lớp khác, đáp án đề chính thức |
 
-- **ADMIN đầu tiên**: chỉ tạo được khi Firebase chưa có giáo viên nào (BOOT). Sau đó chỉ ADMIN cấp quyền ADMIN. Không có mật khẩu/email admin trong mã nguồn.
+- **Chủ hệ thống / ADMIN chính**: chủ dự án tự tạo trong **Firebase Console › Data** nút `owner = { uid: "<UID hiện ở màn Thiết lập>", u: "<tên đăng nhập admin>" }`. Luật chặn mọi ghi vào `owner` từ app. Chỉ máy có đúng UID đó tạo/khôi phục được tài khoản ADMIN chính, và chỉ chủ hệ thống cấp/sửa/xoá quyền ADMIN. Không ai (kể cả ADMIN khác) khoá/xoá được ADMIN chính. Không có mật khẩu/email admin trong mã nguồn.
+- **Lớp phụ trách**: ADMIN nhập ở Quản trị › Giáo viên; app ghi `tcls/{GV}/{classId}` để luật kiểm. GV chỉ đọc/sửa hồ sơ, đặt lại mật khẩu, xem tiến độ, giao bài cho HS thuộc lớp mình.
+- **Đề**: riêng tư mặc định; tick "Chia sẻ vào kho chung" → `setsPub/{id}` cho GV khác đọc. Giao bài: tick lớp cụ thể trong đề.
+- **LAN**: đăng nhập trên máy GV → máy GV cấp mã phiên 12 giờ (`x-thl-tok`); kết quả/Đấu trường/Đảo/đề lấy tên, lớp từ phiên. Máy GV có danh sách tài khoản thì không có phiên bị từ chối (401).
 - **GV đăng ký bằng Google** → yêu cầu nằm ở `treq/` → ADMIN duyệt mới thành GV.
 - **Khoá**: `tch/{u}/lk` (GV mất mọi quyền ngay ở luật), `sacc/main/{u}/lk` (HS không tạo được phiên đăng nhập).
 - **Nhật ký** `log/`: chỉ thêm, không sửa/xoá, chỉ ADMIN đọc; ghi duyệt/khoá/sửa/xoá TK, giao bài, đưa TK HS lên mạng.

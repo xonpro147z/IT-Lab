@@ -351,6 +351,8 @@ function settingsModal(s, publish) {
       <label>Chủ đề<select class="field" id="sTp">${topicOptions(s.subject, s.topic)}</select></label></div>
     <label>Lớp <small class="muted">(không bắt buộc)</small><input class="field" id="sG" value="${C.esc(s.grade || '')}" placeholder="vd: 7A"></label>
     <label>Mô tả <small class="muted">(không bắt buộc)</small><input class="field" id="sD" value="${C.esc(s.desc || '')}"></label>
+    <div class="asgbox"><b>Giao cho lớp</b> <small class="muted">(chọn lớp cụ thể – học sinh ở nhà chỉ thấy đề khi đã giao cho lớp em)</small><div>${((C.ME && C.ME.cls) || []).map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="asgc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Thầy cô chưa được phân công lớp nào – nhờ quản trị viên thêm ở Quản trị › Giáo viên › Lớp phụ trách.</span>'}</div>
+      <label class="chk"><input type="checkbox" id="oSh" ${s.shared ? 'checked' : ''}> Chia sẻ đề vào <b>kho chung</b> cho giáo viên khác dùng <small class="muted">(mặc định riêng tư)</small></label></div>
     <label class="chk"><input type="checkbox" id="oP" ${s.practice ? 'checked' : ''}> Cho làm <b>Luyện tập</b> (chấm từng câu, có meme)</label>
     <label class="chk"><input type="checkbox" id="oE" ${s.exam ? 'checked' : ''}> Cho làm <b>Kiểm tra</b>, thời gian <input class="field mini" id="oT" type="number" min="0" max="180" value="${s.time || 0}"> phút (0 = không giới hạn)</label>
     <div class="muted" style="font-size:13px;margin:-4px 0 6px 26px">🔒 Chỉ bật Kiểm tra (tắt Luyện tập) = <b>đề kiểm tra chính thức</b>: máy HS không nhận đáp án, máy giáo viên chấm qua mạng LAN, mỗi em xem điểm tối đa 3 lần; đề này không đưa lên Internet.</div>
@@ -366,6 +368,7 @@ function settingsModal(s, publish) {
     const v = (k) => d.querySelector('#' + k);
     if (publish && !SUBJECTS.some((x) => x.id === v('sS').value)) return C.toast('Hãy chọn môn học để đề hiện đúng chỗ trong phần Ôn luyện của học sinh', 4000);
     s.title = v('sT').value.trim() || s.title; s.subject = v('sS').value; s.topic = v('sTp').value; s.grade = v('sG').value.trim(); s.desc = v('sD').value.trim();
+    s.cls = [...document.querySelectorAll('.asgc:checked')].map((x) => x.value); s.shared = !!(v('oSh') && v('oSh').checked);
     s.practice = v('oP').checked; s.exam = v('oE').checked; if (!s.practice && !s.exam) s.practice = true;
     s.time = Math.max(0, Math.min(180, +v('oT').value || 0)); s.shuffle = v('oS').checked;
     if (publish) s.published = true;

@@ -22,7 +22,9 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     const d = c.database();
     await set(R(d, '/'), {
+      owner: { uid: 'ownerpc', u: 'adm' }, // chủ hệ thống: chỉ tạo được trong Firebase Console
       tch: { gva: { n: 'Cô A', r: 'teacher' }, gvb: { n: 'Thầy B', r: 'teacher' }, adm: { n: 'Admin', r: 'admin' } },
+      tcls: { gva: { '7A': true }, gvb: { '7B': true } }, // cô A dạy 7A, thầy B dạy 7B
       tpw: { gva: H('gva', 'gvpass'), gvb: H('gvb', 'gvbpass'), adm: H('adm', 'admpass') },
       spw: { main: { hs1: sesKey('hs1', '123456'), hs2: sesKey('hs2', '111111') }, s2: { hs3: sesKey('hs3', '222222') } },
       sacc: { main: { hs1: { n: 'Em Một', c: '7A', k: '7A' }, hs2: { n: 'Em Hai', c: '7B', k: '7B' } }, s2: { hs3: { n: 'Em Ba', c: '7A', k: '7A' } } },
@@ -50,8 +52,9 @@ test('chỉ giáo viên ghi được spw, sacc', async () => {
   await assertFails(set(R(db('stranger'), 'spw/main/hs9'), sesKey('hs9', 'x')));
   await assertFails(set(R(db('stranger'), 'sacc/main/hs9'), { n: 'giả' }));
   await teacherSession('t1');
+  await assertFails(set(R(db('t1'), 'spw/main/hs9'), sesKey('hs9', 'x'))); // chưa có hồ sơ lớp mình → chưa đặt mật khẩu được
+  await assertSucceeds(set(R(db('t1'), 'sacc/main/hs9'), { n: 'Mới', c: '7A', k: '7A' }));
   await assertSucceeds(set(R(db('t1'), 'spw/main/hs9'), sesKey('hs9', 'x')));
-  await assertSucceeds(set(R(db('t1'), 'sacc/main/hs9'), { n: 'Mới' }));
   await assertFails(set(R(db('t1'), 'spw/main/hs8'), 'ngắn')); // validate 64 ký tự
 });
 
@@ -96,8 +99,8 @@ test('đổi tài khoản trên cùng máy: mất quyền tài khoản trước'
   await assertFails(get(R(db('pc'), 'prog/main/hs2')));
 });
 
-test('giáo viên đọc được tiến độ HS, người lạ thì không', async () => {
-  await teacherSession('t1');
+test('giáo viên đọc được tiến độ HS lớp mình, người lạ thì không', async () => {
+  await teacherSession('t1', 'gvb', 'gvbpass'); // hs2 thuộc 7B của thầy B
   await assertSucceeds(get(R(db('t1'), 'prog/main/hs2')));
   await assertFails(get(R(db('stranger'), 'prog/main/hs2')));
   await assertFails(set(R(db('t2'), 'tses/t2'), { u: 'gva', k: H('gva', 'saimatkhau'), t: 1 })); // sai mật khẩu GV
@@ -141,7 +144,7 @@ test('giao đề theo lớp: HS chỉ đọc đề giao cho đúng lớp mình',
 });
 test('giao đề: chỉ GV chủ đề mới giao/thu hồi được', async () => {
   await teacherSession('ub', 'gvb', 'gvbpass'); await assertFails(set(R(db('ub'), 'asg/main/7B/d1'), true)); await assertFails(remove(R(db('ub'), 'asg/main/7A/d1')));
-  await teacherSession('ua'); await assertSucceeds(set(R(db('ua'), 'asg/main/7B/d1'), true)); await assertSucceeds(remove(R(db('ua'), 'asg/main/7A/d1')));
+  await teacherSession('ua'); await assertFails(set(R(db('ua'), 'asg/main/7B/d1'), true)); /* 7B không phải lớp cô A */ await assertSucceeds(remove(R(db('ua'), 'asg/main/7A/d1'))); await assertSucceeds(set(R(db('ua'), 'asg/main/7A/d1'), true));
 });
 
 test('quản trị: chỉ admin khoá được GV; GV bị khoá mất quyền ghi', async () => {
@@ -164,4 +167,48 @@ test('quản trị: chỉ admin đọc danh sách HS/nhật ký; nhật ký ch�
   await assertSucceeds(set(R(db('ua'), 'log/x1'), { a: 'giao bài', by: 'gva', t: 1 }));
   await assertFails(set(R(db('ua'), 'log/x1'), { a: 'sửa', by: 'gva', t: 2 })); await assertFails(set(R(db('ad'), 'log/x1'), null)); // không sửa/xoá
   await assertFails(set(R(db('stranger'), 'log/x2'), { a: 'x', by: 'stranger', t: 1 }));
+});
+
+// ---------- P0: ADMIN chính, phiên GV giả, phân quyền theo lớp ----------
+test('không ai tự thành ADMIN đầu tiên; chỉ chủ hệ thống (đúng UID) tạo ADMIN chính', async () => {
+  await env.withSecurityRulesDisabled(async (c) => { const d = c.database(); await set(R(d, 'tch'), null); await set(R(d, 'tpw'), null); }); // Firebase chưa có GV
+  await assertFails(set(R(db('evil'), 'tch/evil'), { n: 'Hacker', r: 'admin' }));
+  await assertFails(set(R(db('evil'), 'tch/adm'), { n: 'Hacker', r: 'admin' }));
+  await assertFails(set(R(db('evil'), 'owner'), { uid: 'evil', u: 'evil' }));
+  await assertSucceeds(set(R(db('ownerpc'), 'tch/adm'), { n: 'Admin', r: 'admin' }));
+  await assertFails(set(R(db('ownerpc'), 'tch/khac'), { n: 'Khác', r: 'admin' })); // BOOT chỉ cho đúng tên ADMIN chính
+});
+test('ADMIN thường không cấp ADMIN, không khoá/xoá ADMIN chính; GV không tự nâng quyền', async () => {
+  await env.withSecurityRulesDisabled(async (c) => { const d = c.database(); await set(R(d, 'tch/adm2'), { n: 'Phó', r: 'admin' }); await set(R(d, 'tpw/adm2'), H('adm2', 'pw2pw2')); });
+  await teacherSession('a2', 'adm2', 'pw2pw2');
+  await assertFails(set(R(db('a2'), 'tch/gva/r'), 'admin')); await assertFails(set(R(db('a2'), 'tch/adm/lk'), true)); await assertFails(remove(R(db('a2'), 'tch/adm')));
+  await assertSucceeds(set(R(db('a2'), 'tch/gva/lk'), true)); // vẫn quản lý được GV thường
+  await teacherSession('ua'); await assertFails(set(R(db('ua'), 'tch/gva/r'), 'admin')); await assertFails(set(R(db('ua'), 'tcls/gva/7B'), true));
+});
+test('không giả phiên GV: thiếu khoá, khoá rỗng, sai email Google', async () => {
+  await env.withSecurityRulesDisabled(async (c) => { await set(R(c.database(), 'tch/gg'), { n: 'Chỉ Google', r: 'admin', g: 'gg@x.vn' }); }); // không có tpw/gg
+  await assertFails(set(R(db('evil'), 'tses/evil'), { u: 'gg', t: 1 }));
+  await assertFails(set(R(db('evil'), 'tses/evil'), { u: 'gg', k: null, t: 1 }));
+  await assertFails(set(R(db('evil'), 'tses/evil'), { u: 'gva', k: 'sai', t: 1 }));
+  await assertFails(set(R(env.authenticatedContext('evil', { email: 'khac@x.vn', email_verified: true }).database(), 'tses/evil'), { u: 'gg', g: 'khac@x.vn', t: 1 }));
+  await assertSucceeds(set(R(env.authenticatedContext('real', { email: 'gg@x.vn', email_verified: true }).database(), 'tses/real'), { u: 'gg', g: 'gg@x.vn', t: 1 }));
+});
+test('GV A không đọc/sửa HS, mật khẩu, tiến độ, giao bài của lớp GV B', async () => {
+  await teacherSession('ua'); const d = db('ua');
+  await assertSucceeds(get(R(d, 'sacc/main/hs1'))); await assertFails(get(R(d, 'sacc/main/hs2'))); // hs2 lớp 7B
+  await assertSucceeds(get(R(d, 'prog/main/hs1'))); await assertFails(get(R(d, 'prog/main/hs2')));
+  await assertFails(set(R(d, 'spw/main/hs2'), sesKey('hs2', 'datlai'))); await assertFails(set(R(d, 'sacc/main/hs2'), { n: 'x', c: '7B', k: '7B' }));
+  await assertFails(set(R(d, 'sacc/main/hs1'), { n: 'Em Một', c: '7B', k: '7B' })); // không chuyển HS sang lớp mình không dạy
+  await assertFails(set(R(d, 'asg/main/7B/d1'), true)); await assertFails(get(R(d, 'asg/main/7B')));
+  await assertFails(get(R(d, 'sacc/s2/hs3'))); // trường khác (tcls tính theo trường main)
+});
+test('đề riêng tư: GV khác không đọc được; chia sẻ (setsPub) thì đọc được', async () => {
+  await teacherSession('ub', 'gvb', 'gvbpass'); await assertFails(get(R(db('ub'), 'sets/d1')));
+  await teacherSession('ua'); await assertSucceeds(set(R(db('ua'), 'setsPub/d1'), true));
+  await assertSucceeds(get(R(db('ub'), 'sets/d1'))); await assertFails(set(R(db('ub'), 'setsPub/d1'), null));
+});
+test('khoá tài khoản thu hồi cả phiên đang mở', async () => {
+  await studentSession('s1', 'hs1', '123456'); await assertSucceeds(get(R(db('s1'), 'sacc/main/hs1')));
+  await env.withSecurityRulesDisabled(async (c) => { await set(R(c.database(), 'sacc/main/hs1/lk'), true); });
+  await assertFails(get(R(db('s1'), 'sacc/main/hs1'))); await assertFails(set(R(db('s1'), 'prog/main/hs1'), { p: '{}', t: 3 }));
 });

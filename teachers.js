@@ -11,7 +11,9 @@ const { Fb, niceErr } = require('./cloud');
 const { googleLogin } = require('./google');
 const { cid } = require('./accounts');
 /* đề kiểm tra chính thức (isOfficial trong grade.js) không đưa lên Firebase: chưa có máy chủ chấm để giấu đáp án, chỉ làm qua LAN */
+const DENY_ADMIN = 'Firebase từ chối: chỉ chủ hệ thống (máy có UID ghi trong nút owner) mới cấp/sửa/xoá quyền quản trị; không ai sửa được tài khoản quản trị chính.';
 const clsList = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/)).map((x) => String(x).trim().toUpperCase()).filter(Boolean))].slice(0, 40); // lớp giáo viên phụ trách
+const tclsOf = (cls) => { const o = {}; for (const c of clsList(cls)) { const k = cid(c); if (k) o[k] = true; } return Object.keys(o).length ? o : null; }; // classId → true, cho luật Firebase
 const okMail = (g) => !g || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g);
 
 const H = (u, pw) => crypto.createHash('sha256').update('thl-tch:' + u + ':' + pw).digest('hex');
@@ -34,7 +36,7 @@ class Teachers {
   async status() {
     const fb = this.fb(); if (!fb) return { cloud: false, me: this.me };
     const google = !!this.conf.get().googleId;
-    try { const t = await fb.shallow('tch'); return { cloud: true, google, boot: !t, me: this.me }; }
+    try { const t = await fb.shallow('tch'); const own = !t ? await fb.get('owner').catch(() => null) : null; return { cloud: true, google, boot: !t, uid: !t ? fb.uid : undefined, owner: own ? { u: own.u, mine: own.uid === fb.uid } : null, me: this.me }; }
     catch (e) { return { cloud: true, google, offline: isNet(e), denied: isDenied(e), msg: niceErr(e), me: this.me }; } // denied: Firebase chưa có luật mới
   }
   async login(u, pw) {
@@ -61,6 +63,10 @@ class Teachers {
     if (!okU(u)) return { ok: false, msg: 'Tên đăng nhập 3–40 ký tự: chữ thường không dấu, số, dấu chấm.' };
     if (!n) return { ok: false, msg: 'Nhập họ tên.' }; if (pw.length < 6) return { ok: false, msg: 'Mật khẩu cần ít nhất 6 ký tự.' };
     const fb = this.fb(); if (!fb) return { ok: false, msg: 'Chưa cài Firebase.' };
+    // ADMIN chính chỉ tạo được từ máy có UID khớp nút owner (chủ hệ thống tự tạo trong Firebase Console)
+    await fb.signIn(); const own = await fb.get('owner').catch(() => null);
+    if (!own || own.uid !== fb.uid) return { ok: false, msg: `Máy này chưa được xác nhận là máy của chủ hệ thống. Vào Firebase Console › Realtime Database › Data, thêm nút owner gồm uid = "${fb.uid}" và u = "${u}" rồi bấm lại.` };
+    if (own.u !== u) return { ok: false, msg: `Tên đăng nhập quản trị chính phải là "${own.u}" (đúng như nút owner trong Firebase).` };
     try { await fb.patch('', { [`tpw/${u}`]: H(u, pw), [`tch/${u}`]: { n, r: 'admin', at: Date.now() } }); }
     catch (e) { return { ok: false, msg: isDenied(e) ? 'Trường đã có tài khoản quản trị, hoặc chưa cập nhật luật Firebase (xem mục Quản trị → Internet).' : niceErr(e) }; }
     return this.login(u, pw);
@@ -94,6 +100,7 @@ class Teachers {
   async list() {
     const fb = this.fb(); if (!fb || !this.me || this.me.local) return [];
     const t = (await fb.get('tch')) || {};
+    if (this.me.r === 'admin') { const tc = (await fb.get('tcls').catch(() => null)) || {}, up = {}; for (const [u, p] of Object.entries(t)) { const want = tclsOf(p.cls); if (JSON.stringify(tc[u] || null) !== JSON.stringify(want)) up[`tcls/${u}`] = want; } if (Object.keys(up).length) await fb.patch('', up).catch(() => {}); } // GV cũ: đồng bộ lớp phụ trách sang tcls cho luật
     return Object.entries(t).map(([u, p]) => ({ u, n: p.n, r: p.r, at: p.at, g: p.g || '', cls: clsList(p.cls), lk: !!p.lk })).sort((a, b) => (a.r === b.r ? a.n.localeCompare(b.n, 'vi') : a.r === 'admin' ? -1 : 1));
   }
   async add({ u, n, pw, r, g, cls }) {
@@ -102,8 +109,9 @@ class Teachers {
     if (!okMail(g)) return { ok: false, msg: 'Email Google không hợp lệ.' };
     if (!n) return { ok: false, msg: 'Nhập họ tên.' }; if (pw.length < 6 && !(g && !pw)) return { ok: false, msg: g ? 'Mật khẩu cần ít nhất 6 ký tự (hoặc để trống: chỉ đăng nhập bằng Google).' : 'Mật khẩu cần ít nhất 6 ký tự.' };
     if (await fb.get(`tch/${u}`)) return { ok: false, msg: 'Tên đăng nhập đã có người dùng.' };
-    await fb.patch('', { ...(pw ? { [`tpw/${u}`]: H(u, pw) } : {}), [`tch/${u}`]: { n, r: r === 'admin' ? 'admin' : 'teacher', at: Date.now(), ...(g ? { g } : {}), cls: clsList(cls) } });
-    return { ok: true };
+    try { await fb.patch('', { ...(pw ? { [`tpw/${u}`]: H(u, pw) } : {}), [`tch/${u}`]: { n, r: r === 'admin' ? 'admin' : 'teacher', at: Date.now(), ...(g ? { g } : {}), cls: clsList(cls) }, [`tcls/${u}`]: tclsOf(cls) }); }
+    catch (e) { return { ok: false, msg: isDenied(e) ? DENY_ADMIN : niceErr(e) }; }
+    await this.log('thêm GV', `${u}${r === 'admin' ? ' (admin)' : ''}`); return { ok: true };
   }
   async update(u, { n, r, pw, g, cls }) {
     const fb = this.admin(); const p = await fb.get(`tch/${u}`); if (!p) return { ok: false, msg: 'Không thấy tài khoản.' };
@@ -111,10 +119,10 @@ class Teachers {
     const up = {};
     if (n) up[`tch/${u}/n`] = String(n).trim().slice(0, 60);
     if (r) up[`tch/${u}/r`] = r === 'admin' ? 'admin' : 'teacher';
-    if (cls !== undefined) up[`tch/${u}/cls`] = clsList(cls);
+    if (cls !== undefined) { up[`tch/${u}/cls`] = clsList(cls); up[`tcls/${u}`] = tclsOf(cls); }
     if (g !== undefined) { g = String(g).trim().toLowerCase(); if (!okMail(g)) return { ok: false, msg: 'Email Google không hợp lệ.' }; up[`tch/${u}/g`] = g || null; }
     if (pw) { if (String(pw).length < 6) return { ok: false, msg: 'Mật khẩu cần ít nhất 6 ký tự.' }; up[`tpw/${u}`] = H(u, String(pw)); }
-    if (Object.keys(up).length) await fb.patch('', up);
+    if (Object.keys(up).length) try { await fb.patch('', up); } catch (e) { return { ok: false, msg: isDenied(e) ? DENY_ADMIN : niceErr(e) }; }
     await this.log('sửa GV', `${u}${r ? ' → ' + r : ''}`);
     return { ok: true };
   }
@@ -163,11 +171,12 @@ class Teachers {
     this.remember(u, String(next), this.me); return { ok: true };
   }
   // đề đã xuất bản → lên Firebase để học sinh ở nhà cũng ôn được; huỷ xuất bản/xoá → gỡ xuống
-  asgCls(set) { return [...new Set([...(Array.isArray(set.cls) ? set.cls : []), ...((this.me && this.me.cls) || [])].map(cid).filter(Boolean))]; }
+  myCls() { return [...new Set(((this.me && this.me.cls) || []).map(cid).filter(Boolean))]; }
+  asgCls(set) { const mine = new Set(((this.me && this.me.cls) || []).map(cid)); return [...new Set((Array.isArray(set.cls) ? set.cls : []).map(cid))].filter((c) => c && (this.me.r === 'admin' || mine.has(c))); } // chỉ lớp GV chọn trong đề và đang phụ trách
   async publish(set, mediaDir) {
     const fb = this.fb(); if (!fb || !this.me || this.me.local || this.me.offline || !set || !set.id) return;
     const key = String(set.id).replace(/[.#$\[\]/]/g, '_');
-    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) { for (const c of this.asgCls(set)) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); return fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); } // đề hoặc bài giảng
+    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) { for (const c of this.myCls()) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); return fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); } // đề hoặc bài giảng
     const up = (this.T.cfg.smediaUp = this.T.cfg.smediaUp || {});
     for (const f of new Set(JSON.stringify(set).match(MEDIA_RE) || [])) {
       if (up[f]) continue; const p = path.join(mediaDir, f); if (!fs.existsSync(p) || fs.statSync(p).size > 600 * 1024) continue;
@@ -176,7 +185,8 @@ class Teachers {
     this.T.saveCfg();
     await fb.put(`setsBy/${key}`, this.me.u);
     await fb.put(`sets/${key}`, JSON.stringify({ ...set, by: this.me.u, byName: this.me.n }), 60000);
-    for (const c of this.asgCls(set)) await fb.put(`asg/main/${c}/${key}`, true); await this.log('giao bài', `${set.title || key} → ${this.asgCls(set).join(', ')}`); // shortcut: giao cho mọi lớp GV phụ trách (set.cls nếu có); chưa có UI chọn lớp
+    await (set.shared ? fb.put(`setsPub/${key}`, true) : fb.del(`setsPub/${key}`)).catch(() => {}); // kho chung hoặc riêng tư
+    for (const c of this.asgCls(set)) await fb.put(`asg/main/${c}/${key}`, true); for (const c of this.myCls()) if (!this.asgCls(set).includes(c)) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); // bỏ chọn lớp = thu hồi await this.log('giao bài', `${set.title || key} → ${this.asgCls(set).join(', ')}`); // shortcut: giao cho mọi lớp GV phụ trách (set.cls nếu có); chưa có UI chọn lớp
   }
   // cài đặt chung cả trường (chủ đề theo mùa…): ai cũng đọc, admin mới ghi
   async getCfg() { const fb = this.fb(); if (!fb) return null; try { return await fb.get('cfg'); } catch { return null; } }
@@ -190,29 +200,39 @@ const HAS_T = "root.child('tses/' + auth.uid + '/u').isString()";
 const IS_T = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO}).exists() && !root.child('tch/' + ${WHO} + '/lk').exists()`; // bị khoá = mất quyền GV
 const IS_A = `auth != null && ${HAS_T} && root.child('tch/' + ${WHO} + '/r').val() === 'admin' && !root.child('tch/' + ${WHO} + '/lk').exists()`;
 // HS đang có phiên hợp lệ đúng trường $sid và đúng tên $u
-const SELF = "auth != null && root.child('sses/' + auth.uid + '/u').val() === $u && root.child('sses/' + auth.uid + '/sid').val() === $sid";
+const SELF = "auth != null && root.child('sses/' + auth.uid + '/u').val() === $u && root.child('sses/' + auth.uid + '/sid').val() === $sid && !root.child('sacc/' + $sid + '/' + $u + '/lk').exists()"; // HS bị khoá mất quyền ngay cả phiên cũ
 const SU = "auth != null && root.child('sses/' + auth.uid + '/u').isString() && root.child('sses/' + auth.uid + '/sid').isString()", SS = "root.child('sses/' + auth.uid + '/sid').val()", SN = "root.child('sses/' + auth.uid + '/u').val()";
-const BOOT = "auth != null && !root.child('tch').exists()";
+// Chủ hệ thống: owner = { uid, u } chỉ tạo được trong Firebase Console (luật chặn mọi ghi từ app) → không ai tự nhận làm ADMIN đầu tiên
+const OWNER = "auth != null && root.child('owner/uid').val() === auth.uid";
+const MAINU = "root.child('owner/u').val()";
+const BOOT = `${OWNER} && $u === ${MAINU}`; // chủ hệ thống (đúng UID) luôn tạo lại được tài khoản ADMIN chính + mật khẩu
+// GV phụ trách lớp c: tcls/{GV}/{classId} do ADMIN ghi (đồng bộ từ "Lớp phụ trách"); kiểm isString trước khi ghép đường dẫn
+// shortcut: mỗi dự án Firebase một trường ('main'); tcls chưa có trường riêng → GV chỉ có quyền trong trường main, khi nhiều trường thì thêm tcls/{GV}/{sid}/{classId}
+const TC = (c) => `${IS_T} && $sid === 'main' && root.child('tcls/' + ${WHO} + '/' + ${c}).exists()`;
+const KOF = (node) => `${node}.child('k').isString()`;
+const MYSTU = (node) => `(${IS_A}) || (${KOF(node)} && ${TC(node + ".child('k').val()")})`; // HS (node sacc) thuộc lớp mình phụ trách
+const SACC = "root.child('sacc/' + $sid + '/' + $u)";
 const TEACHER_RULES = {
-  tch: { '.read': 'auth != null', $u: { '.write': `(${IS_A}) || (${BOOT})` } },
-  tpw: { $u: { '.write': `(${IS_A}) || (${BOOT}) || (${IS_T} && ${WHO} === $u)` } },
-  tses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': "auth != null && auth.uid === $uid && (!newData.exists() || newData.child('k').val() === root.child('tpw/' + newData.child('u').val()).val() || (auth.token.email_verified === true && newData.child('g').val() === auth.token.email && root.child('tch/' + newData.child('u').val() + '/g').val() === auth.token.email))" } },
+  owner: { '.read': 'auth != null', '.write': false },
+  tch: { '.read': 'auth != null', $u: { '.write': `(${BOOT}) || ((${IS_A}) && $u !== ${MAINU} && ((!data.exists() || data.child('r').val() !== 'admin') && (!newData.exists() || newData.child('r').val() !== 'admin') || ${OWNER}))` } }, // chỉ chủ hệ thống cấp/sửa/xoá ADMIN; không ai đụng ADMIN chính
+  tpw: { $u: { '.write': `(${BOOT}) || ((${IS_A}) && $u !== ${MAINU} && (root.child('tch/' + $u + '/r').val() !== 'admin' || ${OWNER})) || (${IS_T} && ${WHO} === $u)` } },
+  tcls: { $t: { '.read': `(${IS_A}) || (${IS_T} && ${WHO} === $t)`, '.write': IS_A } },
+  tses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': "auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('u').isString() && ((newData.child('k').isString() && newData.child('k').val() === root.child('tpw/' + newData.child('u').val()).val()) || (auth.token.email_verified === true && newData.child('g').isString() && newData.child('g').val() === auth.token.email && root.child('tch/' + newData.child('u').val() + '/g').val() === auth.token.email))))" } }, // khoá k phải là chuỗi: GV chỉ dùng Google (không có tpw) không bị giả phiên bằng k rỗng
   cfg: { '.read': 'auth != null', '.write': IS_A },
   // yêu cầu tham gia: mỗi tài khoản Google chỉ ghi được yêu cầu của chính mình, đúng email đã xác minh
   treq: { '.read': IS_A, $uid: { '.write': `(${IS_A}) || (auth != null && auth.uid === $uid && (!newData.exists() || (auth.token.email_verified == true && newData.child('g').val() === auth.token.email)))` } },
-  // ---- GĐ1a: phiên học sinh được luật xác minh (thay acc/prof có mã băm công khai) ----
-  // spw/{sid}/{u}: khoá đăng nhập HS – không ai đọc được, chỉ GV ghi; sses/{uid}: phiên, chỉ ghi được khi khoá khớp spw
-  spw: { $sid: { $u: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length === 64)' } } },
+  // ---- phiên học sinh do luật xác minh; GV chỉ làm việc với HS thuộc lớp mình phụ trách ----
+  spw: { $sid: { $u: { '.write': MYSTU(SACC), '.validate': '!newData.exists() || (newData.isString() && newData.val().length === 64)' } } }, // đặt lại mật khẩu: chỉ HS lớp mình (tạo sacc trước, spw sau)
   sses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': `auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('k').isString() && newData.child('k').val() === root.child('spw/' + newData.child('sid').val() + '/' + newData.child('u').val()).val() && !root.child('sacc/' + newData.child('sid').val() + '/' + newData.child('u').val() + '/lk').exists()))` } },
   log: { '.read': IS_A, $id: { '.write': `(${IS_T}) && !data.exists()`, '.validate': `newData.child('by').val() === ${WHO} && newData.child('a').isString() && newData.child('a').val().length <= 40 && newData.child('t').isNumber()` } }, // nhật ký chỉ thêm
-  sacc: { $sid: { '.read': IS_A, $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': IS_T } } },
-  prog: { $sid: { $u: { '.read': `(${SELF}) || (${IS_T})`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } },
-  // đề giáo viên xuất bản: học sinh ở nhà cũng ôn được
-  // setsBy/{id} = GV chủ đề: ghi trước sets/{id}; chỉ chủ (hoặc admin) sửa/xoá được đề của mình
+  sacc: { $sid: { '.read': IS_A, $u: { '.read': `(${SELF}) || ${MYSTU('data')}`, '.write': `(${IS_A}) || ((!data.exists() || (${KOF('data')} && ${TC("data.child('k').val()")})) && (!newData.exists() || (${KOF('newData')} && ${TC("newData.child('k').val()")})))` } } },
+  prog: { $sid: { $u: { '.read': `(${SELF}) || ${MYSTU(SACC)}`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } }, // tiến độ TỰ LUYỆN do máy HS ghi – không phải điểm chính thức
+  // đề: riêng tư mặc định; setsPub/{id} = chia sẻ cho mọi GV (kho chung); setsBy/{id} = chủ đề
   setsBy: { '.read': 'auth != null', $id: { '.write': `(${IS_A}) || (${IS_T} && (!data.exists() || data.val() === ${WHO}) && (!newData.exists() || newData.val() === ${WHO}))` } },
-  // asg/{sid}/{classId}/{setId}: đề giao cho lớp. HS chỉ đọc danh sách và đề của đúng lớp mình (sacc.k)
-  asg: { $sid: { '.read': IS_A, $c: { '.read': `(${IS_T}) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() === $c && ${SS} === $sid)`, $id: { '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})` } } } },
-  sets: { $id: { '.read': `(${IS_T}) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').isString() && root.child('asg/' + ${SS} + '/' + root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() + '/' + $id).exists())`, '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})`, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 400000)' } },
+  setsPub: { '.read': 'auth != null', $id: { '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})` } },
+  // asg/{sid}/{classId}/{setId}: giao cho đúng lớp; GV chỉ giao/xem lớp mình phụ trách
+  asg: { $sid: { '.read': IS_A, $c: { '.read': `(${IS_A}) || (${TC('$c')}) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() === $c && ${SS} === $sid)`, $id: { '.write': `(${IS_A}) || (${TC('$c')} && root.child('setsBy/' + $id).val() === ${WHO})` } } } },
+  sets: { $id: { '.read': `(${IS_A}) || (${IS_T} && (root.child('setsBy/' + $id).val() === ${WHO} || root.child('setsPub/' + $id).exists())) || (${SU} && root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').isString() && root.child('asg/' + ${SS} + '/' + root.child('sacc/' + ${SS} + '/' + ${SN} + '/k').val() + '/' + $id).exists())`, '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})`, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 400000)' } },
   smedia: { '.read': 'auth != null', $f: { '.write': IS_T, '.validate': '!newData.exists() || (newData.isString() && newData.val().length < 900000)' } },
 };
 

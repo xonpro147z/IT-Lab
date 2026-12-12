@@ -1,15 +1,21 @@
-# AUDIT – IT Island (cập nhật 2026-12-11)
+# AUDIT – IT Island (cập nhật 2026-12-12, bản 1.59.0)
 
 | # | Mức | Vấn đề | Trạng thái |
 |---|-----|--------|-----------|
-| A1 | Critical | Mã băm mật khẩu HS công khai ở `acc/`, `prof/` ghi được bằng mã đó | DONE 1.51.0 |
-| A2 | Critical | HS đọc được hồ sơ/tiến độ HS khác | DONE GĐ1a |
-| A3 | Critical | `sets/` đọc công khai → lộ đáp án mọi đề | DONE 1.51.0 (chỉ lớp được giao) |
-| A4 | High | GV sửa/xoá được đề GV khác | DONE 1.51.0 (`setsBy`) |
-| A5 | High | LAN tin điểm/XP máy HS tự khai, gửi lặp vô hạn | DONE 1.51.1 (kẹp) + 1.52.0 (chấm lại ở máy GV) |
-| A6 | Critical | Đáp án vẫn nằm trong đề tải xuống máy HS (chấm ở máy HS) | DONE 1.53.0 cho đề chính thức qua LAN; đề luyện tập vẫn kèm đáp án (cần để chấm từng câu) |
-| A7 | High | Kết quả online chưa gửi về GV phụ trách | TODO |
-| A8 | High | XP/coin/vật phẩm trong `prog` do HS tự ghi | TODO |
-| A9 | Medium | `tch/` (họ tên, email GV) đọc công khai | TODO |
-| A10 | Medium | LAN `/api/sets` không kiểm lớp, ai trong mạng cũng tải được | TODO |
-| A11 | Low | SHARD_MAX=12 chỉ áp Internet; LAN không giới hạn (đúng yêu cầu 48 HS) | OK, không đổi |
+| A1 | Critical | Mã băm mật khẩu HS công khai (`acc/`, `prof/`) | DONE 1.51.0 |
+| A2 | Critical | HS đọc hồ sơ/tiến độ HS khác | DONE (rules test) |
+| A3 | Critical | Đề đọc công khai, lộ đáp án | DONE 1.51.0; đề riêng tư mặc định 1.59.0 |
+| A4 | High | GV sửa/xoá đề GV khác | DONE 1.51.0 |
+| A5 | High | LAN tin điểm/XP máy HS khai | DONE 1.52.0 (máy GV chấm lại) |
+| A6 | Critical | Đáp án đề chính thức nằm trên máy HS | DONE 1.53.0 (chỉ LAN) |
+| A12 | Critical | BOOT: ai cũng tự thành ADMIN khi Firebase trống | DONE 1.59.0: chỉ máy có UID ghi ở nút `owner` (tạo trong Console) |
+| A13 | Critical | `tses`: GV chỉ dùng Google bị giả phiên bằng khoá rỗng | DONE 1.59.0 (`k` phải là chuỗi) |
+| A14 | High | GV đọc/sửa/đặt lại mật khẩu HS mọi lớp | DONE 1.59.0 (`tcls/{GV}/{classId}`) |
+| A15 | High | ADMIN thường cấp ADMIN / khoá ADMIN chính | DONE 1.59.0 (chỉ chủ hệ thống) |
+| A16 | High | API LAN tin tên/lớp máy HS, ai gõ trùng tên vào thay chỗ | DONE 1.59.0 (phiên `x-thl-tok` 12 giờ) |
+| A17 | High | Đường vào Đảo bằng phiên lưu sẵn bỏ qua kiểm tra mạng | DONE 1.59.0 (một cổng: mạng thật + tài khoản xác thực trong lần chạy) |
+| A18 | Medium | Khoá HS chưa thu hồi phiên đang mở | DONE 1.59.0 |
+| A7 | High | Kết quả online chưa về GV phụ trách | TODO |
+| A8 | High | XP/xu tự luyện trong `prog` do máy HS ghi | KNOWN ISSUE – chỉ là tự luyện, không phải điểm chính thức |
+| A9 | Medium | `tch/` (họ tên, email GV) đọc được khi đăng nhập | TODO (Google login cần) |
+| A19 | Low | `#lgGoogle` không tồn tại (bấm TK Google cũ bị lỗi) | DONE 1.59.0 |

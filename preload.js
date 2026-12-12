@@ -40,7 +40,8 @@ contextBridge.exposeInMainWorld('desktop', {
     cloudGoogle: (id, secret) => ipcRenderer.invoke('ic3:cloud:google', { id, secret }),
     worldSync: (d) => ipcRenderer.invoke('ic3:world:sync', d),
     accLogin: (u, pw) => ipcRenderer.invoke('ic3:acc:login', { u, pw }),
-    net: () => ipcRenderer.invoke('ic3:net'), // 'online' | 'lan' | 'offline': đã thử chạm máy chủ thật, không chỉ navigator.onLine
+    net: () => ipcRenderer.invoke('ic3:net'),
+    accWho: () => ipcRenderer.invoke('ic3:acc:who'), // 'online' | 'lan' | 'offline': đã thử chạm máy chủ thật, không chỉ navigator.onLine
     accGoogle: () => ipcRenderer.invoke('ic3:acc:google'),
     accPull: (u) => ipcRenderer.invoke('ic3:acc:pull', u),
     accPush: (d) => ipcRenderer.invoke('ic3:acc:push', d),

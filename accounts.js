@@ -95,21 +95,22 @@ class Accounts {
   fbc() { const c = this.cloudConf.get(); if (!c) return null; if (!this.fb || this.fb.cfg !== c) this.fb = new this.Fb(c, path.join(this.dir, 'cloud-auth.json')); return this.fb; }
   async publish(list, removed = []) { // đưa mã băm lên mây để học sinh đăng nhập được tại nhà
     const fb = this.fbc(); if (!fb) return { ok: false }; const uid = await fb.signIn();
-    for (const a of list) {
-      try { await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, k: cid(a.cls), s: a.school, at: Date.now() }); } catch {} // luật mới chưa dán: bỏ qua
+    const fail = [];
+    for (const a of list) { // hồ sơ (có lớp) trước, khoá đăng nhập sau: luật chỉ cho GV đặt mật khẩu HS thuộc lớp mình phụ trách
+      try { await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, k: cid(a.cls), s: a.school, at: Date.now() }); await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); } catch { fail.push(a.u); }
     }
     for (const u of removed) { await fb.del(`spw/${SID}/${u}`).catch(() => {}); await fb.del(`sacc/${SID}/${u}`).catch(() => {}); }
-    return { ok: true };
+    return { ok: true, sent: list.length - fail.length, fail }; // fail: HS lớp không thuộc GV này (hoặc luật cũ)
   }
   // ---------- học sinh đăng nhập ----------
   async login(u, pw) {
     u = String(u || '').trim().toLowerCase(); if (!okUser(u)) return { ok: false, msg: 'Tên đăng nhập không hợp lệ' };
-    this.sess = null; // đổi tài khoản: bỏ phiên cũ, không ghi tiến độ nhầm người
-    const h = accHash(u, pw), good = (a, via) => { const acc = { u, name: a.name, cls: a.cls, school: a.school }; const c = readJSON(this.cache, {}); c[u] = { ...acc, h }; writeJSON(this.cache, c); return { ok: true, acc, h, via }; };
+    this.sess = null; if (this.student) { this.student.tok = null; this.student.cred = null; } // đổi tài khoản: bỏ phiên cũ (cả phiên LAN), không ghi tiến độ nhầm người
+    const h = accHash(u, pw), good = (a, via) => { const acc = { u, name: a.name, cls: a.cls, school: a.school }; if (this.student) this.student.cred = { u, h }; const c = readJSON(this.cache, {}); c[u] = { ...acc, h }; writeJSON(this.cache, c); return { ok: true, acc, h, via }; };
     const mine = this.find(u); if (mine) return mine.h === h ? good(mine, 'local') : { ok: false, msg: 'Sai mật khẩu' };
     let reached = false;
     if (this.student && this.student.status().connected) {
-      try { const r = await this.student.request('POST', '/api/login', { u, h }, 3000); reached = true; if (r.ok) return good(r, 'lan'); if (r.msg) return { ok: false, msg: r.msg }; } catch {}
+      try { const r = await this.student.request('POST', '/api/login', { u, h }, 3000); reached = true; if (r.ok) { this.student.tok = r.tok || null; return good(r, 'lan'); } if (r.msg) return { ok: false, msg: r.msg }; } catch {}
     }
     const fb = this.fbc();
     if (fb) { // phiên được luật xác minh: ghi được sses nghĩa là mật khẩu đúng

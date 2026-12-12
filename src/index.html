@@ -151,7 +151,7 @@
     // chặn trước motion.js (capture) để không chuyển trang khi Đảo đang khoá
     document.addEventListener('click', (e) => { const a = e.target.closest('[data-nav="ic3/world/world.html"]'); if (a && mode === 'offline') { e.preventDefault(); e.stopImmediatePropagation(); msg('🔒 ' + OFF); } }, true);
     if (!api || !api.net) { pill.hidden = true; return; }
-    const tick = async () => { mode = (await api.net().catch(() => ({ mode: 'offline' }))).mode; apply(); setTimeout(tick, mode === 'offline' ? 6000 : 20000); };
+    const tick = async () => { const n = await api.net().catch((e) => ({ mode: 'offline', why: e.message })); mode = n.mode; apply(); pill.title = n.why ? 'Lý do: ' + n.why : ''; setTimeout(tick, mode === 'offline' ? 6000 : 20000); };
     tick();
   })();
 </script>

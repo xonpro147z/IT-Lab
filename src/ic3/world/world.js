@@ -781,7 +781,7 @@ async function netWatch() {
   if (!api || !api.net || netBusy || !me) return; netBusy = true;
   const n = await api.net().catch(() => ({ mode: 'offline' })); netBusy = false;
   const ov = $('#netOv') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'netOv', className: 'net-ov', hidden: true }));
-  if (n.mode !== 'offline') { if (netLost) { netLost = 0; ov.hidden = true; P.lock = false; toast('✅ Đã kết nối lại'); } return; }
+  if (n.mode !== 'offline') { if (netLost) { const w = api.accWho ? await api.accWho().catch(() => ({})) : { u: meKey }; if (w.u !== meKey) { location.reload(); return; } netLost = 0; ov.hidden = true; P.lock = false; toast('✅ Đã kết nối lại'); } return; } // nối lại: xác thực lại phiên, sai thì về màn đăng nhập
   if (!netLost) netLost = Date.now();
   const left = Math.max(0, NET_GRACE - Math.round((Date.now() - netLost) / 1000)); P.lock = true;
   ov.hidden = false; ov.innerHTML = `<div class="pane"><div class="spin"></div><h3>Đang kết nối lại…</h3><p>Mất kết nối tới máy giáo viên / Internet. Còn <b>${left}</b> giây.</p><p class="muted">Tiến độ đã lưu trên máy em; phần thưởng chỉ được cộng khi máy chủ xác nhận.</p></div>`;
@@ -1036,7 +1036,7 @@ function viewLogin() {
     o.hidden = true; enter(!looks()[meKey]); pushProf();
   };
   $('#lgGo').onclick = go; $('#lgEye').onclick = () => { const f = $('#lgPass'); f.type = f.type === 'password' ? 'text' : 'password'; };
-  o.querySelectorAll('.recent button').forEach((b) => (b.onclick = () => { if (b.dataset.u.startsWith('g_')) return $('#lgGoogle').click(); $('#lgUser').value = b.dataset.u; $('#lgPass').focus(); }));
+  o.querySelectorAll('.recent button').forEach((b) => (b.onclick = () => { if (b.dataset.u.startsWith('g_')) return err('Tài khoản Google cũ không còn dùng để vào Đảo – hãy đăng nhập bằng tài khoản thầy cô cấp.'); $('#lgUser').value = b.dataset.u; $('#lgPass').focus(); }));
   o.querySelectorAll('.field').forEach((f) => f.addEventListener('keydown', (e) => e.key === 'Enter' && go()));
   setTimeout(() => $('#lgUser').focus(), 50);
 }
@@ -1285,12 +1285,20 @@ quests = createQuests({ W, P, getMe: () => me, saveMe, addXP: (x) => { me.xp += 
 // trang trí theo mùa (Giáng sinh, 20/11…): chế độ do admin chọn, mặc định tự động theo ngày
 (async () => { const mode = api && api.season ? await api.season().catch(() => 'auto') : 'auto'; season = createSeason(seasonOf(new URLSearchParams(location.search).get('season') || mode), { scene, W, audio, toast, modal, esc, getMe: () => me, addXP: (x) => { me.xp += x; saveMe(); drawMe(); }, say: (t) => player && bubble(player, t) }); if (season) window.__world.season = () => season; })();
 modes = createModes({ esc, toast, modal, social, api, getMe: () => (me ? { id: worldId(), name: me.name } : null), look: () => myLook(), portrait, audio, openTeacher: () => arena.openJoin(),
-  addXP: (x) => { loadMe(); me.xp += x; saveMe(); drawMe(); }, onWin: (t, n) => { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: t, n, t: Date.now() }); saveMe(); toast('🥇 Chiến thắng! Bằng khen đã được treo trong Nhà của em.', 4500); }, lock: (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } } });
+  addXP: (x) => { if (netLost) return; loadMe(); me.xp += x; saveMe(); drawMe(); }, onWin: (t, n) => { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: t, n, t: Date.now() }); saveMe(); toast('🥇 Chiến thắng! Bằng khen đã được treo trong Nhà của em.', 4500); }, lock: (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } } });
 pets = createPets({ scene, W, P, getMe: () => me, saveMe, lv: () => levelInfo(me.xp).lv, toast, esc, modal, audio, tagFor: (av, h) => tagFor(av, h, false), bubble, player: () => player, walkTo });
 npcs = createNPCs({ W, nav, P, scene, esc, night: () => W.fireLight || 0, tagFor: (av, h) => tagFor(av, h, false), bubble, balls: () => acts.balls() });
 requestAnimationFrame(loop);
 setTimeout(() => $('#loading').classList.add('done'), 300);
 loadMe();
-if (me) enter(!looks()[meKey]); else viewLogin();
+// mọi đường vào Đảo đi qua một cổng: có mạng thật (LAN/Online) + tài khoản đã xác thực trong lần chạy này
+(async () => {
+  if (!me) return viewLogin();
+  const n = api && api.net ? await api.net().catch(() => ({ mode: 'offline' })) : { mode: 'offline' };
+  const w = api && api.accWho ? await api.accWho().catch(() => ({})) : {};
+  if (n.mode !== 'offline' && w.u && w.u === meKey) return enter(!looks()[meKey]);
+  viewLogin(); if (n.mode === 'offline') { const e = $('#lgErr'); if (e) { e.textContent = '🔒 IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.'; e.hidden = false; } }
+  else if ($('#lgUser')) { $('#lgUser').value = meKey.startsWith('g_') ? '' : meKey; $('#lgPass') && $('#lgPass').focus(); } // phiên cũ chưa xác thực lại: nhập lại mật khẩu
+})();
 window.__openGarage = () => openGarage();
 window.__world = { _W: W, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };

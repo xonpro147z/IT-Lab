@@ -31,7 +31,5 @@ cloud.js, accounts.js, teachers.js, ic3main.js, lan.js, package.json, test/rules
 - Tách cache theo UID. P1 ngân hàng, P2 SHARD_MAX.
 
 ## Bước tiếp
-Yêu cầu 12/12 tối (phân quyền 3 vai trò): Admin Dashboard DONE 1.57.0 (chờ Actions rules) → Online/LAN/Offline + cổng Đảo + nối lại 30s DONE 1.58.0 → kéo co lớp đông, dashboard GV (QR, khoá phòng, tạm dừng, xuất .xlsx).
-Yêu cầu 12/12: Mountain DONE (1.55.0, 3 núi), Hacker DONE + Café DONE (1.56.0) → Host Dashboard (lobby QR/khoá phòng/tạm dừng/biểu đồ/xuất .xlsx) TODO.
-A7 kết quả online về GV phụ trách, A8 phần thưởng XP/coin, A10 LAN /api/sets theo lớp. (Xem ROADMAP.md)
-Actions rules xanh → kết quả online theo GV phụ trách + kiểm quyền LAN.
+- P0 (audit 12/12 tối) DONE 1.59.0 trừ A7 (kết quả online về GV) – chờ GitHub Actions chạy 9 test rules mới.
+- P1 TODO: Host Dashboard (QR, khoá phòng, tạm dừng/tiếp tục, xuất .xlsx), Admin quản lý lớp/trường, thông báo/sự kiện, kéo co lớp đông.

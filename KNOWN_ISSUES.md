@@ -1,8 +1,10 @@
-# KNOWN ISSUES
+# KNOWN ISSUES (1.59.0)
 
-- **Đề chính thức chỉ làm qua LAN**: không đưa lên Firebase vì chưa có máy chủ chấm (Cloudflare Worker) – HS ở nhà không làm được đề chính thức.
-- **Giới hạn 3 lần xem điểm** khoá theo tên+lớp HS khai (đổi tên vẫn nộp thêm được, GV thấy trong sổ).
-- Đề luyện tập vẫn kèm đáp án (thiết kế: chấm và giải thích từng câu).
-- **XP/coin online**: lưu trong `prog` do HS ghi → sửa được bằng DevTools. Cần ghi phần thưởng qua máy chủ tin cậy.
-- **Kết quả online**: chưa có nhánh `sub/` theo GV phụ trách.
-- Chưa chạy thử 48 HS LAN, E2E Electron, đóng gói Windows trong môi trường này.
+- **XP/xu/vật phẩm tự luyện** (`prog/`) do máy HS tự ghi → chỉ là tiến độ tự luyện, sửa được bằng DevTools. Điểm **chính thức** chỉ có ở: đề chấm trên máy GV (LAN), Đấu trường (máy GV quyết định). Muốn chống sửa XP trên Internet cần máy chủ miễn phí (Cloudflare Worker) – chưa làm, cần thầy/cô đồng ý.
+- **Đề kiểm tra chính thức** chỉ làm qua LAN (không đưa lên Firebase vì chưa có máy chủ chấm).
+- **classId** = mã lớp chuẩn hoá trong trường `main` (một trường mỗi dự án Firebase); chưa có bảng lớp/trường riêng.
+- **ADMIN chính gắn với UID của app GV trên một máy**: cài lại app/đổi máy thì sửa `owner/uid` trong Firebase Console.
+- **Lớp chưa dùng tài khoản HS** (máy GV không có danh sách tài khoản): LAN vẫn cho vào bằng tên + lớp để không mất khả năng 48 HS – khi đó tên/lớp do HS khai.
+- **Phiên LAN** mất khi máy GV khởi động lại → máy HS tự đăng nhập lại bằng tài khoản vừa dùng; khởi động lại app HS thì phải nhập lại mật khẩu.
+- Đăng nhập Google cho học sinh: **không làm** (thầy/cô chọn giữ tài khoản GV cấp).
+- Chưa chạy: Electron E2E, rút dây mạng thật, build Windows trong môi trường này.

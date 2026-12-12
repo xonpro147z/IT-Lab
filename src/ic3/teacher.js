@@ -68,9 +68,12 @@ async function lock(useLocal) {
   const msg = (t, ok) => { const m = $('#pwmsg'); m.textContent = t; m.className = 'pwmsg ' + (ok ? 'ok' : 'no'); };
   if (cloud && st.boot) {
     app.innerHTML = shell(`<h2>Thiết lập tài khoản quản trị</h2><p class="muted">Trường chưa có tài khoản giáo viên nào. Tài khoản đầu tiên sẽ là <b>quản trị viên (admin)</b>: tạo tài khoản cho các thầy cô khác, đổi chủ đề Đảo theo mùa…</p>
+      <div class="card" style="padding:12px 14px;margin:8px 0;background:${st.owner && st.owner.mine ? '#ecfdf3' : '#fff8e6'}">${st.owner && st.owner.mine ? `✅ Máy này là máy của <b>chủ hệ thống</b>. Tên đăng nhập quản trị chính: <b>${esc(st.owner.u)}</b>.` : `<b>🔐 Bước bảo mật (chỉ chủ hệ thống làm, 1 lần):</b> để không ai tự nhận làm quản trị, vào <b>Firebase Console › Realtime Database › Data</b>, bấm <b>+</b> ở gốc, thêm nút <code>owner</code> có 2 mục:<br><code>uid</code> = <code id="myUid">${esc(st.uid || '')}</code> <button class="linkbtn" id="cpUid">Sao chép</button><br><code>u</code> = tên đăng nhập quản trị chính bạn muốn (vd <code>admin</code>)<br>rồi quay lại đây tạo tài khoản với đúng tên đó.`}</div>
       <label>Họ và tên<input class="field" id="bn" placeholder="Nguyễn Văn A"></label><label>Tên đăng nhập<input class="field" id="bu" placeholder="vd: thaya (chữ thường, không dấu)"></label>
       <label>Mật khẩu<input class="field" type="password" id="bp" placeholder="Ít nhất 6 ký tự"></label><label>Nhập lại mật khẩu<input class="field" type="password" id="bp2"></label>
       <div class="pwmsg" id="pwmsg"></div><button class="btn qzb" id="go">Tạo tài khoản admin</button><div class="qzl-or"><span>hoặc</span></div><button class="btn gbtn" id="gg">${ico('google', 20)} Đăng nhập bằng Google</button>${st.has ? '<button class="linkbtn" id="loc">Dùng mật khẩu cũ của máy này</button>' : ''}`);
+    if (st.owner && st.owner.u) $('#bu').value = st.owner.u;
+    if ($('#cpUid')) $('#cpUid').onclick = () => { navigator.clipboard.writeText($('#myUid').textContent); msg('Đã sao chép UID', true); };
     $('#go').onclick = async () => { if ($('#bp').value !== $('#bp2').value) return msg('Hai mật khẩu chưa khớp'); $('#go').disabled = true; const r = await T.acct.boot({ u: $('#bu').value, n: $('#bn').value, pw: $('#bp').value }); $('#go').disabled = false; r.ok ? main(r.me) : msg(r.msg); };
   } else if (cloud) {
     app.innerHTML = shell(`<h2>Đăng nhập</h2><p class="muted">Dùng tài khoản giáo viên do quản trị viên của trường cấp.${st.offline ? '<br><b>⚠ Đang mất mạng</b> – chỉ đăng nhập được tài khoản đã dùng trên máy này.' : ''}</p>
@@ -251,7 +254,10 @@ function pageHome() {
 
 // ======================= QUẢN TRỊ: GIÁO VIÊN =======================
 // ---------- Quản trị: tổng quan, khoá HS, nhật ký (luật Firebase chỉ cho admin đọc các nhánh này) ----------
-const noCloud = (P) => { P.innerHTML = '<div class="card qz-empty"><div style="font-size:44px">🌐</div><h3>Cần đăng nhập tài khoản quản trị qua Internet</h3><p class="muted">Các số liệu này lấy từ Firebase của trường.</p></div>'; };
+const noCloud = (P) => { // đang dùng mật khẩu riêng của máy (chế độ một máy) → chưa có quyền trên Firebase
+  P.innerHTML = '<div class="card qz-empty"><div style="font-size:44px">🌐</div><h3>Thầy cô đang dùng mật khẩu riêng của máy này</h3><p class="muted">Tổng quan, Học sinh, Nhật ký đọc từ Firebase của trường nên cần <b>đăng nhập bằng tài khoản quản trị</b> (tên + mật khẩu tạo ở lần thiết lập đầu, hoặc Google).<br>Chưa có Firebase? Vào tab <b>Kết nối Internet</b> để dán mã kết nối trước.</p><button class="btn qzb" id="ncLogin">Đăng xuất và đăng nhập tài khoản quản trị</button></div>';
+  $('#ncLogin').onclick = logout;
+};
 async function paneOverview() {
   const P = $('#pane'); if (ME.local) return noCloud(P); P.innerHTML = '<div class="card" style="padding:20px">Đang tải…</div>';
   const s = await T.acct.stats(); if (!s || s.ok === false) return (P.innerHTML = `<div class="card" style="padding:20px">${esc((s && s.msg) || 'Không tải được số liệu (kiểm tra mạng hoặc dán lại luật Firebase mới).')}</div>`);

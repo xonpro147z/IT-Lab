@@ -43,6 +43,7 @@ function mediaRefs(o, out = new Set()) {
   for (const v of Object.values(o)) if (v && typeof v === 'object') mediaRefs(v, out);
   return out;
 }
+const cidOf = (c) => String(c || '').trim().toUpperCase().replace(/[.#$\[\]\/\s]/g, '_'); // = accounts.cid
 const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
 // ======================= MÁY GIÁO VIÊN =======================
@@ -162,11 +163,13 @@ class TeacherServer {
     this.onEvent('arena', this.arenaTeacherState());
     return this.arenaTeacherState();
   }
+  issueTok(u, a) { this.toks = this.toks || new Map(); const tok = crypto.randomBytes(18).toString('base64url'); this.toks.set(tok, { u, name: normName(a.name), cls: normName(a.cls).toUpperCase(), exp: Date.now() + 12 * 3600e3 }); if (this.toks.size > 2000) this.toks.delete(this.toks.keys().next().value); return tok; }
+  sesOf(req) { const t = req.headers && req.headers['x-thl-tok']; const s = t && this.toks && this.toks.get(String(t)); if (!s) return null; if (s.exp < Date.now()) { this.toks.delete(String(t)); return null; } if (this.acc && this.acc.find && !this.acc.find(s.u)) { this.toks.delete(String(t)); return null; } return s; } // tài khoản bị xoá: phiên mất hiệu lực
   arenaJoin(d, ip) {
     const A = this.arena; const name = normName(d.name), cls = normName(d.class).toUpperCase();
     if (!A || String(d.code || '').trim() !== A.code) return { ok: false, msg: 'Mã phòng không đúng hoặc phòng đã đóng.' };
     if (!name || !cls) return { ok: false, msg: 'Thiếu họ tên hoặc lớp.' };
-    const key = name.toLowerCase() + '|' + cls;
+    const key = d.u ? 'u:' + d.u : name.toLowerCase() + '|' + cls; // có phiên: vào lại đúng người, không ai mạo danh bằng tên
     let p = [...A.players.values()].find((x) => x.key === key);
     if (!p) {
       if (A.phase === 'end') return { ok: false, msg: 'Trận đấu đã kết thúc.' };
@@ -454,7 +457,11 @@ class TeacherServer {
     const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(v)); };
     const u = new URL(req.url, 'http://x');
     if (req.method === 'GET' && u.pathname === '/api/ping') return json(200, { ok: true, magic: MAGIC, room: this.cfg.room, teacher: this.cfg.teacher });
-    if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(); return json(200, { ok: true, ...L, sets: L.sets.map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); }
+    // phiên LAN: máy GV cấp mã phiên sau khi kiểm tài khoản; có tài khoản HS trên máy GV thì mọi API ghi/đọc đề đều phải có phiên
+    const ses = this.sesOf(req), needAuth = !ses && this.acc && this.acc.list().list.length > 0;
+    const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world'];
+    if (needAuth && PROTECT.includes(u.pathname)) return json(401, { ok: false, auth: true, msg: 'Phiên đăng nhập LAN không hợp lệ – hãy đăng nhập lại.' });
+    if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(), my = ses && cidOf(ses.cls); return json(200, { ok: true, ...L, sets: L.sets.filter((x) => !my || !Array.isArray(x.cls) || !x.cls.length || x.cls.map(cidOf).includes(my)).map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); } // chỉ đề giao cho lớp em (đề không chọn lớp: cả phòng)
     if (req.method === 'GET' && u.pathname === '/api/cfg') return json(200, { ok: true, season: this.cfg.season || 'auto' });
     if (req.method === 'GET' && u.pathname.startsWith('/media/')) {
       const f = u.pathname.slice(7); const p = path.join(this.mediaDir, f);
@@ -463,17 +470,17 @@ class TeacherServer {
       return fs.createReadStream(p).pipe(res);
     }
     if (req.method === 'GET' && u.pathname === '/api/arena/state') return json(200, this.arenaStudentState(u.searchParams.get('code'), u.searchParams.get('pid')));
-    if (req.method === 'POST' && u.pathname === '/api/login') { let body = ''; req.on('data', (c) => { body += c; if (body.length > 2000) req.destroy(); }); req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } json(200, this.acc ? this.acc.lanLogin(d) : { ok: false }); }); return; }
+    if (req.method === 'POST' && u.pathname === '/api/login') { let body = ''; req.on('data', (c) => { body += c; if (body.length > 2000) req.destroy(); }); req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } const r = this.acc ? this.acc.lanLogin(d) : { ok: false }; if (r.ok) r.tok = this.issueTok(String(d.u).toLowerCase(), r); json(200, r); }); return; }
     if (req.method === 'POST' && (u.pathname === '/api/arena/join' || u.pathname === '/api/arena/answer')) {
       let body = '';
       req.on('data', (c) => { body += c; if (body.length > 2e5) req.destroy(); });
-      req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } json(200, u.pathname.endsWith('join') ? this.arenaJoin(d, ip) : this.arenaAnswer(d)); });
+      req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } if (ses && d) Object.assign(d, { name: ses.name, class: ses.cls, u: ses.u }); json(200, u.pathname.endsWith('join') ? this.arenaJoin(d, ip) : this.arenaAnswer(d)); }); // danh tính lấy từ phiên, không từ máy HS
       return;
     }
     if (req.method === 'POST' && u.pathname === '/api/world') {
       let body = '';
       req.on('data', (c) => { body += c; if (body.length > 3e4) req.destroy(); });
-      req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } json(200, this.worldSync(d)); });
+      req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } if (ses && d) d.c = ses.cls; json(200, this.worldSync(d)); }); // chỉ vào đảo của lớp mình
       return;
     }
     if (req.method === 'GET' && u.pathname === '/api/leaderboard') return json(200, { ok: true, rows: this.leaderboard((u.searchParams.get('class') || '').toUpperCase(), u.searchParams.get('period'), u.searchParams.get('kind')) });
@@ -482,6 +489,7 @@ class TeacherServer {
       req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
       req.on('end', () => {
         let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); }
+        if (ses && d) Object.assign(d, { name: ses.name, class: ses.cls, u: ses.u }); // không tin tên/lớp máy HS khai
         const name = normName(d.name), cls = normName(d.class).toUpperCase();
         if (name && cls) { this.online.set(name.toLowerCase() + '|' + cls, { name, class: cls, ip, activity: String(d.activity || '').slice(0, 120), at: Date.now() }); this.onEvent('online', this.info().online); }
         if (u.pathname === '/api/hello') return json(200, { ok: true });
@@ -513,11 +521,17 @@ class StudentClient {
   }
   status() { return { connected: !!(this.teacher && Date.now() - this.teacher.at < 20000), teacher: this.teacher, pending: this.outbox.length, manualHost: this.cfg.manualHost }; }
   emit() { this.onEvent('status', this.status()); }
-  request(method, p, body, timeout = 4000) {
+  // máy GV trả 401 (chưa có/hết phiên): đăng nhập lại bằng tài khoản em vừa dùng (u + mã băm) rồi thử lại 1 lần
+  async request(method, p, body, timeout = 4000) {
+    const r = await this.request0(method, p, body, timeout);
+    if (r && r.auth && this.cred && p !== '/api/login') { const l = await this.request0('POST', '/api/login', this.cred, timeout).catch(() => null); if (l && l.tok) { this.tok = l.tok; return this.request0(method, p, body, timeout); } }
+    return r;
+  }
+  request0(method, p, body, timeout = 4000) {
     return new Promise((resolve, reject) => {
       if (!this.teacher) return reject(new Error('Chưa kết nối máy giáo viên'));
       const data = body ? Buffer.from(JSON.stringify(body)) : null;
-      const req = http.request({ host: this.teacher.host, port: this.teacher.port, path: p, method, timeout, headers: data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {} }, (res) => {
+      const req = http.request({ host: this.teacher.host, port: this.teacher.port, path: p, method, timeout, headers: { ...(data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {}), ...(this.tok ? { 'x-thl-tok': this.tok } : {}) } }, (res) => {
         let s = ''; res.on('data', (c) => (s += c)); res.on('end', () => { try { resolve(JSON.parse(s)); } catch { reject(new Error('Phản hồi lỗi')); } });
       });
       req.on('timeout', () => req.destroy(new Error('Hết thời gian chờ')));

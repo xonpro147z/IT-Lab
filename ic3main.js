@@ -127,15 +127,18 @@ function init({ teacher: teacherApp } = {}) {
 
   // ----- học sinh -----
   ipcMain.handle('ic3:status', () => student.status());
+  ipcMain.handle('ic3:acc:who', () => ({ u: (student.cred && student.cred.u) || accounts.sess || null })); // tài khoản đã xác thực trong lần chạy này
   // Trạng thái mạng thật: LAN = đang nối máy giáo viên; ONLINE = đọc được Firebase; còn lại OFFLINE (Đảo bị khoá)
   let netC = { at: 0, v: 'offline' };
   ipcMain.handle('ic3:net', async () => {
     if (student.status().connected) return { mode: 'lan' };
     if (Date.now() - netC.at < 8000) return { mode: netC.v };
     let v = 'offline'; const fb = accounts.fbc();
-    if (fb) { try { await fb.signIn(); await fb.get(`sses/${fb.uid}`, 4000); v = 'online'; } catch {} }
+    // máy chủ Firebase trả lời (kể cả lỗi quyền 401/403) = có mạng thật; chỉ lỗi mạng/hết giờ mới là Offline
+    if (fb) { try { await Promise.race([fb.get(`sses/${fb.uid || 'x'}`, 5000), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 7000))]); v = 'online'; } catch (e) { if (e && e.status) v = 'online'; else netC.why = String((e && e.message) || e).slice(0, 80); } }
+    else netC.why = 'máy chưa có cấu hình Firebase (cloud.json)';
     if (v === 'offline' && peer && peer.leader() && !peer.hosting) v = 'lan'; // đang chơi đảo LAN do máy bạn khác giữ khi máy GV vừa rời
-    netC = { at: Date.now(), v }; return { mode: v };
+    netC = { at: Date.now(), v, why: v === 'offline' ? netC.why : '' }; return { mode: v, why: netC.why };
   });
   let curCls = ''; // lớp HS đang đăng nhập: chọn đề được giao + tách cache khi đổi tài khoản
   ipcMain.handle('ic3:acc:login', async (_e, { u, pw }) => { curCls = ''; const r = await accounts.login(u, pw); if (r && r.ok && r.acc) curCls = r.acc.cls || ''; return r; });
