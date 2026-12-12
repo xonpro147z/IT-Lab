@@ -109,7 +109,7 @@ function updateLive() {
     const pl = $('#arPlay'), tot = ST.total;
     if (pl) pl.innerHTML = ST.mode === 'mastery'
       ? `<div class="armount">${players.slice(0, 24).map((p) => `<div class="armc" style="left:${4 + (p.mast / tot) * 82}%;bottom:${6 + (p.mast / tot) * 72}%" title="${esc(p.name)}">${portrait(p.look, 26)}<small>${esc(p.name.split(' ').pop())}${p.done ? ' 🚩' : ''}</small></div>`).join('')}<div class="arpeak">🏔️ ĐỈNH</div></div>`
-      : `<table class="tbl"><tr><th>#</th><th>Học sinh</th><th>Đã làm</th><th>Đúng</th>${ST.mode === 'cafe' ? '<th>Món trong kho</th>' : ''}<th>${UNIT[ST.mode]}</th></tr>${players.slice(0, 30).map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.answeredN}</td><td>${p.correct}</td>${ST.mode === 'cafe' ? `<td>${p.stock}</td>` : ''}<td><b>${p.score}</b></td></tr>`).join('')}</table>`;
+      : `<table class="tbl"><tr><th>#</th><th>Học sinh</th><th>Đã làm</th><th>Đúng</th><th>Chính xác</th>${ST.mode === 'cafe' ? '<th>Món trong kho</th><th>Khách đã phục vụ</th>' : ''}${ST.mode === 'hacker' ? '<th>Hack thành công / hỏng</th><th>Máy đào · Tường lửa</th>' : ''}<th>${UNIT[ST.mode]}</th></tr>${players.slice(0, 30).map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.answeredN}</td><td>${p.correct}</td><td class="${p.answeredN >= 4 && p.correct / p.answeredN < 0.5 ? 'warn' : ''}">${p.answeredN ? Math.round((p.correct / p.answeredN) * 100) + '%' : '–'}</td>${ST.mode === 'cafe' ? `<td>${p.stock}</td><td>${p.served || 0}</td>` : ''}${ST.mode === 'hacker' ? `<td>${p.hacks || 0} / ${p.hackFail || 0}</td><td>${(p.up && p.up.miner) || 0} · ${(p.up && p.up.fw) || 0}</td>` : ''}<td><b>${p.score}</b></td></tr>`).join('')}</table>`;
     const r = $('#arRank'); if (r) r.innerHTML = ST.teams ? ST.teams.map((t) => `<li><span class="nm" style="color:${t.color}">● ${esc(t.name)}</span><b>${t.avg}</b></li>`).join('') : players.slice(0, 10).map((p) => `<li><span class="pav">${portrait(p.look, 30)}</span><span class="nm">${esc(p.name)}</span><b>${ST.mode === 'mastery' ? p.mast + '/' + tot : p.score}</b></li>`).join('');
   }
   if (ST.phase === 'question' || ST.phase === 'reveal') {
@@ -146,6 +146,9 @@ function renderSetup() {
         <label>Tên trận<input class="field" id="arTitle" value="Đấu trường IC3"></label>
         <label>Chọn đề đã soạn<select class="field" id="arSrc">${sets.length ? GROUPS.map((g) => g.subs.map((sj) => { const L = sets.filter((x) => subjOf(x).id === sj.id); return L.length ? `<optgroup label="${esc(sj.n)} · ${sj.k}">${L.map((x) => `<option value="S:${esc(x.id)}">${esc(x.title)} (${x.qs.length} câu)</option>`).join('')}</optgroup>` : ''; }).join('')).join('') + (sets.some((x) => subjOf(x) === OTHER) ? `<optgroup label="Chưa xếp môn">${sets.filter((x) => subjOf(x) === OTHER).map((x) => `<option value="S:${esc(x.id)}">${esc(x.title)} (${x.qs.length} câu)</option>`).join('')}</optgroup>` : '') : '<option value="">— Chưa có đề nào: hãy soạn đề ở mục Ôn luyện · Đề —</option>'}</select></label>
         <label class="ar-self" hidden>Thời gian chơi<select class="field" id="arDur">${[3, 5, 7, 10, 15].map((n) => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n} phút</option>`).join('')}</select></label>
+        <label class="ar-mast" hidden>Ngọn núi<select class="field" id="arMap"><option value="snow">🏔️ Đỉnh Tuyết – Himalaya</option><option value="volcano">🌋 Núi Lửa – Đảo Lửa</option><option value="jungle">⛰️ Fansipan – Hoàng Liên Sơn</option></select></label>
+        <label class="ar-mast" hidden>Số câu leo núi<select class="field" id="arNq">${[10, 15, 20, 30, 0].map((n) => `<option value="${n}" ${n === 15 ? 'selected' : ''}>${n ? n + ' câu' : 'Cả đề'}</option>`).join('')}</select></label>
+        <label class="ar-mast" hidden>Lên đỉnh khi nắm vững<select class="field" id="arGoal"><option value="1">100% số câu</option><option value="0.8">80% số câu</option><option value="0.6">60% số câu</option></select></label>
         <label class="ar-team" hidden>Số đội<select class="field" id="arTeams">${[2, 3, 4].map((n) => `<option>${n}</option>`).join('')}</select></label>
         <label class="ar-cls">Thời gian mỗi câu<select class="field" id="arTime">${[10, 15, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} giây</option>`).join('')}</select></label>
         <label class="chk"><input type="checkbox" id="arSimple"> Chỉ dùng câu chọn đáp án trong đề (hợp thi đấu nhanh)</label>
@@ -156,7 +159,7 @@ function renderSetup() {
     const syncTitle = () => { const x = sets.find((y) => 'S:' + y.id === $('#arSrc').value); if (x) $('#arTitle').value = x.title; }; $('#arSrc').onchange = syncTitle; syncTitle();
     if (window.__arenaPick) { const o = $('#arSrc').querySelector(`option[value="S:${window.__arenaPick}"]`); if (o) { $('#arSrc').value = o.value; $('#arTitle').value = o.textContent.replace(/ \(\d+ câu\)$/, ''); } window.__arenaPick = null; } // bấm "▶ Chơi" ở Thư viện
     let mode = 'classic';
-    const showOpts = () => { const self = ['hacker', 'cafe', 'mastery'].includes(mode); document.querySelectorAll('.ar-self').forEach((e) => (e.hidden = !self)); document.querySelectorAll('.ar-cls').forEach((e) => (e.hidden = self)); document.querySelectorAll('.ar-team').forEach((e) => (e.hidden = mode !== 'team')); if (self && +$('#arCount').value < 15) $('#arCount').value = '20'; };
+    const showOpts = () => { const self = ['hacker', 'cafe', 'mastery'].includes(mode); document.querySelectorAll('.ar-self').forEach((e) => (e.hidden = !self)); document.querySelectorAll('.ar-cls').forEach((e) => (e.hidden = self)); document.querySelectorAll('.ar-mast').forEach((e) => (e.hidden = mode !== 'mastery')); document.querySelectorAll('.ar-team').forEach((e) => (e.hidden = mode !== 'team')); if (self && +$('#arCount').value < 15) $('#arCount').value = '20'; };
     $('#arModes').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; document.querySelectorAll('#arModes button').forEach((x) => x.classList.toggle('on', x === b)); showOpts(); };
     $('#arCreate').onclick = async () => {
       const src = $('#arSrc').value, simple = $('#arSimple').checked;
@@ -165,7 +168,7 @@ function renderSetup() {
       if (simple) { const p2 = pool.filter((q) => q.t === 'one' || q.t === 'multi' || q.t === 'yesno' || q.t === 'drop'); if (p2.length >= 3) pool = p2; }
       if (!pool.length) return toast('Nguồn này chưa có câu hỏi.');
       const qs = shuffle(pool).map((q) => { const x = { ...q }; delete x._set; delete x._base; delete x.okm; delete x.nom; return x; });
-      try { ST = await T.arena('create', { title: $('#arTitle').value, qs, time: +$('#arTime').value, mode, dur: +$('#arDur').value, teams: +$('#arTeams').value }); render(); }
+      try { ST = await T.arena('create', { title: $('#arTitle').value, qs, time: +$('#arTime').value, mode, dur: +$('#arDur').value, teams: +$('#arTeams').value, nq: +$('#arNq').value, goal: +$('#arGoal').value, map: $('#arMap').value }); render(); }
       catch (e) { toast('Không tạo được phòng: ' + e.message); }
     };
   });

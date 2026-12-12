@@ -476,3 +476,4 @@ body.arproj #rail { display: none; } body.arproj #app, body.arproj main { margin
 .arbtns { max-width: 340px; } .arbtns .btn { padding: 8px 12px; }
 .treqs { padding: 16px 20px; margin-bottom: 16px; border: 2px solid #ffcc00; } .treq { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 8px; }
 .lgimg { width: 44px; height: 44px; flex: none; margin: -6px 2px -6px -6px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.18)); }
+.tbl td.warn { color: #d12; font-weight: 800; } /* HS chính xác < 50%: cần giúp đỡ */

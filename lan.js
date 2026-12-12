@@ -50,28 +50,36 @@ const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').slice(0, 60)
 const SELF_MODES = ['hacker', 'cafe', 'mastery'];
 const MODE_NAME = { classic: 'Cổ điển', team: 'Đấu đội', tug: 'Kéo co', hacker: 'Hacker', cafe: 'Quán cà phê', mastery: 'Đỉnh cao tinh thông' };
 const TEAMS = [['Đội Đỏ', '#ff3b30'], ['Đội Xanh', '#0a84ff'], ['Đội Vàng', '#ffcc00'], ['Đội Lục', '#34c759']];
-const PW = ['CÁ VOI', 'MÈO CON', 'TÊN LỬA', 'BÁNH MÌ', 'SAO BĂNG', 'RỒNG LỬA', 'CẦU VỒNG', 'ROBOT', 'XE TĂNG', 'HOA SEN', 'KIM CƯƠNG', 'CHUỐI'];
+// Hacker: mã PIN 3 chữ số do máy GV cấp (có thể bắt đầu bằng 0), không liên quan mật khẩu tài khoản
+const pin = () => String(crypto.randomInt(1000)).padStart(3, '0');
+const HK_UP = { miner: { name: 'Máy đào ₿', cost: [60, 150, 350] }, fw: { name: 'Tường lửa', cost: [80, 200, 450] }, shield: { name: 'Khiên chặn 1 lần hack', cost: [120] } };
+const HK_CD = 12000, HK_GUARD = 30000; // đoán sai: chờ 12 giây; vừa bị hack: được bảo vệ 30 giây
 const CAFE = ['🥖 Bánh mì', '🍜 Phở', '🧋 Trà sữa', '🍊 Nước cam', '🍩 Bánh rán'];
-const CAFE_UP = { stove: { name: 'Bếp to', cost: [40, 90, 180] }, sign: { name: 'Biển hiệu', cost: [60, 140, 280] }, table: { name: 'Thêm bàn', cost: [80, 200] } };
+const CAFE_UP = { stove: { name: 'Bếp to', cost: [40, 90, 180] }, sign: { name: 'Biển hiệu', cost: [60, 140, 280] }, table: { name: 'Thêm bàn', cost: [80, 200] }, decor: { name: 'Trang trí quán', cost: [50, 120, 250] }, menu: { name: 'Món mới', cost: [70, 160] } };
+const CAFE_START = 3; // mở sẵn 3 món đầu, "Món mới" mở thêm Phở, Bánh rán
+// khách hết kiên nhẫn thì bỏ đi (giảm độ hài lòng), chỗ trống có khách mới
+function cafeTick(p) { const now = Date.now(); for (const c of p.cust) if (now > c.until) { p.left = (p.left || 0) + 1; p.cust = p.cust.filter((x) => x !== c).concat(newCust(p)); p.mood = { id: c.id, at: now, bad: 1 }; } }
 const shuffleA = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function selfInit(A, p, restart) {
   if (p.order && !restart) return;
   p.order = shuffleA(A.qs.map((_, i) => i)); p.qp = 0; p.qn = 0; p.cur = -1; p.score = 0; p.correct = 0; p.answered = 0; p.streak = 0; p.pend = null; p.reward = null; p.last = null; p.lastSeq = p.lastSeq || 0;
   if (A.mode === 'mastery') { p.queue = p.order.slice(); p.mast = []; p.done = false; }
-  if (A.mode === 'hacker') { p.pwOpts = shuffleA(PW).slice(0, 6); p.pw = p.pwOpts[0]; p.pwPicked = false; p.tried = {}; } // như Crypto Hack: tự chọn mật khẩu trong 6 cái
-  if (A.mode === 'cafe') { p.stock = {}; p.up = {}; p.cust = [newCust(p), newCust(p), newCust(p)]; }
+  if (A.mode === 'hacker') { p.pw = pin(); p.pwPicked = true; p.tried = {}; p.up = { miner: 0, fw: 0 }; p.shield = 0; p.hacks = 0; p.hackFail = 0; p.hackCd = 0; p.hitAt = 0; }
+  if (A.mode === 'cafe') { p.stock = { 0: 2, 1: 2, 2: 2 }; p.up = {}; p.served = 0; p.left = 0; p.revenue = 0; p.cust = [newCust(p), newCust(p), newCust(p)]; }
   if (A.phase === 'play') nextQ(A, p);
 }
+// trạm nghỉ đã qua (0..3) theo số câu đã nắm vững trên mục tiêu leo
+function mastCp(A, p) { const need = Math.max(1, Math.ceil(A.qs.length * (A.goal || 1))); return Math.min(3, Math.floor((p.mast.length / need) * 4)); }
 function nextQ(A, p) {
   p.qn = (p.qn || 0) + 1;
-  if (A.mode === 'mastery') { while (p.queue.length && p.mast.includes(p.queue[0])) p.queue.shift(); if (!p.queue.length) { p.done = true; p.doneAt = Date.now(); p.cur = -1; return; } p.cur = p.queue.shift(); return; }
+  if (A.mode === 'mastery') { while (p.queue.length && p.mast.includes(p.queue[0])) p.queue.shift(); if (!p.queue.length || p.mast.length >= Math.ceil(A.qs.length * (A.goal || 1))) { p.done = true; p.doneAt = Date.now(); p.cur = -1; return; } p.cur = p.queue.shift(); return; }
   if (p.qp >= p.order.length) { p.order = shuffleA(p.order); p.qp = 0; } // hết câu thì xáo lại, chơi tiếp đến hết giờ
   p.cur = p.order[p.qp++];
 }
 let custId = 0;
-function newCust(p) { const it = crypto.randomInt(CAFE.length), n = 1 + crypto.randomInt(3); return { id: ++custId, it, n, pay: n * (8 + crypto.randomInt(6)), face: ['🧑', '👩', '👨', '👧', '👦', '👵', '🧔', '👩‍🦱'][crypto.randomInt(8)] }; }
+function newCust(p) { const it = crypto.randomInt(CAFE_START + ((p.up && p.up.menu) || 0)), n = 1 + crypto.randomInt(3), pat = Math.round((22000 + crypto.randomInt(18000)) * (1 + 0.25 * ((p.up && p.up.decor) || 0))); return { id: ++custId, it, n, pay: n * (8 + crypto.randomInt(6)) + (it >= CAFE_START ? 6 * n : 0), kind: crypto.randomInt(8), pat, until: Date.now() + pat }; }
 function chestReward(p) {
-  const base = 10 + Math.round(p.score * 0.05), r = Math.random();
+  const base = Math.round((10 + Math.round(p.score * 0.05)) * (1 + 0.35 * ((p.up && p.up.miner) || 0))), r = Math.random(); // máy đào: ₿ mỗi ổ nhiều hơn
   if (r < 0.2) return { t: 'add', v: base + crypto.randomInt(10) }; if (r < 0.35) return { t: 'add', v: base * 2 + crypto.randomInt(20) };
   if (r < 0.45) return { t: 'add', v: base * 4 }; if (r < 0.55) return { t: 'mul', v: 2 }; if (r < 0.6) return { t: 'mul', v: 3 }; if (r < 0.75) return { t: 'none' }; return { t: 'hack' };
 }
@@ -91,13 +99,13 @@ function teamStand(A) {
 }
 function selfMe(A, p, rank, ranked) {
   const q = p.cur >= 0 && A.qs[p.cur] ? { ...A.qs[p.cur] } : null; if (q) delete q.a;
-  const me = { pid: p.pid, score: p.score, rank, streak: p.streak, correct: p.correct, answered: p.answered || 0, cur: p.cur, qn: p.qn, q, last: p.last ? { ok: p.last.ok, qn: p.last.n, q: A.qs[p.last.qi], food: p.last.food } : null, reward: p.reward ? { ...p.reward, n: p.rewardN || 0 } : null, pend: null, team: p.team };
+  const me = { pid: p.pid, score: p.score, rank, streak: p.streak, correct: p.correct, answered: p.answered || 0, cur: p.cur, qn: p.qn, q, last: p.last ? { ok: p.last.ok, qn: p.last.n, q: A.qs[p.last.qi], food: p.last.food, cp: p.last.cp, item: p.last.item, saved: p.last.saved, retry: p.last.retry } : null, reward: p.reward ? { ...p.reward, n: p.rewardN || 0 } : null, pend: null, team: p.team };
   if (A.mode === 'hacker') {
-    me.pw = p.pw; me.pwOpts = p.pwPicked ? null : p.pwOpts; me.alert = p.alert && Date.now() - p.alert.at < 8000 ? p.alert.txt : null;
-    if (p.pend) me.pend = p.pend.t === 'chest' ? { t: 'chest' } : p.pend.t === 'hack' ? { t: 'hack', list: ranked.filter((x) => x !== p).slice(0, 8).map((x) => ({ pid: x.pid, name: x.name, score: x.score })) } : { t: 'pw', tname: p.pend.tname, opts: p.pend.opts };
+    me.pw = p.pw; me.pwOpts = null; me.alert = p.alert && Date.now() - p.alert.at < 8000 ? p.alert.txt : null; me.cd = Math.max(0, p.hackCd - Date.now()); me.shield = !!p.shield; me.hacks = p.hacks; me.up = Object.entries(HK_UP).map(([k, u]) => { const lv = k === 'shield' ? p.shield : p.up[k] || 0; return { k, name: u.name, lv, cost: u.cost[lv] ?? null }; });
+    if (p.pend) me.pend = p.pend.t === 'chest' ? { t: 'chest' } : p.pend.t === 'hack' ? { t: 'hack', list: ranked.filter((x) => x !== p).slice(0, 8).map((x) => ({ pid: x.pid, name: x.name, score: x.score, lock: Date.now() - x.hitAt < HK_GUARD })) } : { t: 'pw', tname: p.pend.tname, opts: p.pend.opts };
   }
-  if (A.mode === 'cafe') { me.stock = CAFE.map((n, i) => ({ n, c: p.stock[i] || 0 })); me.cust = p.cust.map((c) => ({ id: c.id, it: c.it, n: c.n, pay: Math.round(c.pay * (1 + 0.3 * (p.up.sign || 0))), face: c.face, item: CAFE[c.it] })); me.up = Object.entries(CAFE_UP).map(([k, u]) => ({ k, name: u.name, lv: p.up[k] || 0, cost: u.cost[p.up[k] || 0] ?? null })); }
-  if (A.mode === 'mastery') { me.mast = p.mast.length; me.total = A.qs.length; me.done = !!p.done; }
+  if (A.mode === 'cafe') { cafeTick(p); const now = Date.now(), nM = CAFE_START + (p.up.menu || 0); me.stock = CAFE.map((n, i) => ({ n, c: p.stock[i] || 0, lock: i >= nM })); me.cust = p.cust.map((c) => ({ id: c.id, it: c.it, n: c.n, pay: Math.round(c.pay * (1 + 0.3 * (p.up.sign || 0))), kind: c.kind, item: CAFE[c.it], left: Math.max(0, c.until - now), pat: c.pat })); me.stats = { served: p.served, left: p.left, revenue: p.revenue, happy: p.served + p.left ? Math.round((p.served / (p.served + p.left)) * 100) : 100 }; me.mood = p.mood && now - p.mood.at < 2500 ? p.mood : null; me.up = Object.entries(CAFE_UP).map(([k, u]) => ({ k, name: u.name, lv: p.up[k] || 0, cost: u.cost[p.up[k] || 0] ?? null })); }
+  if (A.mode === 'mastery') { me.mast = p.mast.length; me.total = A.qs.length; me.need = Math.ceil(A.qs.length * (A.goal || 1)); me.done = !!p.done; me.cp = p.cp || 0; me.rope = !!p.rope; me.retries = p.queue.filter((i) => !p.mast.includes(i)).length; }
   return me;
 }
 
@@ -145,12 +153,12 @@ class TeacherServer {
   // ======================= ĐẤU TRƯỜNG (thi đấu trực tiếp) =======================
   // Chế độ: classic (cả lớp cùng câu, kiểu Kahoot) · team (đấu đội) · hacker · cafe · mastery (đỉnh cao tinh thông)
   // 3 chế độ cuối: mỗi em tự làm theo tốc độ riêng trong thời gian giới hạn
-  arenaCreate({ title, qs, time, mode, dur, teams }) {
+  arenaCreate({ title, qs, time, mode, dur, teams, nq, goal, map }) {
     if (!Array.isArray(qs) || !qs.length) throw new Error('Chưa có câu hỏi');
     let code; do { code = String(100000 + crypto.randomInt(900000)); } while (this.arena && this.arena.code === code);
     mode = ['classic', 'team', 'tug', 'hacker', 'cafe', 'mastery'].includes(mode) ? mode : 'classic';
-    this.arena = { code, title: String(title || 'Đấu trường IC3').slice(0, 80), time: Math.max(5, Math.min(120, +time || 20)), qs: qs.slice(0, 60), qi: -1, phase: 'lobby', players: new Map(), qStart: 0, deadline: 0, created: Date.now(), saved: false,
-      mode, self: SELF_MODES.includes(mode), dur: Math.max(1, Math.min(30, +dur || 5)), nTeams: mode === 'team' ? Math.max(2, Math.min(4, +teams || 2)) : mode === 'tug' ? 2 : 0, endAt: 0 };
+    this.arena = { code, title: String(title || 'Đấu trường IC3').slice(0, 80), time: Math.max(5, Math.min(120, +time || 20)), qs: qs.slice(0, mode === 'mastery' && +nq > 0 ? Math.min(60, +nq) : 60), qi: -1, phase: 'lobby', players: new Map(), qStart: 0, deadline: 0, created: Date.now(), saved: false,
+      mode, self: SELF_MODES.includes(mode), dur: Math.max(1, Math.min(30, +dur || 5)), nTeams: mode === 'team' ? Math.max(2, Math.min(4, +teams || 2)) : mode === 'tug' ? 2 : 0, endAt: 0, goal: [0.6, 0.8, 1].includes(+goal) ? +goal : 1, map: ['snow', 'volcano', 'jungle'].includes(map) ? map : 'snow' };
     this.onEvent('arena', this.arenaTeacherState());
     return this.arenaTeacherState();
   }
@@ -214,20 +222,55 @@ class TeacherServer {
       const q = A.qs[p.cur], ok = this.arenaGrade(q, a.a); p.answered = (p.answered || 0) + 1;
       p.streak = ok ? p.streak + 1 : 0; if (ok) p.correct++;
       p.last = { ok, qi: p.cur, n: p.qn };
-      if (A.mode === 'mastery') { if (ok) { if (!p.mast.includes(p.cur)) p.mast.push(p.cur); p.score += 100 + Math.min(5, p.streak) * 20; } else { p.queue.splice(Math.min(p.queue.length, 3), 0, p.cur); } }
+      if (A.mode === 'mastery') {
+        if (ok) {
+          if (!p.mast.includes(p.cur)) p.mast.push(p.cur); p.score += 100 + Math.min(5, p.streak) * 20;
+          const cp = mastCp(A, p); if (cp > (p.cp || 0)) { p.cp = cp; p.score += 150; p.last.cp = cp; } // trạm nghỉ 25/50/75%: thưởng
+          if (p.streak > 0 && p.streak % 3 === 0 && !p.rope) { p.rope = 1; p.last.item = 'rope'; } // 3 câu đúng liền: dây bảo hiểm
+        } else {
+          if (p.rope) { p.rope = 0; p.last.saved = 1; p.streak = p.streakKeep || 0; } // dây bảo hiểm: không mất chuỗi
+          p.queue.splice(Math.min(p.queue.length, 2), 0, p.cur); p.last.retry = 1; // câu sai quay lại sau 2 câu để học lại
+        }
+        p.streakKeep = p.streak;
+      }
       if (A.mode === 'hacker' && ok) p.pend = { t: 'chest', opts: [0, 1, 2].map(() => chestReward(p)) };
-      if (A.mode === 'cafe' && ok) { const it = Math.floor(Math.random() * CAFE.length), g = 3 + 2 * (p.up.stove || 0); p.stock[it] = (p.stock[it] || 0) + g; p.last.food = { it, g }; }
+      if (A.mode === 'cafe' && ok) { const nM = CAFE_START + (p.up.menu || 0), g = 1 + (p.up.stove || 0); for (let i = 0; i < nM; i++) p.stock[i] = Math.min(20, (p.stock[i] || 0) + g); p.last.food = { all: nM, g }; } // nhập hàng: mọi món đang bán
       nextQ(A, p); return { ok: true };
     }
     if (A.mode === 'hacker') {
-      if (a.k === 'setpw' && !p.pwPicked && p.pwOpts.includes(a.w)) { p.pw = a.w; p.pwPicked = true; return { ok: true }; }
-      if (a.k === 'chest' && p.pend && p.pend.t === 'chest') { const opts = p.pend.opts, c = Math.max(0, Math.min(2, +a.c || 0)), r = opts[c]; p.pend = null; p.reward = { ...applyChest(p, r), all: opts.map((o) => ({ t: o.t, v: o.v })), pick: c }; /* như Blooket: lật cả 3 ổ cho em thấy */ if (r.t === 'hack') p.pend = { t: 'hack' }; return { ok: true }; }
-      if (a.k === 'hack' && p.pend && p.pend.t === 'hack') { const T = A.players.get(a.p); if (!T || T === p) { p.pend = null; p.reward = { txt: 'Bỏ qua lượt hack.' }; return { ok: true }; } const tried = p.tried[T.pid] || [], opts = shuffleA([T.pw, ...shuffleA(PW.filter((w) => w !== T.pw && !tried.includes(w))).slice(0, 2)]); p.pend = { t: 'pw', target: T.pid, tname: T.name, opts }; return { ok: true }; }
-      if (a.k === 'pw' && p.pend && p.pend.t === 'pw') { const T = A.players.get(p.pend.target); p.pend = null; if (T && a.w === T.pw) { const n = Math.min(T.score, Math.max(1, Math.round(T.score * (0.2 + Math.random() * 0.15)))); T.score -= n; p.score += n; p.reward = { txt: `💻 Hack thành công! Lấy được ${n} ₿ của ${T.name}.`, good: true }; T.alert = { txt: `⚠️ ${p.name} đã hack em và lấy mất ${n} ₿!`, at: Date.now() }; } else { if (T) (p.tried[T.pid] = p.tried[T.pid] || []).push(a.w); p.reward = { txt: `🔒 Sai mật khẩu – “${a.w}” không phải mật khẩu của ${T ? T.name : 'bạn ấy'}!` }; } return { ok: true }; }
+      const now = Date.now();
+      if (a.k === 'chest' && p.pend && p.pend.t === 'chest') {
+        const opts = p.pend.opts, c = Math.max(0, Math.min(2, +a.c || 0)), r = opts[c]; p.pend = null;
+        if (r.t === 'hack' && now < p.hackCd) { const v = 10 + Math.round(p.score * 0.03); p.score += v; p.reward = { txt: `⏳ Hệ thống hack đang khoá ${Math.ceil((p.hackCd - now) / 1000)} giây – đổi thành +${v} ₿`, good: true, all: opts.map((o) => ({ t: o.t, v: o.v })), pick: c }; return { ok: true }; }
+        p.reward = { ...applyChest(p, r), all: opts.map((o) => ({ t: o.t, v: o.v })), pick: c }; if (r.t === 'hack') p.pend = { t: 'hack' }; return { ok: true };
+      }
+      if (a.k === 'hack' && p.pend && p.pend.t === 'hack') {
+        const T = A.players.get(a.p); if (!T || T === p) { p.pend = null; p.reward = { txt: 'Bỏ qua lượt hack.' }; return { ok: true }; }
+        if (now - T.hitAt < HK_GUARD) return { ok: false, msg: `Máy của ${T.name} vừa bị hack – đang được bảo vệ, chọn bạn khác nhé.` };
+        const tried = p.tried[T.pid] || [], decoy = new Set(); while (decoy.size < 2 + (T.up.fw || 0)) { const x = pin(); if (x !== T.pw && !tried.includes(x)) decoy.add(x); } // tường lửa: thêm mã nhiễu
+        p.pend = { t: 'pw', target: T.pid, tname: T.name, opts: shuffleA([T.pw, ...decoy]) }; return { ok: true };
+      }
+      if (a.k === 'pw' && p.pend && p.pend.t === 'pw') {
+        const T = A.players.get(p.pend.target), opts = p.pend.opts; p.pend = null; if (!T || !opts.includes(a.w)) return { ok: true };
+        if (a.w !== T.pw) { (p.tried[T.pid] = p.tried[T.pid] || []).push(a.w); p.hackFail++; p.hackCd = now + HK_CD; p.reward = { txt: `ACCESS DENIED – mã ${a.w} sai. Khoá hack ${HK_CD / 1000} giây.`, denied: true }; return { ok: true }; }
+        if (T.shield) { T.shield = 0; T.hitAt = now; p.reward = { txt: `ACCESS GRANTED… nhưng 🛡️ khiên của ${T.name} đã chặn lại!` }; T.alert = { txt: `🛡️ Khiên đã chặn ${p.name} hack máy em!`, at: now, safe: true }; return { ok: true }; }
+        const n = Math.min(T.score, Math.max(1, Math.round(T.score * (0.15 + Math.random() * 0.15)))); T.score = Math.max(0, T.score - n); p.score += n; p.hacks++; T.hitAt = now;
+        p.reward = { txt: `ACCESS GRANTED – lấy được ${n} ₿ của ${T.name}.`, good: true, granted: true }; T.alert = { txt: `⚠️ ${p.name} đã hack em và lấy mất ${n} ₿!`, at: now }; return { ok: true };
+      }
+      if (a.k === 'buy' && HK_UP[a.u]) {
+        const lv = a.u === 'shield' ? p.shield : p.up[a.u] || 0, cost = HK_UP[a.u].cost[lv]; if (cost === undefined) return { ok: false, msg: a.u === 'shield' ? 'Em đang có khiên rồi.' : 'Đã nâng cấp tối đa.' };
+        if (p.score < cost) return { ok: false, msg: 'Chưa đủ ₿.' }; p.score -= cost; if (a.u === 'shield') p.shield = 1; else p.up[a.u] = lv + 1; return { ok: true };
+      }
     }
     if (A.mode === 'cafe') {
-      if (a.k === 'serve') { const c = p.cust.find((x) => x.id === a.id); if (!c) return { ok: true }; if ((p.stock[c.it] || 0) < c.n) return { ok: false, msg: 'Chưa đủ món – trả lời đúng để có thêm món nhé!' }; p.stock[c.it] -= c.n; const pay = Math.round(c.pay * (1 + 0.3 * (p.up.sign || 0))); p.score += pay; p.reward = { txt: `☕ Phục vụ xong! +${pay} 💰`, good: true }; p.cust = p.cust.filter((x) => x !== c).concat(newCust(p)); return { ok: true }; }
-      if (a.k === 'buy' && CAFE_UP[a.u]) { const lv = p.up[a.u] || 0, cost = CAFE_UP[a.u].cost[lv]; if (cost === undefined) return { ok: false, msg: 'Đã nâng cấp tối đa.' }; if (p.score < cost) return { ok: false, msg: 'Chưa đủ tiền.' }; p.score -= cost; p.up[a.u] = lv + 1; if (a.u === 'table') p.cust.push(newCust(p)); p.reward = { txt: `⬆️ Đã nâng cấp ${CAFE_UP[a.u].name}!`, good: true }; return { ok: true }; }
+      cafeTick(p);
+      if (a.k === 'serve') {
+        const c = p.cust.find((x) => x.id === a.id); if (!c) return { ok: true }; if ((p.stock[c.it] || 0) < c.n) return { ok: false, msg: 'Chưa đủ món – trả lời đúng để nhập thêm hàng nhé!' };
+        const fast = c.until - Date.now() > c.pat * 0.6, pay = Math.round(c.pay * (1 + 0.3 * (p.up.sign || 0)) * (fast ? 1.2 : 1)); // phục vụ nhanh: khách boa 20%
+        p.stock[c.it] -= c.n; p.score += pay; p.revenue += pay; p.served++; p.reward = { txt: `☕ Phục vụ xong! +${pay} 💰${fast ? ' (có tiền boa)' : ''}`, good: true }; p.mood = { id: c.id, at: Date.now(), pay };
+        p.cust = p.cust.filter((x) => x !== c).concat(newCust(p)); return { ok: true };
+      }
+      if (a.k === 'buy' && CAFE_UP[a.u]) { const lv = p.up[a.u] || 0, cost = CAFE_UP[a.u].cost[lv]; if (cost === undefined) return { ok: false, msg: 'Đã nâng cấp tối đa.' }; if (p.score < cost) return { ok: false, msg: 'Chưa đủ tiền.' }; p.score -= cost; p.up[a.u] = lv + 1; if (a.u === 'table') p.cust.push(newCust(p)); p.reward = { txt: a.u === 'menu' ? `🍽️ Mở món mới: ${CAFE[CAFE_START + lv]}!` : `⬆️ Đã nâng cấp ${CAFE_UP[a.u].name}!`, good: true }; if (a.u === 'menu') p.stock[CAFE_START + lv] = 2; return { ok: true }; }
     }
     return { ok: true };
   }
@@ -276,8 +319,8 @@ class TeacherServer {
     this.arenaTick();
     const now = Date.now(), q = A.qs[A.qi] || null;
     return { code: A.code, title: A.title, phase: A.phase, qi: A.qi, total: A.qs.length, time: A.time, startIn: Math.max(0, A.qStart - now), timeLeft: Math.max(0, A.deadline - now), q, dist: q ? this.arenaDist() : null,
-      cloud: this.cloudStatus ? this.cloudStatus() : null, mode: A.mode, self: A.self, endIn: A.phase === 'play' ? Math.max(0, A.endAt - now) : 0, dur: A.dur, teams: teamStand(A),
-      players: this.arenaRanked().map((p, i) => ({ pid: p.pid, name: p.name, class: p.class, look: p.look, score: p.score, correct: p.correct, rank: i + 1, team: p.team, answeredN: p.answered || 0, mast: p.mast ? p.mast.length : 0, done: !!p.done, stock: p.stock ? Object.values(p.stock).reduce((a, b) => a + b, 0) : 0, online: now - p.seen < 15000, net: p.ip === 'internet' ? 'web' : 'lan', answered: !!p.answers[A.qi], last: p.answers[A.qi] || null })) };
+      cloud: this.cloudStatus ? this.cloudStatus() : null, mode: A.mode, self: A.self, need: A.mode === 'mastery' ? Math.ceil(A.qs.length * (A.goal || 1)) : undefined, map: A.map, endIn: A.phase === 'play' ? Math.max(0, A.endAt - now) : 0, dur: A.dur, teams: teamStand(A),
+      players: this.arenaRanked().map((p, i) => ({ pid: p.pid, name: p.name, class: p.class, look: p.look, score: p.score, correct: p.correct, rank: i + 1, team: p.team, answeredN: p.answered || 0, mast: p.mast ? p.mast.length : 0, done: !!p.done, hacks: p.hacks, hackFail: p.hackFail, up: p.up, served: p.served, cp: p.cp, stock: p.stock ? Object.values(p.stock).reduce((a, b) => a + b, 0) : 0, online: now - p.seen < 15000, net: p.ip === 'internet' ? 'web' : 'lan', answered: !!p.answers[A.qi], last: p.answers[A.qi] || null })) };
   }
   arenaStudentState(code, pid) {
     const A = this.arena; if (!A || A.code !== String(code)) return { ok: false, closed: true, msg: 'Phòng đã đóng.' };
@@ -290,7 +333,7 @@ class TeacherServer {
     const A = this.arena; this.arenaTick();
     const now = Date.now(), ranked = this.arenaRanked();
     const pub = (x, i) => ({ pid: x.pid, name: x.name, class: x.class, look: x.look, score: x.score, rank: i + 1, me: x === meP, team: x.team, mast: x.mast ? x.mast.length : undefined, done: x.done || undefined });
-    const s = { ok: true, code: A.code, title: A.title, phase: A.phase, qi: A.qi, total: A.qs.length, time: A.time, startIn: Math.max(0, A.qStart - now), timeLeft: Math.max(0, A.deadline - now), n: ranked.length, mode: A.mode, self: A.self, endIn: A.phase === 'play' ? Math.max(0, A.endAt - now) : 0, teams: teamStand(A) };
+    const s = { ok: true, code: A.code, title: A.title, phase: A.phase, qi: A.qi, total: A.qs.length, time: A.time, startIn: Math.max(0, A.qStart - now), timeLeft: Math.max(0, A.deadline - now), n: ranked.length, mode: A.mode, self: A.self, need: A.mode === 'mastery' ? Math.ceil(A.qs.length * (A.goal || 1)) : undefined, map: A.map, endIn: A.phase === 'play' ? Math.max(0, A.endAt - now) : 0, teams: teamStand(A) };
     if (A.phase === 'play') s.top = ranked.slice(0, 12).map(pub);
     if (A.phase === 'lobby' || A.phase === 'end') s.players = ranked.slice(0, 80).map(pub);
     else if (!s.top) s.top = ranked.slice(0, 5).map(pub);

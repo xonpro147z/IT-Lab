@@ -12,6 +12,8 @@
 - 1.51.1: máy chủ LAN `addResult` kẹp total/correct/xp/duration (total ≤ số câu thật của đề), chống gửi kết quả liên tục (cùng HS+bài trong 5 giây). Test đơn vị `test/unit/lan.test.js` (3/3 PASS tại máy), thêm vào workflow rules.
 - 1.52.0: `grade.js` chấm lại bài ở máy GV (LAN); thêm AUDIT/ROADMAP/CHANGELOG/TEST_REPORT/KNOWN_ISSUES.
 - 1.53.0 (A6): `grade.js` hideAnswers/isOfficial; LAN `/api/sets` bỏ đáp án đề chính thức, `/api/result` trả điểm do máy GV chấm; `ic3.js` nộp trước rồi hiện điểm máy GV báo, ẩn xem lại đáp án; `teachers.js` không đưa đề chính thức lên Firebase; `editor.js` ghi chú.
+- 1.53.1 Linux: build/linux/after-install.sh, after-remove.sh, package.json (linux desktop, --x64 --arm64), build/teacher.config.js, updater.js.
+- 1.54.0 Mountain: src/ic3/world/mountain.js (mới), arena-client.js, world.css, arena-teacher.js, lan.js, test/unit/mastery.test.js.
 
 ## File đã sửa
 cloud.js, accounts.js, teachers.js, ic3main.js, lan.js, package.json, test/rules/rules.test.mjs, test/unit/lan.test.js, grade.js, test/unit/grade.test.js, .github/workflows/rules.yml
@@ -29,5 +31,6 @@ cloud.js, accounts.js, teachers.js, ic3main.js, lan.js, package.json, test/rules
 - Tách cache theo UID. P1 ngân hàng, P2 SHARD_MAX.
 
 ## Bước tiếp
+Yêu cầu 12/12: Mountain DONE (1.55.0, 3 núi), Hacker DONE + Café DONE (1.56.0) → Host Dashboard (lobby QR/khoá phòng/tạm dừng/biểu đồ/xuất .xlsx) TODO.
 A7 kết quả online về GV phụ trách, A8 phần thưởng XP/coin, A10 LAN /api/sets theo lớp. (Xem ROADMAP.md)
 Actions rules xanh → kết quả online theo GV phụ trách + kiểm quyền LAN.

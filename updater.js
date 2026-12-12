@@ -59,7 +59,8 @@ function pickAsset(all) {
   const n = (a) => a.name.toLowerCase(), assets = all.filter((a) => n(a).includes('giaovien') === TEACHER);
   if (process.platform === 'win32') return assets.find((a) => n(a).endsWith(isPortable() ? 'portable.exe' : 'setup.exe')) || assets.find((a) => n(a).endsWith('.exe'));
   if (process.platform === 'darwin') { const arch = process.arch === 'arm64' ? 'arm64' : 'x64'; return assets.find((a) => n(a).endsWith(`${arch}.dmg`)) || assets.find((a) => n(a).endsWith('.dmg')); }
-  return assets.find((a) => n(a).endsWith(process.env.APPIMAGE ? '.appimage' : '.deb')) || assets.find((a) => n(a).endsWith('.deb'));
+  const arm = /arm64|aarch64/, L = assets.filter((a) => arm.test(n(a)) === (process.arch === 'arm64')); // đúng kiến trúc máy
+  return L.find((a) => n(a).endsWith(process.env.APPIMAGE ? '.appimage' : '.deb')) || L.find((a) => n(a).endsWith('.deb'));
 }
 // Kiểm tra qua GitHub API rồi tự tải bộ cài về thư mục Tải xuống
 async function manualCheck() {

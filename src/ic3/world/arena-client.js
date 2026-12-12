@@ -1,9 +1,11 @@
 // IT Island – Đấu trường phía học sinh: nhập mã, sảnh chờ (thấy nhân vật các bạn), trả lời câu hỏi, xếp hạng, bục vinh quang
 import { renderQ, qText, isAnswered, answerText, TYPE_LABEL, setToast } from '../qrender.js';
 import { createTug3D } from './tug3d.js';
-import { repair, PW } from './hack.js';
+import { repair } from './hack.js';
 import { confetti } from '../arena-fx.js';
-const pwIc = (w) => (PW.find((p) => p[0] === w) || ['', '🔑'])[1];
+import { createMountain, hueOf } from './mountain.js';
+import { createCafe } from './cafe.js';
+const pinBox = (w) => `<span class="pin">${String(w).split('').map((d) => `<i>${esc(d)}</i>`).join('')}</span>`;
 
 const $ = (s, r = document) => r.querySelector(s);
 const SKEY = 'thl.ic3.arena';
@@ -247,17 +249,46 @@ export function createArena(C) {
   function renderSelf() {
     const M = $('#arMain'); if (!M) return; const me = S.me, now = performance.now();
     if (!M.querySelector('.ar-self')) { M.innerHTML = `<div class="ar-self m-${S.mode}"><div class="sp-top" id="spTop"></div><div class="sp-body"><div class="sp-q" id="spQ"></div><div class="sp-side" id="spSide"></div></div></div>`; SP.qn = -1; SP.pendKey = ''; SP.sideKey = ''; }
+    if (S.mode === 'cafe' && !M.querySelector('.cf-view')) { // cảnh quán Canvas 2D: bấm vào khách để phục vụ
+      const v = document.createElement('div'); v.className = 'cf-view'; v.innerHTML = '<canvas></canvas><button class="cf-shopbtn" id="cfShopBtn">🛒 Cửa hàng & nâng cấp</button><div class="cf-shop" id="cfShop" hidden></div><ol class="cf-lb" id="cfLb"></ol>';
+      M.querySelector('.sp-body').prepend(v); SP.cf = createCafe(v.querySelector('canvas'), { lite: !!globalThis.THL_TINY, onServe: (id) => act({ k: 'serve', id }) });
+      v.querySelector('#cfShopBtn').onclick = () => { const sh = v.querySelector('#cfShop'); sh.hidden = !sh.hidden; };
+    }
+    if (S.mode === 'mastery' && !M.querySelector('.mt-view')) { // cảnh leo núi Canvas 2D (tự dọn khi rời màn hình)
+      const v = document.createElement('div'); v.className = 'mt-view'; v.innerHTML = '<canvas></canvas><div class="mt-hud" id="mtHud"></div><div class="mt-lb" id="mtLb"></div>';
+      M.querySelector('.sp-body').prepend(v); SP.mt = createMountain(v.querySelector('canvas'), { map: S.map, lite: !!globalThis.THL_TINY, padRight: () => v.querySelector('.mt-lb').offsetWidth }); SP.mtCp = me.cp || 0; SP.mtDone = !!me.done;
+    }
     // dòng trên: thông tin riêng từng chế độ
     const top = $('#spTop');
-    if (S.mode === 'hacker') top.innerHTML = `<span>🔑 Mật khẩu của em: <b>${esc(me.pw || '')}</b> <small>(giữ bí mật!)</small></span><span>💻 ${me.score} ₿ · hạng ${me.rank}/${S.n}</span>`;
-    if (S.mode === 'cafe') top.innerHTML = `<span>☕ Quán của em: <b>${me.score} 💰</b> · hạng ${me.rank}/${S.n}</span><span class="muted">Trả lời đúng → có thêm món · bấm “Phục vụ” khi đủ món</span>`;
-    if (S.mode === 'mastery') top.innerHTML = `<span>🏔️ Đã chinh phục <b>${me.mast}/${me.total}</b> câu</span><div class="sp-hill"><i style="width:${(me.mast / me.total) * 100}%"></i><b style="left:${(me.mast / me.total) * 100}%">🧗</b></div><span>hạng ${me.rank}/${S.n}</span>`;
+    if (S.mode === 'hacker') top.innerHTML = `<span>&gt; MÃ PIN CỦA EM: ${pinBox(me.pw || '---')} <small>(giữ bí mật!)</small></span>${me.shield ? '<span class="hk-tag">🛡️ KHIÊN</span>' : ''}${me.cd ? `<span class="hk-tag red">⏳ KHOÁ HACK ${Math.ceil(me.cd / 1000)}s</span>` : ''}<span>₿ <b>${me.score}</b> · hạng ${me.rank}/${S.n} · hack thành công ${me.hacks || 0}</span>`;
+    if (S.mode === 'cafe') {
+      const st = me.stats || {}; top.innerHTML = `<span>☕ <b>${me.score} 💰</b></span><span>Doanh thu ${st.revenue || 0}</span><span>Khách đã phục vụ <b>${st.served || 0}</b></span><span>Hài lòng <b>${st.happy ?? 100}%</b></span><span>hạng ${me.rank}/${S.n}</span>`;
+      if (SP.cf) SP.cf.update(me);
+      const sh = $('#cfShop'); if (sh) { const h = `<h4>🛒 Cửa hàng</h4>${me.up.map((u) => `<button class="up" data-up="${u.k}" ${u.cost === null || me.score < u.cost ? 'disabled' : ''}><b>${esc(u.name)}</b><small>cấp ${u.lv}</small><span>${u.cost === null ? 'TỐI ĐA' : u.cost + ' 💰'}</span></button>`).join('')}<p class="muted">Bếp to: nhập nhiều hàng hơn · Biển hiệu: khách trả nhiều hơn · Thêm bàn: thêm khách · Trang trí: khách kiên nhẫn hơn · Món mới: mở Phở, Bánh rán</p>`; if (sh.dataset.k !== h) { sh.dataset.k = h; sh.innerHTML = h; sh.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { b.disabled = true; act({ k: 'buy', u: b.dataset.up }); })); } }
+      const lb = $('#cfLb'); if (lb) { const h = (S.top || []).slice(0, 5).map((p) => `<li class="${p.me ? 'me' : ''}"><span>${p.rank}. ${esc(p.me ? 'Em' : p.name)}</span><b>${p.score}</b></li>`).join(''); if (lb.dataset.k !== h) { lb.dataset.k = h; lb.innerHTML = h; } }
+    }
+    if (S.mode === 'mastery') {
+      const need = me.need || S.need || me.total, pct = Math.min(100, (me.mast / need) * 100);
+      top.innerHTML = `<span>🏔️ <b>${me.mast}/${need}</b> câu nắm vững</span><div class="mt-bar"><i style="width:${pct}%"></i>${[25, 50, 75].map((c, k) => `<em class="${me.cp > k ? 'on' : ''}" style="left:${c}%">⛺</em>`).join('')}<em class="${me.done ? 'on' : ''}" style="left:100%">🚩</em></div>${me.rope ? '<span class="mt-item" title="Sai 1 câu không mất chuỗi">🪢 Dây bảo hiểm</span>' : ''}${me.retries ? `<span class="mt-item re">🔁 ${me.retries} câu cần làm lại</span>` : ''}<span>${me.score} điểm · hạng ${me.rank}/${S.n}</span>`;
+      const others = (S.top || []).filter((p) => !p.me).map((p) => ({ pid: p.pid, name: p.name, t: (p.mast || 0) / need, done: p.done, hue: hueOf(p.pid) }));
+      if (SP.mt) SP.mt.update({ climbers: [...others, { pid: me.pid, name: 'Em', t: me.mast / need, me: true, done: me.done, hue: hueOf(me.pid) }] });
+      if (SP.mt && (me.cp || 0) > SP.mtCp) { SP.mtCp = me.cp; SP.mt.celebrate(`⛺ TRẠM ${me.cp} · +150 điểm`); C.tone([523, 659, 784], 0.1, 'triangle', 0.07); }
+      if (SP.mt && me.done && !SP.mtDone) { SP.mtDone = true; SP.mt.celebrate('peak'); confetti && confetti(); C.tone([523, 659, 784, 1047], 0.12, 'triangle', 0.08); }
+      const hud = $('#mtHud'); if (hud) { const h = `<div class="c1"><b>${me.mast}</b>/${need}<span>đã nắm vững</span></div><div class="c2"><b>${me.retries || 0}</b><span>câu cần làm lại</span></div>`; if (hud.dataset.k !== h) { hud.dataset.k = h; hud.innerHTML = h; } }
+      const lb = $('#mtLb'); if (lb) { // bảng xếp hạng theo bậc: Vàng (≥75%), Bạc (≥40%), Đồng
+        const row = (p) => `<li class="${p.me ? 'me' : ''}"><i style="background:hsl(${hueOf(p.pid)},78%,56%)"></i><span>${esc(p.me ? 'Em' : p.name)}</span><b>${p.score}</b></li>`, f = (p) => (p.mast || 0) / need;
+        const T = [['Vàng', 'au', (p) => p.done || f(p) >= 0.75], ['Bạc', 'ag', (p) => !p.done && f(p) >= 0.4 && f(p) < 0.75], ['Đồng', 'cu', (p) => !p.done && f(p) < 0.4]];
+        const h = T.map(([n, c, ok]) => { const L = (S.top || []).filter(ok); return L.length ? `<h5 class="${c}">Hạng ${n}</h5><ol>${L.map(row).join('')}</ol>` : ''; }).join('');
+        if (lb.dataset.k !== h) { lb.dataset.k = h; lb.innerHTML = h; }
+      }
+    }
     if (me.reward && me.reward.n !== SP.rewardN && me.reward.all && SP.rewardN >= -1) { // lật 3 ổ dữ liệu: ổ em chọn + 2 ổ còn lại
       const lab = (o) => (o.t === 'add' ? `+${o.v} ₿` : o.t === 'mul' ? `×${o.v} ₿` : o.t === 'hack' ? 'HACK' : o.t === 'lose' ? '💥 Virus' : '🕳️ Trống');
       $('#spQ').innerHTML = `<div class="hk-dark"><div class="hk-h"><h2>${esc(me.reward.txt)}</h2></div><div class="hk-drives rev">${me.reward.all.map((o, i) => `<button class="${i === me.reward.pick ? 'pick' : 'dim'} t-${o.t}" disabled><span style="font-size:40px">${o.t === 'hack' ? '💻' : o.t === 'none' ? '🕳️' : o.t === 'mul' ? '✖️' : '₿'}</span><b>${lab(o)}</b></button>`).join('')}</div></div>`;
       SP.fbUntil = now + 1600; SP.pendKey = ''; SP.qn = -1;
     }
-    if (me.reward && me.reward.n !== SP.rewardN) { if (SP.rewardN >= 0 || me.reward.n === 1) { C.toast(me.reward.txt, 2600); me.reward.good ? C.tone([660, 880, 1175], 0.08, 'triangle', 0.07) : C.tone([300, 200], 0.15, 'sawtooth', 0.1, 0.05); } SP.rewardN = me.reward.n; }
+    if (me.reward && me.reward.n !== SP.rewardN && (me.reward.granted || me.reward.denied) && SP.rewardN >= 0) accessFx(!!me.reward.granted);
+    if (me.reward && me.reward.n !== SP.rewardN) { if (S.mode === 'hacker') hkLog(me.reward.txt); if (SP.rewardN >= 0 || me.reward.n === 1) { C.toast(me.reward.txt, 2600); me.reward.good ? C.tone([660, 880, 1175], 0.08, 'triangle', 0.07) : C.tone([300, 200], 0.15, 'sawtooth', 0.1, 0.05); } SP.rewardN = me.reward.n; }
     if (me.alert && me.alert !== SP.alert) { SP.alert = me.alert; C.tone([220, 180, 140], 0.15, 'square', 0.1, 0.05); hackedView(me.alert); }
     const Q = $('#spQ');
     // phản hồi câu vừa trả lời
@@ -265,9 +296,11 @@ export function createArena(C) {
       const first = SP.lastQn === -1 && SP.qn === -1; SP.lastQn = me.last.qn;
       if (!first) {
         SP.fbUntil = now + (me.last.ok ? 900 : 2200);
-        const extra = me.last.ok && me.last.food ? `<div style="font-size:18px">+${me.last.food.g} ${['🥖 Bánh mì', '🍜 Phở', '🧋 Trà sữa', '🍊 Nước cam', '🍩 Bánh rán'][me.last.food.it]}</div>` : '';
+        const mt = S.mode === 'mastery' ? (me.last.saved ? '<div>🪢 Dây bảo hiểm đã giữ chuỗi đúng cho em!</div>' : '') + (me.last.retry ? '<div class="muted">🔁 Câu này sẽ quay lại sau 2 câu – đọc kỹ đáp án để làm lại nhé.</div>' : '') + (me.last.item === 'rope' ? '<div>🪢 Nhận <b>Dây bảo hiểm</b>: lần sai tới không mất chuỗi.</div>' : '') : '';
+        const extra = mt + (me.last.ok && me.last.food ? `<div style="font-size:18px">📦 Nhập hàng: +${me.last.food.g} mỗi món đang bán</div>` : '');
         Q.innerHTML = `<div class="sp-fb ${me.last.ok ? 'ok' : 'no'}"><div class="big">${me.last.ok ? '🎉 Chính xác!' : '😢 Chưa đúng'}</div>${extra}${me.last.ok ? '' : `<div class="ans">Đáp án: <b>${esc(answerText(me.last.q))}</b></div>${S.mode === 'mastery' ? '<div class="muted">Câu này sẽ quay lại để em làm lại nhé!</div>' : ''}`}</div>`;
         me.last.ok ? C.tone([523, 784], 0.08, 'triangle', 0.07) : C.tone([300, 220], 0.15, 'sawtooth', 0.1, 0.05);
+        if (S.mode === 'hacker') hkLog(me.last.ok ? 'giải mã khối dữ liệu … OK → mở ổ ₿' : 'lỗi xác thực câu trả lời … thử lại');
         SP.qn = -1; SP.pendKey = '';
       }
     }
@@ -279,8 +312,8 @@ export function createArena(C) {
         if (k !== SP.pendKey) {
           SP.pendKey = k; SP.qn = -1;
           if (me.pend.t === 'chest') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><h2>Chọn 1 ổ dữ liệu</h2><p>Có thể là ₿, bộ nhân ₿, ổ trống… hoặc một lượt <b>HACK</b>!</p></div><div class="hk-drives">${[0, 1, 2].map((i) => `<button data-c="${i}"><div class="hk-card"><div class="f"><i>💾</i><b>Ổ ${'ABC'[i]}</b><span class="led"></span></div></div></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-c]').forEach((x) => (x.disabled = true)); b.classList.add('open'); act({ k: 'chest', c: +b.dataset.c }); })); }
-          if (me.pend.t === 'hack') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>LƯỢT HACK</small><h2>Chọn máy muốn xâm nhập</h2></div><div class="hk-tg">${me.pend.list.map((x) => `<button data-p="${x.pid}"><b>${esc(x.name)}</b><span>${x.score} ₿</span></button>`).join('') || '<p>Chưa có bạn nào để hack.</p>'}</div><button class="hk-skip" data-p="">Bỏ qua ›</button></div>`; Q.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => act({ k: 'hack', p: b.dataset.p }))); }
-          if (me.pend.t === 'pw') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>XÂM NHẬP MÁY CỦA</small><h2>${esc(me.pend.tname)}</h2><p>Mật khẩu là gì? Chỉ 1 trong 3 là đúng.</p></div><div class="hk-pws g">${me.pend.opts.map((w) => `<button data-w="${esc(w)}"><i>${pwIc(w)}</i><b>${esc(w)}</b></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => act({ k: 'pw', w: b.dataset.w }))); }
+          if (me.pend.t === 'hack') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>LƯỢT HACK</small><h2>Chọn máy muốn xâm nhập</h2></div><div class="hk-tg">${me.pend.list.map((x) => `<button data-p="${x.pid}" ${x.lock ? 'disabled title="Vừa bị hack – đang được bảo vệ 30 giây"' : ''}><b>${esc(x.name)}</b><span>${x.lock ? '🛡️ đang bảo vệ' : x.score + ' ₿'}</span></button>`).join('') || '<p>Chưa có bạn nào để hack.</p>'}</div><button class="hk-skip" data-p="">Bỏ qua ›</button></div>`; Q.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => act({ k: 'hack', p: b.dataset.p }))); }
+          if (me.pend.t === 'pw') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>XÂM NHẬP MÁY CỦA</small><h2>${esc(me.pend.tname)}</h2><p>&gt; Đã quét được ${me.pend.opts.length} mã PIN khả nghi. Chỉ 1 mã đúng – chọn sai sẽ bị khoá 12 giây.</p></div><div class="hk-pws g pinpick">${me.pend.opts.map((w) => `<button data-w="${esc(w)}">${pinBox(w)}</button>`).join('')}</div></div>`; Q.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => act({ k: 'pw', w: b.dataset.w }))); }
         }
       } else if (me.done) { if (SP.qn !== -2) { SP.qn = -2; Q.innerHTML = '<div class="sp-fb ok"><div class="big">🏔️🚩 Em đã lên tới ĐỈNH!</div><div>Em đã trả lời đúng tất cả các câu. Chờ các bạn khác nhé!</div></div>'; C.tone([523, 659, 784, 1046, 1318], 0.12, 'triangle', 0.09); } }
       else if (me.q && me.qn !== SP.qn) {
@@ -294,10 +327,12 @@ export function createArena(C) {
     // cột phải
     const side = $('#spSide'); let html = '';
     if (S.mode === 'cafe') {
-      html = `<h4>🍽️ Kho món</h4><div class="stock">${me.stock.map((x) => `<span class="${x.c ? '' : 'zero'}">${x.n.split(' ')[0]} <b>${x.c}</b></span>`).join('')}</div>
-        <h4>🧑‍🤝‍🧑 Khách đang chờ</h4>${me.cust.map((c) => { const ok = me.stock[c.it].c >= c.n; return `<div class="cust"><span class="f">${c.face}</span><span>${esc(c.item)} × ${c.n}<small>trả ${c.pay} 💰</small></span><button class="btn sm ${ok ? 'red' : 'ghost'}" data-sv="${c.id}" ${ok ? '' : 'disabled'}>Phục vụ</button></div>`; }).join('')}
-        <h4>⬆️ Nâng cấp</h4>${me.up.map((u) => `<button class="up" data-up="${u.k}" ${u.cost === null || me.score < u.cost ? 'disabled' : ''}><b>${esc(u.name)}</b> <small>cấp ${u.lv}</small><span>${u.cost === null ? 'TỐI ĐA' : u.cost + ' 💰'}</span></button>`).join('')}`;
-    } else {
+      html = ''; // cảnh quán + cửa hàng nằm trong .cf-view
+    } else if (S.mode === 'hacker') {
+      html = `<h4>&gt; NÂNG CẤP</h4>${me.up.map((u) => `<button class="up" data-up="${u.k}" ${u.cost === null || me.score < u.cost ? 'disabled' : ''}><b>${esc(u.name)}</b> <small>${u.k === 'shield' ? (u.lv ? 'đang có' : '') : 'cấp ' + u.lv}</small><span>${u.cost === null ? (u.k === 'shield' ? '✓' : 'TỐI ĐA') : u.cost + ' ₿'}</span></button>`).join('')}
+        <h4>&gt; BẢNG XẾP HẠNG</h4><ol class="sp-rank">${(S.top || []).map((p) => `<li class="${p.me ? 'me' : ''}"><span>${p.rank}. ${esc(p.me ? 'Em' : p.name)}</span><b>${p.score} ₿</b></li>`).join('')}</ol>
+        <h4>&gt; NHẬT KÝ</h4><div class="hk-log">${(SP.log || []).map((l) => `<div>&gt; ${esc(l.txt)}</div>`).join('')}</div>`;
+    } else if (S.mode !== 'mastery') {
       html = `<h4>${S.teams ? 'Các đội' : 'Bảng xếp hạng'}</h4><ol class="sp-rank">${(S.teams ? S.teams.map((t) => `<li><span style="color:${t.color}">● ${esc(t.name)}</span><b>${t.avg}</b></li>`) : (S.top || []).map((p) => `<li class="${p.me ? 'me' : ''}"><span>${p.rank}. ${esc(p.name)}</span><b>${S.mode === 'mastery' ? (p.mast || 0) + '/' + S.total + (p.done ? ' 🚩' : '') : p.score + ' ' + (UNIT[S.mode] || '')}</b></li>`)).join('')}</ol>`;
     }
     if (html !== SP.sideKey) {
@@ -306,6 +341,14 @@ export function createArena(C) {
       side.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { b.disabled = true; act({ k: 'buy', u: b.dataset.up }); }));
     }
   }
+  // hiệu ứng ACCESS GRANTED / DENIED phủ lên màn chơi
+  function accessFx(ok) {
+    const host = document.querySelector('.ar-self'); if (!host) return;
+    const o = document.createElement('div'); o.className = 'hk-access ' + (ok ? 'ok' : 'no'); o.innerHTML = `<div><small>&gt; ${ok ? 'decrypt --force … 100%' : 'auth --pin … FAIL'}</small><b>ACCESS ${ok ? 'GRANTED' : 'DENIED'}</b></div>`;
+    host.appendChild(o); setTimeout(() => o.remove(), 1500);
+  }
+  // nhật ký dòng lệnh bên phải (chữ hiện dần)
+  function hkLog(txt) { SP.log = [...(SP.log || []), { txt, at: Date.now() }].slice(-7); }
   // bị hack: che màn chơi bằng một nhiệm vụ sửa máy (như Crypto Hack)
   function hackedView(txt) {
     const host = document.querySelector('.ar-self'); if (!host) return C.toast(txt, 4500);

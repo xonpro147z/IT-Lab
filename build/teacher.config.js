@@ -6,11 +6,13 @@ module.exports = {
   ...base,
   appId: 'vn.tinhoclab.teacher',
   productName: 'IT Island GiaoVien',
-  extraMetadata: { thlRole: 'teacher' },
+  extraMetadata: { thlRole: 'teacher', name: 'itisland-giaovien' }, // tên gói .deb riêng: cài cùng bản HS không đè nhau
   directories: { ...base.directories, output: 'dist-teacher' },
   win: { ...base.win, icon: 'build/icon-teacher.png', artifactName: N + '-Setup.${ext}' },
   portable: { artifactName: N + '-Portable.exe' },
   nsis: { ...base.nsis, shortcutName: 'IT Island Giáo viên' },
   mac: { ...base.mac, icon: 'build/icon-teacher.png', artifactName: N + '-${arch}.${ext}' },
-  linux: { ...base.linux, icon: 'build/icons-teacher', artifactName: N + '-${arch}.${ext}' },
+  linux: { ...base.linux, icon: 'build/icons-teacher', artifactName: N + '-${arch}.${ext}', executableName: 'itisland-giaovien',
+    // StartupWMClass phải trùng app.setName() trong main.js để Dock/Taskbar hiện đúng logo
+    desktop: { ...base.linux.desktop, Name: 'IT Island Giáo viên', StartupWMClass: 'IT Island Giáo viên' } },
 };

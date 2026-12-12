@@ -1,17 +1,17 @@
 {
   "name": "tinhoclab",
-  "version": "1.53.0",
+  "version": "1.56.0",
   "description": "Phần mềm thực hành Tin học: lắp ráp máy tính 3D, giả lập Word, Excel, PowerPoint",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:linux": "electron-builder --linux deb AppImage --publish never",
+    "dist:linux": "electron-builder --linux --x64 --arm64 --publish never",
     "dist:win": "electron-builder --win nsis portable --publish never",
     "dist:mac": "electron-builder --mac dmg --publish never",
     "start:teacher": "THL_ROLE=teacher electron .",
     "dist:teacher:mac": "electron-builder --mac dmg --publish never --config build/teacher.config.js",
     "dist:teacher:win": "electron-builder --win nsis portable --publish never --config build/teacher.config.js",
-    "dist:teacher:linux": "electron-builder --linux deb AppImage --publish never --config build/teacher.config.js",
+    "dist:teacher:linux": "electron-builder --linux --x64 --arm64 --publish never --config build/teacher.config.js",
     "dist": "electron-builder"
   },
   "author": {
@@ -113,10 +113,11 @@
       "maintainer": "TinHocLab <tinhoclab@example.com>",
       "synopsis": "Phần mềm thực hành Tin học",
       "artifactName": "IT-Island-${version}-${arch}.${ext}",
+      "executableName": "tinhoclab",
       "desktop": {
-        "StartupWMClass": "TinHocLab",
-        "Name": "TinHocLab",
-        "Icon": "tinhoclab"
+        "StartupWMClass": "IT Island",
+        "Name": "IT Island",
+        "Comment": "Thực hành Tin học: Office, IC3, lắp ráp PC, gõ phím, Đảo"
       }
     },
     "deb": {
