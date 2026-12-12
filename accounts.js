@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const sesKey = (u, pw) => crypto.createHash('sha256').update('thl-sacc:' + String(u).toLowerCase() + ':' + String(pw)).digest('hex');
 const SID = 'main'; // shortcut: một trường / dự án Firebase; GĐ1b đưa mã trường vào mã kết nối
 // mã lớp làm khoá Firebase (classId): cùng quy tắc ở teachers.js khi giao đề
-const cid = (c) => String(c || '').trim().toUpperCase().replace(/[.#$\[\]\/\s]/g, '_');
+const { cid, classKey } = require('./classkey'); // lớp = trường + lớp (GV dạy nhiều trường)
 const accHash = (u, pw) => crypto.createHash('sha256').update('thl-acc:' + String(u).toLowerCase() + ':' + String(pw)).digest('hex');
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const writeJSON = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); };
@@ -73,7 +73,7 @@ class Accounts {
     this.data = readJSON(this.file, { school: '', list: [] });
   }
   // giáo viên chỉ thấy học sinh mình phụ trách: do mình tạo (t) hoặc thuộc lớp mình dạy; quản trị viên thấy cả trường
-  static vis(a, sc) { return !sc || sc.all || a.t === sc.u || (sc.cls || []).includes(String(a.cls || '').toUpperCase()); }
+  static vis(a, sc) { return !sc || sc.all || a.t === sc.u || (sc.cls || []).map(cid).includes(classKey(a.school, a.cls)); }
   list(sc) { return sc && !sc.all ? { ...this.data, list: this.data.list.filter((a) => Accounts.vis(a, sc)) } : this.data; }
   find(u) { return this.data.list.find((a) => a.u === String(u || '').toLowerCase()); }
   // giáo viên lưu cả danh sách (thêm / sửa / xoá); mật khẩu trống → 123456
@@ -97,7 +97,7 @@ class Accounts {
     const fb = this.fbc(); if (!fb) return { ok: false }; const uid = await fb.signIn();
     const fail = [];
     for (const a of list) { // hồ sơ (có lớp) trước, khoá đăng nhập sau: luật chỉ cho GV đặt mật khẩu HS thuộc lớp mình phụ trách
-      try { await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, k: cid(a.cls), s: a.school, at: Date.now() }); await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); } catch { fail.push(a.u); }
+      try { await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, k: classKey(a.school, a.cls), s: a.school, at: Date.now() }); await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); } catch { fail.push(a.u); }
     }
     for (const u of removed) { await fb.del(`spw/${SID}/${u}`).catch(() => {}); await fb.del(`sacc/${SID}/${u}`).catch(() => {}); }
     return { ok: true, sent: list.length - fail.length, fail }; // fail: HS lớp không thuộc GV này (hoặc luật cũ)
@@ -132,7 +132,7 @@ class Accounts {
   async profPush(u, h, prof, look) { const g = this.gfb(u); if (g) { try { await g.put(`gprof/${u.slice(2)}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } } if (u.startsWith('g_')) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); if (this.sess !== u) return false; await fb.put(`prog/${SID}/${u}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } }
 }
 
-module.exports = { cid, Accounts, readXlsx, xlsxRows, sheetRows, accHash, sesKey };
+module.exports = { cid, classKey, Accounts, readXlsx, xlsxRows, sheetRows, accHash, sesKey };
 
 // tự kiểm tra: băm ổn định, không phân biệt hoa thường tên đăng nhập
 console.assert(accHash('26ALnvhung', '123456') === accHash('26alnvhung', '123456') && accHash('a', '1') !== accHash('a', '2'), 'accHash');

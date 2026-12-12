@@ -1,7 +1,7 @@
 name: Test phân quyền Firebase
 on:
   push:
-    paths: ['cloud.js', 'teachers.js', 'accounts.js', 'test/rules/**', 'lan.js', 'grade.js', 'test/unit/**', '.github/workflows/rules.yml']
+    paths: ['cloud.js', 'teachers.js', 'accounts.js', 'test/rules/**', 'lan.js', 'grade.js', 'classkey.js', 'test/unit/**', '.github/workflows/rules.yml']
   pull_request:
   workflow_dispatch:
 jobs:

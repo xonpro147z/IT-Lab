@@ -9,6 +9,7 @@ Ba loại tài khoản. Quyền được kiểm ở **luật Firebase** (`teache
 | STUDENT | app học sinh, tên+mật khẩu do GV tạo | `sacc/main/{u}` | đọc hồ sơ/tiến độ của mình, đề giao cho lớp mình | đọc HS khác, đề lớp khác, đáp án đề chính thức |
 
 - **Chủ hệ thống / ADMIN chính**: chủ dự án tự tạo trong **Firebase Console › Data** nút `owner = { uid: "<UID hiện ở màn Thiết lập>", u: "<tên đăng nhập admin>" }`. Luật chặn mọi ghi vào `owner` từ app. Chỉ máy có đúng UID đó tạo/khôi phục được tài khoản ADMIN chính, và chỉ chủ hệ thống cấp/sửa/xoá quyền ADMIN. Không ai (kể cả ADMIN khác) khoá/xoá được ADMIN chính. Không có mật khẩu/email admin trong mã nguồn.
+- **Nhiều trường**: ghi `THCS Lê Lợi: 7A, 7B; THCS Kim Đồng: 8C`. Mã lớp = trường + lớp (`classkey.js`), nên tên trường phải ghi giống cột "Trường" trong danh sách học sinh (không phân biệt dấu/hoa thường). Học sinh không ghi trường thì GV ghi lớp không kèm trường.
 - **Lớp phụ trách**: ADMIN nhập ở Quản trị › Giáo viên; app ghi `tcls/{GV}/{classId}` để luật kiểm. GV chỉ đọc/sửa hồ sơ, đặt lại mật khẩu, xem tiến độ, giao bài cho HS thuộc lớp mình.
 - **Đề**: riêng tư mặc định; tick "Chia sẻ vào kho chung" → `setsPub/{id}` cho GV khác đọc. Giao bài: tick lớp cụ thể trong đề.
 - **LAN**: đăng nhập trên máy GV → máy GV cấp mã phiên 12 giờ (`x-thl-tok`); kết quả/Đấu trường/Đảo/đề lấy tên, lớp từ phiên. Máy GV có danh sách tài khoản thì không có phiên bị từ chối (401).

@@ -43,7 +43,7 @@ function mediaRefs(o, out = new Set()) {
   for (const v of Object.values(o)) if (v && typeof v === 'object') mediaRefs(v, out);
   return out;
 }
-const cidOf = (c) => String(c || '').trim().toUpperCase().replace(/[.#$\[\]\/\s]/g, '_'); // = accounts.cid
+const { cid: cidOf, classKey } = require('./classkey');
 const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
 // ======================= MÁY GIÁO VIÊN =======================
@@ -163,7 +163,7 @@ class TeacherServer {
     this.onEvent('arena', this.arenaTeacherState());
     return this.arenaTeacherState();
   }
-  issueTok(u, a) { this.toks = this.toks || new Map(); const tok = crypto.randomBytes(18).toString('base64url'); this.toks.set(tok, { u, name: normName(a.name), cls: normName(a.cls).toUpperCase(), exp: Date.now() + 12 * 3600e3 }); if (this.toks.size > 2000) this.toks.delete(this.toks.keys().next().value); return tok; }
+  issueTok(u, a) { this.toks = this.toks || new Map(); const tok = crypto.randomBytes(18).toString('base64url'); this.toks.set(tok, { u, name: normName(a.name), cls: normName(a.cls).toUpperCase(), k: classKey(a.school, a.cls), exp: Date.now() + 12 * 3600e3 }); if (this.toks.size > 2000) this.toks.delete(this.toks.keys().next().value); return tok; }
   sesOf(req) { const t = req.headers && req.headers['x-thl-tok']; const s = t && this.toks && this.toks.get(String(t)); if (!s) return null; if (s.exp < Date.now()) { this.toks.delete(String(t)); return null; } if (this.acc && this.acc.find && !this.acc.find(s.u)) { this.toks.delete(String(t)); return null; } return s; } // tài khoản bị xoá: phiên mất hiệu lực
   arenaJoin(d, ip) {
     const A = this.arena; const name = normName(d.name), cls = normName(d.class).toUpperCase();
@@ -461,7 +461,7 @@ class TeacherServer {
     const ses = this.sesOf(req), needAuth = !ses && this.acc && this.acc.list().list.length > 0;
     const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world'];
     if (needAuth && PROTECT.includes(u.pathname)) return json(401, { ok: false, auth: true, msg: 'Phiên đăng nhập LAN không hợp lệ – hãy đăng nhập lại.' });
-    if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(), my = ses && cidOf(ses.cls); return json(200, { ok: true, ...L, sets: L.sets.filter((x) => !my || !Array.isArray(x.cls) || !x.cls.length || x.cls.map(cidOf).includes(my)).map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); } // chỉ đề giao cho lớp em (đề không chọn lớp: cả phòng)
+    if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(), my = ses && ses.k; return json(200, { ok: true, ...L, sets: L.sets.filter((x) => !my || !Array.isArray(x.cls) || !x.cls.length || x.cls.map(cidOf).includes(my)).map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); } // chỉ đề giao cho lớp em (đề không chọn lớp: cả phòng)
     if (req.method === 'GET' && u.pathname === '/api/cfg') return json(200, { ok: true, season: this.cfg.season || 'auto' });
     if (req.method === 'GET' && u.pathname.startsWith('/media/')) {
       const f = u.pathname.slice(7); const p = path.join(this.mediaDir, f);

@@ -12,7 +12,8 @@ const { googleLogin } = require('./google');
 const { cid } = require('./accounts');
 /* đề kiểm tra chính thức (isOfficial trong grade.js) không đưa lên Firebase: chưa có máy chủ chấm để giấu đáp án, chỉ làm qua LAN */
 const DENY_ADMIN = 'Firebase từ chối: chỉ chủ hệ thống (máy có UID ghi trong nút owner) mới cấp/sửa/xoá quyền quản trị; không ai sửa được tài khoản quản trị chính.';
-const clsList = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/)).map((x) => String(x).trim().toUpperCase()).filter(Boolean))].slice(0, 40); // lớp giáo viên phụ trách
+const { parseCls } = require('./classkey');
+const clsList = (v) => parseCls(v).slice(0, 60); // lớp phụ trách: "Trường/Lớp" (GV dạy nhiều trường)
 const tclsOf = (cls) => { const o = {}; for (const c of clsList(cls)) { const k = cid(c); if (k) o[k] = true; } return Object.keys(o).length ? o : null; }; // classId → true, cho luật Firebase
 const okMail = (g) => !g || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g);
 
@@ -152,6 +153,18 @@ class Teachers {
     const fb = this.admin(); if (u === this.me.u) return { ok: false, msg: 'Không tự khoá tài khoản đang dùng được.' };
     await fb.put(`tch/${u}/lk`, on ? true : null); await this.log(on ? 'khoá GV' : 'mở khoá GV', u); return { ok: true };
   }
+  // ---- danh bạ trường (tìm kiếm, thêm mới, ADMIN nhập hàng loạt từ Excel) ----
+  async schools() { const fb = this.fb(); if (!fb || !this.me || this.me.local) return Object.values(this.localSchools || {}); const S = (await fb.get('schools', 20000).catch(() => null)) || {}; return Object.values(S).filter((x) => x && x.n).sort((a, b) => a.n.localeCompare(b.n, 'vi')); }
+  async addSchool({ n, q, a }) {
+    n = String(n || '').trim().replace(/\s+/g, ' ').slice(0, 100); q = String(q || '').trim().slice(0, 60); a = String(a || '').trim().replace(/\s+/g, ' ').slice(0, 200); if (n.length < 3) return { ok: false, msg: 'Tên trường quá ngắn.' };
+    const fb = this.fb(); if (!fb || !this.me || this.me.local) { (this.localSchools = this.localSchools || {})[cid(n)] = { n, q, a }; return { ok: true, local: true }; }
+    const k = cid(n); if (await fb.get(`schools/${k}`).catch(() => null)) return { ok: true, exists: true };
+    try { await fb.put(`schools/${k}`, { n, ...(q ? { q } : {}), ...(a ? { a } : {}), by: this.me.u, at: Date.now() }); } catch (e) { return { ok: false, msg: isDenied(e) ? 'Firebase từ chối (cần dán luật mới).' : niceErr(e) }; }
+    await this.log('thêm trường', `${n}${q ? ' – ' + q : ''}`); return { ok: true };
+  }
+  async importSchools(rows) { const fb = this.admin(); const up = {}; for (const r of rows || []) { const n = String(r.n || '').trim().replace(/\s+/g, ' ').slice(0, 100); if (n.length >= 3) up[`schools/${cid(n)}`] = { n, ...(r.q ? { q: String(r.q).trim().slice(0, 60) } : {}), ...(r.a ? { a: String(r.a).trim().slice(0, 200) } : {}), by: this.me.u, at: Date.now() }; } if (Object.keys(up).length) await fb.patch('', up); await this.log('nhập DS trường', `${Object.keys(up).length} trường`); return { ok: true, n: Object.keys(up).length }; }
+  async editSchool({ n, q, a }) { const fb = this.admin(), k = cid(n), cur = await fb.get(`schools/${k}`); if (!cur) return { ok: false, msg: 'Không thấy trường.' }; await fb.put(`schools/${k}`, { ...cur, q: String(q || '').trim().slice(0, 60), a: String(a || '').trim().replace(/\s+/g, ' ').slice(0, 200) }); await this.log('sửa trường', n); return { ok: true }; }
+  async delSchool(n) { const fb = this.admin(); await fb.del(`schools/${cid(n)}`); await this.log('xoá trường', n); return { ok: true }; }
   async students(q) { const fb = this.admin(); const S = (await fb.get('sacc/main', 20000)) || {}; q = String(q || '').toLowerCase(); return Object.entries(S).filter(([u, x]) => !q || (u + ' ' + (x.n || '') + ' ' + (x.c || '')).toLowerCase().includes(q)).slice(0, 200).map(([u, x]) => ({ u, n: x.n, c: x.c, lk: !!x.lk })); }
   async lockStudent(u, on) { const fb = this.admin(); await fb.put(`sacc/main/${u}/lk`, on ? true : null); await this.log(on ? 'khoá HS' : 'mở khoá HS', u); return { ok: true }; }
   // nhật ký: chỉ thêm, không sửa/xoá (luật), chỉ admin đọc
@@ -219,6 +232,8 @@ const TEACHER_RULES = {
   tcls: { $t: { '.read': `(${IS_A}) || (${IS_T} && ${WHO} === $t)`, '.write': IS_A } },
   tses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': "auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('u').isString() && ((newData.child('k').isString() && newData.child('k').val() === root.child('tpw/' + newData.child('u').val()).val()) || (auth.token.email_verified === true && newData.child('g').isString() && newData.child('g').val() === auth.token.email && root.child('tch/' + newData.child('u').val() + '/g').val() === auth.token.email))))" } }, // khoá k phải là chuỗi: GV chỉ dùng Google (không có tpw) không bị giả phiên bằng k rỗng
   cfg: { '.read': 'auth != null', '.write': IS_A },
+  // danh bạ trường: mọi GV thêm được trường mới (không sửa/xoá trường đã có), ADMIN sửa/xoá
+  schools: { '.read': 'auth != null', $k: { '.write': `(${IS_A}) || (${IS_T} && !data.exists())`, '.validate': "!newData.exists() || (newData.child('n').isString() && newData.child('n').val().length >= 3 && newData.child('n').val().length <= 100 && (!newData.child('q').exists() || (newData.child('q').isString() && newData.child('q').val().length <= 60)) && (!newData.child('a').exists() || (newData.child('a').isString() && newData.child('a').val().length <= 200)))" } },
   // yêu cầu tham gia: mỗi tài khoản Google chỉ ghi được yêu cầu của chính mình, đúng email đã xác minh
   treq: { '.read': IS_A, $uid: { '.write': `(${IS_A}) || (auth != null && auth.uid === $uid && (!newData.exists() || (auth.token.email_verified == true && newData.child('g').val() === auth.token.email)))` } },
   // ---- phiên học sinh do luật xác minh; GV chỉ làm việc với HS thuộc lớp mình phụ trách ----

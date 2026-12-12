@@ -212,3 +212,12 @@ test('khoá tài khoản thu hồi cả phiên đang mở', async () => {
   await env.withSecurityRulesDisabled(async (c) => { await set(R(c.database(), 'sacc/main/hs1/lk'), true); });
   await assertFails(get(R(db('s1'), 'sacc/main/hs1'))); await assertFails(set(R(db('s1'), 'prog/main/hs1'), { p: '{}', t: 3 }));
 });
+test('danh bạ trường: GV thêm trường mới, không sửa/xoá trường đã có; HS/người lạ không ghi', async () => {
+  await teacherSession('ua');
+  await assertSucceeds(set(R(db('ua'), 'schools/THCS_LE_LOI'), { n: 'THCS Lê Lợi', q: 'Quận 3' }));
+  await assertFails(set(R(db('ua'), 'schools/THCS_LE_LOI'), { n: 'THCS Lê Lợi', q: 'Quận 1' })); await assertFails(remove(R(db('ua'), 'schools/THCS_LE_LOI')));
+  await assertFails(set(R(db('ua'), 'schools/X'), { n: 'X' })); // tên quá ngắn
+  await assertSucceeds(set(R(db('ua'), 'schools/THCS_A'), { n: 'THCS A', q: 'Quận 1', a: '1 Lê Lợi, P. Bến Thành' })); await assertFails(set(R(db('ua'), 'schools/THCS_B'), { n: 'THCS B', a: 'x'.repeat(201) })); // địa chỉ ≤ 200 ký tự
+  await studentSession('s1', 'hs1', '123456'); await assertFails(set(R(db('s1'), 'schools/HS'), { n: 'Trường HS' })); await assertSucceeds(get(R(db('s1'), 'schools')));
+  await teacherSession('ad', 'adm', 'admpass'); await assertSucceeds(set(R(db('ad'), 'schools/THCS_LE_LOI'), { n: 'THCS Lê Lợi', q: 'Quận 1' })); await assertSucceeds(remove(R(db('ad'), 'schools/THCS_LE_LOI')));
+});

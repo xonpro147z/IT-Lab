@@ -4,6 +4,7 @@ import L2 from './bank-l2.js';
 import { paneSets, newSetUI, importUI, libFilter } from './editor.js';
 import { GROUPS, cover } from './subjects.js';
 import { paneLessons, aiKey, setAiKey } from './lessons.js';
+import { schoolClassPicker, toRows, quanOptions, loadSchools, sameSchool, datalist, addrLink } from './schools.js';
 import { ico } from '../ui/icons.js';
 import { setToast, givenText, answerText } from './qrender.js';
 import { paneArena, onArenaEvent, renderCloud } from './arena-teacher.js';
@@ -224,8 +225,8 @@ function draw() {
   }
   if (page === 'arena') { app.innerHTML = `<div class="qz-page">${head()}<div id="pane"></div></div>`; return paneArena({ ...C, L1, L2 }); }
   if (page === 'admin') {
-    app.innerHTML = `<div class="qz-page">${head()}${subtabs('admin', [['overview', 'Tổng quan'], ['teachers', 'Giáo viên'], ['studs', 'Học sinh'], ['log', 'Nhật ký'], ['season', 'Chủ đề Đảo theo mùa'], ['cloud', 'Kết nối Internet'], ['server', 'Máy chủ lớp']])}<div id="pane"></div></div>`; bindSub('admin');
-    return ({ overview: paneOverview, studs: paneStuds, log: paneLog, teachers: paneTeachers, season: paneSeason, cloud: () => { $('#pane').innerHTML = '<div class="card arcloud" id="arCloud"></div>'; renderCloud(C); }, server: () => { $('#pane').innerHTML = '<div class="card srvcard" id="topcard"></div>'; drawTop(); } })[sub.admin]();
+    app.innerHTML = `<div class="qz-page">${head()}${subtabs('admin', [['overview', 'Tổng quan'], ['teachers', 'Giáo viên'], ['schools', 'Trường học'], ['studs', 'Học sinh'], ['log', 'Nhật ký'], ['season', 'Chủ đề Đảo theo mùa'], ['cloud', 'Kết nối Internet'], ['server', 'Máy chủ lớp']])}<div id="pane"></div></div>`; bindSub('admin');
+    return ({ schools: paneSchools, overview: paneOverview, studs: paneStuds, log: paneLog, teachers: paneTeachers, season: paneSeason, cloud: () => { $('#pane').innerHTML = '<div class="card arcloud" id="arCloud"></div>'; renderCloud(C); }, server: () => { $('#pane').innerHTML = '<div class="card srvcard" id="topcard"></div>'; drawTop(); } })[sub.admin]();
   }
   if (page === 'settings') { app.innerHTML = `<div class="qz-page">${head()}<div id="pane"></div></div>`; return paneSettings(); }
 }
@@ -258,6 +259,29 @@ const noCloud = (P) => { // đang dùng mật khẩu riêng của máy (chế đ
   P.innerHTML = '<div class="card qz-empty"><div style="font-size:44px">🌐</div><h3>Thầy cô đang dùng mật khẩu riêng của máy này</h3><p class="muted">Tổng quan, Học sinh, Nhật ký đọc từ Firebase của trường nên cần <b>đăng nhập bằng tài khoản quản trị</b> (tên + mật khẩu tạo ở lần thiết lập đầu, hoặc Google).<br>Chưa có Firebase? Vào tab <b>Kết nối Internet</b> để dán mã kết nối trước.</p><button class="btn qzb" id="ncLogin">Đăng xuất và đăng nhập tài khoản quản trị</button></div>';
   $('#ncLogin').onclick = logout;
 };
+// ---------- Quản trị: danh bạ trường (tìm, thêm kèm quận/huyện, nhập từ Excel, xoá) ----------
+async function paneSchools() {
+  const P = $('#pane'); if (ME.local) return noCloud(P);
+  let L = await loadSchools(T, true);
+  P.innerHTML = `<div class="card" style="padding:16px">
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input class="field" id="scQ" placeholder="🔎 Tìm trường theo tên hoặc quận/huyện…" style="flex:1;min-width:240px"><select class="field" id="scF" style="max-width:240px">${quanOptions().replace('— Quận/huyện (cũ) —', 'Tất cả quận/huyện')}</select><button class="btn ghost" id="scImp">📥 Nhập từ Excel</button><input type="file" id="scFile" accept=".xlsx,.xls,.csv" hidden></div>
+    <div class="row sch-addrow" style="gap:8px;margin-top:10px;flex-wrap:wrap"><input class="field" id="scN" placeholder="Tên trường mới, vd: THCS Lê Lợi" style="flex:1;min-width:240px"><select class="field" id="scD" style="max-width:240px">${quanOptions()}</select><input class="field" id="scA" placeholder="Địa chỉ, vd: 2 Lê Quý Đôn, P. Võ Thị Sáu" style="flex:1;min-width:240px"><button class="btn qzb" id="scAdd">➕ Thêm trường</button></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Chưa có sẵn danh sách tất cả trường ở TP.HCM trong phần mềm (không có nguồn dữ liệu công khai đầy đủ để đưa vào chính xác). Thầy cô nhập dần, hoặc lấy danh sách từ Sở/Phòng GD&ĐT rồi <b>Nhập từ Excel</b>: cột A = Tên trường, cột B = Quận/huyện, cột C = Địa chỉ (không bắt buộc). Từ 1/7/2025 TP.HCM không còn cấp quận – mục quận/huyện ở đây là đơn vị cũ để dễ tìm.</p>
+    <div id="scList" style="margin-top:12px"></div></div>`;
+  const draw = () => { const q = $('#scQ').value.trim().toLowerCase(), f = $('#scF').value, R = L.filter((x) => (!f || x.q === f) && (!q || (x.n + ' ' + (x.q || '') + ' ' + (x.a || '')).toLowerCase().includes(q)));
+    $('#scList').innerHTML = R.length ? `<p class="muted" style="margin:0 0 6px">${R.length}/${L.length} trường</p><table class="tbl"><tr><th>Trường</th><th>Quận/huyện</th><th>Địa chỉ</th><th></th></tr>${R.slice(0, 300).map((x) => `<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.q || '')}</td><td>${addrLink(x, esc)}</td><td class="acts"><button class="btn sm ghost" data-ed="${esc(x.n)}">Sửa</button><button class="btn sm ghost" data-del="${esc(x.n)}" style="color:#d70015">Xoá</button></td></tr>`).join('')}</table>` : '<p class="muted">Chưa có trường nào khớp.</p>';
+    $('#scList').querySelectorAll('[data-ed]').forEach((b) => (b.onclick = () => { const x = L.find((s) => s.n === b.dataset.ed); const tr = b.closest('tr'); tr.innerHTML = `<td><b>${esc(x.n)}</b></td><td><select class="field mini">${quanOptions(x.q || '')}</select></td><td><input class="field" value="${esc(x.a || '')}" placeholder="Địa chỉ"></td><td><button class="btn sm qzb">Lưu</button></td>`; tr.querySelector('button').onclick = async () => { const r = await T.acct.editSchool({ n: x.n, q: tr.querySelector('select').value, a: tr.querySelector('input').value }); if (r && r.ok === false) return toast(r.msg); L = await loadSchools(T, true); draw(); toast('Đã lưu'); }; }));
+    $('#scList').querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!(await sure(`Xoá trường ${b.dataset.del} khỏi danh bạ?`, 'Tài khoản giáo viên, học sinh đã ghi trường này vẫn giữ nguyên.'))) return; await T.acct.delSchool(b.dataset.del); L = await loadSchools(T, true); draw(); })); };
+  $('#scQ').oninput = draw; $('#scF').onchange = draw; draw();
+  $('#scAdd').onclick = async () => { const n = $('#scN').value.trim(), q = $('#scD').value; if (!n) return $('#scN').focus(); if (!q) return toast('Chọn quận/huyện'); if (L.some((x) => sameSchool(x.n, n))) return toast('Trường này đã có trong danh bạ'); const r = await T.acct.addSchool({ n, q, a: $('#scA').value }); if (r && r.ok === false) return toast(r.msg); $('#scN').value = ''; $('#scA').value = ''; L = await loadSchools(T, true); draw(); toast('Đã thêm trường'); };
+  $('#scImp').onclick = () => $('#scFile').click();
+  $('#scFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; let rows = [];
+    if (/\.csv$/i.test(f.name)) rows = (await f.text()).split(/\r?\n/).map((l) => (l.match(/("([^"]|"")*"|[^,;\t]*)(?=[,;\t]|$)/g) || []).filter((x, i, A) => !(x === '' && A[i - 1] !== undefined && A[i - 1] !== '')).map((x) => x.replace(/^"|"$/g, '').replace(/""/g, '"'))); // CSV có ngoặc kép (tên trường chứa dấu phẩy)
+    else { const r = await T.readSheet(new Uint8Array(await f.arrayBuffer())); if (!r.ok) return toast(r.msg || 'Không đọc được tệp'); rows = r.rows; }
+    const items = rows.map((r) => ({ n: String(r[0] || '').trim(), q: String(r[1] || '').trim(), a: String(r[2] || '').trim() })).filter((x) => x.n.length >= 3 && !/^t[eê]n|^tr[uư][oờ]ng$/i.test(x.n));
+    if (!items.length) return toast('Tệp không có dòng nào (cột A = Tên trường).'); if (!(await sure(`Nhập ${items.length} trường vào danh bạ?`, 'Trường trùng tên sẽ được cập nhật quận/huyện.'))) return;
+    const r = await T.acct.importSchools(items); if (r && r.ok === false) return toast(r.msg); L = await loadSchools(T, true); draw(); toast(`Đã nhập ${r.n} trường`); };
+}
 async function paneOverview() {
   const P = $('#pane'); if (ME.local) return noCloud(P); P.innerHTML = '<div class="card" style="padding:20px">Đang tải…</div>';
   const s = await T.acct.stats(); if (!s || s.ok === false) return (P.innerHTML = `<div class="card" style="padding:20px">${esc((s && s.msg) || 'Không tải được số liệu (kiểm tra mạng hoặc dán lại luật Firebase mới).')}</div>`);
@@ -280,6 +304,10 @@ async function paneLog() {
   const L = await T.acct.logs(); if (!Array.isArray(L)) return (P.innerHTML = `<div class="card" style="padding:20px">${esc((L && L.msg) || 'Không tải được.')}</div>`);
   P.innerHTML = `<div class="card" style="padding:16px">${L.length ? `<table class="tbl"><tr><th>Thời gian</th><th>Người làm</th><th>Việc</th><th>Chi tiết</th></tr>${L.map((x) => `<tr><td>${new Date(x.t).toLocaleString('vi-VN')}</td><td><code>${esc(x.by)}</code></td><td><b>${esc(x.a)}</b></td><td>${esc(x.d || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Chưa có hoạt động nào được ghi.</p>'}<p class="muted" style="font-size:12px">Nhật ký chỉ thêm, không sửa/xoá được; ghi: duyệt/khoá/sửa/xoá tài khoản, giao bài, đưa tài khoản học sinh lên mạng.</p></div>`;
 }
+// ["Trường/7A","Trường/7B"] → "Trường: 7A, 7B" (giống classkey.js showCls)
+// ô "Lớp phụ trách" trong bảng: chọn trường ▾ → hiện các lớp GV đó quản lý ở trường ấy
+const clsCell = (t) => { const R = toRows(t.cls); if (R.length === 1) return `${R[0].s ? `<b>${esc(R[0].s)}</b>: ` : ''}${esc(R[0].c)}`; return `<select class="field mini clsSel" onchange="this.nextElementSibling.textContent=this.value">${R.map((r) => `<option value="${esc(r.c)}">${esc(r.s || '(không ghi trường)')}</option>`).join('')}</select><span class="clsOut">${esc(R[0].c)}</span>`; };
+const clsShow = (L) => { const g = new Map(); for (const x of L || []) { const i = String(x).lastIndexOf('/'), sc = i >= 0 ? x.slice(0, i) : '', c = i >= 0 ? x.slice(i + 1) : x; if (!g.has(sc)) g.set(sc, []); g.get(sc).push(c); } return [...g].map(([sc, c]) => (sc ? sc + ': ' : '') + c.join(', ')).join('; '); };
 async function paneTeachers() {
   const P = $('#pane'), st = await T.acct.status();
   if (!st.cloud || ME.local) { P.innerHTML = `<div class="card qz-empty"><div style="font-size:44px">🌐</div><h3>Chưa dùng tài khoản giáo viên</h3><p class="muted">Tài khoản giáo viên dùng chung cho cả trường được lưu trên Firebase. Hãy cài ở thẻ <b>Kết nối Internet</b> (nhớ dán lại luật mới), rồi đăng xuất và đăng nhập lại để tạo tài khoản quản trị đầu tiên.</p><button class="btn qzb" id="toCloud">Mở Kết nối Internet</button></div>`; $('#toCloud').onclick = () => go('admin', 'cloud'); return; }
@@ -287,7 +315,7 @@ async function paneTeachers() {
   const list = await T.acct.list(), reqs = [].concat(await T.acct.reqs().catch(() => []) || []).filter((q) => q && q.k); /* không phải admin / chưa có luật mới → rỗng */
   P.innerHTML = `${reqs.length ? `<div class="card treqs"><b>🙋 ${reqs.length} giáo viên xin vào trường (đăng nhập bằng Google)</b>${reqs.map((q) => `<div class="treq"><span class="av sm" style="background:${color(q.n)}">${esc(String(q.n).split(/\s+/).pop()[0])}</span><span><b>${esc(q.n)}</b><small class="muted"> ${esc(q.g)}</small></span><span style="flex:1"></span><button class="btn sm" data-ok="${esc(q.k)}">✓ Duyệt</button><button class="btn sm ghost" data-no="${esc(q.k)}">Từ chối</button></div>`).join('')}</div>` : ''}<div class="card qz-tbl"><div class="qz-tbar"><b>${list.length} tài khoản</b><span style="flex:1"></span><button class="btn qzb" id="tAdd">＋ Thêm giáo viên</button></div>
     <table class="tbl"><tr><th>Giáo viên</th><th>Tên đăng nhập</th><th>Quyền</th><th>Lớp phụ trách</th><th>Ngày tạo</th><th></th></tr>${list.map((t) => `<tr><td><span class="av sm" style="background:${color(t.n)}">${esc(t.n.split(/\s+/).pop()[0])}</span> <b>${esc(t.n)}</b>${t.u === ME.u ? ' <small class="muted">(bạn)</small>' : ''}</td><td><code>${esc(t.u)}</code>${t.g ? `<br><small class="muted">${ico("google", 12)} ${esc(t.g)}</small>` : ""}</td>
-      <td><span class="rolep ${t.r}">${t.r === 'admin' ? '🛡️ Quản trị' : 'Giáo viên'}</span>${t.lk ? ' <span class="rolep lk">🔒 Đã khoá</span>' : ''}</td><td>${t.r === 'admin' ? '<small class="muted">toàn trường</small>' : (t.cls || []).length ? esc(t.cls.join(', ')) : '<small style="color:#b25000">chưa giao lớp</small>'}</td><td>${t.at ? new Date(t.at).toLocaleDateString('vi-VN') : ''}</td>
+      <td><span class="rolep ${t.r}">${t.r === 'admin' ? '🛡️ Quản trị' : 'Giáo viên'}</span>${t.lk ? ' <span class="rolep lk">🔒 Đã khoá</span>' : ''}</td><td>${t.r === 'admin' ? '<small class="muted">toàn trường</small>' : (t.cls || []).length ? clsCell(t) : '<small style="color:#b25000">chưa giao lớp</small>'}</td><td>${t.at ? new Date(t.at).toLocaleDateString('vi-VN') : ''}</td>
       <td class="acts"><button class="btn sm ghost" data-e="${esc(t.u)}">Sửa</button>${t.u === ME.u ? '' : `<button class="btn sm ghost" data-lk="${esc(t.u)}" data-on="${t.lk ? '' : '1'}">${t.lk ? 'Mở khoá' : 'Khoá'}</button><button class="btn sm ghost" data-x="${esc(t.u)}" style="color:#d70015">Xoá</button>`}</td></tr>`).join('')}</table></div>
     <p class="muted" style="font-size:13px">Giáo viên đăng nhập phần mềm <b>IT Island Giáo viên</b> trên bất kì máy nào có Internet bằng tài khoản này. Quản trị viên thêm/xoá giáo viên, đổi chủ đề Đảo theo mùa.</p>`;
   P.querySelectorAll('[data-lk]').forEach((b) => (b.onclick = async () => { if (b.dataset.on && !(await sure(`Khoá tài khoản ${b.dataset.lk}? Giáo viên này sẽ mất mọi quyền cho tới khi được mở khoá.`))) return; const r = await T.acct.lock(b.dataset.lk, !!b.dataset.on); if (r && r.ok === false) return toast(r.msg); paneTeachers(); }));
@@ -296,15 +324,16 @@ async function paneTeachers() {
     d.innerHTML = `<div class="card qz-form"><h3>${t ? 'Sửa tài khoản' : 'Thêm giáo viên'}</h3>
       <label>Họ và tên<input class="field" id="fn" value="${esc(t ? t.n : '')}"></label><label>Tên đăng nhập<input class="field" id="fu" value="${esc(t ? t.u : '')}" ${t ? 'disabled' : ''} placeholder="chữ thường, không dấu"></label>
       <label>${t ? 'Mật khẩu mới <small class="muted">(để trống nếu không đổi)</small>' : 'Mật khẩu <small class="muted">(để trống nếu chỉ đăng nhập bằng Google)</small>'}<input class="field" id="fp" type="text" placeholder="Ít nhất 6 ký tự"></label>
-      <label>Lớp phụ trách <small class="muted">(cách nhau dấu phẩy – giáo viên chỉ thấy học sinh, điểm của các lớp này)</small><input class="field" id="fc" value="${esc(t ? (t.cls || []).join(', ') : '')}" placeholder="vd: 7.8, 7.9, 8.1"></label>
+      <div class="flab">Trường &amp; lớp phụ trách <small class="muted">(chọn trường trong danh bạ, ghi các lớp – giáo viên chỉ thấy học sinh, điểm của các lớp này; chưa có trường thì gõ tên để thêm)</small><div id="fcPick"></div></div>
       <label>Email Google <small class="muted">(để đăng nhập bằng Google – không bắt buộc)</small><input class="field" id="fg" type="email" value="${esc(t ? t.g || '' : '')}" placeholder="ten@gmail.com"></label>
       <label>Quyền<select class="field" id="fr"><option value="teacher">Giáo viên</option><option value="admin" ${t && t.r === 'admin' ? 'selected' : ''}>Quản trị viên (admin)</option></select></label>
       <div class="pwmsg" id="fm"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>${t ? 'Lưu' : 'Tạo tài khoản'}</button></div></div>`;
     document.body.appendChild(d);
+    const readCls = schoolClassPicker(T, esc, d.querySelector('#fcPick'), t ? t.cls : []);
     d.querySelector('[data-c]').onclick = () => d.remove();
     d.querySelector('[data-ok]').onclick = async () => {
-      const v = (k) => d.querySelector('#' + k).value;
-      const r = t ? await T.acct.update({ u: t.u, n: v('fn'), r: v('fr'), pw: v('fp'), g: v('fg'), cls: v('fc') }) : await T.acct.add({ u: v('fu'), n: v('fn'), pw: v('fp'), r: v('fr'), g: v('fg'), cls: v('fc') });
+      const v = (k) => d.querySelector('#' + k).value, cls = (await readCls)();
+      const r = t ? await T.acct.update({ u: t.u, n: v('fn'), r: v('fr'), pw: v('fp'), g: v('fg'), cls }) : await T.acct.add({ u: v('fu'), n: v('fn'), pw: v('fp'), r: v('fr'), g: v('fg'), cls });
       if (!r.ok) { const m = d.querySelector('#fm'); m.textContent = r.msg; m.className = 'pwmsg no'; return; }
       d.remove(); toast(t ? 'Đã lưu' : `Đã tạo tài khoản ${v('fu')}`); paneTeachers();
     };

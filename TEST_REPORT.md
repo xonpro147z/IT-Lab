@@ -12,6 +12,9 @@
 | 2026-12-12 | test/unit (18, thêm hacker 3 + cafe 3) + ảnh chụp cảnh quán (Chrome headless) | máy làm việc | 18/18 PASS, cảnh quán vẽ đúng |
 | 2026-12-12 | Unit test/unit (22: lan, grade, mastery, hacker, cafe, **lanauth 4** – gồm 48 HS cùng vào phòng LAN) | máy làm việc | 22/22 PASS |
 | 2026-12-12 | Rules emulator: 24 test (gồm 9 test mới: ADMIN chính, giả phiên GV, chéo lớp GV A/B, khác trường, đề riêng tư, khoá thu hồi phiên) | máy thầy (VM Linux + Firebase Emulator 4.11.2 đã cài) | **24/24 PASS** (lần đầu 21/24: sửa 2 test viết sai + 1 lỗ hổng thật: GV đọc được HS trường khác cùng tên lớp) |
+| 2026-12-12 | Unit 24 (thêm classkey 2: nhiều trường) | máy làm việc | 24/24 PASS; luật Firebase không đổi so với bản đã chạy 24/24 |
+| 2026-12-12 | Rules emulator 25 (thêm danh bạ trường) | máy thầy (VM + Emulator 4.11.2) | 25/25 PASS |
+| 2026-12-12 | Rules emulator 25 (danh bạ trường + địa chỉ) | máy thầy (VM + Emulator) | 25/25 PASS |
 | – | Không vào Đảo khi offline kể cả phiên lưu sẵn | NOT TESTED (cần Electron) | – |
 | – | Hacker/Café trong app thật, nhiều máy | chưa chạy | – |
 | – | Đỉnh cao tinh thông trong app thật, 48 HS | chưa chạy | – |

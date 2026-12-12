@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const { TeacherServer, StudentClient, lanIPs } = require('./lan');
 const { WorldPeer } = require('./peer');
 const { CloudConfig, CloudTeacher, CloudStudent, CloudWorld, testConfig, parseConfig, niceErr, RULES, Fb } = require('./cloud');
-const { Accounts, readXlsx, sheetRows, cid } = require('./accounts');
+const { Accounts, readXlsx, sheetRows, cid, classKey } = require('./accounts');
 const { Teachers, TEACHER_RULES, cloudSets } = require('./teachers');
 
 let accounts, tch, me = null, teacher, student, authed = false, cloudConf, cloudT, cloudS, cloudW, via = null, viaCode = null;
@@ -141,7 +141,7 @@ function init({ teacher: teacherApp } = {}) {
     netC = { at: Date.now(), v, why: v === 'offline' ? netC.why : '' }; return { mode: v, why: netC.why };
   });
   let curCls = ''; // lớp HS đang đăng nhập: chọn đề được giao + tách cache khi đổi tài khoản
-  ipcMain.handle('ic3:acc:login', async (_e, { u, pw }) => { curCls = ''; const r = await accounts.login(u, pw); if (r && r.ok && r.acc) curCls = r.acc.cls || ''; return r; });
+  ipcMain.handle('ic3:acc:login', async (_e, { u, pw }) => { curCls = ''; const r = await accounts.login(u, pw); if (r && r.ok && r.acc) curCls = classKey(r.acc.school, r.acc.cls || ''); /* khoá lớp gồm cả trường */ return r; });
   ipcMain.handle('ic3:acc:google', () => accounts.google());
   ipcMain.handle('ic3:acc:pull', (_e, u) => accounts.profPull(String(u || '').toLowerCase()));
   ipcMain.handle('ic3:acc:push', (_e, { u, h, prof, look }) => accounts.profPush(String(u || '').toLowerCase(), h, prof, look));
@@ -265,6 +265,11 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:t:acct:students', asAdmin((q) => tch.students(q)));
   ipcMain.handle('ic3:t:acct:slock', asAdmin(({ u, on }) => tch.lockStudent(u, on)));
   ipcMain.handle('ic3:t:acct:logs', asAdmin(() => tch.logs()));
+  ipcMain.handle('ic3:t:schools', async () => { guard(); return tch.schools(); });
+  ipcMain.handle('ic3:t:school:add', async (_e, d) => { guard(); return tch.addSchool(d); });
+  ipcMain.handle('ic3:t:school:import', asAdmin((rows) => tch.importSchools(rows)));
+  ipcMain.handle('ic3:t:school:del', asAdmin((n) => tch.delSchool(n)));
+  ipcMain.handle('ic3:t:school:edit', asAdmin((d) => tch.editSchool(d)));
   // chủ đề theo mùa của Đảo: lưu trên máy (học sinh trong LAN) và trên Firebase (cả trường)
   ipcMain.handle('ic3:t:season', asAdmin(async (season) => {
     if (season !== undefined) {

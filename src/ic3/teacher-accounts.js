@@ -1,3 +1,4 @@
+import { loadSchools, datalist, openSchoolBook } from './schools.js';
 // 👥 Tab Tài khoản của giáo viên: nhập danh sách học sinh từ Excel, tự tạo tên đăng nhập, chia theo lớp.
 import { makeUser, uniqueUser } from './accname.js';
 
@@ -17,7 +18,7 @@ export async function paneAccounts({ T, toast, sure, esc, $, ME, showResults }) 
       <div class="card acc-head"><div class="acc-hl"><div class="acc-ic">👥</div><div><h2>Tài khoản học sinh</h2>${ME && ME.r !== 'admin' && !ME.local ? `<p class="scopep">👩‍🏫 Thầy cô đang xem học sinh mình phụ trách${(ME.cls || []).length ? ': lớp <b>' + esc(ME.cls.join(', ')) + '</b>' : ' (chưa được giao lớp – học sinh thầy cô tự thêm sẽ hiện ở đây)'}</p>` : ''}<p class="muted">Chỉ học sinh có tài khoản do thầy cô tạo mới vào được IT Island – ở trường hay ở nhà đều đăng nhập bằng tài khoản này.</p></div></div>
         <div class="acc-stats"><div><b>${D.list.length}</b><span>học sinh</span></div><div><b>${groups.length}</b><span>lớp</span></div></div></div>
       <div class="card acc-bar">
-        <label class="acc-school">🏫 Trường <input id="accSchool" class="field" placeholder="Ví dụ: THCS An Lạc" value="${esc(D.school || '')}"></label>
+        <label class="acc-school">🏫 Trường <input id="accSchool" class="field" list="schList" placeholder="🔎 Gõ để tìm trường, vd: THCS An Lạc" value="${esc(D.school || '')}"></label><button class="btn sm ghost" id="accBook" title="Xem tên trường, quận, địa chỉ">🏫 Danh bạ</button>
         <button class="btn red" id="accImport">📥 Nhập từ Excel</button><button class="btn" id="accAdd">➕ Thêm học sinh</button>
         <button class="btn ghost" id="accExport">🖨️ Xuất danh sách</button><button class="btn ghost" id="accCloud" title="Đưa tài khoản lên mạng để học sinh đăng nhập tại nhà">☁️ Đồng bộ lên mạng</button>
         <input type="file" id="accFile" accept=".xlsx,.xls" hidden></div>
@@ -28,6 +29,8 @@ export async function paneAccounts({ T, toast, sure, esc, $, ME, showResults }) 
         <table class="acc-t"><thead><tr><th>#</th><th>Họ và tên</th><th>Ngày sinh</th><th>Tên đăng nhập</th><th>Mật khẩu</th><th></th></tr></thead><tbody>${l.map((a, i) => `<tr><td>${i + 1}</td><td><b>${esc(a.name)}</b><small>${esc(a.school || '')}</small></td><td>${esc(a.dob || '')}</td><td><code class="acc-u" data-copy="${esc(a.u)}" title="Bấm để sao chép">${esc(a.u)}</code></td><td><code>${showPw ? esc(a.pw) : '••••••'}</code></td>
           <td class="acc-act">${showResults ? `<button class="btn sm ghost" data-res="${esc(a.name)}|${esc(a.cls)}" title="Điểm và bài làm của em">📊</button>` : ''}<button class="btn sm ghost" data-reset="${esc(a.u)}" title="Đặt lại mật khẩu 123456">🔄</button><button class="btn sm ghost" data-del="${esc(a.u)}" title="Xoá">🗑️</button></td></tr>`).join('')}</tbody></table></div>`).join('') || '<div class="card muted">Không tìm thấy học sinh nào.</div>'}`
       : `<div class="card acc-empty"><div class="big">📋</div><h3>Chưa có tài khoản nào</h3><p class="muted">Bấm <b>Nhập từ Excel</b> để tạo tài khoản cho cả lớp trong một lần.</p></div>`}</div>`;
+    $('#accBook').onclick = () => openSchoolBook(T, esc);
+    loadSchools(T).then((L) => { if (!document.getElementById('schList')) document.body.insertAdjacentHTML('beforeend', datalist(L)); }); // tên trường lấy từ danh bạ để khớp lớp phụ trách của GV
     $('#accSchool').onchange = async (e) => { D.school = e.target.value.trim(); await T.accSave({ school: D.school, list: D.list }); toast('Đã lưu tên trường'); };
     $('#accImport').onclick = () => { if (!$('#accSchool').value.trim()) { toast('Hãy nhập tên trường trước (dùng để tạo tên đăng nhập)'); $('#accSchool').focus(); return; } $('#accFile').click(); };
     $('#accFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const r = await T.accReadXlsx(new Uint8Array(await f.arrayBuffer())); e.target.value = ''; if (!r.ok) return toast('❌ ' + r.msg); if (!r.rows.length) return toast('Không thấy học sinh nào trong tệp (cần cột Họ và tên, Lớp)'); preview(r.rows); };
