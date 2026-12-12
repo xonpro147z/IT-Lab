@@ -66,6 +66,7 @@ function readXlsx(buf, unzipEntry) {
   }).filter((r) => r.name && /\s/.test(r.name));
 }
 
+const sigOf = (a) => [a.name, a.cls, a.school, a.h].join('|'); // đổi tên/lớp/trường/mật khẩu → cần đưa lên mạng lại
 class Accounts {
   constructor(dir, { cloudConf, Fb, student }) {
     this.file = path.join(dir, 'accounts.json'); this.cache = path.join(dir, 'login-cache.json'); this.dir = dir;
@@ -74,7 +75,7 @@ class Accounts {
   }
   // giáo viên chỉ thấy học sinh mình phụ trách: do mình tạo (t) hoặc thuộc lớp mình dạy; quản trị viên thấy cả trường
   static vis(a, sc) { return !sc || sc.all || a.t === sc.u || (sc.cls || []).map(cid).includes(classKey(a.school, a.cls)); }
-  list(sc) { return sc && !sc.all ? { ...this.data, list: this.data.list.filter((a) => Accounts.vis(a, sc)) } : this.data; }
+  list(sc) { const L = sc && !sc.all ? this.data.list.filter((a) => Accounts.vis(a, sc)) : this.data.list; return { ...this.data, list: L.map((a) => ({ ...a, sync: a.pub === sigOf(a) })) }; }
   find(u) { return this.data.list.find((a) => a.u === String(u || '').toLowerCase()); }
   // giáo viên lưu cả danh sách (thêm / sửa / xoá); mật khẩu trống → 123456
   save({ school, list }, sc) {
@@ -85,7 +86,7 @@ class Accounts {
     for (const a of list || []) {
       const u = String(a.u || '').toLowerCase(); if (!okUser(u) || seen.has(u)) continue; seen.add(u);
       const pw = String(a.pw || '').trim() || '123456';
-      out.push({ u, name: String(a.name || '').slice(0, 60), cls: String(a.cls || '').toUpperCase().slice(0, 12), school: String(a.school || school || '').slice(0, 60), pw, h: accHash(u, pw), dob: String(a.dob || (old.get(u) || {}).dob || '').slice(0, 12), t: a.t || (old.get(u) || {}).t || (sc && sc.u) || '', created: (old.get(u) || {}).created || Date.now() });
+      out.push({ u, name: String(a.name || '').slice(0, 60), cls: String(a.cls || '').toUpperCase().slice(0, 12), school: String(a.school || school || '').slice(0, 60), pw, h: accHash(u, pw), dob: String(a.dob || (old.get(u) || {}).dob || '').slice(0, 12), t: a.t || (old.get(u) || {}).t || (sc && sc.u) || '', created: (old.get(u) || {}).created || Date.now(), pub: (old.get(u) || {}).pub || '' });
     }
     const removed = [...old.keys()].filter((u) => !seen.has(u));
     this.data = { school: String(school || this.data.school || '').slice(0, 60), list: [...keep, ...out] }; writeJSON(this.file, this.data);
@@ -95,10 +96,11 @@ class Accounts {
   fbc() { const c = this.cloudConf.get(); if (!c) return null; if (!this.fb || this.fb.cfg !== c) this.fb = new this.Fb(c, path.join(this.dir, 'cloud-auth.json')); return this.fb; }
   async publish(list, removed = []) { // đưa mã băm lên mây để học sinh đăng nhập được tại nhà
     const fb = this.fbc(); if (!fb) return { ok: false }; const uid = await fb.signIn();
-    const fail = [];
+    const fail = [], ok = new Set();
     for (const a of list) { // hồ sơ (có lớp) trước, khoá đăng nhập sau: luật chỉ cho GV đặt mật khẩu HS thuộc lớp mình phụ trách
-      try { await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, k: classKey(a.school, a.cls), s: a.school, at: Date.now() }); await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); } catch { fail.push(a.u); }
+      try { await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, k: classKey(a.school, a.cls), s: a.school, at: Date.now() }); await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); ok.add(a.u); } catch { fail.push(a.u); }
     }
+    if (ok.size) { for (const x of this.data.list) if (ok.has(x.u)) x.pub = sigOf(x); writeJSON(this.file, this.data); }
     for (const u of removed) { await fb.del(`spw/${SID}/${u}`).catch(() => {}); await fb.del(`sacc/${SID}/${u}`).catch(() => {}); }
     return { ok: true, sent: list.length - fail.length, fail }; // fail: HS lớp không thuộc GV này (hoặc luật cũ)
   }

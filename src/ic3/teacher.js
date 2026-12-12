@@ -4,7 +4,7 @@ import L2 from './bank-l2.js';
 import { paneSets, newSetUI, importUI, libFilter } from './editor.js';
 import { GROUPS, cover } from './subjects.js';
 import { paneLessons, aiKey, setAiKey } from './lessons.js';
-import { schoolClassPicker, toRows, quanOptions, loadSchools, sameSchool, datalist, addrLink } from './schools.js';
+import { schoolClassPicker, toRows, quanOptions, loadSchools, sameSchool, datalist, addrLink, schoolForm } from './schools.js';
 import { ico } from '../ui/icons.js';
 import { setToast, givenText, answerText } from './qrender.js';
 import { paneArena, onArenaEvent, renderCloud } from './arena-teacher.js';
@@ -27,6 +27,9 @@ function sure(title, text, okLabel = 'Đồng ý', danger = false) {
   });
 }
 const T = window.desktop && window.desktop.ic3 && window.desktop.ic3.t;
+const THEMES = [['a', 'Indigo lớp học', ['#fff', '#4f46e5', '#f8fafc']], ['b', 'Tím Wayground', ['#2b1659', '#6d28d9', '#ff6b6b']], ['c', 'Xanh ngọc', ['#14213d', '#0f766e', '#e5a823']], ['p', 'Hồng IT Island', ['#fff', '#d6257c', '#fdeef5']]];
+const setTheme = (k) => { document.body.classList.remove(...THEMES.map(([x]) => 'th-' + x)); document.body.classList.add('th-' + k); try { localStorage.setItem('thl.theme', k); } catch {} };
+setTheme((() => { try { return localStorage.getItem('thl.theme'); } catch { return null; } })() || 'a');
 const QBY = Object.fromEntries([...L1, ...L2].map((q) => [q.id, q]));
 const DOMS = ['Kiến thức cơ bản về công nghệ', 'Công dân số', 'Quản lí thông tin', 'Sáng tạo nội dung', 'Truyền thông', 'Cộng tác', 'An toàn và bảo mật'];
 const PASS = 700;
@@ -65,7 +68,9 @@ async function lock(useLocal) {
   $('#rail').hidden = true; document.body.classList.add('qz-login');
   const st = await T.acct.status(); if (st.me) return main(st.me);
   const cloud = st.cloud && !useLocal && !st.denied; // Firebase chưa có luật mới → vào bằng mật khẩu máy để lấy luật trong Quản trị
-  const shell = (inner) => `<div class="qzl"><div class="qzl-art"><div class="qzl-logo"><img class="lgimg" src="../../build/icon-teacher.png" alt="">IT Island<small>Giáo viên</small></div><h1>Soạn đề, tổ chức trò chơi và theo dõi học sinh – tất cả ở một nơi.</h1><div class="qzl-blobs"><i></i><i></i><i></i></div></div><div class="qzl-form"><div class="qzl-card">${inner}</div></div></div>`;
+  const shell = (inner) => `<div class="qzl"><div class="qzl-l"><div class="qzl-logo"><img class="lgimg" src="../../build/icon-teacher.png" alt="">IT Island<small>Giáo viên</small></div>
+      <div class="qzl-pitch"><h1>Soạn đề, tổ chức trò chơi và theo dõi học sinh – tất cả ở một nơi.</h1><ul><li><i>${ico('doc', 18)}</i>Soạn đề hoặc nhập từ PDF, Word, Excel</li><li><i>${ico('play', 18)}</i>Tổ chức Đấu trường cho cả lớp</li><li><i>${ico('chart', 18)}</i>Theo dõi điểm và tiến độ từng em</li></ul></div></div>
+      <div class="qzl-form"><div class="qzl-card">${inner}</div><div class="qzl-st"><span id="qzlNet"><i></i>Đang kiểm tra kết nối…</span><span id="qzlVer"></span></div></div></div>`;
   const msg = (t, ok) => { const m = $('#pwmsg'); m.textContent = t; m.className = 'pwmsg ' + (ok ? 'ok' : 'no'); };
   if (cloud && st.boot) {
     app.innerHTML = shell(`<h2>Thiết lập tài khoản quản trị</h2><p class="muted">Trường chưa có tài khoản giáo viên nào. Tài khoản đầu tiên sẽ là <b>quản trị viên (admin)</b>: tạo tài khoản cho các thầy cô khác, đổi chủ đề Đảo theo mùa…</p>
@@ -79,7 +84,7 @@ async function lock(useLocal) {
   } else if (cloud) {
     app.innerHTML = shell(`<h2>Đăng nhập</h2><p class="muted">Dùng tài khoản giáo viên do quản trị viên của trường cấp.${st.offline ? '<br><b>⚠ Đang mất mạng</b> – chỉ đăng nhập được tài khoản đã dùng trên máy này.' : ''}</p>
       <label>Tên đăng nhập<input class="field" id="lu" autocomplete="username"></label><label>Mật khẩu<input class="field" type="password" id="lp" autocomplete="current-password"></label>
-      <div class="pwmsg" id="pwmsg"></div><button class="btn qzb" id="go">Đăng nhập</button><div class="qzl-or"><span>hoặc</span></div><button class="btn gbtn" id="gg">${ico('google', 20)} Đăng nhập bằng Google</button><button class="linkbtn" id="loc">Chưa có tài khoản? Dùng mật khẩu riêng của máy này</button>`);
+      <div class="pwmsg" id="pwmsg"></div><button class="btn qzb" id="go">Đăng nhập</button><div class="qzl-or"><span>hoặc</span></div><button class="btn gbtn" id="gg">${ico('google', 20)} Đăng nhập bằng Google</button><p class="qzl-help">Quên mật khẩu? Nhờ quản trị viên của trường đặt lại.</p><button class="linkbtn" id="loc">Chưa có tài khoản? Dùng mật khẩu riêng của máy này</button>`);
     const go = async () => { $('#go').disabled = true; const r = await T.acct.login($('#lu').value, $('#lp').value); $('#go').disabled = false; r.ok ? main(r.me) : (msg(r.msg), $('#lp').select()); };
     $('#go').onclick = go; app.querySelectorAll('input').forEach((i) => (i.onkeydown = (e) => { if (e.key === 'Enter') go(); })); $('#lu').focus();
   } else {
@@ -113,7 +118,14 @@ async function lock(useLocal) {
     };
   };
   else if (gg) gg.onclick = async () => { gg.disabled = true; gg.lastChild.textContent = ' Đang mở trình duyệt…'; const r = await T.acct.google(); gg.disabled = false; gg.lastChild.textContent = ' Đăng nhập bằng Google'; r.ok ? main(r.me) : msg(r.msg); };
-  pxMount(app.querySelector('.qzl-art'), 'dusk');
+  pxMount(app.querySelector('.qzl'), 'auto'); loginDeco();
+}
+// trang đăng nhập: nút hiện/ẩn mật khẩu, trạng thái mạng, phiên bản
+function loginDeco() {
+  app.querySelectorAll('.qzl-card input[type=password]').forEach((i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pw-eye'; b.title = 'Hiện/ẩn mật khẩu'; b.setAttribute('aria-label', 'Hiện mật khẩu'); b.textContent = '👁'; b.onclick = () => { const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.classList.toggle('on', show); b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'); i.focus(); }; i.after(b); i.parentElement.classList.add('pw-wrap'); });
+  const ic3 = window.desktop && window.desktop.ic3, n = $('#qzlNet'), v = $('#qzlVer');
+  if (window.desktop && window.desktop.version) window.desktop.version().then((x) => { if (v && x) v.textContent = 'Phiên bản ' + x; }).catch(() => {});
+  if (n) (ic3 && ic3.net ? ic3.net() : Promise.resolve({ mode: navigator.onLine ? 'online' : 'offline' })).then((r) => { const m = (r && r.mode) || 'offline'; n.className = m; n.lastChild.textContent = m === 'online' ? 'Đã kết nối máy chủ trường' : m === 'lan' ? 'Đã kết nối mạng LAN của lớp' : 'Đang mất mạng – chỉ vào được tài khoản đã dùng trên máy này'; }).catch(() => {});
 }
 // nền pixel động (ui/pixelbg.js): chỉ giữ một cái đang chạy, trang khác vẽ lại thì huỷ
 let PX = null;
@@ -182,7 +194,7 @@ function drawRail() {
     <button class="rl-new" data-new>＋ Tạo đề mới</button>
     <nav>${PAGES.filter(([, , a]) => !a || adm).map(([k, n]) => `<button data-p="${k}" class="${page === k ? 'on' : ''}">${svg(k)}<span>${n}</span>${k === 'students' && info.online.length ? `<em>${info.online.length}</em>` : ''}</button>`).join('')}</nav>
     <div class="rl-bot"><button class="rl-srv ${info.running ? 'on' : ''}" data-srv><i></i>${info.running ? `Máy chủ lớp đang bật` : 'Máy chủ lớp đang tắt'}</button>
-      <div class="rl-me"><span class="av" style="background:${color(ME.n)}">${esc(ME.n.trim().split(/\s+/).pop()[0] || 'G')}</span><span><b>${esc(ME.n)}</b><small>${ME.r === 'admin' ? 'Quản trị viên' : 'Giáo viên'}${ME.offline ? ' · ngoại tuyến' : ME.local ? ' · máy này' : ''}</small></span><button title="Đăng xuất" data-out>${svg('out')}</button></div></div>`;
+      <div class="rl-me"><span class="av" style="background:${color(ME.n)}">${esc((ME.n.trim().split(/\s+/).pop()[0] || 'G').toUpperCase())}</span><span><b>${esc(ME.n)}</b><small>${ME.r === 'admin' ? 'Quản trị viên' : 'Giáo viên'}${ME.offline ? ' · ngoại tuyến' : ME.local ? ' · máy này' : ''}</small></span><button title="Đăng xuất" data-out>${svg('out')}</button></div></div>`;
   r.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => go(b.dataset.p)));
   r.querySelector('[data-out]').onclick = logout;
   r.querySelector('[data-srv]').onclick = () => go('home');
@@ -236,13 +248,14 @@ function pageHome() {
   const h = new Date().getHours(), hi = h < 11 ? 'Chào buổi sáng' : h < 13 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const tr = results.filter((x) => x.at >= today.getTime()), avg = tr.length ? Math.round(tr.reduce((s, x) => s + x.score, 0) / tr.length) : 0;
-  app.innerHTML = `<div class="qz-home"><div class="qz-hero"><p>${hi}, <b>${esc(/^giáo viên$/i.test(ME.n.trim()) ? 'thầy cô' : ME.n.split(/\s+/).pop())}</b> 👋 Hãy bắt đầu nào.</p>
+  app.innerHTML = `<div class="qz-home"><div class="qz-hero"><p>${hi}, <b>${esc(/giáo viên|quản trị|admin/i.test(ME.n) || !ME.n.trim() ? 'thầy cô' : ME.n.trim())}</b> 👋 Hãy bắt đầu nào.</p>
       <div class="qz-acts"><button data-a="new"><i>${ico('plus', 24)}</i><b>Tạo đề</b><small>ôn luyện mới</small></button><button data-a="find" class="on"><i>${ico('search', 24)}</i><b>Tìm kiếm</b><small>đề có sẵn</small></button><button data-a="up"><i>${ico('upload', 24)}</i><b>Tải đề lên</b><small>PDF, Word, Excel…</small></button><button data-a="les"><i>${ico('slides', 24)}</i><b>Bài giảng</b><small>từ sách / PPCT</small></button><button data-a="play"><i>${ico('play', 24)}</i><b>Tổ chức</b><small>trò chơi cho lớp</small></button></div></div>
-    <div class="qz-search"><input class="field" id="hq" placeholder="Tìm đề theo tên…"><button class="btn qzb" id="hgo">🔍</button></div>
+    <div class="hm-grid">${[['people', info.online.length, 'học sinh đang kết nối LAN'], ['doc', tr.length, 'lượt làm bài hôm nay'], ['chart', tr.length ? avg : '–', 'điểm trung bình hôm nay'], ['trophy', new Set(results.filter((x) => x.at >= today.getTime() - 6 * 864e5).map((x) => x.name.toLowerCase() + '|' + x.class)).size, 'học sinh làm bài 7 ngày qua']].map(([i, n, l]) => `<div class="card hm-k"><i>${ico(i, 20)}</i><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+    <div class="card hm-todo" id="hmTodo"><h3>Việc cần làm</h3><div class="sk h40"></div></div>
+    <div class="qz-search"><input class="field" id="hq" placeholder="Tìm đề theo tên…"><button class="btn qzb" id="hgo" title="Tìm">${ico('search', 18)}</button></div>
     <h3 class="qz-h3">Duyệt theo môn</h3><div class="shelf">${GROUPS.map((g) => `<div class="shelf-g"><div class="shelf-h">${g.n}</div><div class="shelf-row">${g.subs.map((s) => `<button class="book" data-sj="${s.id}">${cover(s)}<b>${s.n}</b><small>${s.k}</small></button>`).join('')}</div></div>`).join('')}</div>
-    <div class="qz-stats"><div class="card"><b>${info.online.length}</b><span>học sinh đang online</span></div><div class="card"><b>${tr.length}</b><span>lượt làm bài hôm nay</span></div><div class="card"><b>${avg}</b><span>điểm TB hôm nay</span></div><div class="card"><b>${new Set(results.map((x) => x.name.toLowerCase() + '|' + x.class)).size}</b><span>học sinh đã làm bài</span></div></div>
     <div class="card srvcard" id="topcard"></div></div>`;
-  drawTop(); pxMount(app.querySelector('.qz-hero'), 'auto');
+  drawTop(); pxMount(app.querySelector('.qz-hero'), 'auto'); homeTodo();
   const toLib = (o) => { go('library'); setTimeout(() => libFilter(o), 0); };
   app.querySelector('[data-a="new"]').onclick = () => { go('library'); setTimeout(() => newSetUI(), 0); };
   app.querySelector('[data-a="find"]').onclick = () => toLib({ q: $('#hq').value });
@@ -251,6 +264,22 @@ function pageHome() {
   app.querySelector('[data-a="les"]').onclick = () => go('lessons');
   $('#hgo').onclick = () => toLib({ q: $('#hq').value }); $('#hq').onkeydown = (e) => { if (e.key === 'Enter') toLib({ q: $('#hq').value }); };
   app.querySelectorAll('[data-sj]').forEach((b) => (b.onclick = () => toLib({ subject: b.dataset.sj })));
+}
+
+// "Việc cần làm" ở trang chủ: gom các việc dở dang để giáo viên/quản trị viên không phải đi tìm
+async function homeTodo() {
+  const box = $('#hmTodo'); if (!box) return; const T0 = [], cloud = !ME.local, admin = ME.r === 'admin';
+  const safe = (p) => Promise.resolve().then(() => p).catch(() => null);
+  const [acc, lb, tl, st, sl] = await Promise.all([safe(T.accList()), safe(T.lib()), cloud && admin ? safe(T.acct.list()) : null, cloud && admin ? safe(T.acct.stats()) : null, cloud ? safe(loadSchools(T)) : null]);
+  if (acc && cloud) { const n = acc.list.filter((a) => !a.sync).length; if (n) T0.push([`${n} học sinh chưa lên mạng – các em chưa đăng nhập được tại nhà`, 'Đồng bộ', () => go('students', 'accounts')]); }
+  if (st && st.reqs > 0) T0.push([`${st.reqs} giáo viên đang chờ duyệt`, 'Duyệt', () => go('admin', 'teachers')]);
+  if (Array.isArray(tl)) { const L = tl.filter((t) => t.r !== 'admin' && !(t.cls || []).length); if (L.length) T0.push([`${L.length} giáo viên chưa được gán trường/lớp: ${L.slice(0, 3).map((t) => t.n).join(', ')}`, 'Gán lớp', () => go('admin', 'teachers')]); }
+  if (admin && Array.isArray(sl) && !sl.length) T0.push(['Danh bạ trường còn trống – thêm trường để gán cho giáo viên, học sinh', 'Thêm trường', () => go('admin', 'schools')]);
+  if (cloud && !admin && !(ME.cls || []).length) T0.push(['Thầy cô chưa được gán lớp – nhờ quản trị viên gán để thấy học sinh, điểm', '', null]);
+  if (lb && lb.sets) { const n = lb.sets.filter((x) => !x.published && !(x.qs || []).length && x.kind !== 'lesson').length; if (n) T0.push([`${n} bản nháp đề còn trống`, 'Dọn dẹp', () => go('library')]); }
+  if (!$('#hmTodo')) return;
+  box.innerHTML = '<h3>Việc cần làm</h3>' + (T0.length ? T0.map(([t, b], i) => `<button data-t="${i}"><span class="dot"></span>${esc(t)}${b ? `<em>${esc(b)} →</em>` : ''}</button>`).join('') : '<button disabled><span class="dot ok"></span>Mọi thứ đã sẵn sàng</button>');
+  box.querySelectorAll('[data-t]').forEach((b) => { const f = T0[+b.dataset.t][2]; if (f) b.onclick = f; });
 }
 
 // ======================= QUẢN TRỊ: GIÁO VIÊN =======================
@@ -264,16 +293,17 @@ async function paneSchools() {
   const P = $('#pane'); if (ME.local) return noCloud(P);
   let L = await loadSchools(T, true);
   P.innerHTML = `<div class="card" style="padding:16px">
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input class="field" id="scQ" placeholder="🔎 Tìm trường theo tên hoặc quận/huyện…" style="flex:1;min-width:240px"><select class="field" id="scF" style="max-width:240px">${quanOptions().replace('— Quận/huyện (cũ) —', 'Tất cả quận/huyện')}</select><button class="btn ghost" id="scImp">📥 Nhập từ Excel</button><input type="file" id="scFile" accept=".xlsx,.xls,.csv" hidden></div>
-    <div class="row sch-addrow" style="gap:8px;margin-top:10px;flex-wrap:wrap"><input class="field" id="scN" placeholder="Tên trường mới, vd: THCS Lê Lợi" style="flex:1;min-width:240px"><select class="field" id="scD" style="max-width:240px">${quanOptions()}</select><input class="field" id="scA" placeholder="Địa chỉ, vd: 2 Lê Quý Đôn, P. Võ Thị Sáu" style="flex:1;min-width:240px"><button class="btn qzb" id="scAdd">➕ Thêm trường</button></div>
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Chưa có sẵn danh sách tất cả trường ở TP.HCM trong phần mềm (không có nguồn dữ liệu công khai đầy đủ để đưa vào chính xác). Thầy cô nhập dần, hoặc lấy danh sách từ Sở/Phòng GD&ĐT rồi <b>Nhập từ Excel</b>: cột A = Tên trường, cột B = Quận/huyện, cột C = Địa chỉ (không bắt buộc). Từ 1/7/2025 TP.HCM không còn cấp quận – mục quận/huyện ở đây là đơn vị cũ để dễ tìm.</p>
+    <div class="sch-bar"><input class="field" id="scQ" placeholder="🔎 Tìm theo tên trường hoặc địa chỉ…"><select class="field" id="scF" title="Lọc theo quận/huyện">${quanOptions().replace('— Quận/huyện (cũ) —', 'Lọc: tất cả quận/huyện')}</select><button class="btn qzb" id="scAdd">＋ Thêm trường</button><button class="btn ghost" id="scImp" title="Cột A = Tên trường, cột B = Quận/huyện, cột C = Địa chỉ">Nhập từ Excel</button><input type="file" id="scFile" accept=".xlsx,.xls,.csv" hidden></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Trường thêm ở đây sẽ hiện trong ô <b>Gán trường</b> khi sửa tài khoản giáo viên và trong <b>Danh bạ trường</b> của mọi giáo viên. Nhập Excel: cột A = Tên trường, B = Quận/huyện, C = Địa chỉ. Quận/huyện là đơn vị cũ (trước 1/7/2025) để dễ tìm.</p>
     <div id="scList" style="margin-top:12px"></div></div>`;
+  const reload = async () => { L = await loadSchools(T, true); draw(); };
   const draw = () => { const q = $('#scQ').value.trim().toLowerCase(), f = $('#scF').value, R = L.filter((x) => (!f || x.q === f) && (!q || (x.n + ' ' + (x.q || '') + ' ' + (x.a || '')).toLowerCase().includes(q)));
-    $('#scList').innerHTML = R.length ? `<p class="muted" style="margin:0 0 6px">${R.length}/${L.length} trường</p><table class="tbl"><tr><th>Trường</th><th>Quận/huyện</th><th>Địa chỉ</th><th></th></tr>${R.slice(0, 300).map((x) => `<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.q || '')}</td><td>${addrLink(x, esc)}</td><td class="acts"><button class="btn sm ghost" data-ed="${esc(x.n)}">Sửa</button><button class="btn sm ghost" data-del="${esc(x.n)}" style="color:#d70015">Xoá</button></td></tr>`).join('')}</table>` : '<p class="muted">Chưa có trường nào khớp.</p>';
-    $('#scList').querySelectorAll('[data-ed]').forEach((b) => (b.onclick = () => { const x = L.find((s) => s.n === b.dataset.ed); const tr = b.closest('tr'); tr.innerHTML = `<td><b>${esc(x.n)}</b></td><td><select class="field mini">${quanOptions(x.q || '')}</select></td><td><input class="field" value="${esc(x.a || '')}" placeholder="Địa chỉ"></td><td><button class="btn sm qzb">Lưu</button></td>`; tr.querySelector('button').onclick = async () => { const r = await T.acct.editSchool({ n: x.n, q: tr.querySelector('select').value, a: tr.querySelector('input').value }); if (r && r.ok === false) return toast(r.msg); L = await loadSchools(T, true); draw(); toast('Đã lưu'); }; }));
-    $('#scList').querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!(await sure(`Xoá trường ${b.dataset.del} khỏi danh bạ?`, 'Tài khoản giáo viên, học sinh đã ghi trường này vẫn giữ nguyên.'))) return; await T.acct.delSchool(b.dataset.del); L = await loadSchools(T, true); draw(); })); };
+    $('#scList').innerHTML = !L.length ? '<div class="sch-empty">🏫<b>Danh bạ chưa có trường nào</b><span>Bấm <b>Thêm trường</b> hoặc <b>Nhập từ Excel</b> để bắt đầu.</span></div>'
+      : R.length ? `<p class="muted" style="margin:0 0 6px">${R.length === L.length ? L.length + ' trường' : R.length + '/' + L.length + ' trường'}</p><table class="tbl"><tr><th>Trường</th><th>Quận/huyện</th><th>Địa chỉ</th><th></th></tr>${R.slice(0, 300).map((x) => `<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.q || '')}</td><td>${addrLink(x, esc)}</td><td class="acts"><button class="btn sm ghost" data-ed="${esc(x.n)}">Sửa</button><button class="btn sm ghost" data-del="${esc(x.n)}" style="color:#d70015">Xoá</button></td></tr>`).join('')}</table>` : '<p class="muted">Không có trường nào khớp.</p>';
+    $('#scList').querySelectorAll('[data-ed]').forEach((b) => (b.onclick = async () => { if (await schoolForm(T, esc, L.find((s) => s.n === b.dataset.ed), L)) { await reload(); toast('Đã lưu'); } }));
+    $('#scList').querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!(await sure(`Xoá trường ${b.dataset.del} khỏi danh bạ?`, 'Tài khoản giáo viên, học sinh đã ghi trường này vẫn giữ nguyên.'))) return; await T.acct.delSchool(b.dataset.del); reload(); })); };
   $('#scQ').oninput = draw; $('#scF').onchange = draw; draw();
-  $('#scAdd').onclick = async () => { const n = $('#scN').value.trim(), q = $('#scD').value; if (!n) return $('#scN').focus(); if (!q) return toast('Chọn quận/huyện'); if (L.some((x) => sameSchool(x.n, n))) return toast('Trường này đã có trong danh bạ'); const r = await T.acct.addSchool({ n, q, a: $('#scA').value }); if (r && r.ok === false) return toast(r.msg); $('#scN').value = ''; $('#scA').value = ''; L = await loadSchools(T, true); draw(); toast('Đã thêm trường'); };
+  $('#scAdd').onclick = async () => { if (await schoolForm(T, esc, null, L)) { await reload(); toast('Đã thêm trường'); } };
   $('#scImp').onclick = () => $('#scFile').click();
   $('#scFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; let rows = [];
     if (/\.csv$/i.test(f.name)) rows = (await f.text()).split(/\r?\n/).map((l) => (l.match(/("([^"]|"")*"|[^,;\t]*)(?=[,;\t]|$)/g) || []).filter((x, i, A) => !(x === '' && A[i - 1] !== undefined && A[i - 1] !== '')).map((x) => x.replace(/^"|"$/g, '').replace(/""/g, '"'))); // CSV có ngoặc kép (tên trường chứa dấu phẩy)
@@ -283,7 +313,7 @@ async function paneSchools() {
     const r = await T.acct.importSchools(items); if (r && r.ok === false) return toast(r.msg); L = await loadSchools(T, true); draw(); toast(`Đã nhập ${r.n} trường`); };
 }
 async function paneOverview() {
-  const P = $('#pane'); if (ME.local) return noCloud(P); P.innerHTML = '<div class="card" style="padding:20px">Đang tải…</div>';
+  const P = $('#pane'); if (ME.local) return noCloud(P); P.innerHTML = '<div class="sk-page"><div class="sk h80"></div><div class="sk h200"></div></div>';
   const s = await T.acct.stats(); if (!s || s.ok === false) return (P.innerHTML = `<div class="card" style="padding:20px">${esc((s && s.msg) || 'Không tải được số liệu (kiểm tra mạng hoặc dán lại luật Firebase mới).')}</div>`);
   const K = (ic, n, l, warn) => `<div class="adk${warn ? ' warn' : ''}"><i>${ic}</i><b>${n}</b><span>${l}</span></div>`;
   P.innerHTML = `<div class="adk-grid">${K('🟢', s.online, 'đang trên Đảo (2 phút qua)')}${K('🎓', s.students, 'tài khoản học sinh')}${K('🏫', s.classes, 'lớp có học sinh')}${K('👩‍🏫', s.teachers, 'giáo viên')}${K('🛡️', s.admins, 'quản trị viên')}${K('📚', s.sets, 'đề đã xuất bản')}${K('📌', s.assigned, 'lượt giao bài cho lớp')}${K('🙋', s.reqs, 'GV chờ duyệt', s.reqs > 0)}${K('🔒', s.tLocked + s.sLocked, 'tài khoản đang khoá', s.tLocked + s.sLocked > 0)}</div>
@@ -293,14 +323,14 @@ async function paneOverview() {
 }
 async function paneStuds() {
   const P = $('#pane'); if (ME.local) return noCloud(P);
-  P.innerHTML = '<div class="card" style="padding:16px"><input class="field" id="sq" placeholder="Tìm theo tên đăng nhập, họ tên hoặc lớp…" style="max-width:360px"><div id="sl" style="margin-top:12px">Đang tải…</div></div>';
+  P.innerHTML = '<div class="card" style="padding:16px"><input class="field" id="sq" placeholder="Tìm theo tên đăng nhập, họ tên hoặc lớp…" style="max-width:360px"><div id="sl" style="margin-top:12px"><div class="sk h200"></div></div></div>';
   const load = async () => { const L = await T.acct.students($('#sq').value); if (!Array.isArray(L)) return ($('#sl').textContent = (L && L.msg) || 'Không tải được.');
     $('#sl').innerHTML = L.length ? `<table class="tbl"><tr><th>Học sinh</th><th>Tên đăng nhập</th><th>Lớp</th><th>Trạng thái</th><th></th></tr>${L.map((x) => `<tr><td>${esc(x.n || '')}</td><td><code>${esc(x.u)}</code></td><td>${esc(x.c || '')}</td><td>${x.lk ? '<span class="rolep lk">🔒 Đã khoá</span>' : '<span class="muted">hoạt động</span>'}</td><td><button class="btn sm ghost" data-u="${esc(x.u)}" data-on="${x.lk ? '' : '1'}">${x.lk ? 'Mở khoá' : 'Khoá'}</button></td></tr>`).join('')}</table>` : '<p class="muted">Không có học sinh nào khớp.</p>';
     $('#sl').querySelectorAll('[data-u]').forEach((b) => (b.onclick = async () => { const r = await T.acct.slock(b.dataset.u, !!b.dataset.on); if (r && r.ok === false) return toast(r.msg); load(); })); };
   let tm; $('#sq').oninput = () => { clearTimeout(tm); tm = setTimeout(load, 300); }; load();
 }
 async function paneLog() {
-  const P = $('#pane'); if (ME.local) return noCloud(P); P.innerHTML = '<div class="card" style="padding:20px">Đang tải…</div>';
+  const P = $('#pane'); if (ME.local) return noCloud(P); P.innerHTML = '<div class="sk-page"><div class="sk h80"></div><div class="sk h200"></div></div>';
   const L = await T.acct.logs(); if (!Array.isArray(L)) return (P.innerHTML = `<div class="card" style="padding:20px">${esc((L && L.msg) || 'Không tải được.')}</div>`);
   P.innerHTML = `<div class="card" style="padding:16px">${L.length ? `<table class="tbl"><tr><th>Thời gian</th><th>Người làm</th><th>Việc</th><th>Chi tiết</th></tr>${L.map((x) => `<tr><td>${new Date(x.t).toLocaleString('vi-VN')}</td><td><code>${esc(x.by)}</code></td><td><b>${esc(x.a)}</b></td><td>${esc(x.d || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Chưa có hoạt động nào được ghi.</p>'}<p class="muted" style="font-size:12px">Nhật ký chỉ thêm, không sửa/xoá được; ghi: duyệt/khoá/sửa/xoá tài khoản, giao bài, đưa tài khoản học sinh lên mạng.</p></div>`;
 }
@@ -309,12 +339,11 @@ async function paneLog() {
 const clsCell = (t) => { const R = toRows(t.cls); if (R.length === 1) return `${R[0].s ? `<b>${esc(R[0].s)}</b>: ` : ''}${esc(R[0].c)}`; return `<select class="field mini clsSel" onchange="this.nextElementSibling.textContent=this.value">${R.map((r) => `<option value="${esc(r.c)}">${esc(r.s || '(không ghi trường)')}</option>`).join('')}</select><span class="clsOut">${esc(R[0].c)}</span>`; };
 const clsShow = (L) => { const g = new Map(); for (const x of L || []) { const i = String(x).lastIndexOf('/'), sc = i >= 0 ? x.slice(0, i) : '', c = i >= 0 ? x.slice(i + 1) : x; if (!g.has(sc)) g.set(sc, []); g.get(sc).push(c); } return [...g].map(([sc, c]) => (sc ? sc + ': ' : '') + c.join(', ')).join('; '); };
 async function paneTeachers() {
-  const P = $('#pane'), st = await T.acct.status();
+  const P = $('#pane'); P.innerHTML = '<div class="sk-page"><div class="sk h40"></div><div class="sk h200"></div></div>'; const st = await T.acct.status();
   if (!st.cloud || ME.local) { P.innerHTML = `<div class="card qz-empty"><div style="font-size:44px">🌐</div><h3>Chưa dùng tài khoản giáo viên</h3><p class="muted">Tài khoản giáo viên dùng chung cho cả trường được lưu trên Firebase. Hãy cài ở thẻ <b>Kết nối Internet</b> (nhớ dán lại luật mới), rồi đăng xuất và đăng nhập lại để tạo tài khoản quản trị đầu tiên.</p><button class="btn qzb" id="toCloud">Mở Kết nối Internet</button></div>`; $('#toCloud').onclick = () => go('admin', 'cloud'); return; }
-  P.innerHTML = '<div class="card" style="padding:20px">Đang tải…</div>';
   const list = await T.acct.list(), reqs = [].concat(await T.acct.reqs().catch(() => []) || []).filter((q) => q && q.k); /* không phải admin / chưa có luật mới → rỗng */
   P.innerHTML = `${reqs.length ? `<div class="card treqs"><b>🙋 ${reqs.length} giáo viên xin vào trường (đăng nhập bằng Google)</b>${reqs.map((q) => `<div class="treq"><span class="av sm" style="background:${color(q.n)}">${esc(String(q.n).split(/\s+/).pop()[0])}</span><span><b>${esc(q.n)}</b><small class="muted"> ${esc(q.g)}</small></span><span style="flex:1"></span><button class="btn sm" data-ok="${esc(q.k)}">✓ Duyệt</button><button class="btn sm ghost" data-no="${esc(q.k)}">Từ chối</button></div>`).join('')}</div>` : ''}<div class="card qz-tbl"><div class="qz-tbar"><b>${list.length} tài khoản</b><span style="flex:1"></span><button class="btn qzb" id="tAdd">＋ Thêm giáo viên</button></div>
-    <table class="tbl"><tr><th>Giáo viên</th><th>Tên đăng nhập</th><th>Quyền</th><th>Lớp phụ trách</th><th>Ngày tạo</th><th></th></tr>${list.map((t) => `<tr><td><span class="av sm" style="background:${color(t.n)}">${esc(t.n.split(/\s+/).pop()[0])}</span> <b>${esc(t.n)}</b>${t.u === ME.u ? ' <small class="muted">(bạn)</small>' : ''}</td><td><code>${esc(t.u)}</code>${t.g ? `<br><small class="muted">${ico("google", 12)} ${esc(t.g)}</small>` : ""}</td>
+    <table class="tbl"><tr><th>Giáo viên</th><th>Tên đăng nhập</th><th>Quyền</th><th>Lớp phụ trách</th><th>Ngày tạo</th><th></th></tr>${list.map((t) => `<tr><td><span class="av sm" style="background:${color(t.n)}">${esc((t.n.split(/\s+/).pop()[0] || "?").toUpperCase())}</span> <b>${esc(t.n)}</b>${t.u === ME.u ? ' <small class="muted">(bạn)</small>' : ''}</td><td><code>${esc(t.u)}</code>${t.g ? `<br><small class="muted">${ico("google", 12)} ${esc(t.g)}</small>` : ""}</td>
       <td><span class="rolep ${t.r}">${t.r === 'admin' ? '🛡️ Quản trị' : 'Giáo viên'}</span>${t.lk ? ' <span class="rolep lk">🔒 Đã khoá</span>' : ''}</td><td>${t.r === 'admin' ? '<small class="muted">toàn trường</small>' : (t.cls || []).length ? clsCell(t) : '<small style="color:#b25000">chưa giao lớp</small>'}</td><td>${t.at ? new Date(t.at).toLocaleDateString('vi-VN') : ''}</td>
       <td class="acts"><button class="btn sm ghost" data-e="${esc(t.u)}">Sửa</button>${t.u === ME.u ? '' : `<button class="btn sm ghost" data-lk="${esc(t.u)}" data-on="${t.lk ? '' : '1'}">${t.lk ? 'Mở khoá' : 'Khoá'}</button><button class="btn sm ghost" data-x="${esc(t.u)}" style="color:#d70015">Xoá</button>`}</td></tr>`).join('')}</table></div>
     <p class="muted" style="font-size:13px">Giáo viên đăng nhập phần mềm <b>IT Island Giáo viên</b> trên bất kì máy nào có Internet bằng tài khoản này. Quản trị viên thêm/xoá giáo viên, đổi chủ đề Đảo theo mùa.</p>`;
@@ -324,7 +353,7 @@ async function paneTeachers() {
     d.innerHTML = `<div class="card qz-form"><h3>${t ? 'Sửa tài khoản' : 'Thêm giáo viên'}</h3>
       <label>Họ và tên<input class="field" id="fn" value="${esc(t ? t.n : '')}"></label><label>Tên đăng nhập<input class="field" id="fu" value="${esc(t ? t.u : '')}" ${t ? 'disabled' : ''} placeholder="chữ thường, không dấu"></label>
       <label>${t ? 'Mật khẩu mới <small class="muted">(để trống nếu không đổi)</small>' : 'Mật khẩu <small class="muted">(để trống nếu chỉ đăng nhập bằng Google)</small>'}<input class="field" id="fp" type="text" placeholder="Ít nhất 6 ký tự"></label>
-      <div class="flab">Trường &amp; lớp phụ trách <small class="muted">(chọn trường trong danh bạ, ghi các lớp – giáo viên chỉ thấy học sinh, điểm của các lớp này; chưa có trường thì gõ tên để thêm)</small><div id="fcPick"></div></div>
+      <div class="flab">Trường &amp; lớp phụ trách <small class="muted">(chọn trường quản trị viên đã thêm, rồi gõ các lớp – giáo viên chỉ thấy học sinh, điểm của các lớp này)</small><div id="fcPick"></div></div>
       <label>Email Google <small class="muted">(để đăng nhập bằng Google – không bắt buộc)</small><input class="field" id="fg" type="email" value="${esc(t ? t.g || '' : '')}" placeholder="ten@gmail.com"></label>
       <label>Quyền<select class="field" id="fr"><option value="teacher">Giáo viên</option><option value="admin" ${t && t.r === 'admin' ? 'selected' : ''}>Quản trị viên (admin)</option></select></label>
       <div class="pwmsg" id="fm"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>${t ? 'Lưu' : 'Tạo tài khoản'}</button></div></div>`;
@@ -436,7 +465,7 @@ function detail(x) {
 function paneOnline() {
   const on = info.online.slice().sort((a, b) => a.class.localeCompare(b.class) || a.name.localeCompare(b.name, 'vi'));
   $('#pane').innerHTML = on.length ? `<div class="onl">${on.map((s) => `<div class="card"><span class="av" style="background:${color(s.name)}">${esc(s.name.trim().split(' ').pop()[0])}</span><div><b>${esc(s.name)} · ${esc(s.class)}</b><small>${esc(s.activity || '—')}</small><br><small>${esc(s.ip)} · ${Math.round((Date.now() - s.at) / 1000)} giây trước</small></div></div>`).join('')}</div>`
-    : `<div class="card" style="padding:30px;text-align:center">${info.running ? 'Chưa có học sinh nào online. Học sinh cần mở phần Ôn luyện IC3 và đăng nhập.' : 'Hãy bật “nhận kết quả” ở trên để thấy học sinh online.'}</div>`;
+    : `<div class="card" style="padding:30px;text-align:center">${info.running ? 'Chưa có học sinh nào kết nối vào máy này qua mạng LAN của lớp. Học sinh ở nhà (qua Internet) không hiện ở đây – xem điểm của các em ở Báo cáo.' : 'Hãy bật “nhận kết quả” ở trên để thấy học sinh online.'}</div>`;
 }
 
 // ---------- thống kê ----------
@@ -483,10 +512,12 @@ function paneSettings() {
     <h3 style="margin-top:22px">✨ AI soạn bài giảng</h3><p class="muted" style="font-size:13.5px">Dán khoá Google Gemini (miễn phí) để AI soạn / chỉnh nội dung bài giảng. Lấy khoá tại <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> → <b>Create API key</b>.</p>
     <input class="field" id="aik" type="password" placeholder="AIza…" value="${esc(aiKey())}"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="aiSave">Lưu khoá</button><button class="btn sm ghost" id="aiTest">Thử AI</button><span class="pwmsg" id="aim"></span></div>
     <h3 style="margin-top:22px">😂 GIF / meme từ GIPHY</h3><p class="muted" style="font-size:13.5px">Dán khoá GIPHY (miễn phí) để tìm GIF cho câu hỏi và gợi ý meme. Lấy khoá tại <a href="https://developers.giphy.com/dashboard/" target="_blank">developers.giphy.com</a> → <b>Create an App</b> → <b>API</b>.</p>
-    <input class="field" id="gpk" placeholder="Khoá GIPHY" value="${esc(localStorage.getItem('thl.giphy') || '')}"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="gpSave">Lưu khoá</button><span class="pwmsg" id="gpm"></span></div>
+    <input class="field" id="gpk" type="password" placeholder="Khoá GIPHY" value="${esc(localStorage.getItem('thl.giphy') || '')}"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="gpSave">Lưu khoá</button><span class="pwmsg" id="gpm"></span></div>
     ${ME.local ? '<h3 style="margin-top:22px">Mã khôi phục</h3><p class="muted" style="font-size:13.5px">Dùng khi quên mật khẩu. Tạo mã mới sẽ làm mã cũ hết hiệu lực.</p><button class="btn sm ghost" id="rec">🔑 Tạo mã khôi phục mới</button>' : ''}</div>
-    <div class="card"><h3>Nhập kết quả từ tệp</h3><p class="muted" style="font-size:13.5px">Dùng khi không có mạng LAN: trên máy học sinh, các bài chưa gửi được có thể xuất ra tệp .json để nhập vào đây.</p><button class="btn sm ghost" id="imp">📂 Chọn tệp kết quả…</button>
-    <h3 style="margin-top:20px">Dữ liệu</h3><p class="muted" style="font-size:13.5px">Đang lưu ${results.length} kết quả trên máy này.</p><button class="btn sm ghost" id="clr" style="color:#d70015">Xoá các kết quả đang lọc (${filtered().length})</button></div></div>`;
+    <div class="card"><h3>Giao diện</h3><p class="muted" style="font-size:13.5px">Bộ màu của app trên máy này.</p><div class="th-pick">${THEMES.map(([k, n, c]) => `<button data-th="${k}" class="${document.body.classList.contains('th-' + k) ? 'on' : ''}"><i>${c.map((x) => `<b style="background:${x}"></b>`).join('')}</i>${n}</button>`).join('')}</div>
+    <h3 style="margin-top:20px">Nhập kết quả từ tệp</h3><p class="muted" style="font-size:13.5px">Dùng khi không có mạng LAN: trên máy học sinh, các bài chưa gửi được có thể xuất ra tệp .json để nhập vào đây.</p><button class="btn sm ghost" id="imp">📂 Chọn tệp kết quả…</button>
+    <h3 style="margin-top:20px">Dữ liệu</h3><p class="muted" style="font-size:13.5px">Đang lưu ${results.length} kết quả trên máy này.</p><button class="btn sm ghost" id="clr" style="color:#d70015">Xoá ${filtered().length} kết quả đang lọc ở Báo cáo</button></div></div>`;
+  document.querySelectorAll('[data-th]').forEach((b) => (b.onclick = () => { setTheme(b.dataset.th); document.querySelectorAll('[data-th]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('#gpSave').onclick = () => { localStorage.setItem('thl.giphy', $('#gpk').value.trim()); const m = $('#gpm'); m.textContent = '✓ Đã lưu'; m.className = 'pwmsg ok'; };
   $('#aiSave').onclick = () => { setAiKey($('#aik').value); const m = $('#aim'); m.textContent = '✓ Đã lưu'; m.className = 'pwmsg ok'; };
   $('#aiTest').onclick = async () => { const m = $('#aim'); m.textContent = 'Đang thử…'; m.className = 'pwmsg'; const r = await T.ai({ key: $('#aik').value, prompt: 'Trả về JSON {"ok":true}' }); m.textContent = r.ok ? '✓ AI hoạt động' : r.msg; m.className = 'pwmsg ' + (r.ok ? 'ok' : 'no'); };

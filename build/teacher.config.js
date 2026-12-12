@@ -4,6 +4,8 @@ const base = require('../package.json').build;
 const N = 'IT-Island-GiaoVien-${version}';
 module.exports = {
   ...base,
+  // bản Giáo viên không mở Phòng lập trình C++/Python, Scratch: bỏ trình biên dịch & thư viện của học sinh (~200 MB chưa nén) cho bộ cài nhẹ hơn
+  files: [...base.files, '!src/vendor/clang/**', '!src/vendor/scratch/**', '!src/vendor/pyodide/**', '!src/vendor/monaco/**', '!src/vendor/wasi-shim/**'],
   appId: 'vn.tinhoclab.teacher',
   productName: 'IT Island GiaoVien',
   extraMetadata: { thlRole: 'teacher', name: 'itisland-giaovien' }, // tên gói .deb riêng: cài cùng bản HS không đè nhau

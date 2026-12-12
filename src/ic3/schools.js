@@ -22,38 +22,73 @@ export async function openSchoolBook(T, esc) {
   d.innerHTML = `<div class="card qz-form" style="max-width:760px;width:94vw"><h3>🏫 Danh bạ trường</h3><input class="field" id="sbQ" placeholder="🔎 Tìm theo tên trường, quận/huyện hoặc địa chỉ…"><div id="sbL" style="max-height:60vh;overflow:auto;margin-top:10px"></div><div style="text-align:right;margin-top:10px"><button class="btn ghost" data-c>Đóng</button></div></div>`;
   document.body.appendChild(d); d.querySelector('[data-c]').onclick = () => d.remove(); d.onclick = (e) => { if (e.target === d) d.remove(); };
   const draw = () => { const q = norm(d.querySelector('#sbQ').value), R = L.filter((s) => !q || norm([s.n, s.q, s.a].join(' ')).includes(q));
-    d.querySelector('#sbL').innerHTML = R.length ? `<table class="tbl"><tr><th>Trường</th><th>Quận/huyện</th><th>Địa chỉ</th></tr>${R.slice(0, 300).map((s) => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.q || '')}</td><td>${addrLink(s, esc)}</td></tr>`).join('')}</table>` : '<p class="muted">Không có trường nào khớp. Trường mới: gõ tên ở ô Trường rồi bấm ➕ Thêm trường.</p>'; };
+    d.querySelector('#sbL').innerHTML = R.length ? `<table class="tbl"><tr><th>Trường</th><th>Quận/huyện</th><th>Địa chỉ</th></tr>${R.slice(0, 300).map((s) => `<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.q || '')}</td><td>${addrLink(s, esc)}</td></tr>`).join('')}</table>` : '<p class="muted">Không có trường nào khớp. Trường mới do quản trị viên thêm ở Quản trị › Trường học.</p>'; };
   d.querySelector('#sbQ').oninput = draw; draw(); d.querySelector('#sbQ').focus();
 }
 
-// gõ tên trường chưa có trong danh bạ → hiện ô chọn quận/huyện + nút Thêm
-export function askNewSchool(T, esc, input, onAdded) {
-  const L = cache || [], v = input.value.trim(); let box = input.parentElement.querySelector('.sch-new'); if (box) box.remove();
-  if (!v || L.some((s) => sameSchool(s.n, v))) return;
-  box = document.createElement('div'); box.className = 'sch-new';
-  box.innerHTML = `<span>Chưa có <b>${esc(v)}</b> trong danh bạ.</span><select class="field">${quanOptions()}</select><input class="field adr" placeholder="Địa chỉ (không bắt buộc)"><button class="btn sm">➕ Thêm trường</button>`;
-  input.parentElement.appendChild(box);
-  box.querySelector('button').onclick = async () => { const q = box.querySelector('select').value; if (!q) return box.querySelector('select').focus(); const r = await T.acct.addSchool({ n: v, q, a: box.querySelector('.adr').value }); if (r && r.ok === false) { box.querySelector('span').textContent = r.msg; return; } cache = null; await loadSchools(T, true); box.remove(); onAdded && onAdded(); };
+// hộp thoại Thêm/Sửa trường (chỉ quản trị viên): tên + quận/huyện + địa chỉ, xem trước link Google Maps
+export function schoolForm(T, esc, x, L) {
+  return new Promise((res) => {
+    const d = document.createElement('div'); d.className = 'ic3-modal';
+    d.innerHTML = `<div class="card qz-form"><h3>${x ? 'Sửa trường' : '🏫 Thêm trường'}</h3>
+      <label>Tên trường<input class="field" id="sfN" value="${esc(x ? x.n : '')}" ${x ? 'disabled' : ''} placeholder="vd: THCS Lê Lợi"></label>
+      <label>Quận/huyện <small class="muted">(đơn vị cũ, để dễ tìm)</small><select class="field" id="sfQ">${quanOptions(x ? x.q : '')}</select></label>
+      <label>Địa chỉ <small class="muted">(không bắt buộc)</small><input class="field" id="sfA" value="${esc(x ? x.a || '' : '')}" placeholder="vd: 2 Lê Quý Đôn, P. Võ Thị Sáu"></label>
+      <div id="sfM" class="sch-prev"></div><div class="pwmsg" id="sfE"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>${x ? 'Lưu' : 'Thêm trường'}</button></div></div>`;
+    document.body.appendChild(d);
+    const g = (k) => d.querySelector('#' + k), done = (v) => { d.remove(); res(v); };
+    const prev = () => { const n = g('sfN').value.trim(); g('sfM').innerHTML = n ? 'Xem trước: ' + addrLink({ n, a: g('sfA').value.trim() }, esc) : ''; };
+    g('sfN').oninput = prev; g('sfA').oninput = prev; prev();
+    d.querySelector('[data-c]').onclick = () => done(false);
+    d.querySelector('[data-ok]').onclick = async () => {
+      const n = g('sfN').value.trim(), q = g('sfQ').value, a = g('sfA').value.trim(), err = (m) => { g('sfE').textContent = m; g('sfE').className = 'pwmsg no'; };
+      if (n.length < 3) return err('Nhập tên trường (ít nhất 3 ký tự)'); if (!q) return err('Chọn quận/huyện');
+      if (!x && (L || []).some((s) => sameSchool(s.n, n))) return err('Trường này đã có trong danh bạ');
+      const r = x ? await T.acct.editSchool({ n: x.n, q, a }) : await T.acct.addSchool({ n, q, a });
+      if (r && r.ok === false) return err(r.msg || 'Không lưu được'); cache = null; done(true);
+    };
+    (x ? g('sfQ') : g('sfN')).focus();
+  });
 }
 
 // ["Trường A/7A","Trường A/7B","9A"] ⇄ dòng [{ s: 'Trường A', c: '7A, 7B' }, { s: '', c: '9A' }]
 export function toRows(list) { const g = new Map(); for (const x of list || []) { const i = String(x).lastIndexOf('/'), s = i >= 0 ? x.slice(0, i) : '', c = i >= 0 ? x.slice(i + 1) : x; if (!g.has(s)) g.set(s, []); g.get(s).push(c); } return [...g].map(([s, c]) => ({ s, c: c.join(', ') })); }
 export const fromRows = (rows) => rows.filter((r) => r.c.trim()).map((r) => (r.s.trim() ? r.s.trim() + ': ' : '') + r.c.trim()).join('; ');
 
-// bộ chọn "Trường ▾ + Lớp" nhiều dòng; trả về hàm đọc giá trị (chuỗi cho parseCls ở máy chủ)
+// Gán trường & lớp cho giáo viên: mỗi trường (lấy từ danh bạ quản trị viên đã thêm) là một thẻ, lớp là các nhãn trong thẻ.
+// Trả về hàm đọc giá trị (chuỗi cho parseCls ở máy chủ).
+const clsSplit = (v) => String(v || '').split(/[,;\s]+/).map((c) => c.trim().toUpperCase()).filter(Boolean);
 export async function schoolClassPicker(T, esc, host, list) {
   const L = await loadSchools(T);
-  host.innerHTML = `${datalist(L)}<div class="sch-rows"></div><button type="button" class="btn sm ghost sch-add">+ Thêm trường</button> <button type="button" class="btn sm ghost sch-book">🏫 Xem danh bạ trường</button>`;
-  host.querySelector('.sch-book').onclick = () => openSchoolBook(T, esc);
-  const rowsEl = host.querySelector('.sch-rows');
-  const addRow = (r = { s: '', c: '' }) => {
-    const d = document.createElement('div'); d.className = 'sch-row';
-    d.innerHTML = `<div class="sch-in"><input class="field sch" list="schList" placeholder="🔎 Gõ để tìm trường…" value="${esc(r.s)}"><div class="sch-a">${addrLink(findSchool(r.s), esc)}</div></div><input class="field cl" placeholder="Lớp: 7A, 7B" value="${esc(r.c)}"><button type="button" class="btn sm ghost" title="Bỏ trường này">✕</button>`;
-    const inp = d.querySelector('.sch'), showA = () => (d.querySelector('.sch-a').innerHTML = addrLink(findSchool(inp.value), esc));
-    inp.onchange = () => { showA(); askNewSchool(T, esc, inp, () => { host.querySelector('#schList').outerHTML = datalist(cache); showA(); }); };
-    d.querySelector('button').onclick = () => d.remove(); rowsEl.appendChild(d);
+  host.innerHTML = '<div class="sp-cards"></div><select class="field sp-sel"></select>';
+  const cards = host.querySelector('.sp-cards'), sel = host.querySelector('.sp-sel');
+  const used = () => [...cards.children].map((c) => c.dataset.s);
+  const fillSel = () => {
+    const u = used(), free = L.filter((s) => !u.some((x) => sameSchool(x, s.n))), g = new Map();
+    for (const s of free) { const k = s.q || 'Khác'; if (!g.has(k)) g.set(k, []); g.get(k).push(s); }
+    sel.innerHTML = `<option value="">${!L.length ? 'Danh bạ chưa có trường – thêm ở Quản trị › Trường học' : free.length ? '＋ Gán trường cho giáo viên…' : '✓ Đã gán hết các trường trong danh bạ'}</option>`
+      + [...g].map(([q, S]) => `<optgroup label="${esc(q)}">${S.map((s) => `<option value="${esc(s.n)}">${esc(s.n)}</option>`).join('')}</optgroup>`).join('');
+    sel.disabled = !free.length;
   };
-  (toRows(list).length ? toRows(list) : [{ s: '', c: '' }]).forEach(addRow);
-  host.querySelector('.sch-add').onclick = () => addRow();
-  return () => fromRows([...rowsEl.querySelectorAll('.sch-row')].map((d) => ({ s: d.querySelector('.sch').value, c: d.querySelector('.cl').value })));
+  const addCard = (s, cls) => {
+    const x = findSchool(s), c = document.createElement('div'); c.className = 'sp-card'; c.dataset.s = x ? x.n : s;
+    c.innerHTML = `<div class="sp-hd"><span class="sp-ic">${s ? '🏫' : '📋'}</span><div class="sp-t"><b>${s ? esc(c.dataset.s) : 'Lớp chưa ghi trường'}</b><small>${x ? [esc(x.q || ''), addrLink(x, esc)].filter(Boolean).join(' · ') : s ? '⚠ Không có trong danh bạ trường' : 'Tài khoản cũ – nên chuyển các lớp này vào đúng trường'}</small></div><button type="button" class="sp-x" title="Bỏ trường này">✕</button></div>
+      <div class="sp-cls"><input class="sp-in" placeholder="Gõ lớp, vd 7A rồi Enter"></div><div class="sp-hint"></div>`;
+    const box = c.querySelector('.sp-cls'), inp = c.querySelector('.sp-in');
+    const hint = () => (c.querySelector('.sp-hint').textContent = box.querySelector('.spc') ? '' : 'Chưa có lớp – trường chỉ được lưu khi có ít nhất 1 lớp.');
+    const add = (v) => { for (const k of clsSplit(v)) if (![...box.querySelectorAll('.spc')].some((e) => e.dataset.c === k)) { const e = document.createElement('span'); e.className = 'spc'; e.dataset.c = k; e.innerHTML = `${esc(k)}<i title="Bỏ lớp">✕</i>`; e.querySelector('i').onclick = () => { e.remove(); hint(); }; box.insertBefore(e, inp); } hint(); };
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ',' || e.key === ';') { e.preventDefault(); add(inp.value); inp.value = ''; }
+      else if (e.key === 'Backspace' && !inp.value) { const l = [...box.querySelectorAll('.spc')].pop(); if (l) { l.remove(); hint(); } }
+    };
+    inp.onblur = () => { add(inp.value); inp.value = ''; };
+    box.onclick = (e) => { if (e.target === box) inp.focus(); };
+    c.querySelector('.sp-x').onclick = () => { c.remove(); fillSel(); };
+    add(cls); cards.appendChild(c); return inp;
+  };
+  for (const r of toRows(list)) addCard(r.s, r.c);
+  sel.onchange = () => { if (!sel.value) return; const i = addCard(sel.value, ''); fillSel(); i.focus(); };
+  fillSel();
+  return () => fromRows([...cards.children].map((c) => ({ s: c.dataset.s, c: [...c.querySelectorAll('.spc')].map((e) => e.dataset.c).concat(clsSplit(c.querySelector('.sp-in').value)).join(', ') })));
 }
