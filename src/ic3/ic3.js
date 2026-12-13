@@ -1,10 +1,10 @@
 // Ôn luyện IC3 GS6 – phần học sinh: đăng nhập, luyện tập, kiểm tra, thử thách, ôn câu sai, XP, huy hiệu, bảng xếp hạng
 import L1 from './bank-l1.js';
-import { LV, LV_TITLE, levelInfo } from './levels.js';
+import { LV, LV_TITLE, levelInfo, track, keepXP, mergeProf } from './levels.js';
 import L2 from './bank-l2.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, isLesson, cover } from './subjects.js';
 import { showLesson, lessonCSS } from './lessonview.js';
-import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, hideMeme, mediaEl } from './qrender.js';
+import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, hideMeme, mediaEl, fmt as rich } from './qrender.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
@@ -52,7 +52,7 @@ const keyOf = (name, cls) => name.trim().toLowerCase() + '|' + cls.trim().toUppe
 let profiles = store.get('thl.ic3.profiles', {});
 let me = null;
 const newProfile = (name, cls, school) => ({ name, class: cls, school, xp: 0, streak: 0, lastDay: '', best: {}, wrong: {}, badges: {}, st: { answered: 0, correct: 0, tests: 0, perfect: 0, passes: 0, maxCombo: 0, hotOk: 0, chBest: 0, fixed: 0 }, created: Date.now() });
-const save = () => { if (!me) return; const k = sessionStorage.getItem('thl.ic3.me') || keyOf(me.name, me.class); profiles = store.get('thl.ic3.profiles', {}); profiles[k] = me; store.set('thl.ic3.profiles', profiles); }; // ghi đúng hồ sơ đang đăng nhập (tài khoản = tên đăng nhập), đọc lại để không đè XP các phòng khác vừa cộng
+const save = () => { if (!me) return; const k = sessionStorage.getItem('thl.ic3.me') || keyOf(me.name, me.class); profiles = store.get('thl.ic3.profiles', {}); profiles[k] = keepXP(me, profiles[k]); store.set('thl.ic3.profiles', profiles); }; // ghi đúng hồ sơ đang đăng nhập (tài khoản = tên đăng nhập), đọc lại để không đè XP các phòng khác vừa cộng
 const XP = () => window.THLXP; // hệ XP & nhiệm vụ dùng chung (src/ui/xp.js)
 const today = () => new Date().toISOString().slice(0, 10);
 function touchStreak() {
@@ -165,8 +165,9 @@ function viewLogin() {
     name = name.trim().replace(/\s+/g, ' '); cls = cls.trim().toUpperCase();
     if (name.split(' ').length < 2) return toast('Hãy nhập đầy đủ họ và tên');
     if (!cls) return toast('Hãy nhập lớp');
-    const k = keyOf(name, cls);
-    me = profiles[k] || newProfile(name, cls, school);
+    const lk = keyOf(name, cls), acc = Object.keys(profiles).find((x) => x !== lk && profiles[x].u === x && keyOf(profiles[x].name || '', profiles[x].class || '') === lk), k = acc || lk; // em đã có tài khoản → dùng hồ sơ tài khoản
+    me = track(profiles[k] ? mergeProf(profiles[k], acc && profiles[lk]) : newProfile(name, cls, school));
+    sessionStorage.setItem('thl.ic3.me', k);
     if (school) me.school = school;
     me.lastLogin = Date.now(); save();
     sessionStorage.setItem('thl.ic3.me', k);
@@ -289,7 +290,7 @@ function viewAttempt(h, back = () => viewSubject()) {
   app.innerHTML = `<div class="subjpage"><div class="backrow"><button class="btn sm ghost" id="bk">‹ Quay lại</button><h2 class="h2" style="margin:0">${esc(h.title)}</h2></div>
     <div class="card hsum"><b class="${h.score >= PASS ? 'ok' : 'no'}">${h.score}/1000</b><span>${h.correct}/${h.total} câu đúng · ${fmt(h.dur)} · ${new Date(h.t).toLocaleString('vi-VN')}</span></div>
     <div class="review">${h.a.map(([qid, a, ok], i) => { const q = byId.get(qid); if (!q) return `<div class="card rv"><div class="q">${i + 1}. (câu này thầy cô đã xoá khỏi đề)</div></div>`;
-      return `<div class="card rv ${ok ? '' : 'no'}"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="a">${ok ? '✅ Đúng' : '❌ Sai'}<br><b>Em chọn:</b> ${esc(givenText(q, a))}${ok ? '' : `<br><b>Đáp án đúng:</b> ${esc(answerText(q))}`}${q.e ? '<br><i>' + esc(q.e) + '</i>' : ''}</div></div>`; }).join('')}</div></div>`;
+      return `<div class="card rv ${ok ? '' : 'no'}"><div class="q">${i + 1}. ${rich(q.q)}</div><div class="a">${ok ? '✅ Đúng' : '❌ Sai'}<br><b>Em chọn:</b> ${esc(givenText(q, a))}${ok ? '' : `<br><b>Đáp án đúng:</b> ${esc(answerText(q))}`}${q.e && !ok ? '<br><i>💡 ' + rich(q.e) + '</i>' : ''}</div></div>`; }).join('')}</div></div>`;
   $('#bk').onclick = back;
 }
 function startDomain(d, mode) {
@@ -338,7 +339,7 @@ function drawPlayer() {
     </div>
     <div class="side"><div class="card outline"><h4>Danh sách câu</h4><div class="qgrid">${S.qs.map((qq, i) => { const c = exam ? (isAnswered(qq, S.st[i]) && S.st[i].touched ? 'ans' : '') : S.checked[i] === undefined ? '' : S.checked[i] ? 'ok' : 'no'; return `<button data-i="${i}" class="${c} ${i === S.idx ? 'cur' : ''} ${S.flags.has(i) ? 'fl' : ''}">${i + 1}</button>`; }).join('')}</div>
       <div class="legend">${exam ? '<span>■ đã trả lời</span><span>🚩 đánh dấu</span>' : '<span style="color:#34c759">■ đúng</span><span style="color:#ff3b30">■ sai</span>'}</div></div>
-      <div class="card outline"><h4>Mẹo</h4><div class="muted" style="font-size:13.5px;line-height:1.5">${exam ? 'Bài kiểm tra chỉ chấm khi nộp. Đạt từ 700/1000 là vượt qua. Câu chưa chắc thì đánh dấu 🚩 để quay lại.' : 'Chế độ luyện tập: bấm “Kiểm tra” để xem ngay đúng/sai và lời giải. Trả lời đúng liên tiếp để nhận thưởng combo!'}</div></div>
+      <div class="card outline tipc" id="tip"><h4>💡 Mẹo</h4><div class="muted" style="font-size:13.5px;line-height:1.5">${exam ? 'Bài kiểm tra chỉ chấm khi nộp. Đạt từ 700/1000 là vượt qua. Câu chưa chắc thì đánh dấu 🚩 để quay lại.' : 'Đọc kỹ những chữ được <b>in đậm</b>, <mark class="qhl">tô sáng</mark> hoặc tô màu – đó là ý quan trọng. Chọn xong bấm <b>Kiểm tra</b> để xem lời giải ở đây.'}</div></div>
     </div></div>`;
   const body = $('#qbody');
   body.appendChild(renderQ(q, st, () => { st.touched = true; if (exam) refreshGrid(); }));
@@ -354,7 +355,11 @@ function drawPlayer() {
   } else $('#check').onclick = () => checkPractice();
 }
 function refreshGrid() { app.querySelectorAll('.qgrid button').forEach((b) => { const i = +b.dataset.i; b.classList.toggle('ans', isAnswered(S.qs[i], S.st[i]) && !!S.st[i].touched); }); const n = S.st.filter((s, i) => isAnswered(S.qs[i], s) && s.touched).length; $('.prog i').style.width = (n / S.qs.length) * 100 + '%'; }
-function showFeedback(q, ok) { const b = $('#qbody'); b.insertAdjacentHTML('beforeend', `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? '✅ Chính xác!' : '❌ Chưa đúng.'}</b> ${esc(q.e || '')}</div>`); b.scrollTop = b.scrollHeight; }
+function showFeedback(q, ok) {
+  const b = $('#qbody'); b.insertAdjacentHTML('beforeend', `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? '✅ Chính xác!' : '❌ Chưa đúng.'}</b> ${ok ? '' : `Đáp án đúng: <b>${esc(answerText(q))}</b>`}</div>`); b.scrollTop = b.scrollHeight;
+  // lời giải / mẹo (thầy cô soạn hoặc AI viết sẵn trong đề) hiện ở thẻ bên phải
+  const t = $('#tip'); if (t && !ok) { t.classList.add('on', 'no'); t.innerHTML = `<h4>${q.e ? '💡 Lời giải' : '💡 Mẹo'}</h4><div class="tipb">${q.e ? rich(q.e) : `Đáp án đúng là <b>${esc(answerText(q))}</b>. Hãy đọc lại câu hỏi, gạch chân từ khoá rồi so với từng phương án để thấy vì sao.`}</div>`; }
+}
 // phím tắt khi làm bài: 1–9 chọn đáp án (câu một/nhiều đáp án), Enter = Kiểm tra / Câu tiếp
 addEventListener('keydown', (e) => {
   if (!S || !document.querySelector('.player') || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '') || document.querySelector('.ic3-modal')) return;
@@ -457,7 +462,7 @@ function viewResult(R) {
       ${R.newBadges.map((b) => `<div class="card reward"><span class="ic">${b.ic}</span><div><b>${b.name}</b><span class="muted">Huy hiệu mới!</span></div></div>`).join('')}
     </div>
     <div style="display:flex;gap:10px;margin-top:20px"><button class="btn red" id="again">↻ Làm lại</button>${R.hidden ? '<span class="muted" style="align-self:center">🔒 Đề kiểm tra chính thức – đáp án do thầy cô công bố</span>' : '<button class="btn ghost" id="toggleRv">📋 Xem lại bài làm</button>'}${!R.hidden && R.res.some((r) => !r) ? '<button class="btn ghost" id="wrongNow">🧠 Ôn ngay các câu sai</button>' : ''}</div>
-    <div class="review" id="rv" hidden>${R.hidden ? '' : S.qs.map((q, i) => `<div class="card rv ${R.res[i] ? '' : 'no'}"><div class="q">${i + 1}. ${esc(q.q)}</div><div class="a">${R.res[i] ? '✅ Đúng' : '❌ Sai'} · <b>Đáp án:</b> ${esc(answerText(q))}<br>${esc(q.e || '')}</div></div>`).join('')}</div>
+    <div class="review" id="rv" hidden>${R.hidden ? '' : S.qs.map((q, i) => `<div class="card rv ${R.res[i] ? '' : 'no'}"><div class="q">${i + 1}. ${rich(q.q)}</div><div class="a">${R.res[i] ? '✅ Đúng' : '❌ Sai'} · <b>Đáp án:</b> ${esc(answerText(q))}${q.e && !R.res[i] ? '<br>💡 ' + rich(q.e) : ''}</div></div>`).join('')}</div>
   </div>`;
   $('#home').onclick = () => (S.set ? viewSubject() : viewHome());
   $('#again').onclick = () => startQuiz({ ...S, qs: shuffle(S.qs) });
@@ -538,5 +543,7 @@ if (EMBED) {
 }
 // ---------- khởi động ----------
 const k = sessionStorage.getItem('thl.ic3.me');
-if (k && profiles[k]) { me = profiles[k]; viewHome(); } else viewLogin();
-window.__ic3 = { get me() { return me; }, get S() { return S; }, startQuiz, viewHome, DOMAINS, BANK };
+if (k && profiles[k]) { me = track(profiles[k]); viewHome(); } else viewLogin();
+// đảo mở lại khung Ôn luyện: đọc lại hồ sơ mới nhất (XP vừa kiếm ở đảo) thay vì dùng bản cũ trong bộ nhớ
+function reload() { profiles = store.get('thl.ic3.profiles', {}); const kk = sessionStorage.getItem('thl.ic3.me'); if (kk && profiles[kk]) { me = track(profiles[kk]); viewHome(); } else viewLogin(); }
+window.__ic3 = { reload, get me() { return me; }, get S() { return S; }, startQuiz, viewHome, DOMAINS, BANK };

@@ -1,7 +1,7 @@
 // Ôn luyện IC3 – khu vực giáo viên: bật máy chủ LAN, xem/lọc/xuất kết quả, học sinh đang online, thống kê câu hỏi
 import L1 from './bank-l1.js';
 import L2 from './bank-l2.js';
-import { paneSets, newSetUI, importUI, libFilter } from './editor.js';
+import { paneSets, newSetUI, importUI, libFilter, aiAuto, aiAutoOn } from './editor.js';
 import { GROUPS, cover } from './subjects.js';
 import { paneLessons, aiKey, setAiKey } from './lessons.js';
 import { schoolClassPicker, toRows, quanOptions, loadSchools, sameSchool, datalist, addrLink, schoolForm } from './schools.js';
@@ -174,6 +174,7 @@ async function main(me) {
   info = await T.info(); results = (await T.results()).filter((r) => r.mode !== 'typing'); await loadCustomQs();
   if (!main.bound) {
     main.bound = true;
+    setTimeout(() => aiAuto(T, toast), 8000); // AI tự viết lời giải cho câu chưa có (chạy ngầm, cần khoá Gemini)
     T.onEvent((e) => {
       if (!ME) return;
       if (e.type === 'result' && e.data && e.data.mode === 'typing') return; // điểm gõ phím chỉ dùng cho Bảng vàng
@@ -511,6 +512,7 @@ function paneSettings() {
     <div class="pwmsg" id="cpmsg"></div><button class="btn sm" id="cp" style="margin-top:8px">Đổi mật khẩu</button>
     <h3 style="margin-top:22px">✨ AI soạn bài giảng</h3><p class="muted" style="font-size:13.5px">Dán khoá Google Gemini (miễn phí) để AI soạn / chỉnh nội dung bài giảng. Lấy khoá tại <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> → <b>Create API key</b>.</p>
     <input class="field" id="aik" type="password" placeholder="AIza…" value="${esc(aiKey())}"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="aiSave">Lưu khoá</button><button class="btn sm ghost" id="aiTest">Thử AI</button><span class="pwmsg" id="aim"></span></div>
+    <label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13.5px"><input type="checkbox" id="aiAuto" ${aiAutoOn() ? 'checked' : ''}><span><b>AI tự viết lời giải cho câu hỏi</b> – chạy ngầm khi mở app và khi xuất bản đề, chỉ viết cho câu chưa có. Học sinh làm <b>sai</b> câu nào sẽ thấy lời giải câu đó (học sinh không sửa được).</span></label>
     <h3 style="margin-top:22px">😂 GIF / meme từ GIPHY</h3><p class="muted" style="font-size:13.5px">Dán khoá GIPHY (miễn phí) để tìm GIF cho câu hỏi và gợi ý meme. Lấy khoá tại <a href="https://developers.giphy.com/dashboard/" target="_blank">developers.giphy.com</a> → <b>Create an App</b> → <b>API</b>.</p>
     <input class="field" id="gpk" type="password" placeholder="Khoá GIPHY" value="${esc(localStorage.getItem('thl.giphy') || '')}"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="gpSave">Lưu khoá</button><span class="pwmsg" id="gpm"></span></div>
     ${ME.local ? '<h3 style="margin-top:22px">Mã khôi phục</h3><p class="muted" style="font-size:13.5px">Dùng khi quên mật khẩu. Tạo mã mới sẽ làm mã cũ hết hiệu lực.</p><button class="btn sm ghost" id="rec">🔑 Tạo mã khôi phục mới</button>' : ''}</div>
@@ -519,7 +521,8 @@ function paneSettings() {
     <h3 style="margin-top:20px">Dữ liệu</h3><p class="muted" style="font-size:13.5px">Đang lưu ${results.length} kết quả trên máy này.</p><button class="btn sm ghost" id="clr" style="color:#d70015">Xoá ${filtered().length} kết quả đang lọc ở Báo cáo</button></div></div>`;
   document.querySelectorAll('[data-th]').forEach((b) => (b.onclick = () => { setTheme(b.dataset.th); document.querySelectorAll('[data-th]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('#gpSave').onclick = () => { localStorage.setItem('thl.giphy', $('#gpk').value.trim()); const m = $('#gpm'); m.textContent = '✓ Đã lưu'; m.className = 'pwmsg ok'; };
-  $('#aiSave').onclick = () => { setAiKey($('#aik').value); const m = $('#aim'); m.textContent = '✓ Đã lưu'; m.className = 'pwmsg ok'; };
+  $('#aiAuto').onchange = (e) => localStorage.setItem('thl.t.aiAuto', e.target.checked ? '1' : '0');
+  $('#aiSave').onclick = () => { setAiKey($('#aik').value); setTimeout(() => aiAuto(T, toast), 500); const m = $('#aim'); m.textContent = '✓ Đã lưu'; m.className = 'pwmsg ok'; };
   $('#aiTest').onclick = async () => { const m = $('#aim'); m.textContent = 'Đang thử…'; m.className = 'pwmsg'; const r = await T.ai({ key: $('#aik').value, prompt: 'Trả về JSON {"ok":true}' }); m.textContent = r.ok ? '✓ AI hoạt động' : r.msg; m.className = 'pwmsg ' + (r.ok ? 'ok' : 'no'); };
   const cpm = (t, ok) => { const m = $('#cpmsg'); m.textContent = t; m.className = 'pwmsg ' + (ok ? 'ok' : 'no'); };
   $('#cp').onclick = async () => {

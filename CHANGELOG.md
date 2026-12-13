@@ -1,4 +1,12 @@
 # CHANGELOG
+- 1.71.0: AI TỰ ĐỘNG viết lời giải – chạy ngầm trên máy giáo viên (khi mở app, khi lưu khoá AI, khi xuất bản đề, 30 giây sau khi thêm/sửa câu), chỉ viết cho câu chưa có, tối đa 120 câu/lượt, nghỉ giữa các lượt gọi để không hết lượt miễn phí; lưu vào đề nên học sinh nhận cùng đề. Bật/tắt ở Cài đặt (mặc định bật). Học sinh chỉ thấy lời giải khi trả lời SAI (khi luyện tập và khi xem lại bài), không sửa được. Câu do AI viết có nhãn "✨ AI đã viết lời giải"; thầy cô sửa tay thì bỏ nhãn.
+- 1.70.0:
+  - Làm bài: nút đáp án / Có–Không nổi như phím thật, bấm thì lún xuống; sửa chữ "Không" tràn khỏi nút; ảnh/GIF nằm cạnh câu hỏi, bấm để xem to (Esc để đóng).
+  - Định dạng chữ cho thầy cô: thanh công cụ **đậm**, *nghiêng*, tô sáng, 5 màu chữ (và Ctrl/⌘+B, Ctrl/⌘+I) trong hộp soạn câu, có khung "Học sinh sẽ thấy"; định dạng đi theo đề tới máy học sinh (câu hỏi, phương án, ý Đúng/Sai, lời giải).
+  - ✨ AI viết lời giải: nút trong từng câu và nút "AI viết lời giải (N)" cho cả đề (dùng khoá Gemini ở Cài đặt). Học sinh: thẻ Mẹo đổi thành Lời giải sau khi bấm Kiểm tra; ô phản hồi hiện đáp án đúng khi làm sai.
+  - Sửa cấp độ lệch giữa Ôn luyện và đảo: khi lưu chỉ cộng phần XP mới (không ghi đè XP nơi kia); mở lại Ôn luyện thì đọc hồ sơ mới nhất; đăng nhập bằng tên ở Ôn luyện dùng đúng hồ sơ tài khoản; gộp hồ sơ cũ "họ tên + lớp" vào tài khoản (lấy XP lớn hơn).
+  - Cờ ở cổng trường: cờ Tổ quốc (sao vàng vẽ chuẩn 5 cánh) và cờ Đảng (búa liềm); cột cờ sân trường dùng cùng hình.
+  - Sửa biển phía sau trường (gần Đài ngắm biển) bị xám: mặt biển mở rộng phủ cả đảo Học đường, có bọt sóng vỗ bờ.
 - 1.69.0 (Đảo – học sinh): Bản đồ lớn làm lại – bỏ chữ tên dày đặc; tên chỉ hiện khi rê chuột vào biểu tượng (hoặc rê vào chú giải bên dưới → ghim sáng lên). Biển chuyển màu + vệt sóng, nước nông quanh đảo, đảo có bóng đổ, la bàn, chấm "Em đang ở đây" nhấp nháy, vẽ nét theo độ phân giải màn hình (không mờ trên màn Retina). Bấm biểu tượng phụ (Hồ sen, Đài ngắm biển…) cũng tự đi tới.
 - 1.68.0 (Đảo – học sinh): Vườn hoa Biển Xanh làm lại thành đồng cỏ hoa để thư giãn
   - Bỏ lối lát gạch bị kéo méo; thay bằng lối đất mềm viền cỏ + đá bước, uốn lượn nhẹ (không dùng ảnh kéo giãn).

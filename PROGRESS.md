@@ -1,6 +1,8 @@
 # PROGRESS – P0 phân quyền
 
 ## Đã xong
+- 1.71.0: AI tự viết lời giải (ngầm, máy giáo viên); học sinh chỉ thấy khi làm sai. Test: Playwright giáo viên (AI giả lập tự chạy sau 8 giây, nhãn hiện đúng) + học sinh (đúng → không hiện, sai → hiện lời giải). NOT TESTED: Gemini thật, giới hạn lượt thật.
+- 1.70.0: giao diện làm bài, định dạng chữ + AI lời giải (giáo viên), đồng bộ XP, cờ, biển. Test: 10/10 unit PASS; Playwright: màn làm bài (ảnh cạnh câu, lightbox, Có/Không, lời giải), soạn câu giáo viên (thanh định dạng, AI giả lập), biển sau trường, ảnh cờ. NOT TESTED: gọi Gemini thật (dùng giả lập), đồng bộ XP qua 2 máy thật.
 - 1.69.0: Bản đồ lớn – ghim HTML, tên hiện khi rê chuột. Test: ảnh Playwright bản đồ + rê chuột vào Nông trại (33 ghim, không lỗi trang). NOT TESTED: màn cảm ứng (không có rê chuột – tên hiện khi chạm giữ/focus).
 - 1.68.0: Vườn hoa Biển Xanh làm lại (src/ic3/world/garden-back.js). Test: 10/10 unit PASS; ảnh Playwright (swiftshader) ban ngày, sương mù, ban đêm ở 6 góc. NOT TESTED: FPS trên GPU thật / máy 2 GB.
 - 1.67.0: XP chung (xp.js) cho mọi phân hệ + 8 nhiệm vụ/ngày; 40 cấp; ~45 đồ nam/nữ mới; vườn hoa sau trường mở rộng; làm lại giao diện làm bài + trang Ôn luyện. Test: 10/10 unit PASS; ảnh chụp Playwright trang Ôn luyện, màn làm bài, vườn, nhân vật. NOT TESTED: bản đóng gói Electron, máy học sinh thật, XP các trang Văn phòng (word/excel/powerpoint) mới qua Progress.record.

@@ -1,5 +1,5 @@
 // Khu vực giáo viên – SOẠN ĐỀ: danh sách đề, trình soạn câu hỏi (6 dạng), ảnh/GIF/video, meme, nhập PDF/Word, xem thử
-import { renderQ, isAnswered, isCorrect, mediaEl, showMeme, TYPE_LABEL, qText } from './qrender.js';
+import { renderQ, isAnswered, isCorrect, mediaEl, showMeme, TYPE_LABEL, qText, fmt, plain, answerText, QCOL } from './qrender.js';
 import { extractPdf, extractDocx, extractText, extractHtml, csvRows, parseRows, rowsToText, parseQuestions } from './pdfimport.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, topicOf, isLesson, subjOptions, topicOptions, cover } from './subjects.js';
 import L1 from './bank-l1.js';
@@ -29,6 +29,7 @@ function touch(now) {
   clearTimeout(saveTm);
   const go = async () => { const s = cur(); if (!s) return; await C.T.putSet(JSON.parse(JSON.stringify(s))); const e = C.$('#saveSt'); if (e) { e.textContent = '✓ Đã lưu'; e.className = 'savest ok'; } };
   if (now) return go(); saveTm = setTimeout(go, 600);
+  clearTimeout(aiTm); aiTm = setTimeout(() => aiAuto(C.T, C.toast, true), 30000); // vừa sửa đề → 30 giây sau AI viết lời giải cho câu mới
 }
 function newSet(title, qs = []) { return { id: rid('s'), title: title || 'Đề mới', subject: '', topic: '', grade: '', desc: '', practice: true, exam: true, time: 15, shuffle: true, published: false, memes: { ok: [], no: [] }, qs, updated: Date.now() }; }
 function blankQ(t) {
@@ -246,7 +247,7 @@ function drawEdit() {
   const x = subjOf(s);
   pane().innerHTML = `<div class="wg"><header class="wg-top"><button class="wg-bk" id="bk" title="Về Thư viện">←</button>${cover(x, "sm")}<input id="ttl" class="wg-ttl" value="${C.esc(s.title)}" placeholder="Tên đề"><span class="savest ok" id="saveSt">✓ Đã lưu</span><span style="flex:1"></span>
       <button class="btn ghost" id="set">⚙️ Cài đặt</button><button class="btn ghost" id="pv">👁 Xem trước</button><button class="btn ${s.published ? 'ghost pubon' : 'qzb'}" id="pub">${s.published ? '✓ Đã xuất bản' : '🚀 Xuất bản'}</button></header>
-    <div class="wg-body"><section class="wg-main"><div class="wg-sum"><b>${s.qs.length} câu hỏi</b><span>·</span><span>${x.n}</span>${s.exam ? `<span>·</span><span>Kiểm tra ${s.time ? s.time + ' phút' : 'không giới hạn'}</span>` : ''}<span style="flex:1"></span><button class="btn sm ghost" id="tgAns" title="Ẩn đáp án khi chiếu đề cho học sinh xem">${hideAns ? '👁 Hiện đáp án' : '🙈 Ẩn đáp án'}</button><button class="btn qzb" id="addq">＋ Tạo câu hỏi</button></div>
+    <div class="wg-body"><section class="wg-main"><div class="wg-sum"><b>${s.qs.length} câu hỏi</b><span>·</span><span>${x.n}</span>${s.exam ? `<span>·</span><span>Kiểm tra ${s.time ? s.time + ' phút' : 'không giới hạn'}</span>` : ''}<span style="flex:1"></span>${s.qs.some((q) => !q.e && q.t !== 'hot') ? `<button class="btn sm ghost" id="aiAll" title="AI đọc từng câu và viết lời giải + mẹo cho các câu chưa có">✨ AI viết lời giải (${s.qs.filter((q) => !q.e && q.t !== 'hot').length})</button>` : ''}<button class="btn sm ghost" id="tgAns" title=""Ẩn đáp án khi chiếu đề cho học sinh xem">${hideAns ? '👁 Hiện đáp án' : '🙈 Ẩn đáp án'}</button><button class="btn qzb" id="addq">＋ Tạo câu hỏi</button></div>
       <div class="wg-list" id="wgl"></div>
       <button class="wg-addbig" id="addq2">＋ Tạo câu hỏi</button></section>
       <aside class="wg-bank"><h3>Tìm câu hỏi</h3><p class="muted">Lấy câu có sẵn từ ngân hàng IC3 và các đề khác của thầy cô.</p><div class="lib-search">🔍<input id="bq" placeholder="Tìm câu hỏi về bất kỳ chủ đề nào"></div><div id="bres"></div></aside></div></div>`;
@@ -257,6 +258,7 @@ function drawEdit() {
   C.$('#bk').onclick = () => { touch(true); view = 'list'; drawList(); };
   C.$('#ttl').oninput = (e) => { s.title = e.target.value; touch(); };
   C.$('#set').onclick = () => settingsModal(s);
+  const ai = C.$('#aiAll'); if (ai) ai.onclick = () => { ai.disabled = true; aiFillSet(s); };
   C.$('#pv').onclick = () => (s.qs.length ? preview(s, 0) : C.toast('Đề chưa có câu nào'));
   C.$('#addq').onclick = C.$('#addq2').onclick = () => typeDrawer(s);
   C.$('#pub').onclick = async () => {
@@ -275,9 +277,9 @@ function qCard(s, q, i) {
     : q.t === 'yesno' ? q.s.map((x, k) => `<span class="${q.a[k] ? 'ok' : 'no'}"><i>${q.a[k] ? 'Đ' : 'S'}</i>${C.esc(x)}</span>`).join('')
     : q.t === 'match' ? q.L.map((l, k) => `<span class="ok"><i>⇄</i>${C.esc(l)} → ${C.esc(q.R[q.a[k]] || '')}</span>`).join('')
     : q.t === 'order' ? q.items.map((x, k) => `<span class="ok"><i>${k + 1}</i>${C.esc(x)}</span>`).join('') : `<span class="ok"><i>🎯</i>${q.box ? 'Đã khoanh vùng đúng trên ảnh' : 'Chưa khoanh vùng'}</span>`;
-  const el = h(`<div class="wg-q" data-i="${i}"><div class="wg-qh"><b>${String(i + 1).padStart(2, '0')}</b><span class="tlab t-${q.t}">${TLABEL[q.t]}</span>${q.e ? '<span class="muted">· có giải thích</span>' : ''}<span style="flex:1"></span>
+  const el = h(`<div class="wg-q" data-i="${i}"><div class="wg-qh"><b>${String(i + 1).padStart(2, '0')}</b><span class="tlab t-${q.t}">${TLABEL[q.t]}</span>${q.e ? `<span class="muted">· ${q.eAI ? '✨ AI đã viết lời giải' : 'có lời giải'}</span>` : ''}<span style="flex:1"></span>
       <span class="wg-ic"><button data-a="up" title="Lên" ${i ? '' : 'disabled'}>▲</button><button data-a="dn" title="Xuống" ${i < s.qs.length - 1 ? '' : 'disabled'}>▼</button><button data-a="cp" title="Nhân bản">⧉</button><button data-a="rm" title="Xoá">🗑</button></span><button class="btn sm ghost" data-a="ed">✏️ Chỉnh sửa</button></div>
-    <div class="wg-qb">${q.media || q.img ? '<div class="wg-thumb"></div>' : ''}<div class="wg-qt">${C.esc(q.q) || '<em class="muted">(chưa có nội dung câu hỏi)</em>'}</div></div>
+    <div class="wg-qb">${q.media || q.img ? '<div class="wg-thumb"></div>' : ''}<div class="wg-qt">${fmt(q.q) || '<em class="muted">(chưa có nội dung câu hỏi)</em>'}</div></div>
     <div class="wg-qo t-${q.t} ${q.t === 'one' || q.t === 'multi' || q.t === 'drop' ? 'grid' : ''}">${opts}</div>${p.length ? `<div class="warnline">⚠ ${p.map(C.esc).join(' · ')}</div>` : ''}</div>`);
   const th = el.querySelector('.wg-thumb'); if (th) th.appendChild(mediaEl(q.media || q.img, lib.base, {}));
   el.onclick = (e) => {
@@ -302,6 +304,80 @@ function typeDrawer(s) {
   d.querySelector('[data-imp]').onclick = () => { close(); view = 'import'; importState = null; drawImport(); };
   d.querySelector('[data-bank]').onclick = () => { close(); const i = C.$('#bq'); i && i.focus(); };
 }
+// ---------- định dạng chữ: thanh công cụ + phím tắt (Ctrl/⌘+B, Ctrl/⌘+I) cho mọi ô chữ trong hộp soạn ----------
+const FMTBAR = `<div class="fmtbar" title="Bôi đen chữ rồi bấm nút"><button data-w="**" title="In đậm (Ctrl+B)"><b>B</b></button><button data-w="*" title="In nghiêng (Ctrl+I)"><i>I</i></button><button data-w="==" title="Tô sáng (highlight)" class="hl"><mark>H</mark></button><span class="sep"></span>${Object.entries(QCOL).map(([n, c]) => `<button data-c="${n}" title="Chữ màu ${n}" class="dot" style="--c:${c}"></button>`).join('')}<span class="sep"></span><button data-clr title="Bỏ định dạng">⌫</button></div>`;
+function wrapSel(ta, a, b = a) {
+  const s0 = ta.selectionStart, s1 = ta.selectionEnd, v = ta.value, sel = v.slice(s0, s1) || 'chữ';
+  ta.value = v.slice(0, s0) + a + sel + b + v.slice(s1); ta.focus(); ta.setSelectionRange(s0 + a.length, s0 + a.length + sel.length); ta.dispatchEvent(new Event('input'));
+}
+function fmtTools(root) {
+  let last = root.querySelector('.qzm-q');
+  root.addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') last = e.target; });
+  root.addEventListener('keydown', (e) => { if (e.target.tagName !== 'TEXTAREA' || !(e.ctrlKey || e.metaKey)) return; const k = e.key.toLowerCase(); if (k === 'b' || k === 'i') { e.preventDefault(); wrapSel(e.target, k === 'b' ? '**' : '*'); } });
+  root.querySelectorAll('.fmtbar button').forEach((b) => { b.onmousedown = (e) => e.preventDefault(); b.onclick = () => {
+    const ta = last; if (!ta) return;
+    if (b.dataset.w) wrapSel(ta, b.dataset.w); else if (b.dataset.c) wrapSel(ta, `{${b.dataset.c}}`, '{/}');
+    else { const s0 = ta.selectionStart, s1 = ta.selectionEnd; if (s0 === s1) ta.value = plain(ta.value); else ta.value = ta.value.slice(0, s0) + plain(ta.value.slice(s0, s1)) + ta.value.slice(s1); ta.dispatchEvent(new Event('input')); }
+  }; });
+}
+// ---------- AI (Gemini, khoá thầy cô dán ở Cài đặt) viết lời giải / mẹo cho câu hỏi ----------
+const aiKey = () => localStorage.getItem('thl.t.gemini') || '';
+function qBrief(q) {
+  const o = q.o ? q.o.map((x, k) => `${String.fromCharCode(65 + k)}. ${plain(x)}`).join('\n') : q.s ? q.s.map((x, k) => `${k + 1}) ${plain(x)}`).join('\n') : q.L ? q.L.map((x, k) => `${plain(x)} ↔ ${plain(q.R[q.a[k]])}`).join('\n') : q.items ? q.items.map(plain).join(' → ') : '';
+  return `Câu hỏi: ${plain(q.q)}\n${o}\nĐáp án đúng: ${plain(answerText(q) || '')}`;
+}
+export async function aiExplain(qs, T = C.T) {   // trả về mảng lời giải cùng thứ tự; gửi theo nhóm 8 câu cho đỡ tốn lượt
+  if (!aiKey()) return { ok: false, msg: 'Chưa có khoá AI – vào Cài đặt › AI soạn bài giảng để dán khoá Gemini (miễn phí).' };
+  const out = [];
+  for (let i = 0; i < qs.length; i += 8) {
+    if (i) await new Promise((r) => setTimeout(r, 4500)); // gói miễn phí giới hạn số lượt/phút
+    const part = qs.slice(i, i + 8);
+    const prompt = `Bạn là giáo viên Tin học THCS ở Việt Nam, giải thích cho học sinh 11–15 tuổi.
+Lời giải này chỉ hiện cho học sinh VỪA TRẢ LỜI SAI câu đó. Với MỖI câu dưới đây, viết lời giải ngắn (2–4 câu, tối đa ~70 từ) bằng tiếng Việt, giọng nhẹ nhàng khích lệ: vì sao đáp án đúng là đúng, chỉ ra chỗ dễ nhầm của các phương án sai, kết thúc bằng 1 mẹo nhớ ngắn bắt đầu bằng "Mẹo:".
+Được dùng **chữ đậm** cho từ khoá quan trọng. Không lặp lại đề, không bịa kiến thức ngoài câu hỏi.
+${part.map((q, k) => `### Câu ${k + 1}\n${qBrief(q)}`).join('\n\n')}
+Chỉ trả về JSON: {"e":["lời giải câu 1","lời giải câu 2",...]} đúng ${part.length} phần tử.`;
+    const r = await T.ai({ key: aiKey(), prompt });
+    if (!r.ok) return { ok: false, msg: r.msg, done: out };
+    try { const j = JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, '')); const e = Array.isArray(j.e) ? j.e : []; part.forEach((_, k) => out.push(String(e[k] || '').slice(0, 700))); }
+    catch { return { ok: false, msg: 'AI trả lời sai định dạng – thử lại', done: out }; }
+  }
+  return { ok: true, list: out };
+}
+async function aiFillSet(s, only) {
+  const idx = (only || s.qs.map((_, i) => i)).filter((i) => !s.qs[i].e && s.qs[i].t !== 'hot');
+  if (!idx.length) return C.toast('Mọi câu đều đã có lời giải ✓');
+  C.toast(`✨ AI đang viết lời giải cho ${idx.length} câu…`, 8000);
+  const r = await aiExplain(idx.map((i) => s.qs[i]));
+  const list = r.ok ? r.list : r.done || [];
+  list.forEach((e, k) => { if (e) Object.assign(s.qs[idx[k]], { e, eAI: 1 }); });
+  if (list.length) touch(true);
+  C.toast(r.ok ? `✓ AI đã viết lời giải cho ${list.filter(Boolean).length} câu – thầy cô xem lại trong từng câu nhé.` : '⚠️ ' + r.msg, 6000);
+  if (view === 'edit') drawEdit();
+}
+
+// AI TỰ ĐỘNG: chạy ngầm trên máy giáo viên (khi mở app, khi xuất bản, khi vừa thêm/sửa câu) – viết lời giải cho mọi câu
+// chưa có trong các đề, lưu vào đề → học sinh nhận cùng đề, chỉ thấy khi trả lời SAI. Thầy cô không phải bấm gì.
+export const aiAutoOn = () => localStorage.getItem('thl.t.aiAuto') !== '0';
+let aiBusy = false, aiTm = null;
+export async function aiAuto(T, toast, quiet) {
+  if (aiBusy || !aiAutoOn() || !aiKey()) return; aiBusy = true;
+  try {
+    const L = lib || (await T.lib()); let done = 0, left = 120; // mỗi lượt tối đa 120 câu để không hết lượt AI miễn phí
+    const sets = [...L.sets].sort((a, b) => (b.published ? 1 : 0) - (a.published ? 1 : 0));
+    for (const s of sets) {
+      const idx = s.qs.map((q, i) => i).filter((i) => !s.qs[i].e && s.qs[i].t !== 'hot' && !problems(s.qs[i]).length).slice(0, left);
+      if (!idx.length) continue;
+      if (!done && !quiet) toast(`✨ AI đang tự viết lời giải cho các câu chưa có (đề “${s.title}”)…`, 5000);
+      const r = await aiExplain(idx.map((i) => s.qs[i]), T); const list = r.ok ? r.list : r.done || [];
+      let n = 0; list.forEach((e, k) => { if (e && !s.qs[idx[k]].e) { Object.assign(s.qs[idx[k]], { e, eAI: 1 }); n++; } });
+      if (n) { await T.putSet(JSON.parse(JSON.stringify(s))); done += n; left -= n; }
+      if (!r.ok || left <= 0) break;
+    }
+    if (done) { toast(`✨ AI đã viết lời giải cho ${done} câu – học sinh làm sai sẽ thấy lời giải.`, 5000); if (view === 'edit' && C && C.$('#wgl')) drawEdit(); }
+  } finally { aiBusy = false; }
+}
+
 // ---------- hộp soạn một câu (kiểu Quizizz): sửa trên bản sao, bấm Lưu mới ghi vào đề ----------
 const OPTC = ['#2d70ae', '#2e9da6', '#efa929', '#d5546d', '#9a4292', '#5bb75b', '#e26c3c', '#7d5ba6'];
 function qModal(s, i, fresh) {
@@ -313,13 +389,15 @@ function qModal(s, i, fresh) {
     M.innerHTML = `<div class="qzm-top"><select class="field" id="qt">${Object.entries(TLABEL).map(([t, n]) => `<option value="${t}" ${q.t === t ? 'selected' : ''}>${n[0] + n.slice(1).toLowerCase()}</option>`).join('')}</select>
         ${q.t === 'multi' ? '<span class="qzm-tip">Tích ✓ mọi đáp án đúng</span>' : choice ? '<span class="qzm-tip">Bấm ✓ để chọn đáp án đúng</span>' : ''}<span style="flex:1"></span>
         <button class="btn ghost" data-pv>👁 Xem thử</button><button class="btn qzb" data-save>💾 Lưu câu hỏi</button><button class="wg-x" data-x title="Đóng không lưu">✕</button></div>
-      <div class="qzm-body"><div class="qzm-qrow"><div class="qzm-media"></div><textarea class="qzm-q" placeholder="Nhập câu hỏi ở đây${q.t === 'drop' ? ' – viết ____ ở chỗ cần chọn từ' : ''}">${C.esc(q.q)}</textarea></div>
+      <div class="qzm-body"><div class="qzm-qrow"><div class="qzm-media"></div><div class="qzm-qcol">${FMTBAR}<textarea class="qzm-q" placeholder="Nhập câu hỏi ở đây${q.t === 'drop' ? ' – viết ____ ở chỗ cần chọn từ' : ''}">${C.esc(q.q)}</textarea><div class="fmtprev" ${/\*|==|\{/.test(q.q || '') ? '' : 'hidden'}></div></div></div>
         <div class="qzm-ans"></div>
-        <details class="qzm-more" ${q.e || q.okm || q.nom ? 'open' : ''}><summary>💡 Giải thích & meme riêng (không bắt buộc)</summary><textarea class="field" id="qe" rows="2" placeholder="Vì sao đáp án này đúng? (hiện sau khi học sinh trả lời)">${C.esc(q.e || '')}</textarea><div class="mm2"></div></details></div>
+        <details class="qzm-more" ${q.e || q.okm || q.nom ? 'open' : ''}><summary>💡 Lời giải / mẹo & meme riêng (không bắt buộc)</summary><div class="aiq"><button class="btn sm ghost" data-ai>✨ AI viết lời giải</button><span class="muted">AI đọc đề, viết lời giải + mẹo nhớ; học sinh thấy sau khi chọn đáp án.</span></div><textarea class="field" id="qe" rows="3" placeholder="Vì sao đáp án này đúng? (hiện sau khi học sinh trả lời)">${C.esc(q.e || '')}</textarea><div class="mm2"></div></details></div>
       <div class="qzm-foot">${p.length ? `<span class="warnline">⚠ ${p.map(C.esc).join(' · ')}</span>` : '<span class="okline">✓ Câu hợp lệ</span>'}</div>`;
     M.querySelector('#qt').onchange = (e) => { q = convertQ(q, e.target.value); draw(); };
-    M.querySelector('.qzm-q').oninput = (e) => { q.q = e.target.value; foot(); };
-    M.querySelector('#qe').oninput = (e) => { q.e = e.target.value; };
+    const pv = M.querySelector('.fmtprev'), showPv = () => { pv.hidden = !/\*|==|\{/.test(q.q || ''); pv.innerHTML = '<small>Học sinh sẽ thấy:</small> ' + fmt(q.q || '').replace(/\n/g, '<br>'); };
+    M.querySelector('.qzm-q').oninput = (e) => { q.q = e.target.value; foot(); showPv(); }; showPv(); fmtTools(M);
+    M.querySelector('[data-ai]').onclick = async (e) => { const b = e.target; if (problems(q).length) return C.toast('Hoàn thiện câu hỏi (đáp án đúng…) trước khi nhờ AI'); b.disabled = true; b.textContent = '✨ AI đang viết…'; const r = await aiExplain([q]); b.disabled = false; b.textContent = '✨ AI viết lời giải'; if (!r.ok || !r.list[0]) return C.toast('⚠️ ' + (r.msg || 'AI chưa trả lời – thử lại')); q.e = r.list[0]; q.eAI = 1; M.querySelector('#qe').value = q.e; };
+    M.querySelector('#qe').oninput = (e) => { q.e = e.target.value; delete q.eAI; };
     if (q.t !== 'hot') M.querySelector('.qzm-media').appendChild(mediaSlot({ small: !q.media, value: q.media, label: 'Ảnh / video', onSet: (m) => { q.media = m; draw(); }, onClear: () => { delete q.media; draw(); } }));
     const A = M.querySelector('.qzm-ans');
     if (choice) {
@@ -373,7 +451,7 @@ function settingsModal(s, publish) {
     s.cls = [...document.querySelectorAll('.asgc:checked')].map((x) => x.value); s.shared = !!(v('oSh') && v('oSh').checked);
     s.practice = v('oP').checked; s.exam = v('oE').checked; if (!s.practice && !s.exam) s.practice = true;
     s.time = Math.max(0, Math.min(180, +v('oT').value || 0)); s.shuffle = v('oS').checked;
-    if (publish) s.published = true;
+    if (publish) { s.published = true; setTimeout(() => aiAuto(C.T, C.toast), 1500); }
     touch(true); d.remove(); drawEdit(); if (publish) C.toast('🚀 Đã xuất bản – học sinh đã thấy đề này trong phần Ôn luyện');
   };
 }
