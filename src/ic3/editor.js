@@ -452,7 +452,11 @@ function settingsModal(s, publish) {
     s.practice = v('oP').checked; s.exam = v('oE').checked; if (!s.practice && !s.exam) s.practice = true;
     s.time = Math.max(0, Math.min(180, +v('oT').value || 0)); s.shuffle = v('oS').checked;
     if (publish) { s.published = true; setTimeout(() => aiAuto(C.T, C.toast), 1500); }
-    touch(true); d.remove(); drawEdit(); if (publish) C.toast('🚀 Đã xuất bản – học sinh đã thấy đề này trong phần Ôn luyện');
+    const saved = touch(true); d.remove(); drawEdit();
+    if (publish || s.published) Promise.resolve(saved).then(async () => { // báo rõ đề đã lên cơ sở dữ liệu chưa → học sinh làm ở nhà bất cứ lúc nào
+      const r = C.T.cloudPub ? await C.T.cloudPub(s.id).catch(() => null) : null;
+      C.toast(r && r.ok ? `🚀 Đã xuất bản & đưa lên mạng cho lớp ${r.cls.map((c) => c.replace(/_/g, ' ')).join(', ')} – học sinh làm ở trường hoặc ở nhà bất cứ lúc nào.` : `🚀 Đã xuất bản cho học sinh ở trường.${r && r.msg ? ' ⚠️ Chưa lên mạng: ' + r.msg : ''}`, 9000);
+    });
   };
 }
 // ---------- tìm câu hỏi có sẵn: ngân hàng IC3 + các đề khác ----------

@@ -185,11 +185,13 @@ class Teachers {
   }
   // đề đã xuất bản → lên Firebase để học sinh ở nhà cũng ôn được; huỷ xuất bản/xoá → gỡ xuống
   myCls() { return [...new Set(((this.me && this.me.cls) || []).map(cid).filter(Boolean))]; }
-  asgCls(set) { const mine = new Set(((this.me && this.me.cls) || []).map(cid)); return [...new Set((Array.isArray(set.cls) ? set.cls : []).map(cid))].filter((c) => c && (this.me.r === 'admin' || mine.has(c))); } // chỉ lớp GV chọn trong đề và đang phụ trách
+  asgCls(set) { const mine = this.myCls(), want = Array.isArray(set.cls) && set.cls.length ? set.cls.map(cid) : mine; return [...new Set(want)].filter((c) => c && (this.me.r === 'admin' || mine.includes(c))); } // lớp GV chọn trong đề (đề không chọn lớp = mọi lớp mình phụ trách, giống mạng LAN), chỉ lớp đang phụ trách
   async publish(set, mediaDir) {
-    const fb = this.fb(); if (!fb || !this.me || this.me.local || this.me.offline || !set || !set.id) return;
+    const fb = this.fb(); if (!fb) return { ok: false, msg: 'Máy này chưa cài kết nối Internet (Cài đặt › Thi đấu qua Internet).' };
+    if (!this.me || this.me.local || this.me.offline) return { ok: false, msg: 'Thầy cô đang đăng nhập không có Internet – đăng nhập lại khi có mạng, đề sẽ tự lên.' };
+    if (!set || !set.id) return { ok: false };
     const key = String(set.id).replace(/[.#$\[\]/]/g, '_');
-    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) { for (const c of this.myCls()) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); return fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); } // đề hoặc bài giảng
+    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) { for (const c of this.myCls()) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); await fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); return { ok: false, msg: set.published && set.exam && !set.practice ? 'Bài kiểm tra chỉ làm ở lớp – muốn học sinh làm ở nhà thì bật thêm “Ôn luyện”.' : '' }; } // đề hoặc bài giảng
     const up = (this.T.cfg.smediaUp = this.T.cfg.smediaUp || {});
     for (const f of new Set(JSON.stringify(set).match(MEDIA_RE) || [])) {
       if (up[f]) continue; const p = path.join(mediaDir, f); if (!fs.existsSync(p) || fs.statSync(p).size > 600 * 1024) continue;
@@ -199,7 +201,8 @@ class Teachers {
     await fb.put(`setsBy/${key}`, this.me.u);
     await fb.put(`sets/${key}`, JSON.stringify({ ...set, by: this.me.u, byName: this.me.n }), 60000);
     await (set.shared ? fb.put(`setsPub/${key}`, true) : fb.del(`setsPub/${key}`)).catch(() => {}); // kho chung hoặc riêng tư
-    for (const c of this.asgCls(set)) await fb.put(`asg/main/${c}/${key}`, true); for (const c of this.myCls()) if (!this.asgCls(set).includes(c)) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); // bỏ chọn lớp = thu hồi await this.log('giao bài', `${set.title || key} → ${this.asgCls(set).join(', ')}`); // shortcut: giao cho mọi lớp GV phụ trách (set.cls nếu có); chưa có UI chọn lớp
+    const cls = this.asgCls(set); for (const c of cls) await fb.put(`asg/main/${c}/${key}`, true); for (const c of this.myCls()) if (!this.asgCls(set).includes(c)) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); // bỏ chọn lớp = thu hồi await this.log('giao bài', `${set.title || key} → ${this.asgCls(set).join(', ')}`); // shortcut: giao cho mọi lớp GV phụ trách (set.cls nếu có); chưa có UI chọn lớp
+    return cls.length ? { ok: true, cls } : { ok: false, msg: 'Thầy cô chưa được giao lớp nào trên mạng – nhờ quản trị viên ghi “Lớp phụ trách”, rồi đăng nhập lại.' };
   }
   // cài đặt chung cả trường (chủ đề theo mùa…): ai cũng đọc, admin mới ghi
   async getCfg() { const fb = this.fb(); if (!fb) return null; try { return await fb.get('cfg'); } catch { return null; } }

@@ -96,6 +96,7 @@ contextBridge.exposeInMainWorld('desktop', {
       dataPath: () => ipcRenderer.invoke('ic3:t:dataPath'),
       lib: () => ipcRenderer.invoke('ic3:t:lib'),
       putSet: (s) => ipcRenderer.invoke('ic3:t:putSet', s),
+      cloudPub: (id) => ipcRenderer.invoke('ic3:t:cloudPub', id),
       delSet: (id) => ipcRenderer.invoke('ic3:t:delSet', id),
       setMemes: (m) => ipcRenderer.invoke('ic3:t:setMemes', m),
       saveMedia: (bytes) => ipcRenderer.invoke('ic3:t:saveMedia', bytes),

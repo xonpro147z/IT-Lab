@@ -155,7 +155,7 @@ function init({ teacher: teacherApp } = {}) {
     // máy này cũng là máy giáo viên: dùng luôn đề của mình (không cần mạng)
     // Internet chậm thì dùng bản đã lưu, không bắt học sinh chờ 20 giây
     const cached = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, `cloud-sets-${cid(curCls) || '_'}.json`), 'utf8')); } catch { return []; } };
-    if (cloudConf.get()) for (const x of await Promise.race([cloudSets(cloudConf, path.join(dir, 'cloud-auth.json'), dir, curCls), new Promise((ok) => setTimeout(() => ok(cached()), 4000))])) if (!sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(r.dir) });
+    if (cloudConf.get()) for (const x of await Promise.race([cloudSets(cloudConf, path.join(dir, 'cloud-auth.json'), dir, curCls), new Promise((ok) => setTimeout(() => ok(cached()), cached().length ? 4000 : 15000))])) if (!sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(r.dir) });
     const own = teacher.publicLib();
     // bản Giáo viên cài trên chính máy này (thư mục dữ liệu riêng): đọc thẳng đề đã xuất bản, không cần mạng
     if (!teacherApp) { try { const td = path.join(app.getPath('appData'), 'TinHocLab Giáo viên', 'ic3'), L = JSON.parse(fs.readFileSync(path.join(td, 'sets.json'), 'utf8'));
@@ -240,6 +240,7 @@ function init({ teacher: teacherApp } = {}) {
   const guard = () => { if (!authed) throw new Error('Chưa đăng nhập giáo viên'); };
   ipcMain.handle('ic3:t:lib', () => { guard(); return { ...teacher.lib, base: fileURL(teacher.mediaDir) }; });
   ipcMain.handle('ic3:t:putSet', (_e, set) => { guard(); const r = teacher.putSet(set); tch.publish(r, teacher.mediaDir).catch((e) => console.error('publish', e.message)); return r; });
+  ipcMain.handle('ic3:t:cloudPub', async (_e, id) => { guard(); const s = teacher.publicLib().sets.find((x) => x.id === id) || teacher.lib.sets.find((x) => x.id === id); try { return (await tch.publish(s || { id, published: false }, teacher.mediaDir)) || { ok: false }; } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
   ipcMain.handle('ic3:t:delSet', (_e, id) => { guard(); tch.publish({ id, published: false }).catch(() => {}); return teacher.delSet(id); });
   // ----- tài khoản giáo viên / quản trị -----
   const asAdmin = (fn) => async (_e, a) => { guard(); try { return await fn(a); } catch (e) { return { ok: false, msg: e.message }; } };
@@ -247,7 +248,7 @@ function init({ teacher: teacherApp } = {}) {
   // đăng nhập có Internet: đưa mọi đề / bài giảng đã xuất bản lên mạng (đề xuất bản lúc offline hoặc trước khi cài Internet trước đây bị sót)
   const syncCloud = async () => {
     const done = (teacher.cfg.cloudUp = teacher.cfg.cloudUp || {});
-    for (const x of teacher.publicLib().sets) { const k = String(JSON.stringify(x).length) + ':' + (x.updated || x.at || ''); if (done[x.id] === k) continue; try { await tch.publish(x, teacher.mediaDir); done[x.id] = k; teacher.saveCfg(); } catch (e) { console.error('sync', e.message); } }
+    for (const x of teacher.publicLib().sets) { const k = String(JSON.stringify(x).length) + ':' + (x.updated || x.at || '') + ':' + tch.asgCls(x).join(','); /* lớp phụ trách đổi (vd. quản trị viên vừa giao lớp) → giao lại đề */ if (done[x.id] === k) continue; try { await tch.publish(x, teacher.mediaDir); done[x.id] = k; teacher.saveCfg(); } catch (e) { console.error('sync', e.message); } }
   };
   ipcMain.handle('ic3:t:acct:login', async (_e, { u, pw }) => { if (!teacherApp) return { ok: false }; const r = await tch.login(u, pw); if (r.ok) { me = r.me; authed = true; if (!r.me.offline) syncCloud(); } return r; });
   ipcMain.handle('ic3:t:acct:google', async () => { if (!teacherApp) return { ok: false }; const r = await tch.loginGoogle(dir); if (r.ok) { me = r.me; authed = true; syncCloud(); } return r; });
