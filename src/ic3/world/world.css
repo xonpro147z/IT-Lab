@@ -225,7 +225,7 @@ body.world { margin: 0; overflow: hidden; background: #9fd8ff; font-family: var(
 .mapp .mh { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
 .mapp .mh h2 { margin: 0; font-size: 20px; }
 .mapp .mh .btn { margin-left: auto; }
-.mapp canvas { display: block; margin: 0 auto; border-radius: 50%; cursor: pointer; box-shadow: 0 8px 30px rgba(0,0,0,.18); }
+.mapp canvas { display: block; cursor: crosshair; }
 .mapp .mleg { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; max-width: 640px; }
 .mapp .mleg button { border: 0; background: #f2f2f7; border-radius: 980px; padding: 6px 12px; font: 600 12.5px var(--sf); cursor: pointer; }
 .mapp .mleg button:hover { background: #dbeafe; }
@@ -264,7 +264,6 @@ body.world { margin: 0; overflow: hidden; background: #9fd8ff; font-family: var(
 #pNotes { display: flex; flex-wrap: wrap; gap: 4px; }
 #pNotes span { background: #fff3f8; border-radius: 8px; padding: 3px 8px; font: 700 12.5px var(--sf); color: #c2185b; }
 #pNotes sub { font-size: 9px; color: #888; }
-.mapp canvas { border-radius: 24px !important; }
 
 /* ---------- v1.28: khung nhúng, máy tính, trò chơi, ném rổ ---------- */
 .ovFrame { display: flex; flex-direction: column; background: #0b0f12; padding: 0; }
@@ -831,3 +830,32 @@ body.lowfx { --gl-blur: blur(10px); }
 .tp-chips { display: flex; gap: 6px; } .tp-chips button { border: 1.5px solid #e5e5ea; background: #fff; border-radius: 999px; padding: 6px 14px; font: 600 13px inherit; cursor: pointer; } .tp-chips button.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .tp-more { width: 100%; margin-top: 12px; } .tp-empty { padding: 30px 0; text-align: center; }
 .pane.tp .tp-head h2 { text-align: left; }
+/* nhiệm vụ hằng ngày 1.67: 8 nhiệm vụ, cuộn trong khung, đã xong mờ đi */
+.hud-quest .qlist { max-height: min(46vh, 420px); overflow-y: auto; margin-right: -6px; padding-right: 6px; }
+.hud-quest .q.done { opacity: .55; } .hud-quest .q.done b { text-decoration: line-through; }
+.hud-quest .qbonus { font-size: 11.5px; font-weight: 700; color: #6d28d9; background: #f3effe; border-radius: 8px; padding: 4px 8px; margin: 0 0 4px; } .hud-quest .qbonus.ok { color: #1a7f37; background: #e3f9e8; }
+.hud-quest.min .qlist, .hud-quest.min .qbonus { display: none; }
+
+/* 1.69 bản đồ: ghim HTML, tên hiện khi rê chuột */
+.mapp .mwrap { position: relative; margin: 0 auto; border-radius: 26px; overflow: hidden; box-shadow: 0 14px 40px rgba(10,40,70,.28), inset 0 0 0 1px rgba(255,255,255,.4); }
+.mapp .mpins { position: absolute; inset: 0; pointer-events: none; }
+.mpin { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; border: 0; padding: 0; background: none; cursor: pointer; z-index: 2; }
+.mpin i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; font-style: normal; font-size: 18px; line-height: 1;
+  box-shadow: 0 0 0 3px var(--c), 0 4px 10px rgba(0,0,0,.28); transition: transform .15s ease; }
+.mpin.sm i { width: 24px; height: 24px; font-size: 13px; box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 3px 8px rgba(0,0,0,.25); background: rgba(255,255,255,.92); }
+.mpin span { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translate(-50%, 4px); white-space: nowrap; padding: 5px 11px; border-radius: 999px;
+  background: rgba(20,24,33,.9); color: #fff; font: 700 12.5px var(--sf, system-ui); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+.mpin span::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: rgba(20,24,33,.9); }
+.mpin:hover, .mpin:focus-visible, .mpin.hl { z-index: 5; }
+.mpin:hover i, .mpin:focus-visible i, .mpin.hl i { transform: scale(1.2); }
+.mpin:hover span, .mpin:focus-visible span, .mpin.hl span { opacity: 1; transform: translate(-50%, 0); }
+.mpin.hl i { animation: mpinPulse 1s ease-in-out infinite; }
+@keyframes mpinPulse { 50% { box-shadow: 0 0 0 3px var(--c), 0 0 0 10px rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.28); } }
+.mpin.fr i { width: 12px; height: 12px; background: #1e88e5; box-shadow: 0 0 0 2px #fff; }
+.mpin.me { z-index: 4; cursor: default; }
+.mpin.me i { width: 16px; height: 16px; background: #ff3b30; box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.35); }
+.mpin.me::before { content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: rgba(255,59,48,.45); animation: mpinMe 1.6s ease-out infinite; }
+@keyframes mpinMe { to { transform: scale(3.2); opacity: 0; } }
+.mapp .mcomp { position: absolute; right: 14px; top: 14px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.88); display: grid; place-items: center; box-shadow: 0 3px 10px rgba(0,0,0,.2); font: 800 13px var(--sf, system-ui); color: #c62828; pointer-events: none; }
+.mapp .mcomp::before { content: ''; position: absolute; top: 4px; left: 50%; margin-left: -4px; border: 4px solid transparent; border-bottom: 8px solid #c62828; border-top: 0; }
+.mapp .mleg button:hover { background: #dbeafe; }

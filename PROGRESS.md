@@ -1,6 +1,9 @@
 # PROGRESS – P0 phân quyền
 
 ## Đã xong
+- 1.69.0: Bản đồ lớn – ghim HTML, tên hiện khi rê chuột. Test: ảnh Playwright bản đồ + rê chuột vào Nông trại (33 ghim, không lỗi trang). NOT TESTED: màn cảm ứng (không có rê chuột – tên hiện khi chạm giữ/focus).
+- 1.68.0: Vườn hoa Biển Xanh làm lại (src/ic3/world/garden-back.js). Test: 10/10 unit PASS; ảnh Playwright (swiftshader) ban ngày, sương mù, ban đêm ở 6 góc. NOT TESTED: FPS trên GPU thật / máy 2 GB.
+- 1.67.0: XP chung (xp.js) cho mọi phân hệ + 8 nhiệm vụ/ngày; 40 cấp; ~45 đồ nam/nữ mới; vườn hoa sau trường mở rộng; làm lại giao diện làm bài + trang Ôn luyện. Test: 10/10 unit PASS; ảnh chụp Playwright trang Ôn luyện, màn làm bài, vườn, nhân vật. NOT TESTED: bản đóng gói Electron, máy học sinh thật, XP các trang Văn phòng (word/excel/powerpoint) mới qua Progress.record.
 - GĐ1a: phiên HS do luật xác minh (spw/sses/sacc/prog) – 10 test PASS (Actions).
 - P0-a: đóng nhánh cũ `acc`/`prof` (mã băm công khai) trong `cloud.js`; `accounts.js` bỏ ghi acc/prof và fallback login cũ, tiến độ chỉ qua `prog`.
 - P0-a: đề `sets/{id}` có chủ `setsBy/{id}`: chỉ GV chủ hoặc admin sửa/xoá (`teachers.js`).

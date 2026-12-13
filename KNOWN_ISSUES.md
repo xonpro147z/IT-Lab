@@ -9,6 +9,16 @@
 - Đăng nhập Google cho học sinh: **không làm** (thầy/cô chọn giữ tài khoản GV cấp).
 - Chưa chạy: Electron E2E, rút dây mạng thật, build Windows trong môi trường này.
 
+## 1.68.0
+- Vườn sau trường: ~9.000 khóm cỏ + 4.200 hoa (máy yếu 45%, máy rất yếu 25%) – chưa đo FPS trên máy thật; cả đồng cỏ tự ẩn khi em đi xa >120 m.
+- Khi ngồi xích đu, nhân vật không đung đưa theo ghế.
+
+## 1.67.0
+- XP/nhiệm vụ lưu localStorage theo máy; học sinh đổi máy sẽ không mang theo tiến độ nhiệm vụ trong ngày (XP tổng vẫn theo hồ sơ).
+- Ôn luyện: XP chỉ cộng khi kết thúc lượt; từng câu chỉ đẩy tiến độ nhiệm vụ.
+- Đồ mới chỉ kiểm tra bằng ảnh render; một số món (ô dù, kiếm) có thể xuyên tóc/mũ ở vài tư thế.
+- Vườn sau trường: thêm ~150 mesh (hàng rào/viền hoa dùng Instanced) – chưa đo FPS trên máy 2 GB.
+
 ## 1.66.0
 - "Lag khi đứng yên, đi lại thì đỡ" chưa tái hiện được trên Chrome GPU phần mềm (đo JS < 6% thời gian khung hình, cả khi đứng lẫn đi). Đã sửa phần đo được (mùa Giáng sinh: đèn + tuyết). Nếu còn: bật Cài đặt › Chất lượng = Thấp và đo lại trên máy thật (DevTools › Performance khi đứng yên 10 giây).
 - Vườn hoa là riêng từng học sinh trên máy đó (giống Nông trại), chưa đồng bộ cho cả lớp xem chung.

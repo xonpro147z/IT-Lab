@@ -1,4 +1,20 @@
 # CHANGELOG
+- 1.69.0 (Đảo – học sinh): Bản đồ lớn làm lại – bỏ chữ tên dày đặc; tên chỉ hiện khi rê chuột vào biểu tượng (hoặc rê vào chú giải bên dưới → ghim sáng lên). Biển chuyển màu + vệt sóng, nước nông quanh đảo, đảo có bóng đổ, la bàn, chấm "Em đang ở đây" nhấp nháy, vẽ nét theo độ phân giải màn hình (không mờ trên màn Retina). Bấm biểu tượng phụ (Hồ sen, Đài ngắm biển…) cũng tự đi tới.
+- 1.68.0 (Đảo – học sinh): Vườn hoa Biển Xanh làm lại thành đồng cỏ hoa để thư giãn
+  - Bỏ lối lát gạch bị kéo méo; thay bằng lối đất mềm viền cỏ + đá bước, uốn lượn nhẹ (không dùng ảnh kéo giãn).
+  - Đồng cỏ cao lay theo gió và hàng nghìn bông hoa dại thành từng mảng màu; cỏ, hoa và cánh hoa rẽ ra khi em đi qua (tính trên GPU).
+  - Cánh hoa bay theo gió ban ngày, đom đóm ban đêm, bướm bay quanh vườn.
+  - Khu mới: Hồ sen (đá viền, lá sen, hoa sen, cỏ nến, ghế gỗ), Giàn hoa xích đu, Đài ngắm biển (sàn gỗ, lan can, 2 ghế, khung ảnh check-in); 14 cây anh đào; đèn lồng dọc lối.
+  - Bỏ hàng rào cây chắn tầm nhìn ra biển; vườn mở rộng tới sát mép đảo. Máy yếu tự giảm số cỏ/hoa/hạt.
+- 1.67.0 (Đảo – học sinh):
+  - Hệ thống XP chung `src/ui/xp.js`: gõ phím, lập trình (Space/Scratch), lắp máy, mạng, an toàn, Wiki, Văn phòng… đều cộng XP (có trần XP/ngày cho từng nguồn); Đấu trường giờ cộng XP.
+  - Nhiệm vụ hằng ngày 8 việc/ngày (ôn luyện, đấu trường, việc ngoài đảo, việc trên đảo) + thưởng 50 XP khi xong hết; hiện ở trang Ôn luyện và HUD đảo, bấm để đi tới việc đó.
+  - 40 cấp độ (trước 15) với danh hiệu mới; dùng chung `src/ic3/levels.js`.
+  - Thêm ~45 trang phục nam/nữ mở khoá theo cấp 3 → 36 (tóc, áo, váy/quần, giày, mũ, phụ kiện, đồ cầm tay).
+  - Vườn hoa sau trường mở rộng thành "Vườn hoa Biển Xanh": 26 luống, lối đi, đài phun nước, ghế đá, cổng hoa, đèn, hàng rào, cây anh đào.
+  - Giao diện làm bài: vừa khít màn hình, nút Kiểm tra/Câu tiếp/Nộp bài luôn hiện; phím 1–9 chọn, Enter kiểm tra; meme ở góc dưới, tự tắt khi sang câu.
+  - Trang Ôn luyện mới: hồ sơ + nhiệm vụ hôm nay, Tiếp tục học, Đề mới của thầy cô, ô tắt (Ôn câu sai, Xếp hạng, Huy hiệu, Kiếm thêm XP), thư viện sách chia tab theo cấp.
+  - Sửa: hồ sơ IC3 lưu theo khoá tài khoản đang đăng nhập (trước có thể lệch khoá).
 - 1.66.0 (Đảo – học sinh):
   - Đấu trường: phần chọn chủ đề làm lại – Gợi ý cho em (theo lớp, đề thầy cô giao, câu đã sai, chơi gần đây), chọn theo 9 nhóm nội dung hoặc theo khối, thẻ chủ đề có độ khó · khối · số câu · thời lượng · nút Chơi ngay, tìm kiếm, lọc khối/độ khó, ★ yêu thích; ngân hàng IC3 chia theo 7 chủ đề thay vì 3 bộ lớn.
   - Sửa lag mùa Giáng sinh: cây thông nhỏ không còn đèn PointLight (5 → 1, máy yếu 0), tuyết tính trên GPU, hạt sát camera bị giới hạn kích thước; bản đồ nhỏ vẽ 10 lần/giây.

@@ -1,6 +1,7 @@
 // IT Island – thế giới 3D cho học sinh: đi lại (đi bộ, xe), Khu ôn luyện, Tủ đồ, Đấu trường, Bảng vàng,
 // Nông trại, Chuồng thú, Trạm xe, Sân khấu… và gặp các bạn cùng lớp.
 import * as THREE from 'three';
+import { LV, LV_TITLE, levelInfo } from '../levels.js';
 import { HOMEI, HOME_BRIDGE } from './homeisland.js';
 import { buildWorld, ZONES, ISLAND_R, ROAD_R, drawBoard, PENS, ISLANDS, ISLAND2, ISLAND2B, WINGS, BRIDGE, LAB, HALL, COURTS, STADIUM, SCHOOL } from './map.js';
 import { fbm } from './terrain.js';
@@ -38,9 +39,6 @@ const keyOf = (name, cls) => name.trim().toLowerCase() + '|' + cls.trim().toUppe
 function toast(msg, ms = 2600) { const d = document.createElement('div'); d.textContent = msg; $('#toast').appendChild(d); setTimeout(() => d.remove(), ms); }
 
 // ---------- cấp độ (giống phần ôn luyện) ----------
-const LV = [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 5000, 6200, 7600, 9200];
-const LV_TITLE = ['Người mới', 'Tập sự số', 'Nhà khám phá', 'Thám tử thông tin', 'Công dân số', 'Chiến binh bảo mật', 'Nhà sáng tạo', 'Đội trưởng cộng tác', 'Chuyên gia nhí', 'Cao thủ IC3', 'Bậc thầy IC3', 'Huyền thoại số', 'Siêu sao IC3', 'Đại sứ số', 'Vô địch IC3'];
-const levelInfo = (xp) => { let l = 0; while (l + 1 < LV.length && xp >= LV[l + 1]) l++; const next = LV[l + 1] ?? LV[l] + 2000; return { lv: l + 1, title: LV_TITLE[l], cur: xp - LV[l], need: next - LV[l] }; };
 
 // ---------- hồ sơ học sinh (dùng chung với phần ôn luyện) ----------
 let profiles = {}, meKey = null, me = null;
@@ -59,7 +57,10 @@ function daily() {
   if (d.date !== t || d.key !== meKey) { d = { date: t, key: meKey, base: me.st.answered, closet: false, arena: false, farm: false, hi5: false }; store.set('thl.ic3.daily', d); }
   return d;
 }
-const markDaily = (k) => { const d = daily(); if (!d[k]) { d[k] = true; store.set('thl.ic3.daily', d); drawQuest(); } };
+const markDaily = (k) => { const d = daily(); const first = !d[k]; if (first) { d[k] = true; store.set('thl.ic3.daily', d); } if (window.THLXP && me) { loadMe(); THLXP.bump(k, 1, me); saveMe(); drawMe(); } drawQuest(); };
+// cộng XP qua hệ dùng chung (src/ui/xp.js): hiện "+XP · nguồn", có trần mỗi ngày, tính vào nhiệm vụ
+function gainXP(src, x, why) { if (!me || netLost || !(x > 0)) return 0; loadMe(); const g = window.THLXP ? THLXP.award(src, x, why, me) : (me.xp += x, x); saveMe(); drawMe(); drawQuest(); return g; }
+addEventListener('thl-xp', () => { if (me) drawMe(); });
 
 // ======================= KHỞI TẠO 3D =======================
 const canvas = $('#cv');
@@ -93,7 +94,7 @@ const navUps = (W.wings || []).map((wg) => createNav(W, ISLAND_R, 0.6, { region:
 const wingAt = (x = P.pos.x, z = P.pos.z) => (W.wings || []).findIndex((wg) => x > wg.B.x0 && x < wg.B.x1 && z > wg.B.z0 && z < wg.B.z1);
 const navHere = () => { const i = P.ground > 1.5 ? wingAt() : -1; return i >= 0 ? navUps[i] : nav; };
 const farm = createFarm({ scene, W, store, toast, tone, audio });
-const garden = createGarden({ scene, W, store, toast: (...a) => toast(...a), modal: (...a) => modal(...a), audio, emote: (...a) => emote(...a), addXP: (x) => { if (!me || netLost) return; me.xp += x; saveMe(); drawMe(); } });
+const garden = createGarden({ scene, W, store, toast: (...a) => toast(...a), modal: (...a) => modal(...a), audio, emote: (...a) => emote(...a), addXP: (x) => gainXP('island', x, 'Hoa nở'), onWater: () => markDaily('water'), low: LOW, tiny: TINY });
 const sky = createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat: W.mat, store });
 sky.onThunder = () => audio.sfx('thunder');
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -731,24 +732,40 @@ function drawMini() {
 $('#mini').onclick = () => openMap();
 function openMap() {
   const o = $('#ovMap'); o.hidden = false; $('#prompt').hidden = true;
-  const S = Math.min(620, innerHeight - 140), MX = (Math.min(...ISLANDS.map((I) => I.x - I.r)) + Math.max(...ISLANDS.map((I) => I.x + I.r))) / 2, MZ = (Math.min(...ISLANDS.map((I) => I.z - I.r)) + Math.max(...ISLANDS.map((I) => I.z + I.r))) / 2, span = Math.max(...ISLANDS.map((I) => Math.max(Math.abs(I.x - MX), Math.abs(I.z - MZ)) + I.r)), k = (S / 2 - 10) / span;
-  o.innerHTML = `<div class="pane mapp"><div class="mh"><h2>🗺️ Bản đồ</h2><span class="muted">Bấm vào một khu để tự đi tới đó · phím <kbd>M</kbd></span><button class="btn sm ghost" id="mapX">Đóng</button></div><canvas id="bigMap" width="${S}" height="${S}"></canvas><div class="mleg">${Object.entries(ZONES).map(([id, z]) => `<button data-z="${id}">${z.icon} ${SHORT[id] || z.name}</button>`).join('')}</div></div>`;
-  const g = $('#bigMap').getContext('2d'); g.fillStyle = '#4fb6e3'; g.fillRect(0, 0, S, S); g.save(); g.translate(S / 2 - MX * k, S / 2 - MZ * k);
-  drawZonesOn(g, k);
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  const placed = [], pois = [...Object.entries(ZONES).map(([id, z]) => [SHORT[id] || z.name, z.icon, z.pos[0], z.pos[1], z.color]), ...W.labels.filter((l) => !ZONES[l.id]).map((l) => [l.text, l.icon, l.pos.x, l.pos.z, '#7a8f5c'])];
-  for (const [, , wx, wz] of pois) placed.push([wx * k - 15, wz * k - 15, 30, 30]); // biểu tượng cũng là vật cản cho nhãn
-  for (const [name, icon, wx, wz, colr] of pois) { const x = wx * k, y = wz * k; g.font = '700 12px system-ui'; const tw = g.measureText(name).width + 14;
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.arc(x, y + 2, 14, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); g.strokeStyle = colr; g.lineWidth = 3; g.stroke(); g.font = '16px system-ui'; g.fillStyle = '#000'; g.fillText(icon, x, y + 1);
-    // nhãn: thử dưới, trên, phải, trái – lấy chỗ đầu tiên không đè nhãn khác
-    let best = null; for (const [ox, oy] of [[0, 25], [0, -25], [tw / 2 + 18, 0], [-tw / 2 - 18, 0], [tw / 2 + 14, 20], [-tw / 2 - 14, 20], [tw / 2 + 14, -20], [-tw / 2 - 14, -20], [0, 42], [0, -42]]) { const b = [x + ox - tw / 2, y + oy - 9, tw, 18]; if (!placed.some((p) => b[0] < p[0] + p[2] && b[0] + b[2] > p[0] && b[1] < p[1] + p[3] && b[1] + b[3] > p[1])) { best = b; break; } }
-    if (!best) best = [x - tw / 2, y - 37, tw, 18]; /* hết chỗ trống: vẫn hiện tên phía trên */ placed.push(best); g.fillStyle = 'rgba(255,255,255,.94)'; g.beginPath(); g.roundRect(best[0], best[1], best[2], best[3], 9); g.fill(); g.fillStyle = '#1d1d1f'; g.font = '700 12px system-ui'; g.fillText(name, best[0] + best[2] / 2, best[1] + 9.5); }
-  for (const p of social.list()) { g.fillStyle = '#1e88e5'; g.beginPath(); g.arc(p.x * k, p.z * k, 6, 0, 7); g.fill(); g.font = '600 11px system-ui'; g.fillText(p.n.split(' ').pop(), p.x * k, p.z * k - 12); }
-  g.fillStyle = '#ff3b30'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(P.pos.x * k, P.pos.z * k, 8, 0, 7); g.fill(); g.stroke(); g.restore();
+  const S = Math.min(660, innerHeight - 150, innerWidth - 60), dpr = Math.min(2, devicePixelRatio || 1), MX = (Math.min(...ISLANDS.map((I) => I.x - I.r)) + Math.max(...ISLANDS.map((I) => I.x + I.r))) / 2, MZ = (Math.min(...ISLANDS.map((I) => I.z - I.r)) + Math.max(...ISLANDS.map((I) => I.z + I.r))) / 2, span = Math.max(...ISLANDS.map((I) => Math.max(Math.abs(I.x - MX), Math.abs(I.z - MZ)) + I.r)), k = (S / 2 - 18) / span;
+  const px = (wx, wz) => [S / 2 + (wx - MX) * k, S / 2 + (wz - MZ) * k];
+  // ghim: khu chính (to) + địa điểm phụ (nhỏ, bỏ cái nằm quá sát một khu chính); tên chỉ hiện khi rê chuột
+  const zp = Object.entries(ZONES).map(([id, z]) => ({ id, name: SHORT[id] || z.name, icon: z.icon, x: z.pos[0], z: z.pos[1], c: z.color || '#3b82f6' }));
+  const ex = W.labels.filter((l) => !ZONES[l.id] && !zp.some((q) => Math.hypot(q.x - l.pos.x, q.z - l.pos.z) < 6)).map((l) => ({ name: l.text, icon: l.icon, x: l.pos.x, z: l.pos.z }));
+  const pin = (p, cls, data) => { const [x, y] = px(p.x, p.z); return `<button class="mpin ${cls}" ${data} style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--c:${p.c || '#7a8f5c'}"><i>${p.icon}</i><span>${esc(p.name)}</span></button>`; };
+  const [mx, my] = px(P.pos.x, P.pos.z);
+  o.innerHTML = `<div class="pane mapp"><div class="mh"><h2>🗺️ Bản đồ IT Island</h2><span class="muted">Rê chuột vào biểu tượng để xem tên · bấm để tự đi tới · phím <kbd>M</kbd></span><button class="btn sm ghost" id="mapX">Đóng</button></div>
+    <div class="mwrap" style="width:${S}px;height:${S}px"><canvas id="bigMap" width="${Math.round(S * dpr)}" height="${Math.round(S * dpr)}" style="width:${S}px;height:${S}px"></canvas>
+      <div class="mpins">${ex.map((p) => pin(p, 'sm', `data-wx="${p.x}" data-wz="${p.z}"`)).join('')}${zp.map((p) => pin(p, '', `data-z="${p.id}"`)).join('')}
+        ${social.list().map((p) => `<button class="mpin fr" style="left:${px(p.x, p.z)[0]}px;top:${px(p.x, p.z)[1]}px"><i></i><span>${esc(p.n)}</span></button>`).join('')}
+        <div class="mpin me" style="left:${mx}px;top:${my}px"><i></i><span>Em đang ở đây</span></div></div>
+      <div class="mcomp"><b>B</b></div></div>
+    <div class="mleg">${zp.map((p) => `<button data-z="${p.id}">${p.icon} ${esc(p.name)}</button>`).join('')}</div></div>`;
+  const g = $('#bigMap').getContext('2d'); g.scale(dpr, dpr);
+  // biển: chuyển màu sâu dần ra ngoài + vệt sóng
+  const sea = g.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.75); sea.addColorStop(0, '#4fc0ea'); sea.addColorStop(1, '#1f78b8'); g.fillStyle = sea; g.fillRect(0, 0, S, S);
+  let sd = 11; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1.4; g.lineCap = 'round'; for (let i = 0; i < 70; i++) { const x = rr() * S, y = rr() * S, w = 6 + rr() * 10; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 3, x + w, y); g.stroke(); }
+  g.save(); g.translate(S / 2 - MX * k, S / 2 - MZ * k);
+  // nước nông quanh đảo + bóng đổ, rồi viền cát
+  for (const I of ISLANDS) { const gr = g.createRadialGradient(I.x * k, I.z * k, I.r * k, I.x * k, I.z * k, (I.r + 12) * k); gr.addColorStop(0, 'rgba(170,240,255,.85)'); gr.addColorStop(1, 'rgba(170,240,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(I.x * k, I.z * k, (I.r + 12) * k, 0, 7); g.fill(); }
+  g.shadowColor = 'rgba(10,50,80,.45)'; g.shadowBlur = 16; g.shadowOffsetY = 5; g.fillStyle = '#f0dfae'; for (const I of ISLANDS) { g.beginPath(); g.arc(I.x * k, I.z * k, (I.r + 1.8) * k, 0, 7); g.fill(); }
+  g.shadowColor = 'transparent';
+  drawZonesOn(g, k); g.restore();
+  // viền tối nhẹ ở mép cho có chiều sâu
+  const vg = g.createRadialGradient(S / 2, S / 2, S * 0.45, S / 2, S / 2, S * 0.72); vg.addColorStop(0, 'rgba(0,30,60,0)'); vg.addColorStop(1, 'rgba(0,30,60,.28)'); g.fillStyle = vg; g.fillRect(0, 0, S, S);
   const close = () => { o.hidden = true; };
   $('#mapX').onclick = close; o.onclick = (e) => { if (e.target === o) close(); };
-  o.querySelectorAll('[data-z]').forEach((b) => (b.onclick = () => { close(); goTo(b.dataset.z); }));
-  $('#bigMap').onclick = (e) => { const r = e.target.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width * S - S / 2) / k + MX, z = ((e.clientY - r.top) / r.height * S - S / 2) / k + MZ; let best = null, bd = 9; for (const [id, zz] of Object.entries(ZONES)) { const d = Math.hypot(zz.pos[0] - x, zz.pos[1] - z); if (d < bd) { bd = d; best = id; } } close(); if (best) goTo(best); else walkTo(x, z, null); };
+  o.querySelectorAll('[data-z]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); close(); goTo(b.dataset.z); }));
+  o.querySelectorAll('[data-wx]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); close(); walkTo(+b.dataset.wx, +b.dataset.wz, null); }));
+  // rê vào tên ở chú giải → ghim tương ứng sáng lên
+  o.querySelectorAll('.mleg [data-z]').forEach((b) => { const p = o.querySelector(`.mpins [data-z="${b.dataset.z}"]`); b.onmouseenter = () => p && p.classList.add('hl'); b.onmouseleave = () => p && p.classList.remove('hl'); });
+  $('#bigMap').onclick = (e) => { const r = e.target.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width * S - S / 2) / k + MX, z = ((e.clientY - r.top) / r.height * S - S / 2) / k + MZ; close(); walkTo(x, z, null); };
 }
 
 // ---------- HUD ----------
@@ -760,21 +777,16 @@ function drawMe() {
 }
 let questMin = false;
 function drawQuest() {
-  const d = daily(), n = Math.min(10, me.st.answered - d.base);
-  const q = [
-    { ic: 'book', t: 'Ôn luyện 10 câu', s: `${n}/10 câu hôm nay`, p: n / 10, go: 'study' },
-    { ic: 'leaf', t: 'Chăm Nông trại', s: d.farm ? 'Đã xong ✓' : 'Thu hoạch rau hoặc cho thú ăn', p: d.farm ? 1 : 0, go: 'farm' },
-    { ic: 'hand', t: 'Đập tay một bạn', s: d.hi5 ? 'Đã xong ✓' : 'Đứng gần bạn, bấm F', p: d.hi5 ? 1 : 0 },
-    { ic: 'fish', t: 'Vui chơi trên đảo', s: d.play ? 'Đã xong ✓' : 'Câu cá, nhặt vỏ sò, đá bóng, cầu trượt…', p: d.play ? 1 : 0, go: 'beach' },
-    { ic: 'shirt', t: 'Thay một bộ đồ mới', s: d.closet ? 'Đã xong ✓' : 'Ghé Tủ đồ thời trang', p: d.closet ? 1 : 0, go: 'closet' },
-    { ic: 'swords', t: 'Tham gia Đấu trường', s: d.arena ? 'Đã xong ✓' : 'Khi thầy cô mở phòng', p: d.arena ? 1 : 0, go: 'arena' },
-  ];
+  const st = window.THLXP && me ? THLXP.state() : null, ICO = { learn: 'book', arena: 'swords', skill: 'star', island: 'leaf' }, GO = { ic3: 'study', island: null };
+  const q = (st ? st.quests : []).map((x) => ({ ic: ICO[x.group] || 'star', t: `${x.ic} ${x.t}`, s: x.done ? `Đã xong ✓ · +${x.xp} XP` : `${x.have}/${x.need} · thưởng +${x.xp} XP${x.group === 'skill' ? ' · ngoài Đảo' : ''}`, p: x.have / x.need, go: x.go === 'ic3' ? 'study' : x.task === 'arena' ? 'arena' : x.task === 'farm' ? 'farm' : null, out: x.group === 'skill' ? x.go : null, done: x.done }));
   const el = $('#hudQuest'); el.className = 'hud hud-quest card2' + (questMin ? ' min' : '');
   const nr = quests ? quests.ready() : 0;
-  el.innerHTML = `<button class="qbookbtn" id="qBook">${ico('scroll', 18)} Sổ nhiệm vụ${nr ? `<span>${nr}</span>` : ''}</button><h4>NHIỆM VỤ HÔM NAY <button id="qMin">${questMin ? 'Mở' : 'Thu gọn'}</button></h4>${q.map((x) => `<div class="q" ${x.go ? `data-go="${x.go}"` : ''}><i>${ico(x.ic, 20)}</i><span style="flex:1"><b>${x.t}</b><small>${x.s}</small><div class="bar"><u style="width:${x.p * 100}%"></u></div></span></div>`).join('')}`;
+  const nd = q.filter((x) => x.done).length;
+  el.innerHTML = `<button class="qbookbtn" id="qBook">${ico('scroll', 18)} Sổ nhiệm vụ${nr ? `<span>${nr}</span>` : ''}</button><h4>NHIỆM VỤ HÔM NAY · ${nd}/${q.length} <button id="qMin">${questMin ? 'Mở' : 'Thu gọn'}</button></h4>${st && !st.bonus ? `<div class="qbonus">🎁 Xong cả ${q.length} nhiệm vụ: +${THLXP.BONUS} XP</div>` : st ? '<div class="qbonus ok">🎁 Đã nhận thưởng cả ngày!</div>' : ''}<div class="qlist">${q.map((x) => `<div class="q ${x.done ? 'done' : ''}" ${x.go ? `data-go="${x.go}"` : x.out ? `data-out="${x.out}"` : ''}><i>${ico(x.ic, 20)}</i><span style="flex:1"><b>${esc(x.t)}</b><small>${esc(x.s)}</small><div class="bar"><u style="width:${x.p * 100}%"></u></div></span></div>`).join('')}</div>`;
   $('#qMin').onclick = (e) => { e.stopPropagation(); questMin = !questMin; drawQuest(); };
   $('#qBook').onclick = (e) => { e.stopPropagation(); quests && quests.open(); };
   el.querySelectorAll('.q[data-go]').forEach((x) => (x.onclick = () => goTo(x.dataset.go)));
+  el.querySelectorAll('.q[data-out]').forEach((x) => (x.onclick = () => { toast('🚪 Nhiệm vụ này làm ở phòng học bên ngoài Đảo – đang mở…'); setTimeout(() => (location.href = THLXP.link(x.dataset.out, 2)), 600); }));
 }
 // Mất mạng khi đang trên Đảo: khoá di chuyển, thử nối lại 30 giây, không được thì về màn hình chính
 const NET_GRACE = 30;
@@ -1185,8 +1197,9 @@ function closeCloset(save) {
 const arena = createArena({
   THREE, scene, W, api, toast, tone, esc, modal, portrait, makeAvatar, animate, disposeAvatar, tagFor,
   get me() { return me; }, get look() { return myLook(); }, get player() { return player; }, P, cam,
-  addXP(x) { if (!x) return; loadMe(); me.xp += x; saveMe(); drawMe(); },
+  addXP(x) { gainXP('arena', Math.max(15, x || 0), 'Trận Đấu trường'); },
   done() { markDaily('arena'); },
+  // (XP của trận do addXP bên trên cộng qua gainXP)
   arenaWin(title, n) { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: title || 'Đấu trường', n, t: Date.now() }); saveMe(); toast('🥇 Hạng nhất Đấu trường! Bằng khen đã được treo trong Nhà của em.', 5000); },
   showHUD(on) { if (!on && riding) toggleRide(false); ['#hudQuest', '#hudSkills', '#hudHome', '#hudTop', '#hudMap', '#hudActs'].forEach((s) => ($(s).hidden = !on)); },
 });
@@ -1288,7 +1301,7 @@ quests = createQuests({ W, P, getMe: () => me, saveMe, addXP: (x) => { me.xp += 
 // trang trí theo mùa (Giáng sinh, 20/11…): chế độ do admin chọn, mặc định tự động theo ngày
 (async () => { const mode = api && api.season ? await api.season().catch(() => 'auto') : 'auto'; season = createSeason(seasonOf(new URLSearchParams(location.search).get('season') || mode), { scene, W, audio, toast, modal, esc, getMe: () => me, addXP: (x) => { me.xp += x; saveMe(); drawMe(); }, say: (t) => player && bubble(player, t) }); if (season) window.__world.season = () => season; })();
 modes = createModes({ esc, toast, modal, social, api, getMe: () => (me ? { id: worldId(), name: me.name, class: me.class, wrong: me.wrong } : null), look: () => myLook(), portrait, audio, openTeacher: () => arena.openJoin(),
-  addXP: (x) => { if (netLost) return; loadMe(); me.xp += x; saveMe(); drawMe(); }, onWin: (t, n) => { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: t, n, t: Date.now() }); saveMe(); toast('🥇 Chiến thắng! Bằng khen đã được treo trong Nhà của em.', 4500); }, lock: (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } } });
+  addXP: (x) => { gainXP('arena', x, 'Đấu trường'); markDaily('arena'); }, onWin: (t, n) => { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: t, n, t: Date.now() }); saveMe(); toast('🥇 Chiến thắng! Bằng khen đã được treo trong Nhà của em.', 4500); }, lock: (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } } });
 pets = createPets({ scene, W, P, getMe: () => me, saveMe, lv: () => levelInfo(me.xp).lv, toast, esc, modal, audio, tagFor: (av, h) => tagFor(av, h, false), bubble, player: () => player, walkTo });
 npcs = createNPCs({ W, nav, P, scene, esc, night: () => W.fireLight || 0, tagFor: (av, h) => tagFor(av, h, false), bubble, balls: () => acts.balls() });
 requestAnimationFrame(loop);

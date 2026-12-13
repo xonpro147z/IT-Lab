@@ -2,13 +2,17 @@
 // Trồng → tưới → lớn dần → nở. Có tưới thì lớn nhanh; quá hạn tưới vẫn lớn nhưng chậm (35%).
 import * as THREE from 'three';
 import { WINGS } from './school.js';
+import { buildBackGarden } from './garden-back.js';
 import { FLOWERS, DRY, WET_MS, grow, stageOf } from './garden-grow.js';
 export { FLOWERS };
 
 // toạ độ bồn: 3 bồn trước (phía sân trong) + 3 bồn sau (phía biển) mỗi dãy, chừa cầu thang 2 đầu và lối giữa x≈138
+// bồn hoa: 3 bồn trước mỗi dãy (sân trong) + VƯỜN SAU rộng phía biển: 2 hàng × 5 bồn mỗi dãy, hai bên lối đá dọc z = GZ
+export const GZ = -258;
 export const BEDS = WINGS.filter((w) => w.name === 'B' || w.name === 'C').flatMap((w) => {
-  const xs = [w.x0 + 11, (w.x0 + w.x1) / 2 - (w.name === 'B' ? 6 : 0), w.x1 - 13];
-  return [...xs.map((x) => ({ wing: w.name, side: 'trước', x, z: w.z1 + 2.9 })), ...xs.map((x) => ({ wing: w.name, side: 'sau', x, z: w.z0 - 5 }))];
+  const front = [w.x0 + 11, (w.x0 + w.x1) / 2 - (w.name === 'B' ? 6 : 0), w.x1 - 13].map((x, k) => ({ id: w.name + 'f' + k, wing: w.name, side: 'trước', x, z: w.z1 + 2.9, tz: 1.4 }));
+  const back = [0, 1, 2, 3, 4].flatMap((k) => [-1, 1].map((r) => ({ id: w.name + 'b' + k + (r < 0 ? 'n' : 's'), wing: w.name, side: 'sau', x: w.x0 + 10 + k * 10, z: GZ + r * 4.2, tz: -r * 1.4 })));
+  return [...front, ...back];
 });
 
 const MATS = new Map(), GEOS = new Map();
@@ -40,23 +44,29 @@ function plantMesh(f, stage, g) {
 export function createGarden(C) {
   const { scene, W, store } = C, root = new THREE.Group(); scene.add(root);
   let key = null, S = null;
-  const save = () => { if (!key) return; const all = store.get('thl.ic3.garden', {}); all[key] = S; store.set('thl.ic3.garden', all); };
+  const save = () => { if (!key) return; S.by = Object.fromEntries(BEDS.map((b, i) => [b.id, S.beds[i]]).filter((x) => x[1])); const all = store.get('thl.ic3.garden', {}); all[key] = { bloom: S.bloom, by: S.by }; store.set('thl.ic3.garden', all); };
   const wood = mat('#9a6a43'), woodD = mat('#7a5233'), soilM = mat('#5b4030', { roughness: 1 }), wetM = mat('#3b281c', { roughness: 0.45 });
   const V = BEDS.map((b, i) => {
-    const g = new THREE.Group(); g.position.set(b.x, 0, b.z); root.add(g);
+    const g = new THREE.Group(); g.position.set(b.x, 0, b.z); g.scale.setScalar(1.35); root.add(g); // bồn lớn, hoa to dễ nhìn
     mk(geo('box', () => new THREE.BoxGeometry(2.6, 0.42, 1.25)), wood, 0, 0.21, 0, g).castShadow = true;
     mk(geo('rim', () => new THREE.BoxGeometry(2.72, 0.07, 1.37)), woodD, 0, 0.44, 0, g);
     const soil = mk(geo('soil', () => new THREE.BoxGeometry(2.4, 0.04, 1.05)), soilM, 0, 0.43, 0, g);
-    mk(geo('sign', () => new THREE.BoxGeometry(0.34, 0.22, 0.03)), mat('#fff3d6'), 1.05, 0.62, b.side === 'trước' ? 0.66 : -0.66, g); mk(geo('post', () => new THREE.BoxGeometry(0.04, 0.3, 0.04)), woodD, 1.05, 0.45, b.side === 'trước' ? 0.66 : -0.66, g)
+    mk(geo('sign', () => new THREE.BoxGeometry(0.34, 0.22, 0.03)), mat('#fff3d6'), 1.05, 0.62, Math.sign(b.tz) * 0.66, g); mk(geo('post', () => new THREE.BoxGeometry(0.04, 0.3, 0.04)), woodD, 1.05, 0.45, Math.sign(b.tz) * 0.66, g)
     const plants = new THREE.Group(); plants.position.y = 0.45; g.add(plants);
-    if (b.side === 'sau') for (const dx of [-1.95, 1.95]) { const hd = mk(geo('hedge', () => new THREE.SphereGeometry(0.55, 7, 5)), mat('#4f9a45', { flatShading: true }), dx, 0.35, 0, g); hd.scale.set(1, 0.75, 1); hd.castShadow = true; } // khóm cây xanh hai bên: vườn nhỏ phía biển
-    for (const dx of b.side === 'sau' ? [-1.95, -0.65, 0.65, 1.95] : [-0.65, 0.65]) W.colliders.push({ x: b.x + dx, z: b.z, r: 0.7 });
-    W.triggers.push({ id: 'garden', i, x: b.x, z: b.z + (b.side === 'trước' ? 1.4 : -1.4), r: 1.9, get pr() { return promptOf(i); }, fn: () => act(i) });
+    for (const dx of [-0.9, 0.9]) W.colliders.push({ x: b.x + dx, z: b.z, r: 0.9 });
+    W.triggers.push({ id: 'garden', i, x: b.x, z: b.z + b.tz * 1.3, r: 2.1, get pr() { return promptOf(i); }, fn: () => act(i) });
     return { g, soil, plants, stage: -2, f: null, drops: [] };
   });
-  for (const w of ['B', 'C']) for (const side of ['trước', 'sau']) { const b = BEDS.find((x) => x.wing === w && x.side === side); W.labels.push({ id: 'garden' + w + side, text: `Vườn hoa ${side} Dãy ${w}`, icon: '🌷', pos: new THREE.Vector3(b.x, 2.4, b.z) }); }
+  for (const w of ['B', 'C']) { const b = BEDS.find((x) => x.wing === w && x.side === 'trước'); W.labels.push({ id: 'garden' + w, text: 'Vườn hoa trước Dãy ' + w, icon: '🌷', pos: new THREE.Vector3(b.x, 2.4, b.z) }); }
+  W.labels.push({ id: 'gardenSea', text: 'Vườn hoa Biển Xanh', icon: '🌸', pos: new THREE.Vector3(146, 4.6, GZ) });
+  const deco = buildBackGarden(root, W, { GZ, beds: BEDS.filter((b) => b.side === 'sau'), low: C.low, tiny: C.tiny });
 
-  function setUser(k) { key = k; const all = store.get('thl.ic3.garden', {}); S = all[k] && Array.isArray(all[k].beds) && all[k].beds.length === BEDS.length ? all[k] : { beds: BEDS.map(() => null), bloom: 0 }; refresh(true); }
+  function setUser(k) {
+    key = k; const old = store.get('thl.ic3.garden', {})[k] || {};
+    const by = old.by || {};
+    if (Array.isArray(old.beds)) old.beds.forEach((p, i) => { const id = ['Bf0', 'Bf1', 'Bf2', 'Bb0n', 'Bb1n', 'Bb2n', 'Cf0', 'Cf1', 'Cf2', 'Cb0n', 'Cb1n', 'Cb2n'][i]; if (p && id) by[id] = p; }); // bản 1.66: mảng 12 bồn → lưu theo mã bồn
+    S = { bloom: old.bloom || 0, by }; S.beds = BEDS.map((b) => by[b.id] || null); refresh(true);
+  }
   const prog = (i, now = Date.now()) => { const p = S && S.beds[i]; return p ? grow(p, now) : 0; };
   const wet = (i, now = Date.now()) => { const p = S && S.beds[i]; return !!p && (p.wu || 0) > now; };
   function refresh(force) {
@@ -83,7 +93,7 @@ export function createGarden(C) {
   function water(i) {
     const p = S.beds[i], now = Date.now(); if (!p || stageOf(prog(i, now)) === 2 || (p.wu || 0) > now) return false;
     p.g = prog(i, now); p.lt = now; p.wu = now + WET_MS; save(); refresh(true);
-    C.audio && C.audio.sfx && C.audio.sfx('water'); splash(i); return true;
+    C.audio && C.audio.sfx && C.audio.sfx('water'); splash(i); C.onWater && C.onWater(); return true;
   }
   // giọt nước rơi xuống bồn khi tưới
   const dropG = geo('drop', () => new THREE.SphereGeometry(0.05, 5, 4)), dropM = new THREE.MeshBasicMaterial({ color: '#4fc3f7', transparent: true, opacity: 0.9 });
@@ -99,6 +109,7 @@ export function createGarden(C) {
   }
   function update(dt, t) {
     if (S && Math.floor(t * 2) !== Math.floor((t - dt) * 2)) refresh(false);
+    deco.update(dt, t);
     for (const v of V) for (let k = v.drops.length - 1; k >= 0; k--) { const d = v.drops[k]; d.userData.v += 9.8 * dt; d.position.y -= d.userData.v * dt; if (d.position.y < 0.47) { v.g.remove(d); v.drops.splice(k, 1); } }
   }
   return { setUser, update, plant, water, act, promptOf, get state() { return S; } };
