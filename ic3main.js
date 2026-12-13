@@ -369,7 +369,7 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:t:acc:list', () => { guard(); return accounts.list(scope()); });
   ipcMain.handle('ic3:t:acc:save', (_e, d) => { guard(); return accounts.save(d, scope()); });
   ipcMain.handle('ic3:t:acc:readXlsx', (_e, bytes) => { guard(); try { return { ok: true, rows: readXlsx(Buffer.from(bytes), unzipEntry) }; } catch (e) { return { ok: false, msg: e.message }; } });
-  ipcMain.handle('ic3:t:acc:publish', async () => { guard(); try { const L = accounts.list().list; tch.log('đưa TK HS lên mạng', `${L.length} tài khoản`); return await accounts.publish(L); } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
+  ipcMain.handle('ic3:t:acc:publish', async () => { guard(); try { const L = accounts.list(scope()).list; tch.log('đưa TK HS lên mạng', `${L.length} tài khoản`); return await accounts.publish(L); } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
   // ----- đấu trường (giáo viên) -----
   ipcMain.handle('ic3:t:arena', (_e, { op, arg }) => {
     guard();
