@@ -18,11 +18,13 @@ export function mediaEl(m, base, { controls = false, cls = '', autoplay = false,
 
 // Meme hiện lên khi làm đúng / sai. list = [{f,k}], base = thư mục
 let memeEl = null;
-export function showMeme(list, base, ok, ms = 3500, tag) {
+// corner = true: thẻ nhỏ góc phải dưới, không che bài; ở yên tới khi gọi hideMeme() (sang câu tiếp)
+export function hideMeme() { if (memeEl) { const d = memeEl; memeEl = null; d.classList.add('out'); setTimeout(() => d.remove(), 220); } }
+export function showMeme(list, base, ok, ms = 3500, tag, corner = false) {
   if (!list || !list.length) return false;
   if (memeEl) memeEl.remove();
   const m = list[Math.floor(Math.random() * list.length)];
-  const d = document.createElement('div'); d.className = 'meme ' + (ok ? 'ok' : 'no');
+  const d = document.createElement('div'); d.className = 'meme ' + (ok ? 'ok' : 'no') + (corner ? ' corner' : '');
   const card = document.createElement('div'); card.className = 'mcard';
   const el = mediaEl(m, base, { autoplay: true });
   card.appendChild(el); card.insertAdjacentHTML('beforeend', `<div class="mtag">${tag || (ok ? '🎉 Chính xác!' : '😅 Sai rồi!')}</div>`);
@@ -30,6 +32,7 @@ export function showMeme(list, base, ok, ms = 3500, tag) {
   let tm;
   const close = () => { clearTimeout(tm); d.classList.add('out'); setTimeout(() => d.remove(), 220); if (memeEl === d) memeEl = null; };
   d.onclick = close;
+  if (corner) { if (m.k === 'video') { el.loop = true; el.muted = true; el.play().catch(() => {}); } return true; }
   if (m.k === 'video') { el.onended = close; tm = setTimeout(close, 15000); el.play().catch(() => { el.muted = true; el.play().catch(() => {}); }); }
   else tm = setTimeout(close, ms);
   return true;

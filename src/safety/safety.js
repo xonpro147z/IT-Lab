@@ -44,7 +44,8 @@ function mailRead() {
     l.onclick = (e) => { e.preventDefault(); status.textContent = 'Bài luyện tập – link không mở. Địa chỉ thật: ' + l.dataset.href; status.classList.add('on'); setTimeout(() => status.classList.remove('on'), 2500); };
   });
   $$('#mread [data-v]').forEach((b) => (b.onclick = () => {
-    P.mail.ans[m.id] = b.dataset.v === '1';
+    const first = P.mail.ans[m.id] === undefined; P.mail.ans[m.id] = b.dataset.v === '1';
+    if (first && m.phish === P.mail.ans[m.id]) try { window.THLXP && window.THLXP.record('safety', 'mail-' + m.id, 1, 1); } catch {} // XP chỉ cho lần đầu trả lời đúng
     const ok = Object.entries(P.mail.ans).filter(([id, v]) => MAILS.find((x) => x.id === id).phish === v).length; P.mail.best = Math.max(P.mail.best, ok);
     save(); mailList(); mailRead();
   }));
@@ -142,7 +143,7 @@ $('#privCheck').onclick = () => {
   const found = RISK.filter((k) => picked.has(k)), miss = RISK.filter((k) => !picked.has(k)), wrong = POST.spots.filter((s) => s.safe && picked.has(s.id));
   const setOk = POST.settings.every((s) => s.good.includes(setVal[s.id]));
   const ok = !miss.length && !wrong.length && setOk;
-  P.priv.best = Math.max(P.priv.best, found.length); if (ok) P.priv.done = true; save();
+  P.priv.best = Math.max(P.priv.best, found.length); if (ok && !P.priv.done) try { window.THLXP && window.THLXP.record('safety', 'priv', 1, 1); } catch {} if (ok) P.priv.done = true; save();
   $('#privRes').innerHTML = `<div class="res"><h4 class="${ok ? 'ok' : 'bad'}">${ok ? '✓ Bài đăng đã an toàn! 🎉' : `Tìm được ${found.length}/${RISK.length} chi tiết nguy hiểm`}</h4><ul>
     ${found.map((k) => `<li class="ok">✓ ${POST.why[k]}</li>`).join('')}${miss.map((k) => `<li class="bad">✗ Bỏ sót – ${POST.why[k]}</li>`).join('')}
     ${wrong.map((s) => `<li>• ${esc(s.label)}: chi tiết này không nguy hiểm.</li>`).join('')}

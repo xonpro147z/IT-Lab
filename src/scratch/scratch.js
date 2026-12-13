@@ -193,7 +193,7 @@ async function check() {
   catch (e) { items = [{ name: 'Không chạy được dự án', ok: false, note: e.message }]; }
   finally { restore(snap); }
   const pass = items.filter((i) => i.ok).length, all = items.length, ok = pass === all;
-  if (ok) { prog.done[cur.id] = Date.now(); saveProg(); showProg(); }
+  if (ok) { prog.done[cur.id] = Date.now(); saveProg(); showProg(); try { window.THLXP && window.THLXP.record('scratch', cur.id, 1, 1); } catch {} }
   $('#sRes').innerHTML = `<div class="sum ${ok ? 'ok' : 'bad'}">${ok ? '✓ Hoàn thành! 🎉' : '✗ Chưa đạt'} – ${pass}/${all}</div>` +
     items.map((i) => `<div class="it ${i.ok ? 'ok' : 'bad'}"><i>${i.ok ? '✓' : '✗'}</i><span>${esc(i.name)}${i.note ? `<small>${esc(i.note)}</small>` : ''}</span></div>`).join('');
   checking = false; $('#bCheck').disabled = false; $('#bCheck').textContent = '▶ Kiểm tra';

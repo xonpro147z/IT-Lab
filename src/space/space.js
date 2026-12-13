@@ -17,6 +17,7 @@ function markDone(id, score, max) {
   if (score === max && !p.done[id]) p.done[id] = Date.now();
   LS.set('thl.space', p);
   try { window.Progress && Progress.record('space', id, score, max); } catch {}
+  try { window.THLXP && window.THLXP.record('space', id, score, max); } catch {}
 }
 const codeKey = (k) => 'thl.space.code.' + k;
 

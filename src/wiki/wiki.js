@@ -267,7 +267,7 @@ function quiz(a) {
       (done ? `<div class="qres"><div class="big">${score}/${a.quiz.length}</div><div><b>${score === a.quiz.length ? 'Xuất sắc! 🎉' : score >= a.quiz.length / 2 ? 'Khá tốt! 👍' : 'Cố lên! 💪'}</b><p>${score === a.quiz.length ? 'Em đã nắm vững bài này.' : 'Đọc lại các phần liên quan rồi thử lần nữa nhé.'}</p></div><button id="qAgain">Làm lại</button></div>` : '');
     box.querySelectorAll('button[data-q]').forEach((b) => (b.onclick = () => {
       ans[+b.dataset.q] = +b.dataset.k; draw();
-      if (Object.keys(ans).length === a.quiz.length) { const s = a.quiz.filter((q, i) => ans[i] === q.a).length; P.quiz[a.id] = Math.max(P.quiz[a.id] || 0, s); P.read[a.id] = true; save(); if (s === a.quiz.length) confetti(); try { Progress.record('wiki', a.id, s, a.quiz.length); } catch {} }
+      if (Object.keys(ans).length === a.quiz.length) { const s = a.quiz.filter((q, i) => ans[i] === q.a).length; P.quiz[a.id] = Math.max(P.quiz[a.id] || 0, s); try { window.THLXP && window.THLXP.record('wiki', a.id, s, a.quiz.length); } catch {} P.read[a.id] = true; save(); if (s === a.quiz.length) confetti(); try { Progress.record('wiki', a.id, s, a.quiz.length); } catch {} }
     }));
     const ag = $('#qAgain'); if (ag) ag.onclick = () => { for (const k in ans) delete ans[k]; draw(); };
   };

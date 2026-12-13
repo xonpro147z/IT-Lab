@@ -1,9 +1,10 @@
 // Ôn luyện IC3 GS6 – phần học sinh: đăng nhập, luyện tập, kiểm tra, thử thách, ôn câu sai, XP, huy hiệu, bảng xếp hạng
 import L1 from './bank-l1.js';
+import { LV, LV_TITLE, levelInfo } from './levels.js';
 import L2 from './bank-l2.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, isLesson, cover } from './subjects.js';
 import { showLesson, lessonCSS } from './lessonview.js';
-import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, mediaEl } from './qrender.js';
+import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, hideMeme, mediaEl } from './qrender.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
@@ -28,9 +29,6 @@ const levelOfQ = (q) => +q.id[0];
 const PASS = 700;
 
 // ---------- cấp độ & huy hiệu ----------
-const LV = [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 5000, 6200, 7600, 9200];
-const LV_TITLE = ['Người mới', 'Tập sự số', 'Nhà khám phá', 'Thám tử thông tin', 'Công dân số', 'Chiến binh bảo mật', 'Nhà sáng tạo', 'Đội trưởng cộng tác', 'Chuyên gia nhí', 'Cao thủ IC3', 'Bậc thầy IC3', 'Huyền thoại số', 'Siêu sao IC3', 'Đại sứ số', 'Vô địch IC3'];
-const levelInfo = (xp) => { let l = 0; while (l + 1 < LV.length && xp >= LV[l + 1]) l++; const next = LV[l + 1] ?? LV[l] + 2000; return { lv: l + 1, title: LV_TITLE[l], cur: xp - LV[l], need: next - LV[l] }; };
 const BADGES = [
   { id: 'first', ic: '🎯', name: 'Khởi đầu', desc: 'Hoàn thành bài đầu tiên', ok: (p) => p.st.tests >= 1 },
   { id: 'pass', ic: '✅', name: 'Vượt ngưỡng', desc: 'Đạt từ 700 điểm trong một bài kiểm tra', ok: (p) => p.st.passes >= 1 },
@@ -54,7 +52,8 @@ const keyOf = (name, cls) => name.trim().toLowerCase() + '|' + cls.trim().toUppe
 let profiles = store.get('thl.ic3.profiles', {});
 let me = null;
 const newProfile = (name, cls, school) => ({ name, class: cls, school, xp: 0, streak: 0, lastDay: '', best: {}, wrong: {}, badges: {}, st: { answered: 0, correct: 0, tests: 0, perfect: 0, passes: 0, maxCombo: 0, hotOk: 0, chBest: 0, fixed: 0 }, created: Date.now() });
-const save = () => { if (me) { profiles[keyOf(me.name, me.class)] = me; store.set('thl.ic3.profiles', profiles); } };
+const save = () => { if (!me) return; const k = sessionStorage.getItem('thl.ic3.me') || keyOf(me.name, me.class); profiles = store.get('thl.ic3.profiles', {}); profiles[k] = me; store.set('thl.ic3.profiles', profiles); }; // ghi đúng hồ sơ đang đăng nhập (tài khoản = tên đăng nhập), đọc lại để không đè XP các phòng khác vừa cộng
+const XP = () => window.THLXP; // hệ XP & nhiệm vụ dùng chung (src/ui/xp.js)
 const today = () => new Date().toISOString().slice(0, 10);
 function touchStreak() {
   const t = today(); if (me.lastDay === t) return;
@@ -193,40 +192,59 @@ const ring = (v, c, size = 64) => { const r = 26, C = 2 * Math.PI * r; return `<
 function viewHome() {
   activity = 'Đang ở trang chủ'; drawMe();
   const L = levelInfo(me.xp), C = 2 * Math.PI * 42;
-  const wrongN = Object.keys(me.wrong).filter((id) => QBY[id]).length;
-  const nb = Object.keys(me.badges).length;
-  app.innerHTML = `<div class="wrap">
-    <div class="hero">
+  const wrongN = Object.keys(me.wrong).filter((id) => QBY[id]).length, nb = Object.keys(me.badges).length;
+  const mine = SUBJECTS.find((x) => x.id === subjForClass(me.class)) || SUBJECTS[0];
+  const cnt = (id, les) => TS.sets.filter((t) => subjOf(t).id === id && isLesson(t) === les).length;
+  const fresh = TS.sets.filter((t) => !isLesson(t)).sort((a, b) => (b.updated || b.at || 0) - (a.updated || a.at || 0)).slice(0, 3);
+  const st = window.THLXP ? THLXP.state() : null, embed = new URLSearchParams(location.search).has('embed');
+  const qd = st ? st.quests.filter((x) => x.done).length : 0;
+  app.innerHTML = `<div class="wrap home2">
+    <div class="h-top">
       <div class="card prof">
         <div class="lvl"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="#ffd60a" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(L.cur / L.need) * C} ${C}"/></svg><div><span>CẤP</span><b>${L.lv}</b></div></div>
-        <div style="flex:1;position:relative;z-index:1"><h2>${esc(me.name)}</h2><div class="title">${esc(L.title)} · Lớp ${esc(me.class)}${me.school ? ' · ' + esc(me.school) : ''}</div>
-          <div class="xpbar"><i style="width:${(L.cur / L.need) * 100}%"></i></div>
-          <div class="stats"><span>⭐ ${me.xp} XP</span><span>🔥 ${me.streak} ngày liên tiếp</span><span>🎖 ${nb}/${BADGES.length} huy hiệu</span><span>✔ ${me.st.answered} câu</span></div></div>
+        <div style="flex:1;position:relative;z-index:1;min-width:0"><h2>${esc(me.name)}</h2><div class="title">${esc(L.title)} · Lớp ${esc(me.class)}${me.school ? ' · ' + esc(me.school) : ''}</div>
+          <div class="xpbar"><i style="width:${(L.cur / L.need) * 100}%"></i></div><div class="xpnext">${L.max ? 'Đã đạt cấp cao nhất!' : `${L.cur}/${L.need} XP tới Cấp ${L.lv + 1}`}</div>
+          <div class="stats"><span>⭐ ${me.xp} XP</span><span>🔥 ${me.streak} ngày</span><span>🎖 ${nb}/${BADGES.length}</span><span>✔ ${me.st.answered} câu</span></div></div>
       </div>
-      <div class="quick">
-        <button class="qa" id="qaWrong">${wrongN ? `<span class="pill">${wrongN}</span>` : ''}<span class="ic">🧠</span><b>Ôn câu sai</b><span>Sổ tay những câu em từng làm sai</span></button>
-        <button class="qa" id="qaLb"><span class="ic">🏆</span><b>Bảng xếp hạng</b><span>So tài XP với các bạn cùng lớp</span></button>
-        <button class="qa" id="qaBadge"><span class="ic">🎖</span><b>Huy hiệu</b><span>${nb}/${BADGES.length} đã mở khoá</span></button>
+      <div class="card daily">${st ? `<div class="dh"><b>🎯 Nhiệm vụ hôm nay</b><span>${qd}/${st.quests.length}</span></div>
+        <div class="dlist">${st.quests.map((x) => `<button class="dq ${x.done ? 'done' : ''}" data-go="${x.go}" ${embed && x.go !== 'ic3' ? 'disabled' : ''}><i>${x.ic}</i><span><b>${esc(x.t)}</b><u><s style="width:${(x.have / x.need) * 100}%"></s></u></span><em>${x.done ? '✓' : `+${x.xp}`}</em></button>`).join('')}</div>
+        <div class="dfoot">${st.bonus ? '🎁 Đã nhận thưởng cả ngày!' : `🎁 Xong cả ${st.quests.length} nhiệm vụ: +${THLXP.BONUS} XP`} · hôm nay +${st.xpToday} XP</div>` : '<p class="muted">Đang tải nhiệm vụ…</p>'}</div>
+    </div>
+    <div class="h-mid">
+      <button class="card cont" data-sj="${mine.id}" style="--c:${mine.c}">${cover(mine, 'big')}<span><small>📖 TIẾP TỤC HỌC · LỚP ${esc(me.class)}</small><b>${esc(mine.n)}</b><em>${mine.k}${cnt(mine.id, false) ? ` · ${cnt(mine.id, false)} đề` : ''}${cnt(mine.id, true) ? ` · ${cnt(mine.id, true)} bài giảng` : ''}</em><i class="go">Vào học ›</i></span></button>
+      <div class="card newsets"><h4>🆕 Đề mới của thầy cô</h4>${fresh.length ? fresh.map((t) => `<button data-set="${esc(t.id)}"><b>${esc(t.title)}</b><small>${esc(subjOf(t).n)} · ${(t.qs || []).length} câu</small><i>›</i></button>`).join('') : '<p class="muted">Chưa có đề mới. Kết nối máy thầy cô để nhận đề.</p>'}</div>
+      <div class="tiles">
+        <button class="tile" id="qaWrong">${wrongN ? `<span class="pill">${wrongN}</span>` : ''}<i>🧠</i><b>Ôn câu sai</b><small>${wrongN ? `${wrongN} câu cần ôn` : 'Chưa có câu sai'}</small></button>
+        <button class="tile" id="qaLb"><i>🏆</i><b>Bảng xếp hạng</b><small>So XP với lớp</small></button>
+        <button class="tile" id="qaBadge"><i>🎖</i><b>Huy hiệu</b><small>${nb}/${BADGES.length} đã mở</small></button>
+        ${embed ? '' : '<button class="tile" id="qaMore"><i>🚀</i><b>Kiếm thêm XP</b><small>Gõ phím, Lập trình, Văn phòng…</small></button>'}
       </div>
     </div>
     ${subjectArea()}
   </div>`;
   bindSubjectArea();
+  app.querySelector('.cont').onclick = () => { curSubj = mine.id; sessionStorage.setItem('thl.ic3.subj', curSubj); viewSubject(); };
+  app.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const t = TS.sets.find((x) => x.id === b.dataset.set); if (!t) return; curSubj = subjOf(t).id; sessionStorage.setItem('thl.ic3.subj', curSubj); viewSubject(); }));
+  app.querySelectorAll('.dq').forEach((b) => (b.onclick = () => { const g = b.dataset.go; if (g === 'ic3') { app.querySelector('.cont').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } location.href = THLXP.link(g, 1); }));
   $('#qaWrong').onclick = () => startNotebook();
   $('#qaLb').onclick = () => viewLeaderboard();
   $('#qaBadge').onclick = () => viewBadges();
+  if ($('#qaMore')) $('#qaMore').onclick = () => (location.href = '../index.html');
 }
 // ---- Ôn luyện / Bài giảng theo môn & chủ đề (đề, bài giảng đều do thầy cô tải lên) ----
 // ---- Trang chủ: kệ sách các môn. Bấm một cuốn → trang riêng của môn (đề + bài giảng theo chủ đề) ----
+let shelfTab = '';
 function subjectArea() {
   const n = (id, les) => TS.sets.filter((t) => subjOf(t).id === id && isLesson(t) === les).length;
   const other = TS.sets.filter((t) => subjOf(t) === OTHER).length;
-  const mine = subjForClass(me.class);
+  const mine = subjForClass(me.class), myG = (GROUPS.find((g) => g.subs.some((x) => x.id === mine)) || GROUPS[1]).n;
+  const tab = shelfTab || myG, G = GROUPS.find((g) => g.n === tab) || GROUPS[1];
   const book = (x) => { const a = n(x.id, false), b = n(x.id, true); return `<button data-sj="${x.id}" class="book ${x.id === mine ? 'mine' : ''}" style="--c:${x.c}">${cover(x)}${a + b ? `<i class="bk-n">${a + b}</i>` : ''}<b>${x.n}</b><small>${x.k}${a ? ` · ${a} đề` : ''}${b ? ` · ${b} bài giảng` : ''}</small></button>`; };
-  return `<h2 class="h2">📚 Chọn sách để ôn luyện</h2>
-    <div class="sjgroups" id="sjTabs">${GROUPS.map((g) => `<div class="sjg"><span>${g.n}</span><div class="sjtabs books">${g.subs.map(book).join('')}</div></div>`).join('')}${other ? `<div class="sjg"><span>Khác</span><div class="sjtabs books">${book(OTHER)}</div></div>` : ''}</div>`;
+  return `<div class="shelf-h"><h2 class="h2">📚 Thư viện sách</h2><div class="shelf-tabs">${GROUPS.map((g) => `<button data-tab="${g.n}" class="${g.n === tab ? 'on' : ''}">${g.n}${g.n === myG ? ' <small>cấp của em</small>' : ''}</button>`).join('')}${other ? `<button data-tab="other" class="${tab === 'other' ? 'on' : ''}">Khác</button>` : ''}</div></div>
+    <div class="sjtabs books shelf" id="sjTabs">${tab === 'other' ? book(OTHER) : G.subs.map(book).join('')}</div>`;
 }
 function bindSubjectArea() {
+  app.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { shelfTab = b.dataset.tab; const box = app.querySelector('.shelf-h'); box.nextElementSibling.remove(); box.outerHTML = subjectArea(); bindSubjectArea(); }));
   $('#sjTabs').onclick = (e) => { const b = e.target.closest('[data-sj]'); if (!b) return; curSubj = b.dataset.sj; sessionStorage.setItem('thl.ic3.subj', curSubj); viewSubject(); };
 }
 // lịch sử làm đề của em (lưu trong hồ sơ, tối đa 40 lần gần nhất)
@@ -305,6 +323,7 @@ function tickTimer() {
   if (left <= 0) { clearInterval(timerIv); toast('⏰ Hết giờ! Bài làm được nộp tự động.'); finishQuiz(); }
 }
 function drawPlayer() {
+  hideMeme();
   const q = S.qs[S.idx], st = S.st[S.idx], exam = S.mode === 'exam';
   activity = `Đang làm: ${S.title} – câu ${S.idx + 1}/${S.qs.length}`;
   const answeredN = S.st.filter((s, i) => isAnswered(S.qs[i], s)).length;
@@ -315,7 +334,7 @@ function drawPlayer() {
       <div class="qhead"><span class="num">${S.idx + 1}/${S.qs.length}</span><div class="qt">${qText(q)}</div>${exam ? `<button class="flag ${S.flags.has(S.idx) ? 'on' : ''}" id="flag" title="Đánh dấu để xem lại">🚩</button>` : ''}</div>
       <div class="qbody" id="qbody"></div>
       <div class="qfoot">${exam ? `<button class="btn ghost" id="prev" ${S.idx ? '' : 'disabled'}>‹ Câu trước</button><span class="sp"></span><button class="btn ghost" id="next" ${S.idx < S.qs.length - 1 ? '' : 'disabled'}>Câu sau ›</button><button class="btn red" id="submit">Nộp bài</button>`
-        : `<span class="muted" id="hint">${q.d ? `${DOMAINS[q.d - 1].icon} ${DOMAINS[q.d - 1].name}` : '📚 Đề của thầy cô'}</span><span class="sp"></span><button class="btn" id="check">Kiểm tra</button>`}</div>
+        : `<span class="muted" id="hint">${q.d ? `${DOMAINS[q.d - 1].icon} ${DOMAINS[q.d - 1].name}` : '📚 Đề của thầy cô'}</span><span class="sp"></span><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> chọn · <kbd>Enter</kbd> kiểm tra / câu tiếp</span><button class="btn" id="check">Kiểm tra</button>`}</div>
     </div>
     <div class="side"><div class="card outline"><h4>Danh sách câu</h4><div class="qgrid">${S.qs.map((qq, i) => { const c = exam ? (isAnswered(qq, S.st[i]) && S.st[i].touched ? 'ans' : '') : S.checked[i] === undefined ? '' : S.checked[i] ? 'ok' : 'no'; return `<button data-i="${i}" class="${c} ${i === S.idx ? 'cur' : ''} ${S.flags.has(i) ? 'fl' : ''}">${i + 1}</button>`; }).join('')}</div>
       <div class="legend">${exam ? '<span>■ đã trả lời</span><span>🚩 đánh dấu</span>' : '<span style="color:#34c759">■ đúng</span><span style="color:#ff3b30">■ sai</span>'}</div></div>
@@ -325,7 +344,7 @@ function drawPlayer() {
   body.appendChild(renderQ(q, st, () => { st.touched = true; if (exam) refreshGrid(); }));
   if (S.checked[S.idx] !== undefined) { st.locked = true; st.reveal && st.reveal(); showFeedback(q, S.checked[S.idx]); swapToNext(); }
   if (S.time) tickTimer();
-  $('#quit').onclick = async () => { if (await sure('Thoát bài làm?', 'Kết quả bài này sẽ không được lưu.', 'Thoát', true)) { clearInterval(timerIv); viewHome(); } };
+  $('#quit').onclick = async () => { if (await sure('Thoát bài làm?', 'Kết quả bài này sẽ không được lưu.', 'Thoát', true)) { clearInterval(timerIv); hideMeme(); viewHome(); } };
   app.querySelectorAll('.qgrid button').forEach((b) => (b.onclick = () => { S.idx = +b.dataset.i; drawPlayer(); }));
   if (exam) {
     $('#prev').onclick = () => { S.idx--; drawPlayer(); };
@@ -335,7 +354,13 @@ function drawPlayer() {
   } else $('#check').onclick = () => checkPractice();
 }
 function refreshGrid() { app.querySelectorAll('.qgrid button').forEach((b) => { const i = +b.dataset.i; b.classList.toggle('ans', isAnswered(S.qs[i], S.st[i]) && !!S.st[i].touched); }); const n = S.st.filter((s, i) => isAnswered(S.qs[i], s) && s.touched).length; $('.prog i').style.width = (n / S.qs.length) * 100 + '%'; }
-function showFeedback(q, ok) { $('#qbody').insertAdjacentHTML('beforeend', `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? '✅ Chính xác!' : '❌ Chưa đúng.'}</b> ${esc(q.e || '')}</div>`); }
+function showFeedback(q, ok) { const b = $('#qbody'); b.insertAdjacentHTML('beforeend', `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? '✅ Chính xác!' : '❌ Chưa đúng.'}</b> ${esc(q.e || '')}</div>`); b.scrollTop = b.scrollHeight; }
+// phím tắt khi làm bài: 1–9 chọn đáp án (câu một/nhiều đáp án), Enter = Kiểm tra / Câu tiếp
+addEventListener('keydown', (e) => {
+  if (!S || !document.querySelector('.player') || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '') || document.querySelector('.ic3-modal')) return;
+  if (e.key === 'Enter') { const b = $('#check'); if (b) { e.preventDefault(); b.click(); } return; }
+  const n = +e.key, q = S.qs[S.idx]; if (n >= 1 && n <= 9 && (q.t === 'one' || q.t === 'multi')) { const o = app.querySelectorAll('#qbody .opt')[n - 1]; if (o) { e.preventDefault(); o.click(); } }
+});
 function swapToNext() {
   const b = $('#check'); if (!b) return;
   const last = S.idx === S.qs.length - 1 || S.checked.filter((x) => x !== undefined).length === S.qs.length;
@@ -352,11 +377,12 @@ function checkPractice() {
     me.st.correct++; S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo); if (q.t === 'hot') me.st.hotOk++;
     const gain = 10 + (S.combo >= 3 ? 5 : 0) + (S.combo >= 6 ? 5 : 0); S.xp += gain;
     floatXP(`+${gain} XP`, $('#check')); S.combo >= 3 && S.combo % 3 === 0 ? sfx.combo() : sfx.ok();
-    if (me.wrong[q.id]) { delete me.wrong[q.id]; me.st.fixed++; toast('🧠 Đã xoá câu này khỏi sổ tay câu sai'); }
+    if (me.wrong[q.id]) { delete me.wrong[q.id]; me.st.fixed++; toast('🧠 Đã xoá câu này khỏi sổ tay câu sai'); XP() && XP().bump('fix', 1, me); }
   } else { S.combo = 0; sfx.no(); me.wrong[q.id] = (me.wrong[q.id] || 0) + 1; }
+  XP() && XP().bump('quiz', 1, me);
   save();
   showFeedback(q, ok);
-  const [ml, mb] = memeFor(q, ok); showMeme(ml, mb, ok);
+  const [ml, mb] = memeFor(q, ok); showMeme(ml, mb, ok, 0, null, true); // góc phải dưới, tắt khi sang câu khác
   const cb = $('#combo'); if (cb) cb.textContent = S.combo >= 2 ? `🔥 Combo x${S.combo}` : '';
   app.querySelector(`.qgrid button[data-i="${S.idx}"]`).classList.add(ok ? 'ok' : 'no');
   $('.prog i').style.width = (S.checked.filter((x) => x !== undefined).length / S.qs.length) * 100 + '%';
@@ -366,7 +392,7 @@ function checkPractice() {
 
 // ================= KẾT QUẢ =================
 async function finishQuiz() {
-  clearInterval(timerIv);
+  clearInterval(timerIv); hideMeme();
   const exam = S.mode === 'exam', dur = Math.round((Date.now() - S.t0) / 1000);
   // đề kiểm tra chính thức: máy em không có đáp án, máy giáo viên chấm rồi báo điểm
   const hidden = !!(S.set && S.set.hidden); let G = null, sentH = null;
@@ -393,6 +419,7 @@ async function finishQuiz() {
   if (S.set) { me.hist = [{ id: S.set.id, title: S.title, mode: S.mode, score, correct, total, dur, t: Date.now(), a: S.qs.map((q, i) => [q.id, ansOf(i), res[i] ? 1 : 0]) }, ...(me.hist || [])].slice(0, 30); } // lịch sử từng lần làm đề của thầy cô
   // điểm bài KIỂM TRA cao nhất trong ngày (dùng để mở khoá trò chơi ở Phòng tin học trên IT Island)
   if (exam && total >= 5) { const d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; me.examDay = me.examDay || {}; me.examDay[k] = Math.max(me.examDay[k] || 0, score); for (const x of Object.keys(me.examDay)) if (x < k && Object.keys(me.examDay).length > 30) delete me.examDay[x]; }
+  if (exam && XP()) { XP().bump('quiz', total, me); XP().bump('exam', 1, me); }
   touchStreak();
   const newBadges = checkBadges(); save();
   const L1v = levelInfo(me.xp).lv;

@@ -260,7 +260,7 @@
   });
   function boot() {
     if (S.done.size < S.steps.length) { const left = S.steps.filter((c) => !S.done.has(c)).map(name); toast('Máy chưa lắp xong: còn ' + left.join(', '), 'err'); return; }
-    S.booted = true;
+    S.booted = true; try { window.THLXP && window.THLXP.record('pc', 'asm-' + S.mode, 1, 1); } catch {}
     const bg = modal(`<h3>⚡ Bật nguồn</h3><div class="screen">Xin chào.</div><p>Máy tính của em đã khởi động thành công.</p><div class="act"><button class="pri" data-x>Đóng</button></div>`);
     bg.querySelector('[data-x]').onclick = () => bg.remove();
     render();

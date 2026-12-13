@@ -609,7 +609,7 @@ $('#mCheck').onclick = () => {
   const m = S.mission; if (!m) return;
   let items; try { items = m.check(net, S.ctx); } catch (e) { items = [{ name: 'Không chấm được', ok: false, note: e.message }]; }
   const pass = items.filter((i) => i.ok).length, ok = pass === items.length;
-  if (ok) { prog.done[m.id] = Date.now(); saveProg(); $('#mLv').textContent = `Cấp ${m.level} · ${LEVELS[m.level]} · ✓ đã xong`; }
+  if (ok) { prog.done[m.id] = Date.now(); saveProg(); try { window.THLXP && window.THLXP.record('net', m.id, 1, 1); } catch {} $('#mLv').textContent = `Cấp ${m.level} · ${LEVELS[m.level]} · ✓ đã xong`; }
   $('#mRes').innerHTML = `<div class="sum ${ok ? 'ok' : 'bad'}">${ok ? '✓ Hoàn thành! 🎉' : '✗ Chưa đạt'} – ${pass}/${items.length}</div>` + items.map((i) => `<div class="it ${i.ok ? 'ok' : 'bad'}"><i>${i.ok ? '✓' : '✗'}</i><span>${esc(i.name)}${i.note ? `<small>${esc(i.note)}</small>` : ''}</span></div>`).join('');
   window.__net.last = { id: m.id, ok, items };
 };
