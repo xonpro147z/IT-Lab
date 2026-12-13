@@ -23,6 +23,7 @@ import { createNav, walkable, inSwim, seabed } from './nav.js';
 import { createGames, GAMES } from './games.js';
 import { createTyping } from './typing.js';
 import { createFarm, CROPS, ITEMS, LIKES } from './farm.js';
+import { createGarden } from './garden.js';
 import { createSocial, CHAT, EMOTES } from './social.js';
 import { createAudio, TRACKS } from './audio.js';
 import { createSky, PHASES, WEATHER, SHOWS } from './sky.js';
@@ -92,6 +93,7 @@ const navUps = (W.wings || []).map((wg) => createNav(W, ISLAND_R, 0.6, { region:
 const wingAt = (x = P.pos.x, z = P.pos.z) => (W.wings || []).findIndex((wg) => x > wg.B.x0 && x < wg.B.x1 && z > wg.B.z0 && z < wg.B.z1);
 const navHere = () => { const i = P.ground > 1.5 ? wingAt() : -1; return i >= 0 ? navUps[i] : nav; };
 const farm = createFarm({ scene, W, store, toast, tone, audio });
+const garden = createGarden({ scene, W, store, toast: (...a) => toast(...a), modal: (...a) => modal(...a), audio, emote: (...a) => emote(...a), addXP: (x) => { if (!me || netLost) return; me.xp += x; saveMe(); drawMe(); } });
 const sky = createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat: W.mat, store });
 sky.onThunder = () => audio.sfx('thunder');
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -1056,7 +1058,7 @@ setInterval(pushProf, 60000);
 function savePos() { if (!me || !player || !P.pos) return; me.pos = { x: Math.round(P.pos.x * 100) / 100, z: Math.round(P.pos.z * 100) / 100, y: Math.round(Math.max(P.ground || 0, 0) * 100) / 100, f: Math.round(P.face * 100) / 100 }; saveMe(); }
 setInterval(savePos, 5000); addEventListener('beforeunload', savePos);
 function enter(firstTime) {
-  farm.setUser(meKey);
+  farm.setUser(meKey); garden.setUser(meKey);
   spawnPlayer(); P.pos.set(0, 0, 9); P.face = 0; if (W.buildMyHouse) W.buildMyHouse(meKey, me.name);
   const sp = me.pos; /* vào lại đứng đúng chỗ lần trước thoát */
   if (sp && [sp.x, sp.z, sp.y].every(Number.isFinite) && Math.abs(sp.x) < 600 && Math.abs(sp.z) < 600) { P.pos.set(sp.x, 0, sp.z); P.y = Math.max(0, sp.y); P.face = sp.f || 0; collide(P.pos, 0.55); }
@@ -1238,6 +1240,7 @@ function liteOf(m) {
   return l;
 }
 function liteMats(root) { root.traverse((o) => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map(liteOf) : liteOf(o.material); }); }
+let miniT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   if (TINY && now - last < 30) return; /* giới hạn ~30 khung/giây: máy yếu đỡ nóng, đều hơn */
@@ -1248,7 +1251,7 @@ function loop(now) {
   const nightUI = skySt.night > 0.45; if (nightUI !== document.body.classList.contains('night')) document.body.classList.toggle('night', nightUI);
   if (me && player) {
     step(dt); acts.update(dt, T); if (acts.busy()) { player.position.set(P.pos.x, P.y, P.pos.z); player.rotation.y = P.face; } animate(player, dt); updateNear();
-    W.ppos = P.pos; updateAudio(dt, skySt); if (season) season.update(dt, T, skySt, P.pos); setRideDay(skySt.day);
+    W.ppos = P.pos; updateAudio(dt, skySt); if (season) { skySt.cx = cam.look.x; skySt.cz = cam.look.z; skySt.pr = renderer.getPixelRatio(); season.update(dt, T, skySt, P.pos); } /* tuyết cuộn quanh điểm nhìn, toạ độ thế giới */ setRideDay(skySt.day);
     arena.update(dt); social.setVisible(!arena.active()); social.update(dt); if (npcs) npcs.update(dt, T, { hide: arena.active() }); if (sea) sea.update(dt, T); if (secret) secret.update(dt); if (quests) quests.update(dt); if (modes) modes.update(dt); if (pets) { if (!petsReady) { petsReady = true; pets.sync(); } pets.update(dt); }
     if (snap) selfieCam();
     if (fwView) fwCam(dt);
@@ -1258,11 +1261,11 @@ function loop(now) {
     camera.position.set(cam.look.x + Math.sin(cam.yaw) * cp * cd, cam.look.y + Math.sin(cam.pitch) * cd, cam.look.z + Math.cos(cam.yaw) * cp * cd);
     camera.lookAt(cam.look);
     sun.position.set(cam.look.x + 18, 34, cam.look.z + 12); sun.target.position.set(cam.look.x, 0, cam.look.z);
-    drawMini(); drawLabels(); updateRoofs(); pcCamCheck(); updSplash(dt);
+    miniT -= dt; if (miniT <= 0) { miniT = 0.1; drawMini(); } /* bản đồ nhỏ 10 lần/giây là đủ, khỏi vẽ lại cả đảo mỗi khung hình */ drawLabels(); updateRoofs(); pcCamCheck(); updSplash(dt);
     netT += dt; if (netT > 3) { netT = 0; drawNet(); netWatch(); } skyT -= dt; if (skyT <= 0) { skyT = 1; drawSky(); }
   } else { camera.position.set(Math.sin(T * 0.1) * 80, 45, Math.cos(T * 0.1) * 80); camera.lookAt(0, 0, 0); }
   for (const f of W.updaters) f(T);
-  farm.update(dt, T);
+  farm.update(dt, T); garden.update(dt, T);
   W.mannequins.forEach((m) => animate(m, dt));
   if (mark && mark.visible) { mark.userData.t += dt; mark.scale.setScalar(1 + (mark.userData.t % 1) * 0.8); mark.material.opacity = Math.max(0, 0.9 - (mark.userData.t % 1)); }
   renderer.render(scene, camera);
@@ -1284,7 +1287,7 @@ secret = createSecret({ scene, W, P, store, toast, audio, modal, esc, isNight: (
 quests = createQuests({ W, P, getMe: () => me, saveMe, addXP: (x) => { me.xp += x; saveMe(); drawMe(); drawQuest(); }, toast, modal, esc, audio, isNight: () => (W.fireLight || 0) > 0.3 });
 // trang trí theo mùa (Giáng sinh, 20/11…): chế độ do admin chọn, mặc định tự động theo ngày
 (async () => { const mode = api && api.season ? await api.season().catch(() => 'auto') : 'auto'; season = createSeason(seasonOf(new URLSearchParams(location.search).get('season') || mode), { scene, W, audio, toast, modal, esc, getMe: () => me, addXP: (x) => { me.xp += x; saveMe(); drawMe(); }, say: (t) => player && bubble(player, t) }); if (season) window.__world.season = () => season; })();
-modes = createModes({ esc, toast, modal, social, api, getMe: () => (me ? { id: worldId(), name: me.name } : null), look: () => myLook(), portrait, audio, openTeacher: () => arena.openJoin(),
+modes = createModes({ esc, toast, modal, social, api, getMe: () => (me ? { id: worldId(), name: me.name, class: me.class, wrong: me.wrong } : null), look: () => myLook(), portrait, audio, openTeacher: () => arena.openJoin(),
   addXP: (x) => { if (netLost) return; loadMe(); me.xp += x; saveMe(); drawMe(); }, onWin: (t, n) => { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: t, n, t: Date.now() }); saveMe(); toast('🥇 Chiến thắng! Bằng khen đã được treo trong Nhà của em.', 4500); }, lock: (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } } });
 pets = createPets({ scene, W, P, getMe: () => me, saveMe, lv: () => levelInfo(me.xp).lv, toast, esc, modal, audio, tagFor: (av, h) => tagFor(av, h, false), bubble, player: () => player, walkTo });
 npcs = createNPCs({ W, nav, P, scene, esc, night: () => W.fireLight || 0, tagFor: (av, h) => tagFor(av, h, false), bubble, balls: () => acts.balls() });
@@ -1301,4 +1304,4 @@ loadMe();
   else if ($('#lgUser')) { $('#lgUser').value = meKey.startsWith('g_') ? '' : meKey; $('#lgPass') && $('#lgPass').focus(); } // phiên cũ chưa xác thực lại: nhập lại mật khẩu
 })();
 window.__openGarage = () => openGarage();
-window.__world = { _W: W, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };
+window.__world = { _W: W, garden, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };

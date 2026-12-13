@@ -159,7 +159,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
   const rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({
     uniforms: RU, transparent: true, depthWrite: false,
     vertexShader: `uniform float uTime, uWind; uniform vec3 uC; attribute float aTop; varying float vA;
-      void main(){ vec3 p = position; float y = mod(p.y - uTime*26.0, 34.0); vec3 w = vec3(uC.x + p.x - uWind*y*0.3, y + aTop*1.6, uC.z + p.z); w.x += aTop*uWind*0.3; vA = aTop;
+      void main(){ vec3 p = position; float y = mod(p.y - uTime*26.0, 34.0); vec2 q = uC.xz + mod(p.xz - uC.xz + 35.0, 70.0) - 35.0; /* toạ độ thế giới, cuộn vòng quanh điểm nhìn: mưa không bám theo người */ vec3 w = vec3(q.x - uWind*y*0.3, y + aTop*1.6, q.y); w.x += aTop*uWind*0.3; vA = aTop;
         gl_Position = projectionMatrix*viewMatrix*vec4(w,1.0); }`,
     fragmentShader: 'uniform float uAmt; varying float vA; void main(){ gl_FragColor = vec4(0.8,0.86,0.97, (0.3+vA*0.5)*uAmt); }',
   }));

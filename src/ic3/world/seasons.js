@@ -17,26 +17,31 @@ function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.w
 const dot = () => canvasTex(32, 32, (g) => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
 const petal = () => canvasTex(32, 32, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(16, 16, 14, 8, 0.6, 0, 7); g.fill(); });
 
-// hạt rơi quanh người chơi (tuyết / cánh hoa), luôn nằm trong một hộp đi theo camera
-function fall(scene, n, opt) {
-  const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), sp = new Float32Array(n), col = new Float32Array(n * 3), S = opt.box;
-  for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * S; pos[i * 3 + 1] = Math.random() * opt.h; pos[i * 3 + 2] = (Math.random() - 0.5) * S; sp[i] = 0.6 + Math.random() * 0.8; const c = new THREE.Color(opt.colors[i % opt.colors.length]); col.set([c.r, c.g, c.b], i * 3); }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: opt.size, map: opt.map, vertexColors: true, transparent: true, depthWrite: false, opacity: opt.opacity ?? 0.95 }));
-  pts.frustumCulled = false; scene.add(pts);
-  return (dt, t, cx, cz) => {
-    pts.position.set(cx, 0, cz);
-    for (let i = 0; i < n; i++) {
-      let y = pos[i * 3 + 1] - dt * opt.speed * sp[i]; if (y < 0) y += opt.h;
-      pos[i * 3 + 1] = y; pos[i * 3] += Math.sin(t * 0.8 + i) * dt * opt.sway; pos[i * 3 + 2] += Math.cos(t * 0.6 + i * 1.7) * dt * opt.sway;
-      if (pos[i * 3] > S / 2) pos[i * 3] -= S; if (pos[i * 3] < -S / 2) pos[i * 3] += S; if (pos[i * 3 + 2] > S / 2) pos[i * 3 + 2] -= S; if (pos[i * 3 + 2] < -S / 2) pos[i * 3 + 2] += S;
-    }
-    geo.attributes.position.needsUpdate = true;
-  };
+// hạt rơi (tuyết / cánh hoa) là THỜI TIẾT CỦA MÔI TRƯỜNG: mỗi hạt có toạ độ thế giới cố định, rơi theo thời gian;
+// chỉ "cuộn vòng" quanh điểm nhìn ở mép hộp xa (≥ nửa hộp) nên đi lại thấy tuyết đứng yên trong không gian, không bám theo người.
+// Toàn bộ chuyển động tính trên GPU (vertex shader): CPU không phải cập nhật hàng nghìn hạt mỗi khung hình.
+// Kích thước hạt bị chặn theo pixel + mờ dần khi sát camera → không có hạt khổng lồ che màn hình (tốn GPU vẽ chồng).
+export function fall(scene, n, opt) {
+  const geo = new THREE.BufferGeometry(), seed = new Float32Array(n * 4), col = new Float32Array(n * 3), S = opt.box;
+  for (let i = 0; i < n; i++) { seed.set([Math.random() * S, Math.random() * opt.h, Math.random() * S, 0.6 + Math.random() * 0.8], i * 4); const c = new THREE.Color(opt.colors[i % opt.colors.length]); col.set([c.r, c.g, c.b], i * 3); }
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 4)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const U = { uT: { value: 0 }, uC: { value: new THREE.Vector2() }, uS: { value: S }, uH: { value: opt.h }, uSp: { value: opt.speed }, uSw: { value: opt.sway }, uSz: { value: opt.size }, uMax: { value: opt.maxPx || 7 }, uPR: { value: 1 }, uOp: { value: opt.opacity ?? 0.9 }, uMap: { value: opt.map } };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexColors: true,
+    vertexShader: `attribute vec4 seed; uniform float uT, uS, uH, uSp, uSw, uSz, uMax, uPR; uniform vec2 uC; varying vec3 vC; varying float vA;
+      void main() { vC = color; float k = seed.w, id = seed.x * 1.7 + seed.z;
+        vec3 p = vec3(seed.x + sin(uT * 0.8 * k + id) * uSw, mod(seed.y - uT * uSp * k, uH), seed.z + cos(uT * 0.6 * k + id * 1.3) * uSw);
+        p.xz = uC + mod(p.xz - uC + uS * 0.5, uS) - uS * 0.5;  // hộp cuộn vòng quanh điểm nhìn, hạt giữ nguyên vị trí thế giới
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; float d = -mv.z;
+        gl_PointSize = min(uSz * uPR * 600.0 / max(d, 0.1), uMax * uPR);
+        vA = smoothstep(1.5, 4.0, d) * (1.0 - smoothstep(uS * 0.38, uS * 0.5, length(p.xz - uC))); }`,
+    fragmentShader: `uniform sampler2D uMap; uniform float uOp; varying vec3 vC; varying float vA;
+      void main() { vec4 t = texture2D(uMap, gl_PointCoord); float a = t.a * uOp * vA; if (a < 0.02) discard; gl_FragColor = vec4(vC * t.rgb, a); }` });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+  return (dt, t, cx, cz, pr) => { U.uT.value = t; U.uC.value.set(cx, cz); if (pr) U.uPR.value = pr; };
 }
 
 // ---------- 🎄 cây thông Noel với dây đèn nhấp nháy ----------
-function xmasTree(x, z, s = 1) {
+function xmasTree(x, z, s = 1, light = true) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.2, 10), M('#6d4c41')); trunk.position.y = 0.6; g.add(trunk);
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.7, 0.8, 16), M('#c62828', { roughness: 0.4 })); pot.position.y = 0.4; g.add(pot);
@@ -56,7 +61,7 @@ function xmasTree(x, z, s = 1) {
   const GC = [['#e53935', '#ffd54f'], ['#1e88e5', '#ffffff'], ['#43a047', '#e53935'], ['#8e24aa', '#ffeb3b'], ['#ff7043', '#ffffff']];
   GC.forEach(([c, rb], i) => { const a = (i / GC.length) * 7 + 0.4, d = 1.9 + (i % 2) * 0.5, sz = 0.55 + (i % 3) * 0.15; const box = new THREE.Group(); box.position.set(Math.cos(a) * d, sz / 2, Math.sin(a) * d); box.rotation.y = a;
     box.add(new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), M(c))); const r1 = new THREE.Mesh(new THREE.BoxGeometry(sz * 1.02, sz * 1.02, sz * 0.18), M(rb)); box.add(r1); const r2 = r1.clone(); r2.rotation.y = Math.PI / 2; box.add(r2); g.add(box); });
-  const glow = new THREE.PointLight('#ffcf7a', 0, 16, 1.6); glow.position.y = 3.4; g.add(glow);
+  const glow = light ? new THREE.PointLight('#ffcf7a', 0, 16, 1.6) : { intensity: 0 }; if (light) { glow.position.y = 3.4; g.add(glow); }
   const base = COLS.map((c) => c.clone()), off = new THREE.Color('#333');
   return { group: g, update(t, night) {
     star.rotation.y = t * 0.8; star.material.emissiveIntensity = 0.9 + Math.sin(t * 3) * 0.4;
@@ -127,11 +132,11 @@ export function createSeason(kind, C) {
   const ups = [];
   const col = (x, z, r) => W.colliders.push({ x, z, r });
   if (kind === 'xmas') {
-    const tree = xmasTree(-1, -18, 1); root.add(tree.group); col(-1, -18, 2.8); ups.push((dt, t, st) => tree.update(t, st.night));
-    for (const [x, z] of [[-9, -6], [9, -6], [-6, 10], [6, 10]]) { const s = xmasTree(x, z, 0.42); root.add(s.group); col(x, z, 1.2); ups.push((dt, t, st) => s.update(t + x, st.night)); }
+    const tree = xmasTree(-1, -18, 1, !globalThis.THL_LOW); root.add(tree.group); col(-1, -18, 2.8); ups.push((dt, t, st) => tree.update(t, st.night));
+    for (const [x, z] of [[-9, -6], [9, -6], [-6, 10], [6, 10]]) { const s = xmasTree(x, z, 0.42, false); root.add(s.group); col(x, z, 1.2); ups.push((dt, t, st) => s.update(t + x, st.night)); }
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshBasicMaterial({ map: banner([['🎄 MERRY CHRISTMAS 🎄', 92], ['Giáng sinh an lành', 60]], ['#c62828', '#2e7d32', '#c62828']), side: THREE.DoubleSide }));
     sign.position.set(-1, 8.4, -18); root.add(sign);
-    const snow = fall(scene, 2600, { box: 70, h: 30, size: 0.22, speed: 2.2, sway: 0.6, map: dot(), colors: ['#ffffff'], opacity: 0.9 }); ups.push((dt, t, st, p) => snow(dt, t, p.x, p.z));
+    const snow = fall(scene, globalThis.THL_LOW ? 1500 : 3200, { box: 60, h: 20, size: 0.3, maxPx: 10, speed: 1.5, sway: 0.5, map: dot(), colors: ['#ffffff'], opacity: 0.95 }); ups.push((dt, t, st, p) => snow(dt, t, st.cx ?? p.x, st.cz ?? p.z, st.pr));
     W.labels.push({ id: 'xmas', text: 'Cây thông Noel', icon: '🎄', pos: new THREE.Vector3(-1, 9.4, -18) });
     W.triggers.push({ id: 'xmas', x: -1, z: -14.6, r: 3.6, pr: { ic: '🎄', t: 'Cây thông Noel', s: 'Bấm để nghe nhạc Giáng sinh và nhận quà', b: 'Mở quà 🎁' }, fn: () => gift() });
     let lastGift = +localStorage.getItem('thl.xmasGift') || 0;
@@ -147,7 +152,7 @@ export function createSeason(kind, C) {
     for (const [x, z] of [[-5, -10], [5, -10], [-9, -6], [9, -6], [-6, 10], [6, 10]]) { root.add(pot(x, z, ['#ff4081', '#ffeb3b', '#ffffff', '#ff7043'])); col(x, z, 0.6); }
     const wishes = JSON.parse(localStorage.getItem('thl.wishes2011') || '[]');
     const B = wishBoard(-8, -14, 0.52, wishes); root.add(B.group); col(-8, -14, 2);
-    const petals = fall(scene, 900, { box: 60, h: 22, size: 0.3, speed: 1.1, sway: 1.4, map: petal(), colors: ['#ff80ab', '#f8bbd0', '#ffffff', '#ffd54f'], opacity: 0.95 }); ups.push((dt, t, st, p) => petals(dt, t, p.x, p.z));
+    const petals = fall(scene, globalThis.THL_LOW ? 400 : 700, { box: 60, h: 22, size: 0.26, maxPx: 10, speed: 1.1, sway: 1.4, map: petal(), colors: ['#ff80ab', '#f8bbd0', '#ffffff', '#ffd54f'], opacity: 0.95 }); ups.push((dt, t, st, p) => petals(dt, t, st.cx ?? p.x, st.cz ?? p.z, st.pr));
     W.labels.push({ id: 'wish', text: 'Bảng lời chúc 20/11', icon: '💌', pos: new THREE.Vector3(-8, 4.2, -14) });
     W.triggers.push({ id: 'wish', x: -6.6, z: -11.6, r: 3.2, pr: { ic: '💌', t: 'Bảng lời chúc 20/11', s: 'Viết lời chúc gửi thầy cô nhân Ngày Nhà giáo Việt Nam', b: 'Viết lời chúc' }, fn: () => write() });
     const SAMPLE = ['Chúc thầy cô luôn mạnh khoẻ và hạnh phúc!', 'Em cảm ơn thầy cô đã dạy dỗ em!', 'Chúc thầy cô có nhiều niềm vui bên học trò!', 'Em sẽ cố gắng học thật giỏi để thầy cô vui!'];

@@ -15,6 +15,13 @@
 - 1.53.1 Linux: build/linux/after-install.sh, after-remove.sh, package.json (linux desktop, --x64 --arm64), build/teacher.config.js, updater.js.
 - 1.54.0 Mountain: src/ic3/world/mountain.js (mới), arena-client.js, world.css, arena-teacher.js, lan.js, test/unit/mastery.test.js.
 
+- 1.66.0 (HS – Đảo):
+  - Đấu trường chọn chủ đề làm lại (`src/ic3/world/topicpick.js` mới, `modes.js`, `world.css`): Gợi ý cho em (đề thầy cô giao đúng khối, ôn câu sai, chơi gần đây, phù hợp khối) · Chọn theo nội dung (9 nhóm, nhóm rỗng ẩn) · Chọn theo khối · thẻ có độ khó/khối/số câu/thời lượng/Chơi ngay · tìm kiếm · lọc khối + độ khó · ★ yêu thích · gần đây · Xem thêm (6 thẻ/lần).
+  - Lag + tuyết (`seasons.js`, `sky.js`, `world.js`): nguyên nhân đo được = mùa Giáng sinh (tự bật từ 10/12) thêm 5 PointLight (mọi vật liệu trong cảnh tính thêm 5 nguồn sáng) + 2600 hạt tuyết cập nhật bằng CPU mỗi khung hình và vẽ hạt khổng lồ sát camera. Đo trên Chrome (GPU phần mềm): khung hình 200 ms → 167 ms, bằng khi tắt mùa. Tuyết/mưa: toạ độ thế giới, cuộn vòng quanh điểm nhìn (trước đây cả hộp tuyết gắn vào vị trí người chơi nên đi theo người). Bản đồ nhỏ vẽ 10 lần/giây thay vì mỗi khung hình.
+  - Vườn hoa (`garden.js`, `garden-grow.js` mới): 12 bồn – 3 trước + 3 sau mỗi Dãy B, C; 5 loại hoa; trồng · tưới (ẩm 3 phút, khô lớn 35%) · 3 giai đoạn hình ảnh · giọt nước khi tưới · nở +5 XP; lưu theo học sinh trên máy (`thl.ic3.garden`).
+  - Test: `test/unit/garden.test.js` (công thức lớn, nhóm chủ đề, khối lớp, gợi ý) – 10/10 file unit PASS.
+  - Chưa kiểm: chạy trên máy thật (GPU thật, M4/máy trường); "lag khi đứng yên, đỡ khi đi" chưa tái hiện được trong môi trường giả lập – xem KNOWN_ISSUES.
+
 ## File đã sửa
 cloud.js, accounts.js, teachers.js, ic3main.js, lan.js, package.json, test/rules/rules.test.mjs, test/unit/lan.test.js, grade.js, test/unit/grade.test.js, .github/workflows/rules.yml
 

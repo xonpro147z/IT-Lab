@@ -3,10 +3,9 @@
 // các bạn khác gửi đáp án bằng sự kiện. Chế độ: ⚡ Đấu nhanh · 🪢 Kéo co 2 đội · ⭐ Đua ngôi sao.
 // Luyện một mình: 🧟 Chặn Zombie · 🚂 Đoàn tàu tri thức · 🖼️ Phòng tranh 3D.
 import * as THREE from 'three';
-import L1 from '../bank-l1.js';
-import L2 from '../bank-l2.js';
 import { createTug3D } from './tug3d.js';
 import { createHackPlay, PW_WORDS } from './hack.js';
+import { buildSources, openTopicPicker } from './topicpick.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -43,11 +42,7 @@ export function createModes(C) {
   // ---------- nguồn câu hỏi ----------
   let teacherSets = [];
   async function loadSets() { try { const r = C.api && C.api.sets ? await C.api.sets() : null; teacherSets = (r && r.sets) || []; } catch { teacherSets = []; } }
-  function sources() {
-    const s = [{ id: 'l1', name: 'IC3 GS6 – Level 1', pool: poolFrom(L1) }, { id: 'l2', name: 'IC3 GS6 – Level 2', pool: poolFrom(L2) }, { id: 'all', name: 'Trộn cả 2 Level', pool: poolFrom([...L1, ...L2]) }];
-    for (const st of teacherSets) { const p = poolFrom(st.qs); if (p.length >= 4) s.unshift({ id: 'set:' + st.id, name: '📘 ' + st.title, pool: p }); }
-    return s;
-  }
+  const sources = () => buildSources(teacherSets, poolFrom, C.getMe());
 
   // ======================= SẢNH CHỌN CHẾ ĐỘ =======================
   async function openHub() {
@@ -70,12 +65,7 @@ export function createModes(C) {
     box.querySelectorAll('[data-solo]').forEach((b) => (b.onclick = () => pickSource((src) => SOLO[b.dataset.solo](src), `${b.querySelector('i').textContent} ${b.querySelector('b').textContent}`)));
   }
   function pickSource(cb, title) {
-    const S = sources();
-    const box = modal(`<div class="big">📚</div><h2>${esc(title)}</h2><p class="muted" style="margin:0 0 10px">Chọn bộ câu hỏi:</p>
-      <div class="hub-src">${S.map((s, i) => `<button data-s="${i}"><b>${esc(s.name)}</b><small>${s.pool.length} câu</small></button>`).join('')}</div>
-      <div class="foot"><button class="btn ghost" id="hubBack">‹ Quay lại</button></div>`, 'dlg wide');
-    box.querySelector('#hubBack').onclick = openHub;
-    box.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { $('#ovModal').hidden = true; cb(S[+b.dataset.s]); }));
+    openTopicPicker({ modal, esc, sources: sources(), me: C.getMe(), title, onBack: openHub, onPick: (src) => { $('#ovModal').hidden = true; cb(src); } });
   }
 
   // ======================= PHÒNG TỰ TẠO (chủ phòng) =======================

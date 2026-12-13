@@ -8,3 +8,9 @@
 - **Phiên LAN** mất khi máy GV khởi động lại → máy HS tự đăng nhập lại bằng tài khoản vừa dùng; khởi động lại app HS thì phải nhập lại mật khẩu.
 - Đăng nhập Google cho học sinh: **không làm** (thầy/cô chọn giữ tài khoản GV cấp).
 - Chưa chạy: Electron E2E, rút dây mạng thật, build Windows trong môi trường này.
+
+## 1.66.0
+- "Lag khi đứng yên, đi lại thì đỡ" chưa tái hiện được trên Chrome GPU phần mềm (đo JS < 6% thời gian khung hình, cả khi đứng lẫn đi). Đã sửa phần đo được (mùa Giáng sinh: đèn + tuyết). Nếu còn: bật Cài đặt › Chất lượng = Thấp và đo lại trên máy thật (DevTools › Performance khi đứng yên 10 giây).
+- Vườn hoa là riêng từng học sinh trên máy đó (giống Nông trại), chưa đồng bộ cho cả lớp xem chung.
+- Đổi Chất lượng sang Thấp trong lúc chơi chưa giảm số hạt tuyết ngay (áp dụng khi mở lại Đảo).
+- Chọn chủ đề: nhóm Lắp ráp máy tính / Luyện gõ / Lập trình chỉ hiện khi thầy cô có đề thuộc nhóm đó (ngân hàng IC3 có sẵn không có câu loại này).

@@ -1,4 +1,9 @@
 # CHANGELOG
+- 1.66.0 (Đảo – học sinh):
+  - Đấu trường: phần chọn chủ đề làm lại – Gợi ý cho em (theo lớp, đề thầy cô giao, câu đã sai, chơi gần đây), chọn theo 9 nhóm nội dung hoặc theo khối, thẻ chủ đề có độ khó · khối · số câu · thời lượng · nút Chơi ngay, tìm kiếm, lọc khối/độ khó, ★ yêu thích; ngân hàng IC3 chia theo 7 chủ đề thay vì 3 bộ lớn.
+  - Sửa lag mùa Giáng sinh: cây thông nhỏ không còn đèn PointLight (5 → 1, máy yếu 0), tuyết tính trên GPU, hạt sát camera bị giới hạn kích thước; bản đồ nhỏ vẽ 10 lần/giây.
+  - Sửa tuyết (và mưa) đi theo nhân vật: hạt có toạ độ thế giới, chỉ cuộn vòng ở mép xa quanh điểm nhìn.
+  - Vườn hoa trước & sau Dãy B, Dãy C: 12 bồn, trồng 5 loại hoa (cúc, tulip, oải hương, hồng, hướng dương), tưới nước (giọt nước rơi, đất sẫm màu khi ẩm), mới trồng → đang lớn (nụ) → nở; không tưới thì lớn chậm; nở hoa +5 XP.
 - 1.65.1: bộ cài app Giáo viên nhẹ hơn ~100 MB (dmg ước tính 251 → ~155 MB): không đóng gói trình biên dịch C++ (clang), Python (pyodide), Scratch và trình soạn code Monaco – chỉ học sinh dùng ở Phòng lập trình/Scratch; app GV không mở các trang này. Bản học sinh giữ nguyên.
 - 1.65.0: trang đăng nhập app Giáo viên làm lại: cảnh pixel phủ toàn màn hình (đổi theo giờ ngày/đêm), thẻ đăng nhập trắng nổi bên phải, lời giới thiệu trên khung kính mờ kèm 3 tính năng có biểu tượng; ô tên đăng nhập/mật khẩu có biểu tượng người/ổ khoá và nút 👁 hiện/ẩn mật khẩu; nút Google dạng viền nhẹ, liên kết phụ thu nhỏ; thêm "Quên mật khẩu? Nhờ quản trị viên đặt lại"; dưới thẻ hiện trạng thái mạng (đã kết nối máy chủ trường / LAN / mất mạng) và số phiên bản. Màn thiết lập tài khoản quản trị lần đầu dùng chung khung mới.
 - 1.64.1: trang chủ: 5 nút lối tắt trên banner pixel đổi từ thẻ trắng sang kính mờ tối (thấy được nền ngày lẫn đêm), mỗi nút một ô biểu tượng màu riêng (chàm · xanh trời · xanh lá · cam · hồng); lời chào cũng dạng kính mờ.
