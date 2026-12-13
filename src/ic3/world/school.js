@@ -23,6 +23,21 @@ export const YARD = { x0: 108, x1: 168, z0: -183.5, z1: -167 };
 export const CAMP = { x: 122, z: -120 }; // lửa trại – chỉ đốt vào buổi tối
 
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; }
+// cờ Tổ quốc (sao vàng 5 cánh vẽ hình học) và cờ Đảng (búa liềm vàng) – vẽ bằng canvas, không cần ảnh
+const FLAGS = {};
+function flagTex(kind) {
+  if (FLAGS[kind]) return FLAGS[kind];
+  return (FLAGS[kind] = canvasTex(300, 200, (g, w, h) => {
+    g.fillStyle = '#da251d'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffde00'; g.strokeStyle = '#ffde00';
+    if (kind === 'vn') { const cx = w / 2, cy = h / 2, R = h * 0.3, r = R * 0.382; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r : R; g.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } g.closePath(); g.fill(); return; }
+    // búa liềm ở góc trên cạnh cán cờ: lưỡi liềm trăng khuyết + cán, búa chéo đầu ở trên-trái
+    g.save(); g.translate(w * 0.25, h * 0.36); g.scale(h / 200, h / 200);
+    g.beginPath(); g.arc(0, 0, 50, -1.05, 3.45, false); g.arc(-9, -9, 41, 3.3, -1.0, true); g.closePath(); g.fill();
+    g.save(); g.translate(-30, 40); g.rotate(Math.PI * 0.25); g.fillRect(-7, -4, 14, 30); g.restore();
+    g.save(); g.rotate(-Math.PI / 4); g.fillRect(-6, -34, 12, 86); g.fillRect(-24, -52, 48, 20); g.restore();
+    g.restore();
+  }));
+}
 // biển chữ tự co cỡ chữ cho vừa khung (không bị cắt chữ)
 export function signTex(text, bg, fg, w = 1024, h = 160, max = 96) {
   return canvasTex(w, h, (g) => {
@@ -107,7 +122,7 @@ export function buildSchool(W, H) {
     const panel = mesh(new THREE.PlaneGeometry(14.2, 3.3), new THREE.MeshStandardMaterial({ map: T, roughness: 0.6 }), 0, 10.25, 0.64, g, false);
     const back = panel.clone(); back.rotation.y = Math.PI; back.position.z = -0.64; g.add(back);
     // cờ trên đỉnh bảng
-    for (const s of [-1, 1]) { mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.4, 6), mat('#dfe3e6', { metalness: 0.6 }), s * 0.7, 13.7, 0, g); const f = mesh(new THREE.BoxGeometry(1.4, 0.9, 0.03), mat('#d62b2b', { emissive: '#7a0000', emissiveIntensity: 0.15 }), s * 0.7 + 0.72, 14.9, 0, dyn); f.position.applyMatrix4(g.matrixWorld.compose(g.position, g.quaternion, g.scale)); f.rotation.y = -Math.PI / 4; W.updaters.push((t) => { f.rotation.y = -Math.PI / 4 + Math.sin(t * 2.6 + s) * 0.2; }); }
+    for (const s of [-1, 1]) { mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.4, 6), mat('#dfe3e6', { metalness: 0.6 }), s * 0.7, 13.7, 0, g); const f = mesh(new THREE.BoxGeometry(1.4, 0.93, 0.03), new THREE.MeshStandardMaterial({ map: flagTex(s < 0 ? 'vn' : 'dang'), roughness: 0.8, emissive: '#3a0000', emissiveIntensity: 0.15 }), s * 0.7 + 0.72, 14.9, 0, dyn); f.position.applyMatrix4(g.matrixWorld.compose(g.position, g.quaternion, g.scale)); f.rotation.y = -Math.PI / 4; W.updaters.push((t) => { f.rotation.y = -Math.PI / 4 + Math.sin(t * 2.6 + s) * 0.2; }); }
     // hai cánh cổng sắt mở vào trong
     for (const s of [-1, 1]) { const leaf = new THREE.Group(); leaf.position.set(s * 4.95, 0, 0); leaf.rotation.y = s * 1.25; g.add(leaf); mesh(new THREE.BoxGeometry(4.6, 0.12, 0.1), gold, -s * 2.3, 0.4, 0, leaf); mesh(new THREE.BoxGeometry(4.6, 0.12, 0.1), gold, -s * 2.3, 3.4, 0, leaf); for (let k = 0; k < 14; k++) mesh(new THREE.BoxGeometry(0.06, 3.3, 0.06), mat('#c9cdd1', { metalness: 0.7 }), -s * (0.2 + k * 0.32), 1.9, 0, leaf); }
   }
@@ -121,7 +136,7 @@ export function buildSchool(W, H) {
   // sân trường lát gạch trước toà nhà
   { const yt = canvasTex(64, 64, (g) => { g.fillStyle = '#d9cbb3'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#c9b89c'; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32); }, [(YARD.x1 - YARD.x0) / 3, (YARD.z1 - YARD.z0) / 3]); const f = mesh(new THREE.PlaneGeometry(YARD.x1 - YARD.x0, YARD.z1 - YARD.z0), new THREE.MeshStandardMaterial({ map: yt, roughness: 1 }), (YARD.x0 + YARD.x1) / 2, 0.03, (YARD.z0 + YARD.z1) / 2, root, false); f.rotation.x = -Math.PI / 2; }
   // cột cờ giữa sân trường
-  { const fx = 138, fz = -173; mesh(new THREE.CylinderGeometry(1.6, 1.9, 0.5, 14), mat('#cfc6b6'), fx, 0.25, fz, root); mesh(new THREE.CylinderGeometry(0.12, 0.14, 9, 8), mat('#eceff1', { metalness: 0.5 }), fx, 4.8, fz, root); const f = mesh(new THREE.BoxGeometry(2.4, 1.6, 0.05), new THREE.MeshStandardMaterial({ map: canvasTex(120, 80, (g) => { g.fillStyle = '#da251d'; g.fillRect(0, 0, 120, 80); g.fillStyle = '#ffff00'; g.font = '56px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', 60, 42); }), roughness: 0.8, side: THREE.DoubleSide }), fx + 1.25, 8.4, fz, dyn); W.updaters.push((t) => { f.rotation.y = Math.sin(t * 2) * 0.2; }); col(fx, fz, 1.9); }
+  { const fx = 138, fz = -173; mesh(new THREE.CylinderGeometry(1.6, 1.9, 0.5, 14), mat('#cfc6b6'), fx, 0.25, fz, root); mesh(new THREE.CylinderGeometry(0.12, 0.14, 9, 8), mat('#eceff1', { metalness: 0.5 }), fx, 4.8, fz, root); const f = mesh(new THREE.BoxGeometry(2.4, 1.6, 0.05), new THREE.MeshStandardMaterial({ map: flagTex('vn'), roughness: 0.8, side: THREE.DoubleSide }), fx + 1.25, 8.4, fz, dyn); W.updaters.push((t) => { f.rotation.y = Math.sin(t * 2) * 0.2; }); col(fx, fz, 1.9); }
   // ghế đá & bồn cây quanh sân trường
   for (const x of [116, 126, 150, 160]) { mesh(new THREE.BoxGeometry(2.2, 0.45, 0.7), mat('#b0bec5'), x, 0.3, -169.5, root); seatF(x - 0.5, -169.5, 0.6, 0, 'bench', 0); seatF(x + 0.5, -169.5, 0.6, 0, 'bench', 0); col(x, -169.5, 0.6); }
   for (const x of [121, 155]) { mesh(new THREE.CylinderGeometry(1.5, 1.6, 0.6, 12), mat('#a1887f'), x, 0.3, -176, root); tree(x, -176, 'round', 1.0); col(x, -176, 1.6); }

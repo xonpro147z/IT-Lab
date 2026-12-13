@@ -61,7 +61,7 @@
   function addXP(key, n, me) {
     const P = get('thl.ic3.profiles', {}); const p = P[key]; if (!p) return false;
     p.xp = (p.xp || 0) + n; set('thl.ic3.profiles', P);
-    if (me && me !== p) me.xp = (me.xp || 0) + n;
+    if (me && me !== p) { me.xp = (me.xp || 0) + n; if (typeof me._b === 'number') me._b += n; } // đã ghi vào hồ sơ lưu → không tính lại khi trang lưu
     return true;
   }
   const API = {

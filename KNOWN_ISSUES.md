@@ -9,6 +9,11 @@
 - Đăng nhập Google cho học sinh: **không làm** (thầy/cô chọn giữ tài khoản GV cấp).
 - Chưa chạy: Electron E2E, rút dây mạng thật, build Windows trong môi trường này.
 
+## 1.70.0
+- AI lời giải chạy trên máy giáo viên (cần khoá Gemini); học sinh không gọi AI trực tiếp – đề nào chưa có lời giải thì thẻ Lời giải chỉ nêu đáp án đúng + gợi ý chung.
+- Dấu * đơn dùng làm in nghiêng: phép nhân viết liền (2*3) không bị đổi, nhưng " *chữ* " có dấu cách hai bên sẽ thành nghiêng.
+- Cờ là khối mỏng: mặt sau cờ Đảng thấy búa liềm bị lật gương.
+
 ## 1.68.0
 - Vườn sau trường: ~9.000 khóm cỏ + 4.200 hoa (máy yếu 45%, máy rất yếu 25%) – chưa đo FPS trên máy thật; cả đồng cỏ tự ẩn khi em đi xa >120 m.
 - Khi ngồi xích đu, nhân vật không đung đưa theo ghế.

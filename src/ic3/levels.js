@@ -7,3 +7,20 @@ export const LV_TITLE = ['Người mới', 'Tập sự số', 'Nhà khám phá',
   'Thuyền trưởng Internet', 'Hộ vệ mạng', 'Kiến trúc sư số', 'Nhà khoa học máy tính', 'Kỹ sư phần mềm', 'Chuyên gia AI nhí', 'Tổng chỉ huy số', 'Đại kiện tướng', 'Nhà phát minh', 'Ngôi sao IT Island',
   'Thần đồng công nghệ', 'Bậc thầy thuật toán', 'Giáo sư tí hon', 'Đại sư số', 'Hiền triết công nghệ', 'Chúa tể dữ liệu', 'Huyền thoại IT Island', 'Siêu anh hùng số', 'Thiên tài số', 'Truyền kỳ IT Island'];
 export const levelInfo = (xp) => { let l = 0; while (l + 1 < LV.length && xp >= LV[l + 1]) l++; const next = LV[l + 1] ?? LV[l] + 8000; const max = l + 1 >= LV.length; return { lv: l + 1, title: LV_TITLE[l], cur: max ? next - LV[l] : xp - LV[l], need: next - LV[l], max }; };
+
+// Hồ sơ học sinh có thể đang mở ở 2 nơi cùng lúc (đảo + khung Ôn luyện, mỗi nơi giữ một bản trong bộ nhớ).
+// Khi lưu: cộng phần XP mình vừa kiếm thêm vào XP đang lưu, thay vì ghi đè → không nơi nào làm mất XP của nơi kia.
+export function track(me) { if (me) Object.defineProperty(me, '_b', { value: me.xp || 0, writable: true, configurable: true, enumerable: false }); return me; }
+export function keepXP(me, cur) {
+  if (cur && cur !== me) me.xp = typeof me._b === 'number' ? (cur.xp || 0) + Math.max(0, (me.xp || 0) - me._b) : Math.max(me.xp || 0, cur.xp || 0);
+  return track(me);
+}
+// gộp hai hồ sơ của cùng một em (hồ sơ cũ "họ tên|lớp" và hồ sơ tài khoản): lấy giá trị lớn hơn, không mất gì
+export function mergeProf(a, b) {
+  if (!b || a === b) return a;
+  a.xp = Math.max(a.xp || 0, b.xp || 0); a.streak = Math.max(a.streak || 0, b.streak || 0);
+  a.st = a.st || {}; for (const [k, v] of Object.entries(b.st || {})) if (typeof v === 'number') a.st[k] = Math.max(a.st[k] || 0, v);
+  a.best = a.best || {}; for (const [k, v] of Object.entries(b.best || {})) a.best[k] = Math.max(a.best[k] || 0, v || 0);
+  a.badges = { ...(b.badges || {}), ...(a.badges || {}) };
+  return a;
+}

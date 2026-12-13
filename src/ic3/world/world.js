@@ -1,7 +1,7 @@
 // IT Island – thế giới 3D cho học sinh: đi lại (đi bộ, xe), Khu ôn luyện, Tủ đồ, Đấu trường, Bảng vàng,
 // Nông trại, Chuồng thú, Trạm xe, Sân khấu… và gặp các bạn cùng lớp.
 import * as THREE from 'three';
-import { LV, LV_TITLE, levelInfo } from '../levels.js';
+import { LV, LV_TITLE, levelInfo, track, keepXP, mergeProf } from '../levels.js';
 import { HOMEI, HOME_BRIDGE } from './homeisland.js';
 import { buildWorld, ZONES, ISLAND_R, ROAD_R, drawBoard, PENS, ISLANDS, ISLAND2, ISLAND2B, WINGS, BRIDGE, LAB, HALL, COURTS, STADIUM, SCHOOL } from './map.js';
 import { fbm } from './terrain.js';
@@ -43,8 +43,8 @@ function toast(msg, ms = 2600) { const d = document.createElement('div'); d.text
 // ---------- hồ sơ học sinh (dùng chung với phần ôn luyện) ----------
 let profiles = {}, meKey = null, me = null;
 const newProfile = (name, cls, school) => ({ name, class: cls, school, xp: 0, streak: 0, lastDay: '', best: {}, wrong: {}, badges: {}, st: { answered: 0, correct: 0, tests: 0, perfect: 0, passes: 0, maxCombo: 0, hotOk: 0, chBest: 0, fixed: 0 }, created: Date.now() });
-function loadMe() { profiles = store.get('thl.ic3.profiles', {}); meKey = sessionStorage.getItem('thl.ic3.me'); me = meKey && profiles[meKey] ? profiles[meKey] : null; }
-function saveMe() { if (!me) return; profiles = store.get('thl.ic3.profiles', {}); profiles[meKey] = me; store.set('thl.ic3.profiles', profiles); }
+function loadMe() { profiles = store.get('thl.ic3.profiles', {}); meKey = sessionStorage.getItem('thl.ic3.me'); me = meKey && profiles[meKey] ? track(profiles[meKey]) : null; }
+function saveMe() { if (!me) return; profiles = store.get('thl.ic3.profiles', {}); profiles[meKey] = keepXP(me, profiles[meKey]); store.set('thl.ic3.profiles', profiles); } // cộng phần XP mới, không đè XP khung Ôn luyện vừa ghi
 const looks = () => store.get('thl.ic3.looks', {});
 const myLook = () => sanitize(looks()[meKey] || DEFAULT);
 function saveLook(L) { const all = looks(); all[meKey] = L; store.set('thl.ic3.looks', all); }
@@ -1039,10 +1039,11 @@ function viewLogin() {
   const enterAs = async (r) => {
     const a = r.acc; profiles = store.get('thl.ic3.profiles', {});
     // tiến độ cũ (đăng nhập bằng họ tên + lớp trước đây) chuyển sang tài khoản mới
+    if (profiles[a.u] && profiles[keyOf(a.name, a.cls)]) mergeProf(profiles[a.u], profiles[keyOf(a.name, a.cls)]); // từng ôn luyện bằng họ tên + lớp → gộp, không mất XP
     if (!profiles[a.u]) { const old = profiles[keyOf(a.name, a.cls)]; profiles[a.u] = old ? { ...old } : newProfile(a.name, a.cls, a.school); const lk = looks(); if (old && lk[keyOf(a.name, a.cls)] && !lk[a.u]) { lk[a.u] = lk[keyOf(a.name, a.cls)]; store.set('thl.ic3.looks', lk); } }
-    meKey = a.u; me = profiles[a.u];
+    meKey = a.u; me = track(profiles[a.u]);
     const remote = await api.accPull(a.u).catch(() => null); // chơi ở máy khác (ở nhà / ở trường) thì lấy tiến độ mới hơn
-    if (remote && remote.prof && (remote.prof.xp || 0) > (me.xp || 0)) { me = remote.prof; if (remote.look) { const lk = looks(); lk[a.u] = remote.look; store.set('thl.ic3.looks', lk); } }
+    if (remote && remote.prof && (remote.prof.xp || 0) > (me.xp || 0)) { me = track(remote.prof); if (remote.look) { const lk = looks(); lk[a.u] = remote.look; store.set('thl.ic3.looks', lk); } }
     if (!a.cls) a.cls = me.class || ''; // tài khoản Google: lớp em tự nhập một lần
     if (!a.cls) { a.cls = await askClass(o, a.name); if (!a.cls) return; me.class = a.cls; }
     Object.assign(me, { u: a.u, name: a.name, class: a.cls, school: a.school || me.school, lastLogin: Date.now() }); saveMe();
@@ -1084,7 +1085,7 @@ function enter(firstTime) {
 function openStudy() {
   const f = $('#studyFrame');
   if (!f.src) f.src = '../ic3.html?embed=1';
-  else try { f.contentWindow.__ic3 && f.contentWindow.__ic3.me && f.contentWindow.__ic3.viewHome(); } catch {}
+  else try { saveMe(); f.contentWindow.__ic3 && (f.contentWindow.__ic3.reload ? f.contentWindow.__ic3.reload() : f.contentWindow.__ic3.viewHome()); } catch {}
   $('#ovStudy').hidden = false; $('#prompt').hidden = true; near = null;
 }
 function closeStudy() { loadMe(); setTimeout(() => drawQuest(), 0);

@@ -4,6 +4,20 @@ import { SCENES } from './scenes.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let toast = (m) => console.log(m);
+
+// Định dạng chữ trong đề (thầy cô dùng thanh công cụ khi soạn): **đậm**, *nghiêng*, ==tô sáng==, {đỏ}chữ màu{/}
+// Luôn thoát HTML trước rồi mới thay → học sinh không thể bị chèn mã lạ.
+export const QCOL = { 'đỏ': '#e11d48', 'xanh': '#2563eb', 'lá': '#16a34a', 'cam': '#ea580c', 'tím': '#9333ea' };
+const RE_C = /\{(đỏ|xanh|lá|cam|tím)\}([\s\S]*?)\{\/\}/g, RE_B = /\*\*(.+?)\*\*/g, RE_I = /(^|[\s(“"'])\*(?=\S)([^*\n]+?)(?<=\S)\*(?=$|[\s.,;:!?)”"'])/g, RE_H = /==(.+?)==/g;
+export function fmt(t) { return esc(t).replace(RE_C, (m, c, x) => `<span class="qc" style="color:${QCOL[c]}">${x}</span>`).replace(RE_B, '<b>$1</b>').replace(RE_I, '$1<i>$2</i>').replace(RE_H, '<mark class="qhl">$1</mark>'); }
+export function plain(t) { return String(t ?? '').replace(RE_C, '$2').replace(RE_B, '$1').replace(RE_I, '$1$2').replace(RE_H, '$1'); }
+// ảnh to xem toàn màn hình (bấm ra ngoài hoặc Esc để đóng)
+export function lightbox(m, base) {
+  const d = document.createElement('div'); d.className = 'qlight';
+  const el = mediaEl(m, base, { controls: true, autoplay: m.k === 'video' }); d.appendChild(el); d.insertAdjacentHTML('beforeend', '<button class="qlx" title="Đóng (Esc)">✕</button>');
+  const close = () => { removeEventListener('keydown', key, true); d.remove(); }, key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  d.onclick = (e) => { if (e.target !== el) close(); }; addEventListener('keydown', key, true); document.body.appendChild(d);
+}
 export function setToast(fn) { toast = fn; }
 
 // Ảnh / GIF / video (m = {f, k}; base = thư mục chứa tệp)
@@ -39,12 +53,13 @@ export function showMeme(list, base, ok, ms = 3500, tag, corner = false) {
 }
 
 export const TYPE_LABEL = { one: 'Chọn 1 đáp án', multi: 'Chọn nhiều đáp án', yesno: 'Chọn Đúng hoặc Sai cho từng ý', match: 'Kéo thả để ghép nối', order: 'Kéo thả để sắp xếp thứ tự', hot: 'Bấm vào vị trí đúng trên hình', drop: 'Chọn từ thích hợp trong ô thả xuống' };
-export function qText(q) { return esc(q.q).replace(/\n/g, '<br>').replace(/\((Chọn \d)\)/, '<em>($1)</em>'); }
+export function qText(q) { return fmt(q.q).replace(/\n/g, '<br>').replace(/\((Chọn \d)\)/, '<em>($1)</em>'); }
 export function renderQ(q, st, onChange) {
   // st: trạng thái lưu cho câu (perm, ans)
   const box = document.createElement('div');
   box.innerHTML = `<div class="qtype">${TYPE_LABEL[q.t]}</div>`;
-  if (q.media && q.media.f) box.appendChild(mediaEl(q.media, q._base, { controls: true, cls: 'qmedia' }));
+  let fig = null; // ảnh/video nằm cạnh câu hỏi, bấm vào để phóng to
+  if (q.media && q.media.f) { fig = document.createElement('figure'); fig.className = 'qfig'; fig.appendChild(mediaEl(q.media, q._base, { controls: q.media.k === 'video', cls: 'qmedia' })); fig.insertAdjacentHTML('beforeend', '<figcaption>🔍 Bấm để xem to</figcaption>'); fig.onclick = (e) => { if (e.target.tagName !== 'VIDEO') lightbox(q.media, q._base); }; fig.title = 'Bấm để xem to'; }
   const ch = () => onChange && onChange();
   if (q.t === 'one' || q.t === 'multi') {
     st.perm = st.perm || shuffle(q.o.map((_, i) => i));
@@ -52,7 +67,7 @@ export function renderQ(q, st, onChange) {
     const wrap = document.createElement('div'); wrap.className = 'opts';
     st.perm.forEach((oi, k) => {
       const b = document.createElement('button'); b.className = 'opt' + (q.t === 'one' ? ' radio' : ''); b.dataset.oi = oi;
-      b.innerHTML = `<span class="mk"></span><span>${esc(q.o[oi])}</span>`;
+      b.innerHTML = `<span class="mk"></span><span>${fmt(q.o[oi])}</span>`;
       b.onclick = () => { if (st.locked) return; if (q.t === 'one') st.ans = oi; else { const s = new Set(st.ans); s.has(oi) ? s.delete(oi) : s.size < q.n ? s.add(oi) : toast(`Chỉ chọn ${q.n} đáp án`); st.ans = [...s]; } paint(); ch(); };
       wrap.appendChild(b);
     });
@@ -63,7 +78,7 @@ export function renderQ(q, st, onChange) {
   if (q.t === 'drop') { // câu có chỗ trống: chọn từ trong danh sách thả xuống
     st.perm = st.perm || shuffle(q.o.map((_, i) => i)); if (st.ans === undefined) st.ans = null;
     const p = document.createElement('div'); p.className = 'dropq';
-    const parts = String(q.q).split(/_{3,}|…{2,}|\.{5,}/);
+    const parts = plain(q.q).split(/_{3,}|…{2,}|\.{5,}/);
     const sel = document.createElement('select'); sel.className = 'dropsel'; sel.innerHTML = '<option value="">— chọn —</option>' + st.perm.map((oi) => `<option value="${oi}">${esc(q.o[oi])}</option>`).join('');
     if (st.ans !== null) sel.value = String(st.ans);
     sel.onchange = () => { if (st.locked) { sel.value = st.ans === null ? '' : String(st.ans); return; } st.ans = sel.value === '' ? null : +sel.value; st.touched = true; ch(); };
@@ -74,7 +89,7 @@ export function renderQ(q, st, onChange) {
   if (q.t === 'yesno') {
     if (!st.ans) st.ans = q.s.map(() => null);
     const tb = document.createElement('table'); tb.className = 'yn'; const lab = q.lab || ['Đúng', 'Sai'], sh = q.lab ? lab : ['Đ', 'S'];
-    tb.innerHTML = `<tr><th></th><th class="c">${esc(lab[0])}</th><th class="c">${esc(lab[1])}</th></tr>` + q.s.map((s, i) => `<tr><td>${esc(s)}</td><td class="c"><button class="ynb" data-i="${i}" data-v="1">${esc(sh[0])}</button></td><td class="c"><button class="ynb" data-i="${i}" data-v="0">${esc(sh[1])}</button></td></tr>`).join('');
+    tb.innerHTML = `<tr><th></th><th class="c">${esc(lab[0])}</th><th class="c">${esc(lab[1])}</th></tr>` + q.s.map((s, i) => `<tr><td>${fmt(s)}</td><td class="c"><button class="ynb" data-i="${i}" data-v="1">${esc(sh[0])}</button></td><td class="c"><button class="ynb" data-i="${i}" data-v="0">${esc(sh[1])}</button></td></tr>`).join('');
     const paint = () => tb.querySelectorAll('.ynb').forEach((b) => b.classList.toggle('sel', st.ans[+b.dataset.i] === (b.dataset.v === '1')));
     tb.querySelectorAll('.ynb').forEach((b) => (b.onclick = () => { if (st.locked) return; st.ans[+b.dataset.i] = b.dataset.v === '1'; paint(); ch(); }));
     st.reveal = () => tb.querySelectorAll('.ynb').forEach((b) => { const i = +b.dataset.i, v = b.dataset.v === '1'; b.classList.remove('sel'); if (q.a[i] === v) b.classList.add('right'); else if (st.ans[i] === v) b.classList.add('wrong'); });
@@ -160,6 +175,7 @@ export function renderQ(q, st, onChange) {
     st.reveal = () => { const g = sc.regions.find((r) => r.id === q.a); const z = document.createElement('div'); z.className = 'zone'; Object.assign(z.style, { left: (g.x / 800) * 100 + '%', top: (g.y / 460) * 100 + '%', width: (g.w / 800) * 100 + '%', height: (g.h / 460) * 100 + '%' }); h.appendChild(z); };
     pin(); box.appendChild(h);
   }
+  if (fig) { const main = document.createElement('div'); main.className = 'qmain'; while (box.firstChild) main.appendChild(box.firstChild); box.className = 'qsplit'; box.append(main, fig); }
   return box;
 }
 export function isAnswered(q, st) {
@@ -185,7 +201,8 @@ export function isCorrect(q, st) {
 
 
 // câu trả lời của học sinh dạng chữ (xem lại lịch sử bài làm)
-export function givenText(q, a) {
+export function givenText(q, a) { return plain(givenText0(q, a)); }
+function givenText0(q, a) {
   const E = '(bỏ trống)';
   if (a === undefined || a === null || (Array.isArray(a) && !a.length)) return E;
   switch (q.t) {
@@ -198,7 +215,8 @@ export function givenText(q, a) {
   }
   return E;
 }
-export function answerText(q) {
+export function answerText(q) { return plain(answerText0(q)); }
+function answerText0(q) {
   switch (q.t) {
     case 'one': case 'drop': return q.o[q.a];
     case 'multi': return q.a.map((i) => q.o[i]).join('; ');

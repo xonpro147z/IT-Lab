@@ -61,7 +61,7 @@ export function buildWorld(scene) {
   const label = (id, text, icon, x, y, z) => W.labels.push({ id, text, icon, pos: new THREE.Vector3(x, y, z) });
 
   // ---------- nước & đảo ----------
-  const water = W.water = mesh(new THREE.CircleGeometry(320, 64), new THREE.MeshStandardMaterial({ color: '#5ec8f2', roughness: 0.25, metalness: 0.1 }), 0, -0.9, 0, scene, false); water.rotation.x = -Math.PI / 2;
+  const water = W.water = mesh(new THREE.CircleGeometry(600, 64), new THREE.MeshStandardMaterial({ color: '#5ec8f2', roughness: 0.25, metalness: 0.1 }), 0, -0.9, 0, scene, false); water.rotation.x = -Math.PI / 2;
   mesh(new THREE.CylinderGeometry(ISLAND_R + 1.2, ISLAND_R - 1, 2.4, 72), mat('#b98a55'), 0, -1.25, 0, root);
   mesh(new THREE.CylinderGeometry(ISLAND_R + 1.2, ISLAND_R + 1.2, 0.3, 72), mat('#6aa84f'), 0, -0.2, 0, root, false); // nắp dưới, địa hình phủ lên
   const beach = (x, z) => { const a = Math.atan2(z, x), d = Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))); return d < Math.PI * 0.22 && Math.hypot(x, z) > ISLAND_R - 27; };

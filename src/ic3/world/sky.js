@@ -75,7 +75,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
   }
   // ---------- mặt biển có sóng ----------
   const WU = { uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uFogNear: { value: 80 }, uFogFar: { value: 190 }, uDay: { value: 1 }, uRain: { value: 0 }, uR: { value: ISLAND_R }, uMoon: { value: new THREE.Vector3() }, uNight: { value: 0 } };
-  const waterGeo = new THREE.RingGeometry(ISLAND_R - 2, 330, 180, 30); waterGeo.rotateX(-Math.PI / 2);
+  const waterGeo = new THREE.RingGeometry(ISLAND_R - 2, 580, 200, 48); waterGeo.rotateX(-Math.PI / 2); // đủ xa để phủ cả đảo Học đường (tâm cách gốc ~270, bán kính 72) + tầm nhìn
   const water = new THREE.Mesh(waterGeo, new THREE.ShaderMaterial({
     uniforms: WU, transparent: false,
     vertexShader: `uniform float uTime; varying vec3 vW; varying float vH;
@@ -85,7 +85,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
       void main(){
-        float r = min(length(vW.xz), length(vW.xz - vec2(140.0,-140.0)) + uR - 72.0);
+        float r = min(length(vW.xz), min(length(vW.xz - vec2(140.0,-140.0)), length(vW.xz - vec2(146.0,-226.0))) + uR - 72.0);
         // pháp tuyến gợn sóng nhỏ
         vec2 q = vW.xz*0.35; float e = 0.5;
         float n0 = noise(q + uTime*0.35) + noise(q*2.3 - uTime*0.5)*0.5;

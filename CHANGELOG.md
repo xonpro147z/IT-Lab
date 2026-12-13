@@ -1,4 +1,5 @@
 # CHANGELOG
+- 1.71.1: bản 1.71.0 thiếu file của 1.70 (qrender.js, sky.js, school.js…) → Ôn luyện và app Giáo viên trắng trang, cờ/biển chưa đổi. Bản này đủ file.
 - 1.71.0: AI TỰ ĐỘNG viết lời giải – chạy ngầm trên máy giáo viên (khi mở app, khi lưu khoá AI, khi xuất bản đề, 30 giây sau khi thêm/sửa câu), chỉ viết cho câu chưa có, tối đa 120 câu/lượt, nghỉ giữa các lượt gọi để không hết lượt miễn phí; lưu vào đề nên học sinh nhận cùng đề. Bật/tắt ở Cài đặt (mặc định bật). Học sinh chỉ thấy lời giải khi trả lời SAI (khi luyện tập và khi xem lại bài), không sửa được. Câu do AI viết có nhãn "✨ AI đã viết lời giải"; thầy cô sửa tay thì bỏ nhãn.
 - 1.70.0:
   - Làm bài: nút đáp án / Có–Không nổi như phím thật, bấm thì lún xuống; sửa chữ "Không" tràn khỏi nút; ảnh/GIF nằm cạnh câu hỏi, bấm để xem to (Esc để đóng).

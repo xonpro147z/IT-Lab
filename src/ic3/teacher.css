@@ -629,3 +629,19 @@ body.qz .qzl-card .linkbtn { font-size: 13px; color: var(--ink3); margin-top: 6p
 .qzl-st .online i, .qzl-st .lan i { background: #22c55e; } .qzl-st .offline i { background: #f59e0b; }
 #qzlVer { opacity: .7; }
 @media (max-width: 1000px) { body.qz .qzl { grid-template-columns: 1fr; } body.qz .qzl-pitch { display: none; } body.qz .qzl-form { padding: 20px; } }
+
+/* 1.70: thanh định dạng chữ trong hộp soạn câu + AI lời giải */
+.qzm-qcol { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.qzm-qcol .qzm-q { flex: 1; }
+.fmtbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; align-self: center; background: rgba(255,255,255,.14); border-radius: 12px; padding: 4px 6px; }
+.fmtbar button { min-width: 32px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #fff; font: 700 15px var(--sf); cursor: pointer; transition: background .12s, transform .08s; }
+.fmtbar button:hover { background: rgba(255,255,255,.2); }
+.fmtbar button:active { transform: translateY(1px) scale(.95); }
+.fmtbar .hl mark { background: #ffe94d; color: #1d1d1f; padding: 0 4px; border-radius: 3px; }
+.fmtbar .dot { min-width: 22px; width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px rgba(255,255,255,.7); margin: 0 3px; }
+.fmtbar .sep { width: 1px; height: 18px; background: rgba(255,255,255,.3); margin: 0 4px; }
+.fmtprev { background: #fff; color: #1d1d1f; border-radius: 12px; padding: 10px 14px; font: 600 16px/1.5 var(--sf); text-align: center; }
+.fmtprev small { display: block; font: 700 11px var(--sf); color: #8e8e93; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+.aiq { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.aiq .muted { font-size: 12.5px; }
+.wg-qt mark.qhl, .fmtprev mark.qhl { background: #ffe94d; }
