@@ -65,6 +65,14 @@ const ICONS = (() => {
     legend: ro(3, 5, 18, 14, D, 1) + r(6, 9, 3, 3, B, 0) + r(6, 14, 3, 3, '#ed7d31', 0) + s('M11 10.5h7 M11 15.5h7', GR), charttitle: ro(3, 3, 18, 18, D, 1) + r(6, 6, 12, 2.5, B, .5) + r(6, 13, 2.5, 5, GR, 0) + r(11, 11, 2.5, 7, GR, 0), trash: s('M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13', D),
     changechart: r(4, 12, 3.5, 8, B, 0) + r(10, 6, 3.5, 14, '#ed7d31', 0) + s('M17 5a4 4 0 0 1 3 4 M20 9l1-2 M20 9l-2-1', D),
     save: ro(4, 4, 16, 16, W, 2) + r(7, 4, 10, 5, W, 0) + r(8, 13, 8, 7, W, 0), undo: s('M9 6L4 11l5 5 M4 11h10a6 6 0 0 1 0 12', W, 1.8), redo: s('M15 6l5 5-5 5 M20 11H10a6 6 0 0 0 0 12', W, 1.8),
+    // 1.77: thêm cho ribbon giống Office thật
+    multilevel: t(5, 8, '1', D, 6) + s('M8 6h12', D) + t(8, 14, 'a', B, 6) + s('M11 12h9', D) + t(11, 20, 'i', D, 6) + s('M14 18h6', D),
+    texteffect: t(12, 18, 'A', W, 17, 700) + `<text x="12" y="18" fill="none" stroke="${B}" stroke-width="1.3" font-size="17" font-weight="700" font-family="Segoe UI, Arial" text-anchor="middle">A</text>`,
+    valignT: s('M4 4h16', B, 2) + s('M12 20V8 M8 12l4-4 4 4', D), valignM: s('M4 12h16', B, 2) + s('M12 3v6 M9 6l3 3 3-3 M12 21v-6 M9 18l3-3 3 3', D), valignB: s('M4 20h16', B, 2) + s('M12 4v12 M8 12l4 4 4-4', D),
+    orient: t(10, 17, 'ab', D, 9) + s('M14 19L20 6 M17 6h3v3', B), textdir: t(9, 12, 'A', D, 8) + s('M15 4v16 M12 17l3 3 3-3', B) + s('M4 16h6', D),
+    aligntext: s('M4 4h16 M4 20h16', D) + s('M7 12h10 M12 8v8', B), columns2: lines(3, 6, 4, 7, 4) + lines(14, 6, 4, 7, 4), charspace: t(12, 13, 'AV', D, 9) + s('M3 18h18 M6 16l-3 2 3 2 M18 16l3 2-3 2', B),
+    quickstyle: ro(3, 6, 12, 12, B, 2) + r(9, 3, 12, 12, '#9fc5f0', 2), shapeeffect: `<circle cx="12" cy="12" r="6" fill="${B}"/>` + s('M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M19 5l-1.5 1.5 M5 19l1.5-1.5', Y),
+    reset: s('M5 12a7 7 0 1 0 2-5 M5 4v4h4', D), section: ro(3, 4, 18, 6, B, 1) + ro(3, 14, 18, 6, D, 1),
     play: f('M8 5l11 7-11 7z', W), search: `<circle cx="10" cy="10" r="5.5" fill="none" stroke="${D}" stroke-width="1.6"/>` + s('M14 14l6 6', D, 2),
   };
 })();

@@ -1,13 +1,16 @@
 import * as THREE from 'three';
-import { makeRide } from './avatar.js';
+import { makeRide, makeAvatar, disposeAvatar } from './avatar.js';
 import { MODEL_RIDES, rideReady } from './rides3.js';
+function initTR() {
+  if (!TR) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 144; const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.SRGBColorSpace; const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#8a96a3', 2.2)); const d = new THREE.DirectionalLight('#ffffff', 2.2); d.position.set(4, 6, 5); sc.add(d); const d2 = new THREE.DirectionalLight('#cfe3ff', 0.8); d2.position.set(-5, 3, -4); sc.add(d2); TR = { r, sc, cm: new THREE.PerspectiveCamera(28, 4 / 3, 0.1, 100) }; }
+}
 // ảnh 3D thu nhỏ của xe (render một lần, lưu cache)
 const thumbs = new Map(); let TR = null;
 function rideThumb(id, col) {
   const k = id + col; if (thumbs.has(k)) return thumbs.get(k);
   let url = '';
   try {
-    if (!TR) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 144; const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.SRGBColorSpace; const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#8a96a3', 2.2)); const d = new THREE.DirectionalLight('#ffffff', 2.2); d.position.set(4, 6, 5); sc.add(d); const d2 = new THREE.DirectionalLight('#cfe3ff', 0.8); d2.position.set(-5, 3, -4); sc.add(d2); TR = { r, sc, cm: new THREE.PerspectiveCamera(28, 4 / 3, 0.1, 100) }; }
+    initTR();
     if (MODEL_RIDES[id] && !rideReady(id)) return `models/thumbs/${id}.png`; // ảnh chụp sẵn: không phải tải mô hình 3D chỉ để vẽ biểu tượng
     const g = makeRide(id, col);
     g.rotation.y = -0.65; TR.sc.add(g);
@@ -18,6 +21,22 @@ function rideThumb(id, col) {
   } catch (e) { url = ''; }
   thumbs.set(k, url); return url;
 }
+// ảnh 3D thu nhỏ đồ sau lưng / phụ kiện: vẽ chính nhân vật (đúng hình món đồ, không cần vẽ tay biểu tượng)
+function avThumb(cat, id, L) {
+  const k = cat + id + (L.backColor || '') + (L.hairColor || '') + (L.skin || ''); if (thumbs.has(k)) return thumbs.get(k);
+  let url = '';
+  try {
+    initTR();
+    const av = makeAvatar({ ...L, [cat]: id, aura: 'none', ride: 'none', hand: cat === 'hand' ? id : 'none', back: cat === 'back' ? id : 'none', hat: cat === 'acc' ? 'none' : L.hat });
+    av.rotation.y = cat === 'back' ? Math.PI + 0.35 : cat === 'hand' ? -0.5 : 0.35; TR.sc.add(av); av.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(av); if (cat === 'acc') { bb.min.y = 1.55; bb.max.y = Math.min(bb.max.y, 2.85); bb.min.x = Math.max(bb.min.x, -0.6); bb.max.x = Math.min(bb.max.x, 0.6); }
+    const ct = bb.getCenter(new THREE.Vector3()), rad = bb.getSize(new THREE.Vector3()).length() / 2, dist = rad / Math.sin(THREE.MathUtils.degToRad(14)) * (cat === 'acc' ? 0.7 : 0.8);
+    TR.cm.position.set(ct.x + dist * 0.1, ct.y + dist * 0.12, ct.z + dist); TR.cm.lookAt(ct);
+    TR.r.render(TR.sc, TR.cm); url = TR.r.domElement.toDataURL('image/png'); TR.sc.remove(av); disposeAvatar(av);
+  } catch (e) { url = ''; }
+  thumbs.set(k, url); return url;
+}
+const img3d = (u) => `<img src="${u}" alt="" style="width:100%;height:100%;object-fit:contain" draggable="false">`;
 // Ảnh đại diện 2D (SVG) vẽ từ bộ đồ của nhân vật – dùng cho danh sách người chơi, trang giáo viên
 const SKIN = '#f6c9a0';
 export function portrait(look = {}, size = 44) {
@@ -69,6 +88,7 @@ export function portrait(look = {}, size = 44) {
   if (hat === 'beanie') p.push(`<rect x="9" y="6" width="30" height="12" rx="3" fill="${hc}"/><circle cx="24" cy="5" r="3" fill="#fff"/>`);
   if (hat === 'nonla') p.push('<path d="M2 16L24 2l22 14z" fill="#e9d59a" stroke="#b89b53"/>');
   if (hat === 'wizard') p.push(`<path d="M8 14L26 -2 40 14z" fill="${hc}"/><rect x="5" y="12" width="38" height="4" rx="2" fill="${hc}"/>`);
+  if (hat === 'starcrown') p.push('<path d="M10 14V3l4 6 3-8 4 8 3-9 3 9 4-8 3 8 4-6v11z" fill="#ffd54f" stroke="#c99a00"/><circle cx="24" cy="11" r="2" fill="#e53935"/><circle cx="17" cy="11" r="1.5" fill="#2979ff"/><circle cx="31" cy="11" r="1.5" fill="#00e676"/><path d="M24-3l1.5 3 3 .5-2.2 2 .6 3-2.9-1.5-2.9 1.5.6-3-2.2-2 3-.5z" fill="#fff59d"/>');
   if (hat === 'crown') p.push('<path d="M11 14V5l5 5 4-7 4 7 4-7 4 7 5-5v9z" fill="#ffcc00" stroke="#c99a00"/>');
   if (hat === 'phones') p.push(`<path d="M9 22V14a15 13 0 0 1 30 0v8" stroke="${hc}" stroke-width="3" fill="none"/><rect x="6" y="18" width="6" height="9" rx="2" fill="${hc}"/><rect x="36" y="18" width="6" height="9" rx="2" fill="${hc}"/>`);
   if (hat === 'bunny') p.push('<rect x="15" y="-6" width="6" height="17" rx="3" fill="#fff" stroke="#ddd"/><rect x="27" y="-6" width="6" height="17" rx="3" fill="#fff" stroke="#ddd"/>');
@@ -142,6 +162,7 @@ export function itemIcon(cat, id, L = {}, size = 58) {
   }
   if (cat === 'acc') {
     const A = { none: '✖️', glasses: '👓', shades: '🕶️', scarf: '🧣', bowtie: '🎀', necklace: '📿', mask: '😷', mustache: '🥸', heartglass: '😍', starglass: '🤩', medal: '🏅', halo: '😇' };
+    if (!A[id]) { const u = avThumb('acc', id, L); if (u) return img3d(u); }
     return svg(`<text x="24" y="33" font-size="24" text-anchor="middle">${A[id] || '❔'}</text>`);
   }
   if (cat === 'back') {
@@ -151,16 +172,18 @@ export function itemIcon(cat, id, L = {}, size = 58) {
       butterfly: wing(wc, '<circle cx="12" cy="14" r="3" fill="#fff"/><circle cx="36" cy="14" r="3" fill="#fff"/>'), fairy: wing(wc + '99'), angel: wing(wc, '<path d="M8 14q8 4 14 8M40 14q-8 4-14 8" stroke="rgba(0,0,0,.15)" fill="none"/>'),
       bat: `<path d="M24 24L10 10l-6 8 4 2-2 6 8-2 2 6zM24 24l14-14 6 8-4 2 2 6-8-2-2 6z" fill="${wc === '#ffffff' ? '#3a2a4a' : wc}"/>`, dragon: `<path d="M24 24L6 4l-2 14 6 0-2 8 8-2 2 8zM24 24L42 4l2 14-6 0 2 8-8-2-2 8z" fill="${wc === '#ffffff' ? '#43a047' : wc}" stroke="rgba(0,0,0,.3)"/>`,
       rainbow: wing('url(#rb)', '<defs><linearGradient id="rb" x2="0" y2="1"><stop offset="0" stop-color="#ff5252"/><stop offset=".33" stop-color="#ffd400"/><stop offset=".66" stop-color="#69f0ae"/><stop offset="1" stop-color="#7c4dff"/></linearGradient></defs>') };
+    if (!B[id]) { const u = avThumb('back', id, L); if (u) return img3d(u); }
     return svg(B[id] || B.none);
   }
   if (cat === 'aura') {
     const ac = L.auraColor || '#ffe066';
-    const AU = { none: ['', '✖️'], glow: [ac, '✨'], sparkle: ['#ffffff', '✨'], hearts: ['#ff7eb6', '💗'], leaves: ['#7cb342', '🍃'], bubbles: ['#80d8ff', '🫧'], stars: ['#ffd400', '⭐'], ice: ['#81d4fa', '❄️'], fire: ['#ff6d00', '🔥'], electric: ['#40c4ff', '⚡'], rainbow: ['url(#ar)', '🌈'], galaxy: ['#7c4dff', '🌌'] };
+    const AU = { none: ['', '✖️'], glow: [ac, '✨'], sparkle: ['#ffffff', '✨'], hearts: ['#ff7eb6', '💗'], leaves: ['#7cb342', '🍃'], bubbles: ['#80d8ff', '🫧'], stars: ['#ffd400', '⭐'], ice: ['#81d4fa', '❄️'], fire: ['#ff6d00', '🔥'], electric: ['#40c4ff', '⚡'], rainbow: ['url(#ar)', '🌈'], galaxy: ['#7c4dff', '🌌'], divine: ['#ffd54f', '🌟'] };
     const [c, e] = AU[id] || AU.none;
     return svg(`${id === 'rainbow' ? '<defs><linearGradient id="ar"><stop offset="0" stop-color="#ff5252"/><stop offset=".5" stop-color="#ffd400"/><stop offset="1" stop-color="#7c4dff"/></linearGradient></defs>' : ''}${c ? `<ellipse cx="24" cy="36" rx="19" ry="7" fill="none" stroke="${c}" stroke-width="4"/>` : ''}<text x="24" y="${c ? 26 : 33}" font-size="${c ? 18 : 24}" text-anchor="middle">${e}</text>`);
   }
   if (cat === 'hand' || cat === 'badge') {
     const E = { none: '✖️', book: '📘', pencil: '✏️', ruler: '📏', flag: '🚩', balloon: '🎈', icecream: '🍦', magnifier: '🔍', tablet: '📱', racket: '🏸', mic: '🎤', laptop: '💻', torch: '🔥', wand: '🪄', trophy: '🏆', on: '🪪', off: '🚫' };
+    if (!E[id] && cat === 'hand') { const u = avThumb('hand', id, L); if (u) return img3d(u); }
     return svg(`<text x="24" y="34" font-size="28" text-anchor="middle">${E[id] || '❔'}</text>`);
   }
   if (cat === 'ride') {

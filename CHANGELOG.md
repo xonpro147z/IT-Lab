@@ -1,4 +1,8 @@
 # CHANGELOG
+- 1.77.0:
+  - Nhân vật: đồ cầm tay (kem, kính lúp, cờ, sách…) không còn cắm xuyên vào áo/tay – cầm phía trước bàn tay. Ô xem trước trong Tủ đồ không còn dấu ✕ / ? : đồ sau lưng, phụ kiện mặt, đồ cầm tay chưa có biểu tượng được chụp 3D từ chính nhân vật.
+  - 6 món cấp siêu cao (✦): Cánh Thần Hoàng Kim (cấp 32, hai đôi cánh), Gậy Sao Băng (34), Vương miện Tinh tú (35), Cánh Cực Quang (36, ánh sáng chuyển động), Hào quang Thần thánh (38), Cánh Vũ Trụ (40, hành tinh bay quanh). Các cánh mới đều bay được.
+  - Office – ribbon theo bố cục Office thật: các nhóm 2 hàng giãn đều chiều cao; Word thêm Text Effects, Multilevel List; Excel nhóm Alignment đủ Top/Middle/Bottom Align, Orientation, Decrease/Increase Indent; PowerPoint thêm nhóm Clipboard (Cut/Copy/Paste/Format Painter, Ctrl+C/X/V đối tượng), Slides › Reset, Section; Font › Clear Formatting, Character Spacing, Change Case; Paragraph › Text Direction, Columns, Align Text; Drawing › Quick Styles, Shape Effects; nhóm Editing (Find, Replace, Replace Fonts, Selection Pane); thẻ View đúng vị trí.
 - 1.76.1: Sửa bước "Kiểm tra đủ file & import" lỗi trên Windows (đường dẫn D:\D:\…) làm hỏng bản build 1.76.0.
 - 1.76.0 (Office "pro"):
   - 13 dự án mới: Word (Đơn xin nghỉ học, Báo tường 20/11, Giấy khen – Trộn thư, 🩺 Biên bản lộn xộn, ⚡ Tốc độ phím tắt), Excel (Quỹ lớp – SUMIF/COUNTIF, Bảng điểm – IF lồng/RANK/Sort, Căng tin – XLOOKUP, 🩺 Bảng tính lỗi #DIV/0!/#N/A, ⚡ Tốc độ), PowerPoint (5 slide – Slide Master, 🩺 Slide quá tải, ⚡ Tốc độ). Tổng: Word 17, Excel 13, PowerPoint 11.

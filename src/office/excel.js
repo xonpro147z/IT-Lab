@@ -117,6 +117,8 @@ function renderCell(r, c) {
   const B = '1px solid #000', BT = '2px solid #000';
   st.borderTop = s.bt ? B : ''; st.borderBottom = s.bb === 2 ? BT : s.bb ? B : ''; st.borderLeft = s.bl ? B : ''; st.borderRight = s.br ? B : '';
   el.classList.toggle('wrap', !!s.wrap);
+  st.verticalAlign = s.va || ''; st.paddingLeft = s.ind ? s.ind * 9 + 3 + 'px' : '';
+  st.writingMode = s.rot ? 'vertical-rl' : ''; st.textOrientation = s.rot === 'vert' ? 'upright' : ''; st.transform = s.rot === 'up' ? 'rotate(180deg)' : '';
   // văn bản dài tràn sang ô trống bên phải (giống Excel)
   st.overflow = typeof v === 'string' && v !== '' && !s.wrap && st.textAlign === 'left' && c < COLS - 1 && getVal(r, c + 1) === '' ? 'visible' : '';
   el.classList.toggle('err', XL.isErr(v));
@@ -174,6 +176,7 @@ function syncRibbon() {
   const s = (cell(act.r, act.c) || { s: {} }).s;
   $$('[data-st]').forEach((b) => b.classList.toggle('on', !!s[b.dataset.st]));
   $$('[data-al]').forEach((b) => b.classList.toggle('on', s.al === b.dataset.al));
+  $$('[data-va]').forEach((b) => b.classList.toggle('on', (s.va || 'bottom') === b.dataset.va));
   $('#numFmt').value = s.fmt || 'general';
   $('#fontName').value = s.font || 'Calibri';
   $('#fontSize').value = String(s.size || 11);
@@ -418,6 +421,9 @@ async function paste() {
 // ================= Định dạng =================
 function toggleStyle(k) { const on = !((cell(act.r, act.c) || { s: {} }).s[k]); snapshot(); eachSel((r, c) => setStyle(r, c, { [k]: on || undefined })); renderAll(); }
 $$('[data-st]').forEach((b) => b.addEventListener('click', () => toggleStyle(b.dataset.st)));
+$$('[data-va]').forEach((b) => b.addEventListener('click', () => { const v = b.dataset.va; snapshot(); eachSel((r, c) => setStyle(r, c, { va: v === 'bottom' ? undefined : v })); renderAll(); }));
+for (const [id, d] of [['#btnIndDec', -1], ['#btnIndInc', 1]]) $(id).addEventListener('click', () => { snapshot(); eachSel((r, c) => { const n = Math.max(0, Math.min(15, ((cell(r, c) || { s: {} }).s.ind || 0) + d)); setStyle(r, c, { ind: n || undefined, al: n && d > 0 ? 'left' : (cell(r, c) || { s: {} }).s.al }); }); renderAll(); });
+$('#btnOrient').addEventListener('click', () => dropdown($('#btnOrient'), [['up', 'Rotate Text Up'], ['down', 'Rotate Text Down'], ['vert', 'Vertical Text'], ['', 'Reset Orientation']].map(([v, t]) => `<div class="it" data-v="${v}">${t}</div>`).join(''), (v) => { snapshot(); eachSel((r, c) => setStyle(r, c, { rot: v || undefined })); renderAll(); }));
 $$('[data-al]').forEach((b) => b.addEventListener('click', () => { const v = b.dataset.al; const cur = (cell(act.r, act.c) || { s: {} }).s.al; snapshot(); eachSel((r, c) => setStyle(r, c, { al: cur === v ? undefined : v })); renderAll(); }));
 $('#fontName').addEventListener('change', (e) => { snapshot(); eachSel((r, c) => setStyle(r, c, { font: e.target.value === 'Calibri' ? undefined : e.target.value })); renderAll(); });
 $('#fontSize').addEventListener('change', (e) => { snapshot(); eachSel((r, c) => setStyle(r, c, { size: +e.target.value === 11 ? undefined : +e.target.value })); renderAll(); });

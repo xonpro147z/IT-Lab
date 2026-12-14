@@ -64,6 +64,9 @@ function elStyle(e, t) {
     fontSize: (st.fontSize || 24) + 'px', color: st.color || (isTitle ? t.title : t.text), fontFamily: (st.font || t.font) + ', Calibri, Carlito, "Segoe UI", Arial, sans-serif',
     fontWeight: st.bold ? 'bold' : '', fontStyle: st.italic ? 'italic' : '', textDecoration: [st.underline ? 'underline' : '', st.strike ? 'line-through' : ''].join(' ').trim(),
     textAlign: st.align || 'left', lineHeight: st.line || '', textShadow: st.shadow ? '2px 2px 4px rgba(0,0,0,.45)' : '',
+    letterSpacing: st.ls ? st.ls + 'px' : '', columnCount: st.cols > 1 ? st.cols : '', columnGap: st.cols > 1 ? '28px' : '',
+    writingMode: st.dir ? 'vertical-rl' : '', transform: st.dir === 'r270' ? 'rotate(180deg)' : '', textOrientation: st.dir === 'stack' ? 'upright' : '',
+    ...(st.va ? { display: 'flex', flexDirection: 'column', justifyContent: { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[st.va] } : {}), ...(st.cols > 1 ? { display: 'block' } : {}),
   };
 }
 function slideDOM(s, { interactive = false, forShow = false } = {}) {
@@ -75,6 +78,7 @@ function slideDOM(s, { interactive = false, forShow = false } = {}) {
     el.className = 'el' + (e.ph ? ' ph ph-' + e.ph : '') + (e.type === 'text' && e.html && e.html.replace(/<[^>]+>/g, '').trim() ? ' has' : '');
     el.dataset.id = e.id;
     Object.assign(el.style, { left: e.x + 'px', top: e.y + 'px', width: e.w + 'px', height: e.h + 'px', zIndex: i + 1 });
+    if (e.st && e.st.fx) el.style.filter = { shadow: 'drop-shadow(5px 5px 6px rgba(0,0,0,.45))', glow: 'drop-shadow(0 0 8px #ffd54f) drop-shadow(0 0 4px #ffd54f)', soft: 'blur(.7px)', bevel: 'drop-shadow(-2px -2px 0 rgba(255,255,255,.6)) drop-shadow(3px 3px 2px rgba(0,0,0,.4))' }[e.st.fx] || '';
     if (e.st && e.st.bgFill && e.type === 'text') el.style.background = e.st.bgFill === 'none' ? '' : e.st.bgFill;
     if (e.st && e.st.stroke && e.type === 'text') el.style.border = '2px solid ' + e.st.stroke;
     if (e.type === 'shape') {

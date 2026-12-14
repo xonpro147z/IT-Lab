@@ -293,3 +293,18 @@ small.how { padding: 1px 6px; border-radius: 8px; font-size: 11px; } small.how.k
 .timer.xm { font-weight: 700; } #xmLeft.low { color: #c50f1f; animation: xmblink 1s steps(2) infinite; } @keyframes xmblink { 50% { opacity: .35; } }
 .xmres { max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .xmboard { margin: 0; padding-left: 0; list-style: none; font-size: 14px; } .xmboard li { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px solid #edebe9; } .xmboard li span { margin-left: auto; font-weight: 700; } .xmboard small { color: #8a8886; }
+
+/* ===== 1.77: ribbon giống Office hơn ===== */
+.grp .gbody { align-items: stretch; }
+.grp .gbody > .col { justify-content: space-evenly; }  /* 2 hàng nút giãn đều theo chiều cao ribbon như Office */
+.grp .gbody > .rb.big { align-self: flex-start; }
+.rsep { width: 1px; align-self: stretch; margin: 3px 4px; background: #e1dfdd; }
+.tfxg { display: grid; grid-template-columns: repeat(4, 40px); gap: 6px; padding: 8px; }
+.tfxg .it { font: 700 26px/40px Calibri, Arial; text-align: center; padding: 0 !important; border: 1px solid #edebe9; border-radius: 4px; }
+.qsg { display: grid; grid-template-columns: repeat(4, 54px); gap: 6px; padding: 8px; }
+.qsg .it { height: 36px; border-radius: 4px; padding: 0 !important; font: 600 12px/36px Calibri, Arial; text-align: center; }
+ol.ml { list-style: decimal; } ol.ml ol { list-style: lower-alpha; } ol.ml ol ol { list-style: lower-roman; }
+ol.mlp { list-style: none; counter-reset: a; } ol.mlp > li { counter-increment: a; } ol.mlp > li::before { content: counter(a) ") "; }
+ul.mlb { list-style: disc; } ul.mlb ul { list-style: circle; } ul.mlb ul ul { list-style: square; }
+.thsec { font-size: 11px; font-weight: 600; color: #c43e1c; padding: 6px 6px 2px; }
+.selpane .it { display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid #edebe9; cursor: pointer; font-size: 13px; } .selpane .it:hover { background: #f3f2f1; }
