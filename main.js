@@ -1,6 +1,6 @@
 // TinHocLab – Phần mềm thực hành Tin học
 // Tiến trình chính của Electron
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -21,12 +21,17 @@ let kbCapture = false, lastAltF4 = 0, lastCloseTry = 0;
 function setCapture(on) { kbCapture = !!on; if (win && !win.isDestroyed()) win.webContents.setIgnoreMenuShortcuts(kbCapture); }
 ipcMain.on('kb:capture', (_e, on) => setCapture(on));
 
+// Màn hình phòng máy đủ cỡ: giao diện thiết kế cho khoảng 1280×740. Cửa sổ nhỏ hơn thì thu nhỏ đều cả trang (như Ctrl −)
+// để mọi cửa sổ, hộp thoại vẫn nằm gọn trong màn hình; lớn hơn thì giữ 100%.
+const BASE_W = 1280, BASE_H = 740;
+const fitZoom = (w) => { if (!w || w.isDestroyed()) return; const [cw, ch] = w.getContentSize(); const f = Math.max(0.6, Math.min(1, cw / BASE_W, ch / BASE_H)); if (Math.abs(w.webContents.getZoomFactor() - f) > 0.01) w.webContents.setZoomFactor(Math.round(f * 100) / 100); };
 function createWindow() {
+  const wa = screen.getPrimaryDisplay().workAreaSize; // vùng màn hình trừ thanh tác vụ
   win = new BrowserWindow({
-    width: 1366,
-    height: 820,
-    minWidth: 1100,
-    minHeight: 680,
+    width: Math.min(1366, wa.width),
+    height: Math.min(820, wa.height),
+    minWidth: Math.min(800, wa.width), // trước đây tối thiểu 1100×680: màn nhỏ bị tràn khỏi màn hình
+    minHeight: Math.min(520, wa.height),
     title: TEACHER ? 'IT Island Giáo viên' : 'IT Island – Thực hành Tin học',
     icon: path.join(__dirname, 'build', TEACHER ? 'icon-teacher.png' : 'icon.png'),
     backgroundColor: '#f3f2f1',
@@ -36,7 +41,10 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
+  if (wa.width < 1366 || wa.height < 820) win.maximize(); // màn nhỏ: mở toàn bộ vùng làm việc
   win.loadFile(HOME);
+  let zt; win.on('resize', () => { clearTimeout(zt); zt = setTimeout(() => fitZoom(win), 120); });
+  win.webContents.on('did-finish-load', () => fitZoom(win));
   // Phòng luyện phím tắt: tạm bỏ phím tắt của menu, chặn Alt+F4 đóng ứng dụng
   win.webContents.on('before-input-event', (e, input) => {
     if (!kbCapture || input.type !== 'keyDown') return;

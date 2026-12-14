@@ -30,6 +30,22 @@ export function mediaEl(m, base, { controls = false, cls = '', autoplay = false,
   return el;
 }
 
+// chọn meme cho câu q → [danh sách, thư mục]. Thường: riêng của câu → của đề → meme chung.
+// Đề bật "Meme ngẫu nhiên": bốc 1 meme bất kì trong cả kho (chung + mọi đề + từng câu), tránh lặp lại meme vừa hiện.
+let lastMeme = '';
+export function pickMeme(q, ok, set, common, sets = []) {
+  const k = ok ? 'ok' : 'no', own = ok ? q.okm : q.nom;
+  if (set && set.memeRandom) {
+    const pool = [], add = (m, b) => m && m.f && pool.push([m, b]);
+    ((common && common[k]) || []).forEach((m) => add(m, common.base));
+    for (const x of [set, ...sets]) { ((x.memes && x.memes[k]) || []).forEach((m) => add(m, x.base)); (x.qs || []).forEach((y) => add(ok ? y.okm : y.nom, y._base || x.base)); }
+    const fresh = pool.filter(([m]) => m.f !== lastMeme), pk = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length || pool.length))];
+    if (pk) { lastMeme = pk[0].f; return [[pk[0]], pk[1]]; }
+  }
+  if (own) return [[own], q._base || (set && set.base)];
+  const sl = set && set.memes && set.memes[k]; if (sl && sl.length) return [sl, set.base];
+  return [(common && common[k]) || [], common && common.base];
+}
 // Meme hiện lên khi làm đúng / sai. list = [{f,k}], base = thư mục
 let memeEl = null;
 // corner = true: thẻ nhỏ góc phải dưới, không che bài; ở yên tới khi gọi hideMeme() (sang câu tiếp)
@@ -117,7 +133,7 @@ export function renderQ(q, st, onChange) {
         slot.ondragover = (e) => { e.preventDefault(); slot.classList.add('over'); }; slot.ondragleave = () => slot.classList.remove('over');
         slot.ondrop = (e) => { e.preventDefault(); slot.classList.remove('over'); const [ri, from] = dropped(e); place(li, ri, from); };
         slot.onclick = () => { if (picked !== null) place(li, picked); };
-        const same = st.ans[li] !== null && String(q.R[st.ans[li]]).trim() === String(q.R[q.a[li]]).trim();
+        const same = st.revealed && st.ans[li] !== null && String(q.R[st.ans[li]]).trim() === String(q.R[q.a[li]]).trim(); // đấu trường giấu q.a khi đang làm: chỉ so khi đã hiện đáp án (trước đây lỗi ngay lần thả thẻ đầu → câu ghép bị "đứng")
         if (st.revealed) slot.classList.add(same ? 'right' : 'wrong');
         row.appendChild(slot);
         if (st.revealed && !same) row.insertAdjacentHTML('beforeend', `<small style="color:#1f8a3b">✓ ${esc(q.R[q.a[li]])}</small>`);

@@ -4,7 +4,7 @@ import { LV, LV_TITLE, levelInfo, track, keepXP, mergeProf } from './levels.js';
 import L2 from './bank-l2.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, isLesson, cover } from './subjects.js';
 import { showLesson, lessonCSS } from './lessonview.js';
-import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, hideMeme, mediaEl, fmt as rich } from './qrender.js';
+import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, hideMeme, pickMeme, mediaEl, fmt as rich } from './qrender.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
@@ -119,14 +119,14 @@ $('#net').onclick = async () => {
 };
 let activity = 'Đang ở trang chủ';
 // ---------- đề của thầy cô (nhận qua LAN, lưu sẵn trên máy) ----------
-let TS = { sets: [], memes: { ok: [], no: [], base: '' } }, tsSig = '', OFF = [];
+let TS = { sets: [], memes: { ok: [], no: [], base: '' } }, tsSig = '', OFF = [], NOTI = [];
 async function loadSets() {
   if (!api || !api.sets) return;
   try {
     const r = await api.sets(); TS = r;
     for (const st of r.sets) for (const q of st.qs || []) QBY[q.id] = { ...q, d: 0, _base: st.base, _set: st.id };
     const sig = JSON.stringify(r.sets.map((x) => [x.id, x.updated, (x.qs || []).length, (x.slides || []).length]));
-    OFF = r.sets.filter((x) => x.kind === 'office'); r.sets = r.sets.filter((x) => x.kind !== 'office'); // dự án Office: mở ở phòng Luyện tập Office
+    OFF = r.sets.filter((x) => x.kind === 'office'); NOTI = r.sets.filter((x) => x.kind === 'notice'); r.sets = r.sets.filter((x) => x.kind !== 'office' && x.kind !== 'notice'); // dự án Office: mở ở phòng Luyện tập Office
     try { localStorage.setItem('thl.office.asg', JSON.stringify(OFF)); } catch {}
     if (sig !== tsSig) { const first = !tsSig; tsSig = sig; if (me && app.querySelector('.hero, .h-top')) viewHome(); else if (me && app.querySelector('.sjhead')) viewSubject(); /* đề về muộn khi em đang mở trang sách */ if (!first && r.sets.length) toast('📚 Thầy cô vừa cập nhật đề mới'); }
   } catch {}
@@ -143,12 +143,7 @@ function startSet(id, mode) {
   startQuiz({ key: 'T-' + x.id, title: x.title, mode, level: 0, domainId: null, qs, time: mode === 'exam' && x.time ? x.time * 60 : 0, set: x });
 }
 // meme: riêng của câu → của đề → meme chung
-function memeFor(q, ok) {
-  const own = ok ? q.okm : q.nom; if (own) return [[own], q._base];
-  const st = S && S.set; const sl = st && st.memes && (ok ? st.memes.ok : st.memes.no);
-  if (sl && sl.length) return [sl, st.base];
-  const g = ok ? TS.memes.ok : TS.memes.no; return [g || [], TS.memes.base];
-}
+function memeFor(q, ok) { return pickMeme(q, ok, S && S.set, TS.memes, TS.sets); }
 setInterval(() => { if (api && me) api.hello({ name: me.name, class: me.class, activity }); }, 15000);
 
 // ================= ĐĂNG NHẬP =================
@@ -219,7 +214,7 @@ function viewHome() {
     </div>
     <div class="h-mid">
       <button class="card cont" data-sj="${mine.id}" style="--c:${mine.c}">${cover(mine, 'big')}<span><small>📖 TIẾP TỤC HỌC · LỚP ${esc(me.class)}</small><b>${esc(mine.n)}</b><em>${mine.k}${cnt(mine.id, false) ? ` · ${cnt(mine.id, false)} đề` : ''}${cnt(mine.id, true) ? ` · ${cnt(mine.id, true)} bài giảng` : ''}</em><i class="go">Vào học ›</i></span></button>
-      <div class="card newsets"><h4>🆕 Đề mới của thầy cô</h4>${OFF.map((t) => `<button data-off="1"><b>💼 ${esc(t.title)}</b><small>Dự án Office · ${(t.office || []).length + (t.officeCustom || []).length} dự án ${dueTag(t)}</small><i>›</i></button>`).join('')}${fresh.length || OFF.length ? fresh.map((t) => `<button data-set="${esc(t.id)}"><b>${esc(t.title)}</b><small>${esc(subjOf(t).n)} · ${(t.qs || []).length} câu ${dueTag(t)}</small><i>›</i></button>`).join('') : '<p class="muted">Chưa có đề mới. Kết nối máy thầy cô để nhận đề.</p>'}</div>
+      ${NOTI.map((n) => `<div class="card noti">📌 <b>${esc(n.title)}</b><p>${esc(n.notice)}</p></div>`).join('')}<div class="card newsets"><h4>🆕 Đề mới của thầy cô</h4>${OFF.map((t) => `<button data-off="1"><b>💼 ${esc(t.title)}</b><small>Dự án Office · ${(t.office || []).length + (t.officeCustom || []).length} dự án ${dueTag(t)}</small><i>›</i></button>`).join('')}${fresh.length || OFF.length ? fresh.map((t) => `<button data-set="${esc(t.id)}"><b>${esc(t.title)}</b><small>${esc(subjOf(t).n)} · ${(t.qs || []).length} câu ${dueTag(t)}</small><i>›</i></button>`).join('') : '<p class="muted">Chưa có đề mới. Kết nối máy thầy cô để nhận đề.</p>'}</div>
       <div class="tiles">
         <button class="tile" id="qaWrong">${wrongN ? `<span class="pill">${wrongN}</span>` : ''}<i>🧠</i><b>Ôn câu sai</b><small>${wrongN ? `${wrongN} câu cần ôn` : 'Chưa có câu sai'}</small></button>
         <button class="tile" id="qaLb"><i>🏆</i><b>Bảng xếp hạng</b><small>So XP với lớp</small></button>
@@ -274,7 +269,7 @@ function viewSubject() {
     <div class="sjhead" style="--c:${sj.c}"><button class="btn sm ghost" id="sjBack">‹ Kệ sách</button>${cover(sj, 'big')}<div><h1>${esc(sj.n)}</h1><p class="muted">${sj.k || ''}${sj.k ? ' · ' : ''}${SETS.length} đề ôn luyện · ${LES.length} bài giảng</p>
       <div class="area-seg"><button data-ar="practice" class="${curArea === 'practice' ? 'on' : ''}">📝 Ôn luyện (${SETS.length})</button><button data-ar="lessons" class="${curArea === 'lessons' ? 'on' : ''}">🎞️ Bài giảng (${LES.length})</button></div></div></div>
     ${list.length ? topics.map((x) => `<h3 class="tph">${esc(x.t.n)}</h3><div class="tsets">${x.l.map(card).join('')}</div>`).join('') + (loose.length ? `<h3 class="tph">${topics.length ? 'Tổng hợp' : ''}</h3><div class="tsets">${loose.map(card).join('')}</div>` : '')
-      : `<div class="card sjempty"><div style="font-size:52px">${curArea === 'lessons' ? '🎞️' : '📝'}</div><h3>${curArea === 'lessons' ? 'Chưa có bài giảng' : 'Chưa có đề ôn luyện'}</h3><p class="muted">Khi thầy cô xuất bản, ${curArea === 'lessons' ? 'bài giảng' : 'đề'} sẽ tự hiện ở đây${sj.topics.length ? ', xếp theo từng chủ đề' : ''}.</p></div>`}</div>`;
+      : `<div class="card sjempty"><div style="font-size:52px">${curArea === 'lessons' ? '🎞️' : '📝'}</div><h3>${curArea === 'lessons' ? 'Chưa có bài giảng' : 'Chưa có đề ôn luyện'}</h3><p class="muted">Khi thầy cô xuất bản, ${curArea === 'lessons' ? 'bài giảng' : 'đề'} sẽ tự hiện ở đây${sj.topics.length ? ', xếp theo từng chủ đề' : ''}.</p>${TS.cloudErr ? `<p class="muted">☁️ ${esc(TS.cloudErr)}</p>` : ''}</div>`}</div>`;
   $('#sjBack').onclick = () => viewHome();
   app.querySelectorAll('[data-ar]').forEach((b) => (b.onclick = () => { curArea = b.dataset.ar; sessionStorage.setItem('thl.ic3.area', curArea); viewSubject(); }));
   app.querySelectorAll('[data-tp]').forEach((b) => (b.onclick = () => startSet(b.dataset.tp, 'practice')));
@@ -410,8 +405,8 @@ async function finishQuiz() {
   const hidden = !!(S.set && S.set.hidden); let G = null, sentH = null;
   if (hidden) {
     const r = api ? await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, total: S.qs.length, duration: dur, qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => (S.st[i] ? S.st[i].ans ?? null : null)), setId: S.set.id, subject: S.set.subject, u: me.u || undefined, at: Date.now() }).catch(() => null) : null;
-    G = r && r.g; sentH = !!(r && r.sent);
-    if (!G) { toast(sentH ? 'Đã nộp bài. Em đã hết lượt xem điểm – thầy cô sẽ công bố kết quả.' : 'Đã lưu bài làm – bài sẽ tự gửi và được chấm khi kết nối lại máy giáo viên.', 5000); return S.set ? viewSubject() : viewHome(); }
+    G = r && r.g; sentH = !!(r && r.sent); const cl = !!(r && !r.sent && r.cloud);
+    if (!G) { toast(sentH ? 'Đã nộp bài. Em đã hết lượt xem điểm – thầy cô sẽ công bố kết quả.' : cl ? 'Đã nộp qua mạng – thầy cô sẽ thấy bài và chấm điểm.' : 'Đã lưu bài làm – bài sẽ tự gửi và được chấm khi kết nối lại máy giáo viên.', 5000); return S.set ? viewSubject() : viewHome(); }
   }
   const res = hidden ? S.qs.map(() => null) : S.qs.map((q, i) => (exam ? isCorrect(q, S.st[i]) : !!S.checked[i]));
   const correct = hidden ? G.correct : res.filter(Boolean).length, total = hidden ? G.total : S.qs.length;
@@ -438,7 +433,7 @@ async function finishQuiz() {
   const L1v = levelInfo(me.xp).lv;
   // gửi kết quả cho giáo viên
   let sent = hidden ? sentH : null;
-  if (api && !hidden) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), ans: S.set ? S.qs.map((q, i) => ansOf(i)) : undefined, setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent; } catch { sent = false; } }
+  if (api && !hidden) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), ans: S.set ? S.qs.map((q, i) => ansOf(i)) : undefined, setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent ? true : r.cloud ? 'cloud' : false; } catch { sent = false; } }
   if (L1v > L0) { sfx.level(); setTimeout(() => toast(`🎉 Lên cấp ${L1v}: ${levelInfo(me.xp).title}!`, 3500), 600); } else if (score >= PASS) sfx.combo();
   newBadges.forEach((b, i) => setTimeout(() => toast(`${b.ic} Mở khoá huy hiệu: ${b.name}`, 3500), 1200 + i * 700));
   viewResult({ score, correct, total, dur, doms, res, sent, newBadges, lvUp: L1v > L0, hidden });
@@ -458,7 +453,7 @@ function viewResult(R) {
       <div class="rinfo"><div style="font-size:15px;color:var(--ink3);margin-bottom:12px">${esc(me.name)} · ${esc(me.class)}</div><dl>
         <div><dt>Chế độ</dt><dd>${S.mode === 'exam' ? 'Kiểm tra' : S.mode === 'review' ? 'Ôn câu sai' : 'Luyện tập'}</dd></div><div><dt>Thời gian</dt><dd>${fmt(R.dur)}${S.time ? ' / ' + fmt(S.time) : ''}</dd></div>
         <div><dt>Số câu đúng</dt><dd>${R.correct}/${R.total}</dd></div><div><dt>Cần đạt</dt><dd>${Math.ceil(R.total * 0.7)}/${R.total}</dd></div>
-        <div><dt>Gửi giáo viên</dt><dd>${!api ? '—' : R.sent ? '🟢 Đã gửi' : '🟠 Chờ gửi khi kết nối'}</dd></div><div><dt>Ngày nộp</dt><dd>${new Date().toLocaleString('vi-VN')}</dd></div>
+        <div><dt>Gửi giáo viên</dt><dd>${!api ? '—' : R.sent === 'cloud' ? '☁️ Đã gửi qua mạng' : R.sent ? '🟢 Đã gửi' : '🟠 Chờ gửi khi kết nối'}</dd></div><div><dt>Ngày nộp</dt><dd>${new Date().toLocaleString('vi-VN')}</dd></div>
       </dl></div>
       <div class="gauge">${gaugeSVG(R.score)}<div style="margin-top:-118px"><div class="st ${pass ? 'pass' : 'fail'}">${pass ? 'Đạt' : 'Chưa đạt'}</div><div class="sc">${R.score}</div><div class="muted">${pass ? (R.score === 1000 ? 'Hoàn hảo! 🌟' : 'Làm tốt lắm! 🎉') : 'Đừng bỏ cuộc! 💪'}</div></div></div>
       ${!DOMAINS.some((d) => R.doms[d.id]) ? `<div class="doms"><b>📚 Đề của thầy cô</b><div class="muted" style="margin-top:8px;font-size:14px">Đúng ${R.correct}/${R.total} câu. Bấm “Xem lại bài làm” để xem đáp án và lời giải từng câu.</div></div>` : ''}<div class="doms" ${DOMAINS.some((d) => R.doms[d.id]) ? '' : 'hidden'}><b>Theo chủ đề</b>${DOMAINS.filter((d) => R.doms[d.id]).map((d) => `<div class="drow"><i class="dot" style="background:${dotC(...R.doms[d.id])}"></i><span>${d.name}</span><b>${R.doms[d.id][0]}/${R.doms[d.id][1]}</b></div>`).join('')}

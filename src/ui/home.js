@@ -45,9 +45,11 @@ async function drawTodo() {
   const box = $('todoBox'), rows = [], today = localDay(), best = (me && me.best) || {};
   let sets = [];
   if (api && api.sets) try { sets = ((await Promise.race([api.sets(), new Promise((r) => setTimeout(() => r({ sets: [] }), 5000))])).sets || []).filter((s) => s.kind !== 'lesson'); } catch {}
+  drawNotices(sets.filter((s) => s.kind === 'notice')); sets = sets.filter((s) => s.kind !== 'notice');
   const off = sets.filter((s) => s.kind === 'office'); if (api && api.sets) try { localStorage.setItem('thl.office.asg', JSON.stringify(off)); } catch {}
   const prog = get('thl.progress', {}), ofDone = (s) => [...(s.office || []), ...(s.officeCustom || []).map((d) => ({ app: d.app, id: 'c_' + String(d.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 24) }))].every((x) => { const r = (prog[x.app] || {})[x.id]; return r && r.score === r.max; });
   const undone = (s) => (s.kind === 'office' ? !ofDone(s) : !(('T-' + s.id) in best));
+  TODO = sets.filter(undone);
   sets.sort((a, b) => (+(!!b.due && undone(b)) - +(!!a.due && undone(a))) || (a.due && b.due ? a.due.localeCompare(b.due) : 0) || (b.updated || 0) - (a.updated || 0));
   for (const s of sets.filter(undone).slice(0, 3)) {
     const d = s.due ? Math.round((new Date(s.due) - new Date(today)) / 864e5) : null;
@@ -59,7 +61,50 @@ async function drawTodo() {
   if (last && last.href && Date.now() - last.at < 30 * 864e5) rows.push(`<a class="todo-i" data-nav="${esc(last.href)}"><i>↩︎</i><span><b>${esc(last.title)}</b><small>Học tiếp phòng mở gần nhất</small></span><em class="go">TIẾP TỤC ›</em></a>`);
   if (!rows.length) rows.push(`<p class="empty">Chưa có bài thầy cô giao. Chọn một phòng ở <b>Bản đồ kỹ năng</b> bên dưới để bắt đầu nhé!</p>`);
   box.innerHTML = `<span class="lb">VIỆC CỦA EM</span>${rows.join('')}`;
+  drawPlan();
 }
+let TODO = [];
+
+// ---- thông báo thầy cô ghim (đề loại 'notice' – đi cùng đường giao đề LAN/Internet) ----
+function drawNotices(L) {
+  const hid = get('thl.notice.hide', {}), today = localDay();
+  const show = L.filter((n) => n.notice && !hid[n.id + ':' + (n.updated || 0)] && (!n.due || n.due >= today)).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 3);
+  $('noticeBox').innerHTML = show.map((n) => `<div class="notice"><i>📌</i><div><b>${esc(n.title)}</b><p>${esc(n.notice)}</p><small>${esc(n.byName || 'Thầy cô')}${n.updated ? ' · ' + new Date(n.updated).toLocaleDateString('vi-VN') : ''}</small></div><button data-hide="${esc(n.id + ':' + (n.updated || 0))}" title="Đã đọc">✕</button></div>`).join('');
+  $('noticeBox').querySelectorAll('[data-hide]').forEach((b) => (b.onclick = () => { const h = get('thl.notice.hide', {}); h[b.dataset.hide] = 1; localStorage.setItem('thl.notice.hide', JSON.stringify(h)); b.closest('.notice').remove(); }));
+}
+
+// ---- một việc nên làm nhất hôm nay: bài sắp hết hạn → nhiệm vụ còn thiếu → khu kỹ năng yếu nhất ----
+function drawPlan() {
+  const box = $('planBox'), today = localDay(); let p = null;
+  const due = TODO.filter((s) => s.due).sort((a, b) => a.due.localeCompare(b.due))[0] || TODO[0];
+  if (due) { const d = due.due ? Math.round((new Date(due.due) - new Date(today)) / 864e5) : null; p = { ic: due.kind === 'office' ? '💼' : '📝', t: due.title, why: d === null ? 'Bài thầy cô mới giao' : d < 0 ? 'Bài đã quá hạn – làm ngay nhé!' : d === 0 ? 'Hết hạn HÔM NAY' : `Còn ${d} ngày là hết hạn`, nav: due.kind === 'office' ? 'office/practice.html#giao' : 'ic3/ic3.html', hot: d !== null && d <= 1 }; }
+  const st = !p && me && window.THLXP && THLXP.state && THLXP.state();
+  const q = st && st.quests && st.quests.find((x) => !x.done && x.go && THLXP.link(x.go, 0));
+  if (!p && q) p = { ic: q.ic || '🎯', t: q.t, why: `Nhiệm vụ hôm nay (${q.have}/${q.need}) · +${q.xp} XP`, nav: THLXP.link(q.go, 0) };
+  if (!p) { const P = window.HOMEP || {}, Z = [['Phần cứng & mạng', 'pcbuild/pcbuild.html', ['Pc', 'Net', 'Q']], ['Lập trình', 'space/space.html', ['Space', 'Scratch']], ['An toàn số', 'safety/safety.html', ['Safe']], ['Văn phòng', 'office/practice.html#word', ['W', 'X', 'P']]];
+    const r = Z.map(([n, nav, ids]) => { let d = 0, t = 0; for (const id of ids) if (P[id]) { d += Math.min(P[id][0], P[id][1]); t += P[id][1]; } return [n, nav, t ? d / t : 1]; }).sort((a, b) => a[2] - b[2])[0];
+    p = { ic: '🧭', t: `Khu ${r[0]}`, why: `Khu em làm ít nhất (${Math.round(r[2] * 100)}%) – thử thêm một bài nhé`, nav: r[1] }; }
+  box.innerHTML = `<span class="lb">HÔM NAY EM NÊN LÀM</span><a class="plan-i ${p.hot ? 'hot' : ''}" data-nav="${esc(p.nav)}"><i>${p.ic}</i><span><b>${esc(p.t)}</b><small>${esc(p.why)}</small></span><em>LÀM NGAY ›</em></a>`;
+}
+
+// ---- chuỗi 7 ngày: ngày nào có XP thì tô màu ----
+function drawWeek() {
+  const box = $('weekBox'), H = (window.THLXP && THLXP.days && THLXP.days()) || {}, DN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const key = (d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { n: DN[d.getDay()], x: H[key(d)] || 0, today: i === 6 }; });
+  const streak = (() => { let n = 0; for (let i = 6; i >= 0; i--) { if (days[i].x) n++; else if (!days[i].today) break; } return n; })();
+  box.innerHTML = `<span class="lb">CHUỖI 7 NGÀY</span><div class="wk">${days.map((d) => `<div class="${d.x ? 'on' : ''} ${d.today ? 'td' : ''}"><i>${d.x ? '🔥' : '·'}</i><b>${d.n}</b><small>${d.x ? d.x + ' XP' : ''}</small></div>`).join('')}</div>
+    <p class="wkt">${me ? (streak ? `Em đã học <b>${streak} ngày liền</b>${days[6].x ? '' : ' – học hôm nay để giữ chuỗi!'}` : 'Hôm nay làm một bài bất kì để bắt đầu chuỗi 🔥') : 'Đăng nhập trên đảo để lưu chuỗi ngày học.'}</p>`;
+}
+
+// ---- lộ trình Office: huy hiệu Đồng/Bạc/Vàng + điểm thi thử MOS cao nhất ----
+function drawOffice() {
+  const b = (me && me.badges) || {}, mos = get('thl.office.mos', []), A = [['word', 'Word', 'office/practice.html#word'], ['excel', 'Excel', 'office/practice.html#excel'], ['ppt', 'PowerPoint', 'office/practice.html#powerpoint']];
+  const tier = (a) => (b[`off-${a}-3`] ? 3 : b[`off-${a}-2`] ? 2 : b[`off-${a}-1`] ? 1 : 0);
+  $('offBox').innerHTML = `<span class="lb">LỘ TRÌNH OFFICE</span>${A.map(([a, n, nav]) => { const t = tier(a), best = Math.max(0, ...mos.filter((x) => x.app === a).map((x) => x.score));
+    return `<a class="offr" data-nav="${nav}">${appIcon(a, 30)}<span><b>${n}</b><small>${['Chưa có huy hiệu', '🥉 Đồng', '🥈 Bạc', '🥇 Vàng'][t]}</small></span><span class="md">${[1, 2, 3].map((k) => `<i class="${k <= t ? 'on' : ''}">${['🥉', '🥈', '🥇'][k - 1]}</i>`).join('')}</span><em>${best ? `MOS ${best}` : 'MOS —'}</em></a>`; }).join('')}`;
+}
+drawWeek(); drawOffice();
 
 // ---- bản đồ kỹ năng: 6 khu, vòng % lấy từ tiến độ các phòng (index.html ghi vào window.HOMEP) ----
 function drawSkills() {

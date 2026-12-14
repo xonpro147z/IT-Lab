@@ -36,3 +36,13 @@
 - Thi thử MOS đi một chiều (không quay lại dự án trước) vì mỗi dự án mở tệp mới.
 - Trộn thư chỉ có danh sách mẫu + "Type a New List"; chưa đọc danh sách từ tệp Excel em tự lưu.
 - Đề dự án mới viết bằng tiếng Việt; khi chọn English, nhiệm vụ vẫn hiện tiếng Việt.
+
+## 1.80.0
+- Bài ở nhà chỉ lên mạng khi HS **đăng nhập tài khoản** (không phải chế độ khách) và GV đã dán Quy tắc mới. Điểm bài luyện tập do máy HS tự chấm (như LAN); đề chính thức máy GV chấm lại.
+- Máy GV chỉ kéo bài của các em trong lớp mình phụ trách, tối đa 300 bài/em mỗi lần (lần sau kéo tiếp).
+- Bài `res/` quá 1 năm được máy GV tự dọn (từ 1.80.1); lớp không còn GV nào mở app thì bài cũ nằm lại.
+- Mỗi lượt luyện gõ ở nhà cũng là 1 bài trên mạng (≈1 KB) – nhiều nhưng vẫn nhỏ so với 1 GB.
+
+## 1.83.0
+- Kéo co vẽ tới 48 nhân vật 3D: máy yếu nên để Cài đặt › chất lượng Thấp (chỉ vẽ 8 em mỗi đội).
+- Bản HS cũ (trước 1.83) vào phòng Kéo co mới sẽ không có màn tự làm – cập nhật cả máy HS.

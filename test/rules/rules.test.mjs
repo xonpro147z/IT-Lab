@@ -4,7 +4,7 @@ import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { ref, get, set, remove } from 'firebase/database';
+import { ref, get, set, remove, serverTimestamp } from 'firebase/database';
 const require = createRequire(import.meta.url);
 const { sesKey } = require('../../accounts.js');
 const { H } = require('../../teachers.js');
@@ -30,6 +30,7 @@ beforeEach(async () => {
       sacc: { main: { hs1: { n: 'Em Một', c: '7A', k: '7A' }, hs2: { n: 'Em Hai', c: '7B', k: '7B' } }, s2: { hs3: { n: 'Em Ba', c: '7A', k: '7A' } } },
       asg: { main: { '7A': { d1: true } } },
       prog: { main: { hs2: { p: '{"xp":5}', t: 1 } } },
+      res: { main: { hs2: { old: { s: 1, at: 1000, j: '{}' }, now: { s: 1, at: Date.now(), j: '{}' } } } },
       setsBy: { d1: 'gva' }, sets: { d1: '{"t":"Đề cô A"}' },
     });
   });
@@ -104,6 +105,29 @@ test('giáo viên đọc được tiến độ HS lớp mình, người lạ th�
   await assertSucceeds(get(R(db('t1'), 'prog/main/hs2')));
   await assertFails(get(R(db('stranger'), 'prog/main/hs2')));
   await assertFails(set(R(db('t2'), 'tses/t2'), { u: 'gva', k: H('gva', 'saimatkhau'), t: 1 })); // sai mật khẩu GV
+});
+
+test('bài làm ở nhà (res): HS chỉ thêm bài của mình, không sửa/xoá; GV lớp mình đọc được', async () => {
+  await studentSession('u1', 'hs1', '123456');
+  const d = db('u1'), rec = { s: 820, at: serverTimestamp(), j: '{"score":820}' };
+  await assertSucceeds(set(R(d, 'res/main/hs1/k1'), rec));
+  await assertFails(set(R(d, 'res/main/hs1/k1'), { ...rec, s: 1000 }));  // không sửa điểm đã nộp
+  await assertFails(remove(R(d, 'res/main/hs1/k1')));
+  await assertFails(set(R(d, 'res/main/hs2/k1'), rec));                  // không nộp hộ bạn
+  await assertFails(set(R(d, 'res/main/hs1/k2'), { ...rec, s: 5000 }));  // điểm ngoài 0–1000
+  await assertFails(set(R(d, 'res/main/hs1/k3'), { s: 1, at: serverTimestamp(), j: 'x'.repeat(40001) }));
+  await assertFails(set(R(d, 'res/main/hs1/k4'), { ...rec, at: 5 }));    // không tự ghi lùi giờ
+  await assertSucceeds(get(R(d, 'res/main/hs1')));
+  await assertFails(get(R(d, 'res/main/hs2')));
+  await studentSession('u2', 'hs2', '111111');
+  await assertSucceeds(set(R(db('u2'), 'res/main/hs2/k1'), rec));
+  await teacherSession('t1', 'gvb', 'gvbpass'); // hs2 thuộc 7B của thầy B
+  await assertSucceeds(get(R(db('t1'), 'res/main/hs2')));
+  await assertFails(get(R(db('t1'), 'res/main/hs1')));                   // không phải lớp mình
+  await assertFails(get(R(db('stranger'), 'res/main/hs2')));
+  await assertFails(remove(R(db('u2'), 'res/main/hs2/old')));           // HS không tự xoá
+  await assertFails(remove(R(db('t1'), 'res/main/hs2/now')));           // GV chỉ dọn bài quá 1 năm
+  await assertSucceeds(remove(R(db('t1'), 'res/main/hs2/old')));
 });
 
 test('kích thước tiến độ bị giới hạn', async () => {

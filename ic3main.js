@@ -145,7 +145,8 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:acc:google', () => accounts.google());
   ipcMain.handle('ic3:acc:pull', (_e, u) => accounts.profPull(String(u || '').toLowerCase()));
   ipcMain.handle('ic3:acc:push', (_e, { u, h, prof, look }) => accounts.profPush(String(u || '').toLowerCase(), h, prof, look));
-  ipcMain.handle('ic3:submit', (_e, r) => student.submit(r));
+  // nộp bài: gửi máy GV qua LAN; không gặp máy GV (ở nhà, mất mạng LAN) thì lưu thêm lên mạng để GV vẫn thấy điểm – bản LAN gửi sau trùng id sẽ bị bỏ
+  ipcMain.handle('ic3:submit', async (_e, r) => { const x = await student.submit(r); if (!x.sent && accounts.sess) x.cloud = await accounts.resPush(accounts.sess, { ...r, u: accounts.sess }); return x; });
   ipcMain.handle('ic3:hello', (_e, p) => student.hello(p));
   ipcMain.handle('ic3:leaderboard', async (_e, { cls, period, kind }) => { try { return { ok: true, rows: await student.leaderboard(cls, period, kind) }; } catch (e) { return { ok: false, error: String(e.message) }; } });
   ipcMain.handle('ic3:sets', async () => {
@@ -155,15 +156,16 @@ function init({ teacher: teacherApp } = {}) {
     // máy này cũng là máy giáo viên: dùng luôn đề của mình (không cần mạng)
     // Internet chậm thì dùng bản đã lưu, không bắt học sinh chờ 20 giây
     const cached = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, `cloud-sets-${cid(curCls) || '_'}.json`), 'utf8')); } catch { return []; } };
+    if (cloudConf.get() && accounts.sessP) await Promise.race([accounts.sessP, new Promise((ok) => setTimeout(ok, 6000))]); // chờ phiên mạng vừa mở lúc đăng nhập
     if (cloudConf.get()) for (const x of await Promise.race([cloudSets(cloudConf, path.join(dir, 'cloud-auth.json'), dir, curCls), new Promise((ok) => setTimeout(() => ok(cached()), cached().length ? 4000 : 15000))])) if (!sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(r.dir) });
     const own = teacher.publicLib();
     // bản Giáo viên cài trên chính máy này (thư mục dữ liệu riêng): đọc thẳng đề đã xuất bản, không cần mạng
     if (!teacherApp) { try { const td = path.join(app.getPath('appData'), 'TinHocLab Giáo viên', 'ic3'), L = JSON.parse(fs.readFileSync(path.join(td, 'sets.json'), 'utf8'));
-      for (const x of L.sets || []) if (x.published && ((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length || (x.kind === 'office' && ((x.office || []).length || (x.officeCustom || []).length)))) && !sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(path.join(td, 'media')), own: true });
+      for (const x of L.sets || []) if (x.published && ((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length || (x.kind === 'office' && ((x.office || []).length || (x.officeCustom || []).length)) || (x.kind === 'notice' && !!x.notice))) && !sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(path.join(td, 'media')), own: true });
     } catch {} }
     for (const x of own.sets) { const i = sets.findIndex((y) => y.id === x.id); const v = { ...x, base: fileURL(teacher.mediaDir), own: true }; if (i >= 0) sets[i] = v; else sets.push(v); }
     if (!(memes.ok.length || memes.no.length) && (own.memes.ok.length || own.memes.no.length)) memes = { ...own.memes, base: fileURL(teacher.mediaDir) };
-    return { sets, memes, fresh: r.fresh, from: r.from || '' };
+    return { sets, memes, fresh: r.fresh, from: r.from || '', cloudErr: cloudConf.get() ? accounts.sessErr || cloudSets.err || '' : '' };
   });
   // chủ đề theo mùa do admin chọn: máy giáo viên trong LAN → Firebase → tự động theo ngày
   ipcMain.handle('ic3:season', async () => {
@@ -379,12 +381,30 @@ function init({ teacher: teacherApp } = {}) {
     if (op === 'next') return teacher.arenaNext();
     if (op === 'end') return teacher.arenaEnd();
     if (op === 'kick') return teacher.arenaKick(arg);
+    if (op === 'bots') return teacher.arenaBots(arg && arg.n, arg && arg.acc);
     if (op === 'close') { cloudT.stop(); return teacher.arenaClose(); }
     return null;
   });
   ipcMain.handle('ic3:t:start', () => teacher.start());
   ipcMain.handle('ic3:t:stop', () => teacher.stop(true));
   ipcMain.handle('ic3:t:setRoom', (_e, { room, name }) => { teacher.cfg.room = String(room || 'Phòng máy').slice(0, 40); teacher.cfg.teacher = String(name || 'Giáo viên').slice(0, 40); teacher.saveCfg(); return teacher.info(); });
+  // GV: kéo bài HS làm ở nhà (Firebase res/) về sổ điểm trên máy – 2 phút/lần khi đã đăng nhập GV trên mạng, và khi mở trang kết quả
+  const sinceF = path.join(dir, 'res-since.json'); let pulling = null;
+  const pullHome = () => pulling || (pulling = (async () => {
+    try {
+      if (!tch || !tch.me || tch.me.local || !cloudConf.get()) return { ok: false, n: 0 };
+      const users = accounts.list(scope()).list.map((a) => a.u).filter(Boolean); if (!users.length) return { ok: true, n: 0 };
+      let since = {}; try { since = JSON.parse(fs.readFileSync(sinceF, 'utf8')); } catch {}
+      const r = await tch.pullRes(users, since); let n = 0;
+      for (const x of r.rows) { const a = teacher.addResult(x, 'cloud'); if (a && typeof a === 'object') n++; }
+      fs.writeFileSync(sinceF, JSON.stringify(r.since));
+      const cf = path.join(dir, 'res-clean.txt'); let last = 0; try { last = +fs.readFileSync(cf, 'utf8') || 0; } catch {}
+      if (r.ok && Date.now() - last > 864e5) { fs.writeFileSync(cf, String(Date.now())); tch.cleanRes(users).catch(() => {}); } // dọn 1 lần/ngày, không chờ
+      return { ok: r.ok, n, msg: r.msg };
+    } catch (e) { return { ok: false, n: 0, msg: e.message }; } finally { pulling = null; }
+  })());
+  setInterval(pullHome, 120000);
+  ipcMain.handle('ic3:t:pullHome', () => pullHome());
   ipcMain.handle('ic3:t:results', () => { // giáo viên chỉ xem kết quả của học sinh mình phụ trách
     const sc = scope(); if (sc.all) return teacher.results;
     const mine = accounts.list(sc).list, us = new Set(mine.map((a) => a.u)), cl = new Set([...(sc.cls || []), ...mine.map((a) => a.cls)].map((x) => String(x).toUpperCase()));

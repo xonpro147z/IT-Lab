@@ -1,15 +1,15 @@
 {
   "name": "tinhoclab",
-  "version": "1.78.1",
+  "version": "1.84.0",
   "description": "Phần mềm thực hành Tin học: lắp ráp máy tính 3D, giả lập Word, Excel, PowerPoint",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist:linux": "electron-builder --linux --x64 --arm64 --publish never",
     "dist:win": "electron-builder --win nsis portable --publish never",
-    "dist:mac": "electron-builder --mac dmg --publish never",
+    "dist:mac": "electron-builder --mac dmg zip --x64 --arm64 --publish never",
     "start:teacher": "THL_ROLE=teacher electron .",
-    "dist:teacher:mac": "electron-builder --mac dmg --publish never --config build/teacher.config.js",
+    "dist:teacher:mac": "electron-builder --mac dmg zip --x64 --arm64 --publish never --config build/teacher.config.js",
     "dist:teacher:win": "electron-builder --win nsis portable --publish never --config build/teacher.config.js",
     "dist:teacher:linux": "electron-builder --linux --x64 --arm64 --publish never --config build/teacher.config.js",
     "dist": "electron-builder"
@@ -88,6 +88,13 @@
       "target": [
         {
           "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
           "arch": [
             "x64",
             "arm64"

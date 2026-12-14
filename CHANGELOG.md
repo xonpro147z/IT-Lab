@@ -1,319 +1,152 @@
-# Nhật ký thay đổi
-
-Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số phiên bản theo [SemVer](https://semver.org/lang/vi/).
-
-## [3.8.1] – chưa phát hành
-### Thay đổi
-- **Chặn ứng dụng**: thêm nút **Bỏ chặn tất cả** (bỏ chặn mọi ứng dụng và công cụ hệ thống).
-- **Mở web**: ô địa chỉ để trống (không điền sẵn https://), giáo viên tự dán; các trang đã gửi được nhớ lại (20 trang gần nhất),
-  bấm vào là mở ngay trên máy học sinh, có nút xóa khỏi danh sách.
-- **Trình chiếu**: bỏ kiểu chiếu trong cửa sổ; bấm **Trình chiếu** để chiếu toàn màn hình, bấm **Dừng chiếu** để dừng.
-- **Gửi file / thư mục**: chọn nơi lưu trên máy học sinh – Màn hình nền, Tài liệu hoặc Tải về (luôn trong thư mục TuGiaoVien để
-  đóng băng không xóa mất). Máy học sinh bản cũ vẫn lưu ra Màn hình nền.
-
-## [3.8.0] – 2026-12-13
-### Thay đổi
-- Trang **Quản lý máy**: bỏ cột tên CPU, thay bằng cột **Đang mở** – ứng dụng học sinh đang dùng và tiêu đề cửa sổ
-  (với trình duyệt là tên trang web đang mở). Ô tìm kiếm tìm được theo ứng dụng / trang web.
-- **Cài đặt › Phòng & ghép máy**: khi lưu thay đổi (tên giáo viên, tên phòng, mật khẩu phòng, báo học sinh, nhận máy mới) sẽ hiện bảng
-  xác nhận cũ → mới và yêu cầu nhập mật khẩu tài khoản quản trị của máy giáo viên (để trống nếu tài khoản không đặt mật khẩu).
-  Chọn **Đồng ý** để lưu hoặc **Hủy** để quay lại.
-
-## [3.7.3] – 2026-12-11
-### Sửa lỗi – an toàn dữ liệu (P0)
-- **Đóng băng xóa mất bài làm trong thư mục con mới**: thư mục BaiLam / TuGiaoVien nằm trong một thư mục cha tạo sau khi chụp bản mẫu
-  bị xóa khi trả máy về bản mẫu. Nay giữ BaiLam / TuGiaoVien ở mọi cấp.
-- **Đóng băng với bản mẫu chưa đầy đủ**: ổ đầy, mất điện, file bị khóa hay thiếu quyền khi chụp bản mẫu vẫn bật đóng băng với bản mẫu thiếu,
-  lần khởi động sau học sinh mất dữ liệu. Nay chụp vào thư mục tạm, kiểm tra dung lượng trước, chỉ thay bản mẫu và bật khi không có lỗi nào;
-  lỗi thì giữ nguyên và thử lại lần khởi động sau. Bản mẫu bị mất thì không xóa gì.
-- Đóng băng nhận đúng tài khoản Windows theo SID, đọc đường dẫn hồ sơ từ ProfileList, từ chối tài khoản quản trị (kiểm tra thật bằng nhóm
-  S-1-5-32-544, không theo tên). Linux: từ chối root và nhóm sudo/admin/wheel. Bản mẫu chỉ quản trị đọc được.
-- **Cập nhật Agent hỏng thì không khôi phục được**: khi file .old đang bị khóa, bản cũ được đổi sang tên khác nhưng khôi phục lại tìm .old.
-  Nay nhớ đúng file sao lưu, kiểm tra SHA-256 sau khi chép và khôi phục khi sai.
-### Sửa lỗi (P1)
-- File gửi xong quá nhanh (trước khi giao diện kịp ghi nhận) thì cứ hiện "đang gửi".
-- Lỗi khi khởi động giao diện (đăng ký sự kiện thất bại) làm Console trắng màn hình: nay hiện lỗi và nút **Thử lại**, không đăng ký trùng.
-- Lưu cài đặt thất bại (vd đổi nền tối) không báo gì: nay báo lỗi.
-- Đặt quyền thư mục trên Windows (icacls) thất bại mà không ghi nhận: nay kiểm tra mã thoát và ghi log.
-- Máy giáo viên có nhiều card mạng chỉ hiện một địa chỉ IP: nay liệt kê mọi địa chỉ IPv4 dùng được (bỏ card ảo, loopback).
-- **Trắc nghiệm**: máy học sinh rớt mạng đúng lúc phát đề không bao giờ nhận được đề. Nay máy rớt mạng dưới 2 phút vẫn được tính và nhận đề ngay khi nối lại.
-### Thêm
-- Tùy chọn **Báo cho học sinh khi bị xem hoặc điều khiển** (Cài đặt › Phòng máy, mặc định bật).
-- Kiểm thử Windows x64 chạy tay trên GitHub Actions (`windows-test.yml`), công cụ giả lập nhiều máy học sinh `sim_agents` để kiểm thử tải.
-### Hiệu năng
-- Bộ nhớ kết quả chạy lệnh có giới hạn (50 lệnh, 30 phút); xóa ảnh thu nhỏ khi xóa máy.
-
-## [3.7.2] – 2026-12-07
-### Sửa lỗi
-- **Gửi file lớn cho cả lớp làm nhiều máy mất kết nối** (vd 192 MB: 4 máy nhận được, các máy khác mất kết nối rồi hiện lại):
-  file dữ liệu chiếm hết hàng đợi nên lệnh hỏi trạng thái không tới được máy học sinh. Nay chỉ gửi cho 4 máy một lúc và luôn chừa chỗ
-  cho lệnh thường. Áp dụng cho gửi file, cài phần mềm và cập nhật LabControl.
-- **Máy học sinh mất kết nối rồi nối lại liên tục** khi máy giáo viên có hai địa chỉ IP (dây mạng + Wi-Fi, hoặc dùng --teacher-ip):
-  máy học sinh nối hai lần và hai phiên đá nhau ra. Nay chỉ nối một lần cho mỗi máy giáo viên (cần cập nhật máy học sinh).
-- Chạy lệnh / cài phần mềm: lệnh xong quá nhanh thì cửa sổ kết quả cứ hiện "đang chạy". Nay luôn hiện đủ kết quả.
-- Máy học sinh dùng bản cũ không hiểu lệnh cài / gỡ: nay báo ngay "cần cập nhật" thay vì chờ mãi.
-
-### Thêm
-- Nút **Gỡ phần mềm…** trên trang Quản lý máy: gom danh sách phần mềm của các máy, chọn một phần mềm, gỡ trên mọi máy có nó.
-
-## [3.7.1] – 2026-12-07
-### Sửa lỗi
-- Trang Quản lý máy bị chậm, giật: ảnh thu nhỏ của cả lớp làm vẽ lại toàn trang liên tục.
-  Nay ảnh được gom lại mỗi 0,2 giây, bảng chỉ vẽ lại dòng của máy có thay đổi, và máy giáo viên chỉ xin ảnh thu nhỏ khi đang ở trang Lớp học
-  (đỡ tốn mạng và CPU ở các trang khác).
-
-## [3.7.0] – 2026-12-07
-### Thêm
-- Mục **Quản lý máy** ở thanh bên trái: cấu hình từng máy (CPU, RAM, ổ đĩa, hệ điều hành), cảnh báo sức khỏe máy và lý do máy ngoại tuyến
-  (ổ đĩa đầy, RAM gần hết, LabControl bị crash, máy tắt đột ngột, máy ngừng phản hồi), cập nhật LabControl, cài phần mềm, chạy lệnh,
-  xem và **gỡ phần mềm đã cài**.
-- **Chiếu màn hình một học sinh cho cả lớp**: chuột phải vào máy › Chiếu màn hình máy này cho cả lớp.
-- Lưới màn hình cỡ **Vừa** (mặc định): tự sắp xếp để thấy hết các máy trong một màn hình, không phải cuộn.
-- Cần cập nhật máy học sinh lên 3.7.0 để có thông tin cấu hình và gỡ phần mềm.
-
-## [3.6.0] – 2026-12-07
-### Thêm
-- **Đóng băng tài khoản học sinh (mức 1)**, Windows và Linux: mỗi lần bật máy, tài khoản học sinh trở về bản mẫu; giữ thư mục BaiLam, TuGiaoVien.
-  Nguồn ▾ › Đóng băng / Mở băng, hoặc chuột phải vào máy. Helper làm việc này lúc khởi động (Linux: trước màn hình đăng nhập).
-- **Chạy lệnh** và **cài phần mềm** trên nhiều máy cùng lúc (Mở ứng dụng ▾), có quyền quản trị qua Helper, xem kết quả từng máy.
-- **Danh sách trắng web**: Chặn web ▾ › Chỉ cho phép các trang chọn (Chrome, Edge, Brave, Chromium, Firefox).
-- Trắc nghiệm: **ảnh minh họa** cho câu hỏi; **trộn câu hỏi / đáp án** riêng cho từng máy.
-- Cần cập nhật máy học sinh lên 3.6.0 (nút **Cập nhật**) để dùng các tính năng mới.
-
-## [3.5.1] – 2026-12-07
-### Sửa lỗi
-- Bỏ phần "giảm RAM" của 3.5.0 (đường ảnh `lcimg`, chỉ xin ảnh máy đang hiện, mimalloc), quay về cách truyền ảnh của bản 3.3.1/3.4.x
-  đã chạy ổn định. Bản 3.5.0 gặp lỗi trình chiếu và có phòng máy không nhận máy học sinh.
-- Giữ nguyên các tính năng sau 3.3.1: mở máy từ xa (Wake-on-LAN), Tác giả & góp ý, ủng hộ tác giả, khóa chỉ hiện
-  "Máy đã bị giáo viên khóa", mở xem là điều khiển ngay, không hiện chỉ báo "đang xem".
-
-## [3.5.0] – 2026-11-28
-### Thêm
-- **Mở máy từ xa (Wake-on-LAN)**: Nguồn ▾ › Mở máy, hoặc chuột phải vào máy đang tắt. Máy học sinh báo địa chỉ MAC khi vào lớp
-  (cần cập nhật máy học sinh lên 3.5.0 và bật Wake-on-LAN trong BIOS).
-
-### Cải tiến
-- Giảm RAM và CPU của phần mềm giáo viên:
-  - Ảnh màn hình học sinh được đưa thẳng dạng JPEG vào giao diện (giao thức nội bộ `lcimg`), không còn đổi sang base64/JSON.
-  - Gom cập nhật ảnh thu nhỏ, không vẽ lại cả lớp cho từng máy.
-  - Chỉ xin ảnh thu nhỏ của các máy đang hiện trên màn hình; ngừng hẳn khi cửa sổ LabControl bị thu nhỏ hoặc đang xem dạng danh sách.
-  - Dùng bộ cấp phát bộ nhớ mimalloc (ít phân mảnh hơn).
-- Xem / điều khiển một máy học sinh mượt hơn (khung hình cũng đi theo đường mới).
-
-## [3.4.1] – 2026-11-28
-### Thêm
-- Mục **Tác giả & góp ý** (nút **Góp ý** ở thanh bên trái): tên tác giả Ngô Văn Hưng, email liên hệ hỗ trợ,
-  ô góp ý / báo lỗi / đề xuất tính năng (mở ứng dụng thư với nội dung điền sẵn), và thông tin ủng hộ tác giả (mã VietQR Vietcombank).
-- Trang Giới thiệu và README ghi tên tác giả.
-
-## [3.4.0] – 2026-11-28
-### Bỏ
-- Bỏ ảnh/video nền màn hình khóa (gây mất kết nối ở phòng nhiều máy). Máy giáo viên và máy học sinh tự xóa dữ liệu cũ.
-- Bỏ chỉ báo "Giáo viên đang xem màn hình của bạn" trên máy học sinh.
-
-### Thay đổi
-- Màn hình khóa chỉ hiện "Máy đã bị giáo viên khóa", không kèm lời nhắn.
-- Mở xem một máy là **điều khiển được ngay**, không cần bấm nút Điều khiển (bấm "Thôi điều khiển" để chỉ xem).
-- Cần cập nhật máy học sinh (nút **Cập nhật**).
-
-## [3.3.1] – 2026-11-28
-### Sửa lỗi
-- Sau khi cập nhật máy học sinh lên 3.3.0, các máy liên tục mất kết nối rồi nối lại (ảnh thu nhỏ chập chờn, số máy trực tuyến nhảy lung tung).
-  Nguyên nhân: máy giáo viên gửi ảnh/video nền màn hình khóa cho cả phòng cùng một lúc, lệnh hỏi trạng thái bị kẹt sau dữ liệu lớn
-  nên máy giáo viên tưởng máy học sinh không trả lời và ngắt kết nối, rồi gửi lại từ đầu.
-  Nay chỉ gửi cho 3 máy một lúc, chia gói nhỏ và luôn ưu tiên lệnh thường.
-- Video nền được thu nhỏ còn 960×540 và giới hạn 20 MB để gửi nhanh qua mạng LAN.
-
-## [3.3.0] – 2026-11-28
-### Thay đổi
-- **Khóa máy bấm là khóa ngay**, không hiện hộp gõ lời nhắn. Các máy đang chọn (hoặc cả lớp) đã khóa thì nút đổi thành **Mở khóa**.
-- Chọn máy kiểu quen thuộc: bấm để chọn một máy, **Ctrl/⌘ + bấm** để chọn nhiều máy, **Shift + bấm** chọn một dải, **Ctrl/⌘ + A** chọn tất cả, **Esc** bỏ chọn.
-
-### Thêm
-- Cài đặt › **Màn hình khóa**: dòng chữ, **ảnh hoặc video nền** (video được cắt thành khung hình chạy lặp lại). Máy giáo viên gửi trước tới máy học sinh, nên khóa là hiện ngay.
-- Chuột phải vào máy: **Mở trang web…**, **Mở ứng dụng…**, và bỏ chặn riêng từng thứ cho máy đó: **Mở web**, **Bỏ chặn ứng dụng**, **Bật tiếng**, **Tắt chế độ thi**.
-- Cần cập nhật máy học sinh lên 3.3.0 (nút **Cập nhật**) để hiện ảnh/video nền. Máy bản cũ vẫn khóa được, với nền mặc định.
-
-## [3.2.2] – 2026-11-25
-### Thêm
-- Nút **Tắt tiếng** trên thanh công cụ: tắt loa máy học sinh (cả lớp, máy đang chọn hoặc từng máy).
-  Học sinh tự bật lại sẽ bị tắt lại sau khoảng 1,5 giây; bỏ giới hạn thì tiếng trở lại.
-- Ô máy hiện biểu tượng loa gạch khi máy đang bị tắt tiếng.
-- Windows dùng Core Audio; Linux dùng `pactl` (PulseAudio/PipeWire) hoặc `amixer`.
-- Cần cập nhật máy học sinh (nút **Cập nhật**) để dùng tính năng này.
-- Phần mềm giáo viên có bản **macOS** (`.dmg`, chạy cả chip Apple và Intel), điều khiển được máy học sinh Windows và Linux.
-
-## [3.2.1] – 2026-11-25
-
-### Thêm – giới hạn riêng từng máy
-- Chặn web / Chặn ứng dụng / Chế độ thi / Bỏ giới hạn áp dụng cho **các máy đang chọn**; không chọn máy nào thì cho cả lớp
-  (như các lệnh khác). Áp dụng cho cả lớp sẽ xóa mọi giới hạn riêng.
-- Chuột phải vào máy: **Bỏ giới hạn cho máy này** (ví dụ cả lớp bị chặn web nhưng một máy cần mở web) và
-  **Dùng giới hạn chung của lớp**. Máy có giới hạn riêng có biểu tượng trên ô và đầu trang hiện "N máy có giới hạn riêng".
-
-### Sửa
-- Vài chữ "trang web" chưa được dịch sang tiếng Anh.
-
-## [3.2.0] – 2026-11-25
-
-### Thêm
-- **Tiếng Anh** cho toàn bộ phần mềm: giao diện máy giáo viên, thông báo, file kết quả trắc nghiệm (CSV) và các cửa sổ trên
-  máy học sinh (màn hình khóa, tin nhắn, bài trắc nghiệm, dải chế độ thi, thông báo nhận file). Máy học sinh tự đổi theo
-  ngôn ngữ giáo viên chọn. Thêm ngôn ngữ mới chỉ cần một bảng dịch (`console/src/i18n.ts`, `agent/src/i18n.rs`).
-- **Giao diện tùy biến** (Cài đặt › Giao diện & ngôn ngữ), xem trước ngay khi chỉnh, bấm Hủy để trả lại:
-  - chế độ Sáng / Tối / Theo hệ thống;
-  - màu nhấn: 9 màu có sẵn hoặc tự chọn màu bất kỳ (chữ trên nút tự đổi đen/trắng cho dễ đọc);
-  - 6 hình nền chuyển màu (Cực quang, Đại dương, Hoàng hôn, Rừng, Oải hương, Trơn);
-  - độ kính trong suốt 0–100% (0 = tắt hẳn cho máy yếu);
-  - cỡ giao diện 90–125%; bo góc Ít / Vừa / Nhiều; nút Khôi phục mặc định.
-
-## [3.1.3] – 2026-11-25
-
-### Sửa – nhiều phòng máy chung một mạng
-- Máy học sinh **đã đặt tên phòng** chỉ ghép với máy giáo viên báo **đúng tên phòng đó**; không còn thử mật khẩu với
-  máy giáo viên phòng khác hoặc máy giáo viên chưa đặt tên phòng (trước đây máy phòng 2 hiện ở mục "Chưa ghép" của phòng 1).
-- Máy học sinh không đặt tên phòng mà đã ghép với một máy giáo viên thì không tự ghép thêm với máy giáo viên lạ.
-- So tên phòng không phân biệt hoa thường và khoảng trắng ("P.Tin 2" = "p.tin2").
-- Ghép sai với một máy giáo viên thì chờ lâu dần (30 giây → 30 phút) và chỉ khóa thử với máy giáo viên đó,
-  không làm máy học sinh bị khóa ghép với máy giáo viên phòng mình.
-- Máy giáo viên không đưa máy của phòng khác vào danh sách "Chưa ghép".
-
-## [3.1.2] – 2026-11-25
-
-### Sửa
-- Màn hình học sinh **nhấp nháy liên tục** khi vừa khóa máy vừa trình chiếu toàn màn hình: hai cửa sổ toàn màn hình
-  giành nhau tiêu điểm. Nay khóa máy được ưu tiên – cửa sổ trình chiếu tạm ẩn, mở khóa thì trình chiếu hiện lại;
-  bắt đầu trình chiếu toàn màn hình (vốn đã khóa bàn phím, chuột) thì tự bỏ màn hình khóa.
-
-## [3.1.1] – 2026-11-25
-
-### Gửi file hoàn chỉnh
-- Gửi **cả thư mục** (giữ nguyên thư mục con), tối đa 2.000 file / 4 GB một lần.
-- **Kéo file hoặc thư mục từ máy tính thả vào cửa sổ** LabControl để gửi cho máy đang chọn hoặc cả lớp.
-- **Bảng tiến độ** góc dưới phải: số file đã gửi / tổng, báo xong, liệt kê máy bị lỗi (ghi cả vào Nhật ký).
-- Máy học sinh **báo cho học sinh** khi nhận xong ("Giáo viên vừa gửi N file…") và mở thư mục TuGiaoVien
-  (không tự mở khi đang ở chế độ thi).
-- Gửi tuần tự từng file cho mỗi máy, đoạn 64 KB: gửi cho cả lớp không chiếm nhiều bộ nhớ máy giáo viên.
-
-### Sửa
-- Kéo thả trong **Sơ đồ phòng** không hoạt động trên Windows (WebView2 tắt kéo thả HTML5 khi ứng dụng nhận file thả từ ngoài).
-  Nay kéo thả bằng con trỏ, chạy trên mọi hệ điều hành.
-
-## [3.1.0] – 2026-11-25
-
-### Giao diện mới
-- Phong cách tối giản, lớp "kính" trong suốt: thanh bên và thanh công cụ nổi, bo góc lớn, nút dạng viên thuốc,
-  menu và hộp thoại kính mờ, thông báo dạng viên ở giữa đáy màn hình, nền chuyển màu nhẹ; nền tối được làm lại.
-- Ô màn hình học sinh: thẻ bo tròn, ảnh bo góc đồng tâm, ô chọn và nút điều khiển chỉ hiện khi rê chuột.
-- Tùy chọn **Hiệu ứng kính trong suốt** (Cài đặt › Hình ảnh & tốc độ) để tắt trên máy giáo viên yếu.
-  Kính chỉ dùng cho khung giao diện, không dùng cho ô màn hình học sinh, để lớp đông máy vẫn mượt.
-
-### Khác
-- Tài liệu và chú thích mã không còn nhắc tên phần mềm thương mại khác.
-
-## [3.0.4] – 2026-11-25
-
-### Sửa
-- Ô màn hình học sinh bị kéo cao bằng cả cửa sổ khi máy học sinh đang mở ứng dụng: dòng tên ứng dụng trong ô dùng trùng
-  tên lớp CSS `app` với khung chính của giao diện. Đã đổi tên và kiểm tra với 44 máy trên Chromium (WebView2) và WebKitGTK.
-
-## [3.0.3] – 2026-11-25
-
-### Sửa
-- Lưới màn hình học sinh bị kéo dài rất cao, ảnh dồn xuống đáy ô trên một số máy Linux (WebKitGTK cũ không hỗ trợ đúng `aspect-ratio`).
-  Ô màn hình nay dùng khung cố định 16:10, hiển thị đúng trên mọi phiên bản.
-
-## [3.0.2] – 2026-11-23
-
-### Thêm
-- **Báo bản mới cho máy giáo viên**: LabControl tự kiểm tra GitHub khi mở và mỗi 12 giờ, hiện dải "Đã có LabControl x.y.z – Xem & tải về".
-  Có nút "Kiểm tra bản mới" trong Cài đặt › Giới thiệu.
-- **Cập nhật máy học sinh từ xa**: bộ cài máy giáo viên mang theo Agent cùng phiên bản (Windows + Linux).
-  Nút "N máy dùng bản cũ · Cập nhật" gửi bản mới xuống; Helper (quyền hệ thống) kiểm tra chữ ký của giáo viên
-  và mã băm SHA-256, cài đặt rồi khởi động lại Agent. Có thể chọn file Agent khác trong Cài đặt › Cài máy học sinh.
-
-### Sửa
-- Lệnh lạ từ phiên bản khác không còn làm ngắt kết nối.
-
-### Lưu ý
-- Máy học sinh đang dùng 3.0.0 / 3.0.1 phải cài lại bằng tay **một lần** lên 3.0.2; từ đó về sau cập nhật từ xa được.
-
-## [3.0.1] – 2026-11-23
-
-### Thêm
-- **Mở ứng dụng** trên máy học sinh: nhập tên chương trình, đường dẫn hoặc lệnh; có nút chọn nhanh (Word, Excel, PowerPoint,
-  Paint, LibreOffice...) và danh sách ứng dụng riêng trong Cài đặt › Danh sách chặn.
-
-### Sửa
-- Trình chiếu toàn màn hình: học sinh không còn thoát ra màn hình chính được (chặn bàn phím, chuột như màn hình khóa;
-  bị thu nhỏ thì tự phóng lại).
-- Ô màn hình học sinh bị kéo dài xuống dưới khi các máy có tỉ lệ màn hình khác nhau.
-
-## [3.0.0] – 2026-11-23
-
-Đổi cách kết nối: **máy học sinh tự tìm và tự nối về máy giáo viên**, ghép bằng **mật khẩu phòng**.
-Giao diện máy giáo viên làm lại hoàn toàn.
-
-### Kết nối và ghép máy
-- Máy học sinh gửi tín hiệu tìm máy giáo viên (UDP 47901), máy giáo viên trả lời; máy học sinh nối TLS về cổng 47900 của máy giáo viên.
-  Máy học sinh không mở cổng nào, không cần mở tường lửa.
-- Ghép lần đầu bằng mật khẩu phòng (SPAKE2 + xác nhận HMAC gắn với phiên TLS), sau đó dùng chữ ký Ed25519. Không còn phải chép "mã giáo viên".
-- Tùy chọn tên phòng (nhiều phòng chung mạng), địa chỉ IP máy giáo viên cố định (mạng chặn quảng bá), tắt nhận máy mới, đổi mật khẩu phòng từ xa.
-- Tab "Chưa ghép" hiện máy nhập sai mật khẩu. Giới hạn 10 lần sai / 5 phút trên mỗi máy học sinh.
-- Dịch vụ **Helper** (Windows Service / systemd) giữ mật khẩu phòng và thực hiện chặn web.
-
-### Giao diện máy giáo viên
-- Bố cục mới: thanh biểu tượng bên trái (Lớp học, Bài & kiểm tra, Nhật ký, Cài đặt, Nền tối), thanh công cụ lớn có menu thả xuống.
-- Thanh lọc: chọn tất cả, tab Tất cả / Trực tuyến / Ngoại tuyến / Chưa ghép, tìm kiếm, sắp xếp, cỡ ảnh S/M/L.
-- Ba kiểu xem: lưới màn hình, **sơ đồ phòng** kéo thả (xếp tự động theo tên), danh sách. Đặt tên hiển thị cho máy; máy ngoại tuyến vẫn hiện.
-- Cài đặt dạng hộp thoại nhiều mục; nền tối; màu nhận diện xanh ngọc.
-
-### Thêm
-- Chặn trang web (file hosts, qua Helper), chặn công cụ hệ thống, chặn ứng dụng theo tên, đóng ứng dụng đang mở.
-- Chế độ thi: dải "Đang trong giờ kiểm tra", đóng trình duyệt / ứng dụng nhắn tin / điều khiển từ xa / công cụ hệ thống.
-- Giới hạn tự hết hạn sau 3 phút nếu máy giáo viên ngừng gửi lại (Console bị tắt ngang).
-- Bài tập: giao bài (thư mục BaiLam + DE-BAI.txt), thu bài về máy giáo viên theo từng máy.
-- Trắc nghiệm: soạn nhanh bằng văn bản, đếm giờ, tự nộp khi hết giờ, chấm điểm trực tiếp, xuất CSV. Không gửi đáp án xuống máy học sinh.
-- Nhật ký buổi học.
-- Bộ cài máy giáo viên tự mở tường lửa; script `cai-may-hoc-sinh.cmd`, `go-may-hoc-sinh.cmd`.
-
-### Thay đổi không tương thích
-- Giao thức 3 không nói chuyện được với Agent / Console bản 2. Cài lại máy học sinh bằng `cai-may-hoc-sinh.cmd`.
-- Bỏ lệnh `install --teacher`, `add-teacher`; thay bằng `install --password`, `set-password`, `forget`.
-
-## [2.0.0] – 2026-11-22
-
-Đổi sang mô hình **không cần máy chủ**: máy giáo viên kết nối thẳng tới máy học sinh trong mạng LAN.
-Bỏ hẳn Server và PostgreSQL.
-
-### Thêm
-- Xem màn hình cả lớp dạng lưới (phóng to/thu nhỏ ô); xem lớn từng máy.
-- Điều khiển chuột, bàn phím máy học sinh từ xa.
-- Trình chiếu màn hình giáo viên (toàn màn hình hoặc cửa sổ), chỉ gửi vùng thay đổi, máy vào muộn tự nhận trình chiếu.
-- Khóa/mở khóa (chặn bàn phím, chuột), tin nhắn, mở trang web, gửi file, tắt máy/khởi động lại/đăng xuất.
-- Xác thực bằng chữ ký Ed25519 gắn với phiên TLS; máy học sinh chỉ lưu khóa công khai của giáo viên.
-- Chỉ báo "Giáo viên đang xem màn hình của bạn" trên máy học sinh.
-
-### Bỏ
-- Server FastAPI, PostgreSQL, đăng nhập nhiều người dùng, nhật ký tập trung (có trong bản 1.0.0).
-
-## [1.0.0] – 2026-11-22
-
-Bản phát hành đầu tiên, tương ứng giai đoạn 1–3 của kế hoạch LabControl.
-
-### Có trong bản này
-
-- **Server (FastAPI + PostgreSQL):**
-  - đăng nhập, phân quyền theo vai trò và phạm vi phòng (Giáo viên, Quản lý phòng, Quản trị viên);
-  - audit log, xuất CSV;
-  - quản lý phòng và máy, đăng ký Agent bằng khóa có hạn dùng;
-  - WebSocket thời gian thực, cảnh báo CPU/RAM/ổ đĩa/mất kết nối;
-  - TLS tự ký có ghim dấu vân tay, migration Alembic.
-- **Agent (Rust):**
-  - heartbeat, thông tin phần cứng, người dùng đang đăng nhập;
-  - lệnh trong danh sách cho phép;
-  - chạy như Windows Service hoặc systemd, tự kết nối lại với thời gian chờ tăng dần.
-- **Console (React + Tauri 2):**
-  - giao diện Hybrid Modern: Dashboard, phòng máy dạng lưới và sơ đồ kéo thả, chi tiết máy, cảnh báo, nhật ký, cài đặt;
-  - chạy dạng ứng dụng Desktop hoặc web.
-- Phát hành theo giấy phép **AGPL-3.0-or-later**.
+# CHANGELOG
+- 1.84.0:
+  - Màn hình nhỏ (cả bản Học sinh và Giáo viên): cửa sổ mở vừa vùng màn hình (màn nhỏ thì mở to hết cỡ), cho thu nhỏ tới 800×520 (trước đây tối thiểu 1100×680 nên tràn khỏi màn hình). Cửa sổ nhỏ hơn 1280×740 thì cả trang tự thu nhỏ đều (như bấm Ctrl −, thấp nhất 60%) để mọi phần vẫn nằm gọn; kéo to lại thì trở về 100%.
+  - Mọi hộp thoại (cài đặt đề, thêm ảnh, xem thử, hộp thoại trên đảo, bảng tổng kết…) không vượt quá khung cửa sổ, dài thì cuộn bên trong.
+  - 🤖 Trò chơi nhỏ trên đảo (Đấu nhanh, Kéo co 2 đội, Hacker, Đua ngôi sao): chủ phòng có nút "Thêm bạn ảo" để chơi thử một mình. Học sinh ảo ở Đấu trường của GV có màu da, áo khác nhau.
+- 1.83.2: 🤖 Học sinh ảo – Tổ chức trò chơi › trong phòng có nút "+10 học sinh ảo" (bấm nhiều lần, tối đa 80 người/phòng). Bạn ảo tự trả lời đúng ~70%, chơi được mọi chế độ (Cổ điển, Đấu đội, Kéo co, Hacker, Quán cà phê, Leo núi), không được lưu vào Kết quả. Dùng để thầy cô tự thử trò chơi một mình.
+- 1.83.1 (Kéo co – màn học sinh toàn màn hình):
+  - Sân kéo co phủ kín màn hình học sinh; thanh dây + lượt kéo 2 đội ở trên, khung câu hỏi nổi phía dưới, ô nhỏ góc phải: em hạng mấy trong đội + ngôi sao mỗi đội (bỏ bảng xếp hạng dài).
+  - Cả lớp đứng MỘT hàng dọc theo dây, không chồng lên nhau; sân, thảm, dây, khán đài dài ra theo sĩ số (tới 40 em/đội, máy chất lượng thấp 12 em + "+N bạn"). Tên so le cao thấp để không đè nhau.
+  - Đầu trận: máy quay lia dọc hàng đội Xanh rồi đội Đỏ (hiện tên từng bạn) → VS → 3-2-1 KÉO! (cả màn chiếu GV và máy HS; máy GV giữ 12,5 giây chờ rồi mới tính giờ). Sau đó báo "Em thuộc đội…".
+  - Trả lời đúng: máy quay lướt lại gần chỗ em đang kéo 1,6 giây, "+1 🪢" bay lên.
+- 1.83.0 (thiết kế lại Kéo co sau buổi thử với lớp 48 em):
+  - Sửa lỗi câu kéo thả ghép nối trong Đấu trường: thả thẻ đầu tiên là lỗi (máy HS không có đáp án nên so sánh bị hỏng) → các ô còn lại không vẽ được, câu như "kết thúc". Lỗi này có ở mọi chế độ đấu trường.
+  - Kéo co không còn chờ giáo viên chuyển câu: mỗi em tự trả lời liên tục, không giới hạn giờ từng câu (câu kéo thả làm thoải mái), chỉ có giờ cả trận. Mỗi câu đúng kéo dây về đội mình (chia theo số người của đội nên đội đông/vắng đều công bằng); kéo qua vạch là thắng ngay, hết giờ thì đội đang thắng thế thắng.
+  - Cả lớp lên sân: tối đa 24 em mỗi đội xếp 3 hàng (trước đây chỉ 8–10 em); em thấy mình (vòng vàng, nhãn "⭐ Em"). Máy yếu (chất lượng thấp) vẽ 8 em + "+N bạn".
+  - Màn học sinh: sân 3D ở trên, thanh dây + lượt kéo 2 đội, câu hỏi ở dưới, cột phải là bảng ngôi sao 2 đội; đầu trận báo em thuộc đội nào.
+  - Bảng tổng kết học sinh làm lại (trước bị vỡ do trùng tên lớp CSS "win"): đội thắng, thành tích của em, đủ cả 2 đội với lượt kéo, nút xem bục vinh quang.
+  - Màn chiếu giáo viên: sân 3D lớn + thanh dây + đồng hồ, bảng 2 đội; công bố kết quả: tên đội thắng thật to trên sân đội thắng ăn mừng, thẻ 2 đội (số em, lượt kéo, % đúng, 3 ngôi sao), bảng điểm chi tiết thu gọn.
+  - Qua Internet: lượt kéo gửi dạng mảng số nhỏ, không gửi lại cả danh sách nhân vật mỗi lần.
+- 1.82.1 (sửa: HS đăng nhập trên máy trường không thấy đề giao qua mạng):
+  - Nguyên nhân: HS đăng nhập qua máy giáo viên trong LAN, qua tài khoản đã lưu trên máy, hoặc khi mạng chậm thì máy không mở phiên trên Firebase → luật không cho đọc đề giao qua mạng. Nay đăng nhập kiểu nào cũng mở thêm phiên trên mạng (chạy ngầm).
+  - Tải đề trên mạng song song (trước đây tải lần lượt từng đề, nhiều đề quá 15 giây bị bỏ, HS thấy trống).
+  - Trang đề trống hiện lý do: chưa đăng nhập / tài khoản chưa đưa lên mạng / lớp chưa được giao đề / mất mạng.
+- 1.82.0 (cài đặt & cập nhật):
+  - Bản Giáo viên tự cập nhật (Windows Setup, Linux) qua kênh riêng `teacher.yml` – không phải tự mở bộ cài nữa. Máy đang dùng bản GV cũ cần cài tay bản này một lần.
+  - macOS: tự cập nhật không cần ký số – app tải bản .zip mới, thay ứng dụng và mở lại; không cần `xattr`. Build Mac thêm bản .zip và bản Intel (x64).
+  - Cài lần đầu trên Mac bằng một dòng Terminal (`install-mac.sh`), không cần `xattr -cr`.
+  - Chuẩn bị xin ký số miễn phí bản Windows (SignPath Foundation): thêm LICENSE (MIT), CODE_SIGNING_POLICY.md, hướng dẫn docs/KY-SO-WINDOWS.md.
+- 1.81.0:
+  - Nhập đề từ PDF thông minh hơn (thử trên 21 tệp IC3 GS6 Level 1–3 của thầy): 895 → 925 câu nhận được, câu bỏ qua 121 → 22 (còn lại chủ yếu là câu chỉ có hình/vùng bấm), câu "cần kiểm tra" 37 → 15.
+    - Phương án gạch đầu dòng "• Lock (Đúng)"; "a. AND (Đúng)" là câu chọn đáp án (không nhầm thành Đúng/Sai); "(Đúng)" rơi xuống dòng sau.
+    - Đề đánh số "1." lẫn vài dòng "Câu 32:" không còn mất cả đề.
+    - Bảng có cột Đúng/Sai/Có/Không đứng trước; ý kết thúc bằng CÓ/KHÔNG in hoa → nút Có/Không.
+    - Đáp án tô đỏ ở dạng a) b) c); chữ tô màu bị tách nhiều đoạn vẫn nhận đủ (trước đây sót đáp án → "Chọn 3 nhưng thấy 2").
+    - Tự sửa chữ dính do PDF mất dấu cách ("màmột", "cógiấy", "hìnhảnh" → "mà một", "có giấy", "hình ảnh") – chỉ tách khi các tiếng có xuất hiện ở chỗ khác trong chính tài liệu.
+  - 🎲 Meme ngẫu nhiên: Cài đặt đề › "Meme ngẫu nhiên" – mỗi lần học sinh làm đúng/sai hiện một meme bất kì trong kho của thầy cô (Meme chung + meme của mọi đề + meme từng câu), không lặp lại meme vừa hiện.
+- 1.80.1:
+  - Bài làm ở nhà ghi giờ máy chủ Firebase (không dùng đồng hồ máy HS): máy HS sai ngày giờ (hết pin CMOS) trước đây có thể làm GV kéo sót bài. Máy GV kéo theo mốc giờ máy chủ.
+  - Tự dọn: máy GV mỗi ngày một lần xoá bài ở nhà quá 1 năm của lớp mình (luật chỉ cho GV lớp đó xoá bài cũ hơn 365 ngày; HS không xoá được) – Firebase gói miễn phí không đầy dần.
+  - Kiểm tra lại: bài Office, MOS, lắp máy, gõ phím làm ở nhà cũng đi cùng đường này nên "Lớp của tôi" có đủ số liệu.
+  - Cần dán lại Quy tắc lên Firebase (có thêm chỉ mục 'at').
+- 1.80.0 (kiểm thử hệ thống – IC3 làm ở nhà):
+  - Bài làm ở nhà giáo viên thấy được: học sinh đã đăng nhập tài khoản, nộp bài mà không gặp máy GV (ở nhà, mất LAN) thì bài được lưu thêm lên Firebase (nhánh mới `res/`). Máy GV tự kéo về 2 phút/lần và khi mở app; bài hiện trong Báo cáo với dấu 🏠. Về lớp máy HS vẫn gửi qua LAN – trùng mã bài nên không bị đếm 2 lần. Màn kết quả HS ghi "☁️ Đã gửi qua mạng".
+  - Luật Firebase thêm `res/`: HS chỉ thêm bài của chính mình, không sửa/xoá được bài đã nộp, điểm 0–1000; GV chỉ đọc bài HS lớp mình. **Thầy/cô cần dán lại Quy tắc (nút "Quy tắc" trong app GV) lên Firebase** thì phần này mới chạy.
+  - Máy GV: ghi sổ điểm gộp 1,5 giây/lần – 48 em nộp cùng lúc với sổ 20.000 bài: 2,2 giây → 0,05 giây (trước đây mỗi bài ghi lại cả tệp 8,5 MB). Thoát app vẫn ghi ngay.
+  - Danh sách tài khoản (accounts.json) ghi qua tệp tạm – mất điện giữa chừng không làm hỏng tệp. Hàng chờ gửi trên máy HS giữ tối đa 500 bài.
+- 1.79.1: Giáo viên › Báo cáo › "Báo cáo Tin học": chỉ bài Ôn luyện IC3 theo lớp – số em đã làm, lượt, điểm TB, tỉ lệ đạt, tỉ lệ đúng 7 chủ đề (chỉ ra chủ đề yếu nhất cả lớp), mỗi em: lượt, bài kiểm tra, điểm TB/cao nhất/gần nhất, tiến bộ, chủ đề yếu, tình trạng; xuất Excel có % từng chủ đề.
+- 1.79.0:
+  - Trang chủ học sinh: khung 📌 thông báo thầy cô ghim (bấm ✕ để ẩn); "Hôm nay em nên làm" – một việc duy nhất (bài sắp hết hạn → nhiệm vụ còn thiếu → khu kỹ năng làm ít nhất); "Chuỗi 7 ngày" tô 🔥 ngày có XP; "Lộ trình Office" – huy hiệu Đồng/Bạc/Vàng từng ứng dụng + điểm thi thử MOS cao nhất.
+  - Giáo viên: Báo cáo › "Lớp của tôi" – mỗi em một dòng gộp mọi phòng (IC3 TB, dự án Office đạt trọn, MOS, gõ phím, lắp máy, Đấu trường, lần cuối, tình trạng: chưa làm gì / >7 ngày nghỉ / điểm thấp / kẹt Office), bấm tên xem từng bài, "Xuất Excel cả lớp". Ôn luyện · Đề › "📌 Ghim thông báo" (nội dung, hiện đến ngày, chọn lớp) – học sinh thấy ở trường (LAN) và ở nhà (Internet).
+  - XP ghi theo ngày (thl.xp.days) để vẽ chuỗi 7 ngày.
+- 1.78.1: Đảo › Phòng tin học: mỗi lượt luyện gõ hợp lệ (≥5 từ, chính xác ≥50%) được XP – 6 đến 21 XP tuỳ tốc độ và độ chính xác, phá kỷ lục +5; tính nhiệm vụ "Hoàn thành bài luyện gõ phím"; chung giới hạn 80 XP gõ phím/ngày với phòng Luyện gõ.
+- 1.78.0:
+  - Đảo › Phòng tin học › Luyện gõ phím: có chú mèo gõ phím như phòng Luyện gõ (mèo gõ đúng phím em bấm, nhăn mặt khi gõ sai, vui khi xong bài; chọn 13 màu lông, nhớ theo máy).
+  - Trang chủ: mỗi thẻ phòng có biểu tượng ứng dụng (Word, Excel, PowerPoint, Office, Python, Web, C++, Scratch…) và một dòng "mồi tò mò" (mẹo, câu hỏi, kỷ lục của em, huy hiệu Office đang có).
+  - Space làm lại giao diện: khối giới thiệu nền tối có màn hình code tự gõ (Python/HTML/C++), nút Tiếp tục thử thách đang dở, thẻ ngôn ngữ có biểu tượng + số bài theo cấp độ + tiến độ, "Thử thách hôm nay", "Bạn có biết?" đổi mỗi ngày, 4 bước làm bài; trang từng ngôn ngữ có đầu trang màu riêng và thử thách dạng thẻ (màu theo cấp độ, đã xong/số lần thử).
+  - Biểu tượng là ô màu + chữ tự vẽ (src/ui/appicons.js), không sao chép logo thương hiệu.
+- 1.77.0:
+  - Nhân vật: đồ cầm tay (kem, kính lúp, cờ, sách…) không còn cắm xuyên vào áo/tay – cầm phía trước bàn tay. Ô xem trước trong Tủ đồ không còn dấu ✕ / ? : đồ sau lưng, phụ kiện mặt, đồ cầm tay chưa có biểu tượng được chụp 3D từ chính nhân vật.
+  - 6 món cấp siêu cao (✦): Cánh Thần Hoàng Kim (cấp 32, hai đôi cánh), Gậy Sao Băng (34), Vương miện Tinh tú (35), Cánh Cực Quang (36, ánh sáng chuyển động), Hào quang Thần thánh (38), Cánh Vũ Trụ (40, hành tinh bay quanh). Các cánh mới đều bay được.
+  - Office – ribbon theo bố cục Office thật: các nhóm 2 hàng giãn đều chiều cao; Word thêm Text Effects, Multilevel List; Excel nhóm Alignment đủ Top/Middle/Bottom Align, Orientation, Decrease/Increase Indent; PowerPoint thêm nhóm Clipboard (Cut/Copy/Paste/Format Painter, Ctrl+C/X/V đối tượng), Slides › Reset, Section; Font › Clear Formatting, Character Spacing, Change Case; Paragraph › Text Direction, Columns, Align Text; Drawing › Quick Styles, Shape Effects; nhóm Editing (Find, Replace, Replace Fonts, Selection Pane); thẻ View đúng vị trí.
+- 1.76.1: Sửa bước "Kiểm tra đủ file & import" lỗi trên Windows (đường dẫn D:\D:\…) làm hỏng bản build 1.76.0.
+- 1.76.0 (Office "pro"):
+  - 13 dự án mới: Word (Đơn xin nghỉ học, Báo tường 20/11, Giấy khen – Trộn thư, 🩺 Biên bản lộn xộn, ⚡ Tốc độ phím tắt), Excel (Quỹ lớp – SUMIF/COUNTIF, Bảng điểm – IF lồng/RANK/Sort, Căng tin – XLOOKUP, 🩺 Bảng tính lỗi #DIV/0!/#N/A, ⚡ Tốc độ), PowerPoint (5 slide – Slide Master, 🩺 Slide quá tải, ⚡ Tốc độ). Tổng: Word 17, Excel 13, PowerPoint 11.
+  - Tính năng mới trong phần mềm mô phỏng: Word › Mailings (Select Recipients, Insert Merge Field, Preview Results ◀ ▶, Finish & Merge); PowerPoint › View › Slide Master (phông/màu tiêu đề, cỡ chữ nội dung, chân trang cho mọi slide); Excel có hàm XLOOKUP, phím Ctrl+1, Ctrl+Shift+%, Ctrl+Shift+$.
+  - 🏆 Thi thử MOS: 4 dự án ngẫu nhiên, 50 phút đếm ngược, không gợi ý, chấm khi nộp, điểm /1000 (đạt ≥ 700), bảng xếp hạng lớp (qua máy giáo viên) hoặc trên máy.
+  - ⚡ Thử thách tốc độ: chấm cả cách làm (phím tắt hay chuột) + thời gian chuẩn → 1–3 sao; gợi ý sang phòng Phím tắt.
+  - 🎯 Lộ trình Đồng → Bạc → Vàng cho từng ứng dụng: huy hiệu lưu vào hồ sơ học sinh, thưởng XP, in giấy chứng nhận; Bạc mở áo in logo Word/Excel/PowerPoint, Vàng mở áo Huy chương MOS trên đảo.
+  - Giáo viên: "💼 Giao dự án Office" (chọn dự án, hạn nộp, lớp) + 🤖 AI tạo dự án mới từ mô tả (AI chỉ trả dữ liệu + luật chấm có sẵn, máy học sinh không chạy mã lạ); Báo cáo › Thống kê có thẻ Office: điểm/thời gian TB từng dự án, nhiệm vụ hay kẹt nhất, em đang kẹt ở đâu. Học sinh thấy bài giao ở Ôn luyện, Trang chủ và đầu trang Luyện tập Office.
+  - Sửa: làm bài PowerPoint không cộng XP (tên phòng 'ppt' khác 'powerpoint').
+- 1.75.0 (Office giống bản gốc hơn – Word, Excel, PowerPoint, src/office/office-fidelity.js): ScreenTip kiểu Office khi rê chuột lên nút (tên lệnh, phím tắt, giải thích tiếng Việt); KeyTips – bấm Alt hiện chữ cái trên tab và nút, gõ Alt › H › 1 để in đậm… như Office thật; thanh công cụ mini khi bôi đen chữ (mờ dần khi chuột đi xa); menu chuột phải (Word/PowerPoint: Cut/Copy/Paste/Font…/Link…/New Comment; Excel: Cut/Copy/Paste/Insert/Delete/Clear Contents/Sort/Format Cells); hộp thoại Font (nút góc nhóm Font hoặc Ctrl+D); ô chọn phông/cỡ chữ dáng combo Office. Các tính năng chỉ gọi lại nút ribbon sẵn có nên máy chấm bài không đổi.
+- 1.74.0: Trang chủ mới (giữ phong cách phòng thí nghiệm): hồ sơ em đang đăng nhập (cấp, XP, chuỗi ngày, số câu), dải Vào đảo kèm tiến độ nhiệm vụ hôm nay, "Việc của em" (bài thầy cô giao – có hạn lên đầu, nhãn hạn/quá hạn – và Tiếp tục phòng mở gần nhất), Bản đồ kỹ năng 6 khu có vòng % tiến độ, mô hình lắp ráp 3D thu gọn. Chữ đọc dùng Inter (dễ đọc tiếng Việt), nhãn/số giữ chữ đơn cách. Chưa đăng nhập: lời mời đăng nhập trên đảo để lưu XP.
+- 1.73.0:
+  - Kiểm tra tự động trước khi build (tools/check-imports.mjs, chạy trong Actions): mọi import/export/require/<script src> phải khớp → bản thiếu file (trắng trang, đứng màn hình tải) không được build. Chạy cả khi push (workflow rules).
+  - Báo cáo › Thống kê: thẻ "🔔 Học sinh cần chú ý" (chưa làm bài nào / >7 ngày không làm / điểm 2 tuần gần đây < 500) + "Xuất báo cáo lớp (Excel)" gồm từng em và câu hay sai nhất.
+  - Đề có hạn làm bài (cài đặt đề › ⏰ Hạn làm bài): học sinh thấy hạn ở Ôn luyện (sắp hết hạn tô cam, quá hạn tô đỏ), đề có hạn lên đầu; làm xong đúng hạn +30 XP (1 lần mỗi đề).
+  - ✨ AI soạn đề từ bài học (Nhập đề): dán nội dung bài hoặc chọn tệp PDF/Word → Gemini viết câu hỏi (1 đáp án, nhiều đáp án, Đúng/Sai) kèm đáp án + lời giải → màn xem lại như nhập đề.
+  - Tên thú cưng (chữ duy nhất học sinh tự gõ mà bạn khác thấy) được lọc từ ngữ xấu; chat trên đảo vốn chỉ là câu có sẵn.
+  - Máy giật: sau khi đã hạ độ phân giải thấp nhất mà vẫn chậm → tự vẽ bớt cỏ/hoa/cánh hoa ở vườn (xuống tới 25%).
+  - Sửa: trang chủ Ôn luyện không tự hiện đề thầy cô khi đề tải về sau lúc mở trang (từ 1.67).
+- 1.72.0 (Đảo):
+  - Mưa / sương mù không còn trắng xoá: sương bắt đầu từ 24 m (trước 4 m), mưa từ 45 m.
+  - Cây thông Noel + 4 cây nhỏ dời ra bãi cỏ giữa Bảng vàng và Nông trại (trước đứng giữa lối lên Sân khấu và quanh quảng trường).
+  - Tủ đồ +40 món: áo (sơ mi caro, thuỷ thủ, Hawaii, bóng chày, áo phao, sườn xám, đầm dạ hội), váy/quần (chữ A, caro, ống loe), giày (dép lê, đá bóng, cao gót), mũ (tai bèo, bandana, sừng tuần lộc, tai cáo, tai nghe tai mèo), phụ kiện (tàn nhang, băng cá nhân, kính VR), sau lưng (gấu bông, mai rùa, kiếm), đồ cầm tay (trà sữa, que pháo hoa, máy ảnh, ván trượt, cần câu, robot mini).
+  - 8 đôi cánh mới đều BAY ĐƯỢC: ong, lá, thiên nga, phượng hoàng, pha lê, máy, neon, dải ngân hà; cánh hiếm (rồng, cầu vồng, phượng hoàng, pha lê, máy, neon, ngân hà) vỗ được 6 lần → bay cao hơn.
+  - Nhạc: thêm 5 bài cổ điển/dân gian đã hết bản quyền (Hoan ca – Beethoven, Ngôi sao lấp lánh, Canon – Pachelbel, Buổi sáng – phỏng theo Grieg, Hành khúc Thổ Nhĩ Kỳ – Mozart), tự phối bằng WebAudio; chế độ tự chọn xen 1 bài cổ điển sau ~3 phút; nhạc tự soạn đổi giai điệu mỗi vòng.
+- 1.71.4: Xuất bản / lưu cài đặt đề → đưa ngay lên cơ sở dữ liệu (Firebase) và báo rõ: "đã lên mạng cho lớp …" hoặc lý do chưa lên (chưa cài Internet, đăng nhập không mạng, chưa được giao lớp, bài kiểm tra chưa bật Ôn luyện).
+- 1.71.3: Học sinh ở nhà không thấy đề – (1) đề không chọn lớp chỉ hiện qua LAN, nay giao lên mạng cho mọi lớp GV phụ trách (giống LAN); (2) đề đã đưa lên mạng trước khi GV được giao lớp không bao giờ được giao lại – nay đăng nhập lại là giao lại; (3) máy HS lần đầu ở nhà chờ tải đề tới 15 giây thay vì 4 giây.
+- 1.71.2: "Đồng bộ lên mạng" chỉ đưa học sinh thầy cô đang phụ trách/tự tạo (trước đưa cả 53 em của mọi GV trên máy → báo lỗi hàng loạt); thông báo lỗi ghi rõ lớp cần nhờ quản trị viên giao (Trường: Lớp).
+- 1.71.1: bản 1.71.0 thiếu file của 1.70 (qrender.js, sky.js, school.js…) → Ôn luyện và app Giáo viên trắng trang, cờ/biển chưa đổi. Bản này đủ file.
+- 1.71.0: AI TỰ ĐỘNG viết lời giải – chạy ngầm trên máy giáo viên (khi mở app, khi lưu khoá AI, khi xuất bản đề, 30 giây sau khi thêm/sửa câu), chỉ viết cho câu chưa có, tối đa 120 câu/lượt, nghỉ giữa các lượt gọi để không hết lượt miễn phí; lưu vào đề nên học sinh nhận cùng đề. Bật/tắt ở Cài đặt (mặc định bật). Học sinh chỉ thấy lời giải khi trả lời SAI (khi luyện tập và khi xem lại bài), không sửa được. Câu do AI viết có nhãn "✨ AI đã viết lời giải"; thầy cô sửa tay thì bỏ nhãn.
+- 1.70.0:
+  - Làm bài: nút đáp án / Có–Không nổi như phím thật, bấm thì lún xuống; sửa chữ "Không" tràn khỏi nút; ảnh/GIF nằm cạnh câu hỏi, bấm để xem to (Esc để đóng).
+  - Định dạng chữ cho thầy cô: thanh công cụ **đậm**, *nghiêng*, tô sáng, 5 màu chữ (và Ctrl/⌘+B, Ctrl/⌘+I) trong hộp soạn câu, có khung "Học sinh sẽ thấy"; định dạng đi theo đề tới máy học sinh (câu hỏi, phương án, ý Đúng/Sai, lời giải).
+  - ✨ AI viết lời giải: nút trong từng câu và nút "AI viết lời giải (N)" cho cả đề (dùng khoá Gemini ở Cài đặt). Học sinh: thẻ Mẹo đổi thành Lời giải sau khi bấm Kiểm tra; ô phản hồi hiện đáp án đúng khi làm sai.
+  - Sửa cấp độ lệch giữa Ôn luyện và đảo: khi lưu chỉ cộng phần XP mới (không ghi đè XP nơi kia); mở lại Ôn luyện thì đọc hồ sơ mới nhất; đăng nhập bằng tên ở Ôn luyện dùng đúng hồ sơ tài khoản; gộp hồ sơ cũ "họ tên + lớp" vào tài khoản (lấy XP lớn hơn).
+  - Cờ ở cổng trường: cờ Tổ quốc (sao vàng vẽ chuẩn 5 cánh) và cờ Đảng (búa liềm); cột cờ sân trường dùng cùng hình.
+  - Sửa biển phía sau trường (gần Đài ngắm biển) bị xám: mặt biển mở rộng phủ cả đảo Học đường, có bọt sóng vỗ bờ.
+- 1.69.0 (Đảo – học sinh): Bản đồ lớn làm lại – bỏ chữ tên dày đặc; tên chỉ hiện khi rê chuột vào biểu tượng (hoặc rê vào chú giải bên dưới → ghim sáng lên). Biển chuyển màu + vệt sóng, nước nông quanh đảo, đảo có bóng đổ, la bàn, chấm "Em đang ở đây" nhấp nháy, vẽ nét theo độ phân giải màn hình (không mờ trên màn Retina). Bấm biểu tượng phụ (Hồ sen, Đài ngắm biển…) cũng tự đi tới.
+- 1.68.0 (Đảo – học sinh): Vườn hoa Biển Xanh làm lại thành đồng cỏ hoa để thư giãn
+  - Bỏ lối lát gạch bị kéo méo; thay bằng lối đất mềm viền cỏ + đá bước, uốn lượn nhẹ (không dùng ảnh kéo giãn).
+  - Đồng cỏ cao lay theo gió và hàng nghìn bông hoa dại thành từng mảng màu; cỏ, hoa và cánh hoa rẽ ra khi em đi qua (tính trên GPU).
+  - Cánh hoa bay theo gió ban ngày, đom đóm ban đêm, bướm bay quanh vườn.
+  - Khu mới: Hồ sen (đá viền, lá sen, hoa sen, cỏ nến, ghế gỗ), Giàn hoa xích đu, Đài ngắm biển (sàn gỗ, lan can, 2 ghế, khung ảnh check-in); 14 cây anh đào; đèn lồng dọc lối.
+  - Bỏ hàng rào cây chắn tầm nhìn ra biển; vườn mở rộng tới sát mép đảo. Máy yếu tự giảm số cỏ/hoa/hạt.
+- 1.67.0 (Đảo – học sinh):
+  - Hệ thống XP chung `src/ui/xp.js`: gõ phím, lập trình (Space/Scratch), lắp máy, mạng, an toàn, Wiki, Văn phòng… đều cộng XP (có trần XP/ngày cho từng nguồn); Đấu trường giờ cộng XP.
+  - Nhiệm vụ hằng ngày 8 việc/ngày (ôn luyện, đấu trường, việc ngoài đảo, việc trên đảo) + thưởng 50 XP khi xong hết; hiện ở trang Ôn luyện và HUD đảo, bấm để đi tới việc đó.
+  - 40 cấp độ (trước 15) với danh hiệu mới; dùng chung `src/ic3/levels.js`.
+  - Thêm ~45 trang phục nam/nữ mở khoá theo cấp 3 → 36 (tóc, áo, váy/quần, giày, mũ, phụ kiện, đồ cầm tay).
+  - Vườn hoa sau trường mở rộng thành "Vườn hoa Biển Xanh": 26 luống, lối đi, đài phun nước, ghế đá, cổng hoa, đèn, hàng rào, cây anh đào.
+  - Giao diện làm bài: vừa khít màn hình, nút Kiểm tra/Câu tiếp/Nộp bài luôn hiện; phím 1–9 chọn, Enter kiểm tra; meme ở góc dưới, tự tắt khi sang câu.
+  - Trang Ôn luyện mới: hồ sơ + nhiệm vụ hôm nay, Tiếp tục học, Đề mới của thầy cô, ô tắt (Ôn câu sai, Xếp hạng, Huy hiệu, Kiếm thêm XP), thư viện sách chia tab theo cấp.
+  - Sửa: hồ sơ IC3 lưu theo khoá tài khoản đang đăng nhập (trước có thể lệch khoá).
+- 1.66.0 (Đảo – học sinh):
+  - Đấu trường: phần chọn chủ đề làm lại – Gợi ý cho em (theo lớp, đề thầy cô giao, câu đã sai, chơi gần đây), chọn theo 9 nhóm nội dung hoặc theo khối, thẻ chủ đề có độ khó · khối · số câu · thời lượng · nút Chơi ngay, tìm kiếm, lọc khối/độ khó, ★ yêu thích; ngân hàng IC3 chia theo 7 chủ đề thay vì 3 bộ lớn.
+  - Sửa lag mùa Giáng sinh: cây thông nhỏ không còn đèn PointLight (5 → 1, máy yếu 0), tuyết tính trên GPU, hạt sát camera bị giới hạn kích thước; bản đồ nhỏ vẽ 10 lần/giây.
+  - Sửa tuyết (và mưa) đi theo nhân vật: hạt có toạ độ thế giới, chỉ cuộn vòng ở mép xa quanh điểm nhìn.
+  - Vườn hoa trước & sau Dãy B, Dãy C: 12 bồn, trồng 5 loại hoa (cúc, tulip, oải hương, hồng, hướng dương), tưới nước (giọt nước rơi, đất sẫm màu khi ẩm), mới trồng → đang lớn (nụ) → nở; không tưới thì lớn chậm; nở hoa +5 XP.
+- 1.65.1: bộ cài app Giáo viên nhẹ hơn ~100 MB (dmg ước tính 251 → ~155 MB): không đóng gói trình biên dịch C++ (clang), Python (pyodide), Scratch và trình soạn code Monaco – chỉ học sinh dùng ở Phòng lập trình/Scratch; app GV không mở các trang này. Bản học sinh giữ nguyên.
+- 1.65.0: trang đăng nhập app Giáo viên làm lại: cảnh pixel phủ toàn màn hình (đổi theo giờ ngày/đêm), thẻ đăng nhập trắng nổi bên phải, lời giới thiệu trên khung kính mờ kèm 3 tính năng có biểu tượng; ô tên đăng nhập/mật khẩu có biểu tượng người/ổ khoá và nút 👁 hiện/ẩn mật khẩu; nút Google dạng viền nhẹ, liên kết phụ thu nhỏ; thêm "Quên mật khẩu? Nhờ quản trị viên đặt lại"; dưới thẻ hiện trạng thái mạng (đã kết nối máy chủ trường / LAN / mất mạng) và số phiên bản. Màn thiết lập tài khoản quản trị lần đầu dùng chung khung mới.
+- 1.64.1: trang chủ: 5 nút lối tắt trên banner pixel đổi từ thẻ trắng sang kính mờ tối (thấy được nền ngày lẫn đêm), mỗi nút một ô biểu tượng màu riêng (chàm · xanh trời · xanh lá · cam · hồng); lời chào cũng dạng kính mờ.
+- 1.64.0: bộ màu mới cho app Giáo viên, mặc định "Indigo lớp học" (thanh bên trắng, màu chàm #4F46E5, nền xám xanh nhạt, chữ slate – kiểu Google Classroom/Linear; bảng màu dịu cho trang giáo viên theo xu hướng EdTech). Cài đặt › Giao diện đổi được 4 bộ: Indigo lớp học · Tím Wayground (thanh bên tím đậm) · Xanh ngọc (thanh bên navy, điểm nhấn vàng nghệ) · Hồng IT Island (cũ); lưu theo từng máy. Thẻ tiêu đề Tài khoản học sinh, ô chọn chế độ Đấu trường, viền nhấn ô nhập đi theo bộ màu.
+- 1.63.0: sửa lỗi sau buổi kiểm thử app GV + nâng giao diện.
+  - Học sinh: ô Trường chọn từ danh bạ; đổi trường hỏi chuyển luôn các em đang ghi trường khác (giữ tên đăng nhập/mật khẩu) – trước đây HS ghi "THCS ABC" thì GV được gán "THCS An Lạc" không thấy em nào. Cảnh báo "N học sinh chưa lên mạng" + nút Đồng bộ ngay, nhãn từng em (máy ghi dấu khi đưa lên Firebase thành công; đổi tên/lớp/trường/mật khẩu là cần đồng bộ lại). Cảnh báo HS ghi trường không có trong danh bạ.
+  - Trang chủ thành bảng điều khiển: 4 thẻ số liệu + "Việc cần làm" (HS chưa lên mạng, GV chờ duyệt, GV chưa gán lớp, danh bạ trống, nháp rỗng). Lời chào dùng tên đầy đủ ("Tui là quản trị" không còn thành "trị").
+  - Kho đề: nút "Xoá bản nháp trống". Cài đặt: che khoá GIPHY, ghi rõ nút xoá kết quả. Tab Đang online nói rõ chỉ tính học sinh qua LAN. Ô Tên trận rộng hơn.
+  - Giao diện: một màu chính, 3 cấp nút (chính/viền/nguy hiểm), bo góc 10px, viền thẻ mảnh, ô nhập có viền nhấn khi chọn, tiêu đề bảng dính khi cuộn, khối xám nhấp nháy khi đang tải thay chữ "Đang tải…", bớt emoji trên các nút thanh công cụ, hướng dẫn nhập Excel thu gọn, avatar chữ in hoa.
+- 1.62.0: Quản trị › Trường học gọn lại: một thanh công cụ (tìm · lọc quận/huyện · ➕ Thêm trường · 📥 Nhập Excel); thêm/sửa trường bằng hộp thoại riêng (tên, quận/huyện, địa chỉ, xem trước link Maps) – hết cảnh 2 ô quận/huyện. Sửa tài khoản GV: gán trường bằng danh sách trường quản trị viên đã thêm (nhóm theo quận), mỗi trường là một thẻ có địa chỉ, lớp là nhãn (gõ 7A rồi Enter, ✕ để bỏ); GV không tự gõ trường mới nữa.
+- 1.61.2: sửa lỗi không gõ được ở ô Đăng nhập giáo viên (và ô tìm kho đề, ô lớp khi đăng nhập Google ở Đảo): handler `onkeydown = e => e.key==='Enter' && go()` trả về false với mọi phím khác → trình duyệt huỷ phím. Đổi sang `{ if (...) }`. Đã tái hiện và xác nhận cách sửa trên máy Mac thật.
+- 1.61.1: sửa lỗi lúc tự tải bản cập nhật: thẻ "Đang tải phiên bản…" dựng lại hàng chục lần mỗi giây làm cửa sổ nhấp nháy, không gõ được, Cmd+Q không ăn. Giờ chỉ báo tiến độ khi tăng ≥1% (tối đa 2 lần/giây) và chỉ nhích thanh tiến độ, không dựng lại thẻ.
+- 1.61.0: địa chỉ trường: Quản trị › Trường học thêm/sửa địa chỉ + quận/huyện, nhập Excel cột C = địa chỉ; mọi GV xem "🏫 Danh bạ trường" (tìm theo tên/quận/địa chỉ); bấm địa chỉ mở Google Maps; ô chọn trường hiện địa chỉ trường đã chọn; GV thêm trường mới kèm địa chỉ.
+- 1.60.1: nhập danh bạ trường từ CSV đọc đúng tên trường có dấu phẩy (trong ngoặc kép).
+- 1.60.0: danh bạ trường (Firebase `schools/`): Quản trị › Trường học (tìm theo tên/quận, thêm trường kèm quận/huyện cũ TP.HCM + Bình Dương + BR-VT, nhập từ Excel, xoá); tài khoản GV chọn "Trường ▾ + Lớp" nhiều dòng, gõ tên trường chưa có thì thêm ngay kèm quận/huyện; bảng GV có ô chọn trường → hiện các lớp GV quản lý ở trường đó; ô Trường ở Tài khoản học sinh gợi ý từ danh bạ. Rules emulator 25/25 PASS.
+- 1.59.1: một GV dạy nhiều trường: "Lớp phụ trách" ghi dạng `Trường: 7A, 7B; Trường khác: 8C`; mã lớp = trường + lớp (bỏ dấu, không phân biệt hoa thường) dùng chung cho Firebase, LAN, máy GV (`classkey.js`) – 7A của hai trường là hai lớp khác nhau.
+- 1.59.0: P0 bảo mật (24/24 rules test + 22/22 unit test PASS trên Firebase Emulator). ADMIN chính chỉ tạo được từ máy có UID trong nút `owner` (tạo bằng Firebase Console), chỉ chủ hệ thống cấp/sửa ADMIN, không ai khoá/xoá ADMIN chính; chặn giả phiên GV bằng khoá rỗng; GV chỉ đọc/sửa/đặt lại mật khẩu/giao bài cho lớp phụ trách (`tcls`); đề riêng tư mặc định, chia sẻ kho chung tuỳ chọn; giao bài phải chọn lớp; khoá HS thu hồi cả phiên đang mở; API LAN có phiên (máy GV cấp sau đăng nhập), tên/lớp lấy từ phiên, Đấu trường vào lại theo tài khoản; mọi đường vào Đảo qua một cổng (mạng thật + tài khoản xác thực), nối lại thì xác thực lại, mất mạng không cộng XP.
+- 1.58.3: Quản trị › Kết nối Internet luôn có ô "Luật bảo mật Firebase" + nút Sao chép luật (trước chỉ hiện lúc chưa cài kết nối, bản cài sẵn cloud.json không thấy).
+- 1.58.2: Quản trị: khi GV đang dùng mật khẩu riêng của máy, các tab Tổng quan/Học sinh/Nhật ký giải thích rõ và có nút đăng xuất để đăng nhập tài khoản quản trị.
+- 1.58.1: sửa máy HS có Wi-Fi/Internet vẫn bị coi là Offline (chỉ vào Đảo được khi mở app GV): Firebase trả lời bất kỳ (kể cả lỗi quyền) đã là có mạng; giới hạn chờ 7 giây; rê chuột vào chấm trạng thái thấy lý do Offline.
+- 1.58.0: 3 trạng thái mạng thật (chạm máy GV/Firebase, không dựa navigator.onLine): chấm trạng thái ở màn hình chính (xanh lá Online, xanh dương LAN, cam Offline, vàng đang kiểm tra); Offline thì nút vào IT Island có khoá + thông báo, mọi phòng thực hành vẫn dùng; đăng nhập Đảo bị chặn khi không tới được máy chủ (kể cả tài khoản nhớ trên máy); đang trên Đảo mất mạng: lớp phủ vàng "Đang kết nối lại", khoá di chuyển, đếm 30 giây, nối lại được thì chơi tiếp, không thì về màn hình chính kèm lời nhắn.
+- 1.57.0: Quản trị (ADMIN): tab Tổng quan (HS đang trên Đảo, số HS/lớp/GV/đề/lượt giao, GV chờ duyệt, tài khoản bị khoá), tab Học sinh (tìm, khoá/mở khoá), tab Nhật ký (chỉ thêm, chỉ admin đọc); khoá/mở khoá GV; luật Firebase: GV bị khoá mất quyền, HS bị khoá không đăng nhập được, chỉ admin đọc danh sách HS. Thêm PHAN-QUYEN.md.
+- 1.56.1: sửa Hacker màn đen (lỗi esc chưa định nghĩa khi vẽ mã PIN); mọi chế độ Đấu trường toàn màn hình, chữ câu hỏi to hơn; Đỉnh cao tinh thông: câu hỏi chiếm cả khung, bản đồ núi hiện đè lên sau mỗi 3 câu / khi tới trạm / lên đỉnh (có nút Tiếp tục leo); bảng GV dùng cùng cảnh núi Canvas với HS + bảng độ cao, trạm, chính xác.
+- 1.56.0: Hacker làm lại: mã PIN 3 chữ số do máy GV cấp, giao diện dòng lệnh (chữ xanh, vạch quét, nhật ký), ACCESS GRANTED/DENIED, nâng cấp Máy đào/Tường lửa (thêm mã nhiễu)/Khiên, đoán sai khoá 12 giây, máy vừa bị hack được bảo vệ 30 giây, ₿ không âm. Quán cà phê làm lại: cảnh quán Canvas 2D (cửa kính, đồng hồ, bảng menu, mái hiên, đĩa món đếm tồn kho, khách hoạt hình có biểu cảm, bong bóng gọi món, vòng kiên nhẫn, xu bay khi thanh toán), bấm khách để phục vụ, khách hết kiên nhẫn bỏ đi, phục vụ nhanh được boa, nâng cấp Bếp/Biển hiệu/Bàn/Trang trí/Món mới, thống kê doanh thu – khách – độ hài lòng. Bảng GV thêm cột Chính xác (tô đỏ HS < 50%), số lần hack, cấp nâng cấp, khách đã phục vụ.
+- 1.55.0: Đỉnh cao tinh thông có 3 ngọn núi cho GV chọn: Đỉnh Tuyết (Himalaya), Núi Lửa (miệng núi đỏ rực, khói, vệt dung nham, cây cháy), Fansipan (núi xanh, chóp tháp trên đỉnh, ruộng bậc thang, cây lá rộng).
+- 1.54.1: cảnh núi vẽ lại theo phong cách bản đồ chinh phục: cả ngọn núi trong khung, mặt trời toả nắng sau đỉnh, mặt núi 2 tông, rừng thông sương mù, hang đá có rào chắn + biển gỗ 25/50/75%, nhân vật tròn đội mũ có hào quang/gai/sọc; ô "đã nắm vững / câu cần làm lại" góc trái; bảng xếp hạng chia hạng Vàng/Bạc/Đồng.
+- 1.54.0: Đỉnh cao tinh thông làm lại: cảnh núi Canvas 2D (nhiều lớp núi xa, tuyết, cây, đá, mây trôi, đường mòn zíc zắc, 3 trạm nghỉ, cờ đỉnh), nhân vật đội mũ màu riêng nhảy khi lên, camera mượt theo em, bạn cùng lớp leo theo thời gian thực, pháo hoa khi lên đỉnh, chế độ nhẹ cho máy yếu. Luật (máy GV quyết định): trạm 25/50/75% +150 điểm, 3 đúng liền nhận dây bảo hiểm, câu sai quay lại sau 2 câu kèm đáp án, GV chọn số câu và mục tiêu 60/80/100%.
+- 1.53.1: sửa .deb Linux: lối tắt menu hỏng do đường dẫn "/opt/IT Island" có dấu cách; StartupWMClass khớp tên cửa sổ (logo Dock/Taskbar); bản GV có tên gói/lệnh/AppArmor riêng (không đè bản HS); thêm bản arm64; cập nhật tự chọn đúng kiến trúc.
+- 1.53.0: đề kiểm tra chính thức (chỉ bật Kiểm tra) gửi xuống HS không kèm đáp án/lời giải/vùng đúng, câu sắp xếp đã xáo; máy GV chấm (kể cả toạ độ câu bấm hình), báo điểm tối đa 3 lần/HS; không đưa đề này lên Firebase.
+- 1.52.0: máy GV chấm lại bài LAN bằng đáp án của mình (`grade.js`), không dùng điểm/XP máy HS khai.
+- 1.51.1: LAN kẹp số liệu kết quả, chống nộp lặp 5 giây.
+- 1.51.0: đóng `acc/prof`; đề có chủ (`setsBy`); giao đề theo lớp (`asg`), HS chỉ đọc đề của lớp mình; cache đề tách theo lớp.
+- 1.50.3: Release gắn đủ bản HS + Giáo viên.

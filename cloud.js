@@ -92,7 +92,7 @@ class Fb {
     this.tok = j.idToken; this.refresh = j.refreshToken; this.uid = j.localId; this.exp = Date.now() + (+j.expiresIn || 3600) * 1000; this.save();
     return this.uid;
   }
-  url(p) { return `${this.cfg.databaseURL}/${p}.json?auth=${encodeURIComponent(this.tok)}`; }
+  url(p) { const [a, q] = String(p).split('?'); return `${this.cfg.databaseURL}/${a}.json?${q ? q + '&' : ''}auth=${encodeURIComponent(this.tok)}`; } // p có thể kèm truy vấn: 'res/main/u?orderBy=…'
   async req(method, p, body, timeout = 8000, retry = true) {
     await this.signIn();
     const r = await fetch(this.url(p), { method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeout) });

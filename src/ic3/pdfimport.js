@@ -18,6 +18,43 @@ function makeLine(spans) {
   while (t.endsWith(' ')) { t = t.slice(0, -1); b.pop(); c.pop(); }
   return { t, b, c };
 }
+// Một số PDF mất dấu cách giữa hai tiếng ("màmột", "cógiấy", "hìnhảnh"): "từ" có dấu thanh mà không phải một âm tiết hợp lệ
+// → tách thành các âm tiết hợp lệ, chọn cách tách có các tiếng xuất hiện nhiều nhất ở chỗ khác trong chính tài liệu.
+// Tiếng nào không gặp ở đâu khác thì giữ nguyên (không đoán bừa). Từ tiếng Anh / không dấu thanh ("micrô") giữ nguyên.
+const TONE = /[\u0300\u0301\u0303\u0309\u0323]/g;
+const SYL = /^(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdđghklmnprstvx])?[aăâeêioôơuưy]{1,3}(?:ch|ng|nh|[cmnpt])?$/;
+const bare = (w) => w.toLowerCase().normalize('NFD').replace(TONE, '').normalize('NFC');
+const tones = (w) => (w.normalize('NFD').match(TONE) || []).length;
+const okSyl = (w) => SYL.test(bare(w)) && tones(w) <= 1;
+function splitSyl(w, F, memo = {}) { // → { p: [âm tiết], s: điểm } | null
+  if (w in memo) return memo[w];
+  let best = null; const f = F.get(w.toLowerCase()) || 0;
+  if (okSyl(w) && f) best = { p: [w], s: Math.log(1 + f) - 10 };
+  for (let i = 1; i < w.length; i++) {
+    const L = w.slice(0, i), fl = F.get(L.toLowerCase()) || 0; if (!fl || !okSyl(L)) continue;
+    const R = splitSyl(w.slice(i), F, memo); if (!R) continue;
+    const sc = Math.log(1 + fl) - 10 + R.s; if (!best || sc > best.s) best = { p: [L, ...R.p], s: sc };
+  }
+  return (memo[w] = best);
+}
+const WORDS = /\p{L}+|[^\p{L}]+/gu;
+export function unglueAll(lines) {
+  const F = new Map();
+  for (const L of lines) if (L.t) for (const m of L.t.matchAll(/\p{L}+/gu)) { const w = m[0].toLowerCase(); if (okSyl(w)) F.set(w, (F.get(w) || 0) + 1); }
+  return lines.map((L) => {
+    if (!L.t || !TONE.test(L.t.normalize('NFD'))) return L;
+    let t = '', b = [], c = [], hit = false; const B = L.b || [], C = L.c || [];
+    for (const m of L.t.matchAll(WORDS)) {
+      const w = m[0], k = m.index; let parts = null;
+      if (w.length <= 24 && /^\p{L}+$/u.test(w) && tones(w) && !okSyl(w)) { const r = splitSyl(w, F); if (r && r.p.length > 1) parts = r.p; }
+      if (parts) { hit = true; let off = k; parts.forEach((p, j) => { if (j) { t += ' '; b.push(false); c.push(false); } t += p; b.push(...B.slice(off, off + p.length)); c.push(...C.slice(off, off + p.length)); off += p.length; }); }
+      else { t += w; b.push(...B.slice(k, k + w.length)); c.push(...C.slice(k, k + w.length)); }
+    }
+    return hit ? { ...L, t, b, c } : L;
+  });
+}
+{ const T = (s) => ({ t: s, b: [...s].map(() => false), c: [] }); const r = unglueAll([T('mà một có giấy và thực hình ảnh hiệu ứng mô tả'), T('nào màmột cógiấy vàthực hìnhảnh Hiệuứng môtả micrô Gỉới Word')]);
+  console.assert(r[1].t === 'nào mà một có giấy và thực hình ảnh Hiệu ứng mô tả micrô Gỉới Word' && r[1].b.length === r[1].t.length, 'unglueAll'); }
 export const CELL = ' ‖ '; // ngăn cách các ô của một hàng bảng
 
 // màu chữ: đỏ / xanh / tô màu (không phải đen, xám, trắng) → coi như ĐÁNH DẤU ĐÁP ÁN
@@ -83,7 +120,12 @@ export async function extractPdf(buf, onProgress) {
     };
     // màu của từng đoạn chữ: khớp toạ độ điểm bắt đầu
     const rmap = new Map(); for (const r of G.runs) rmap.set(Math.round(r.x) + ':' + Math.round(r.y), r.c);
-    const colored = (x, y) => { for (const dx of [0, -1, 1]) for (const dy of [0, -1, 1]) { const k = Math.round(x) + dx + ':' + (Math.round(y) + dy); if (rmap.has(k)) return rmap.get(k); } return false; };
+    const colored = (x, y) => {
+      for (const dx of [0, -1, 1]) for (const dy of [0, -1, 1]) { const k = Math.round(x) + dx + ':' + (Math.round(y) + dy); if (rmap.has(k)) return rmap.get(k); }
+      // không trùng điểm bắt đầu (chữ bị tách nhiều đoạn): lấy màu của đoạn vẽ gần nhất bên trái trên cùng dòng
+      let best = null; for (const r of G.runs) if (Math.abs(r.y - y) < 1.5 && r.x <= x + 1 && (!best || r.x > best.x)) best = r;
+      return best ? best.c : false;
+    };
     // ô bảng chứa điểm (x, y)
     const cellAt = (x, y) => {
       let L = null, R = null, T = null, B = null;
@@ -224,7 +266,7 @@ const TAGS = [
   [/\[\s*(?:ghép(?:\s*nối)?|nối|kéo\s*thả|matching)\s*\]/i, 'match'],
   [/\[\s*(?:sắp\s*xếp|thứ\s*tự|order)\s*\]/i, 'order'],
 ];
-const MARK_END = /\s*(?:\((?:đúng|đ|x|✓)\)|\[(?:đúng|đ|x)\]|[*✓✔√])\s*$/i;
+const MARK_END = /\s*(?:\((?:[đð]úng|[đð]|x|✓)\)|\[(?:[đð]úng|[đð]|x)\]|[*✓✔√])\s*$/i;
 const TF_END = /\s*(?:[(\[]\s*(đúng|sai|đ|s)\s*[)\]]|[-–→:]\s*(đúng|sai))\s*$/i;
 const tf = (w) => /^(đúng|đ|t|true|x)$/i.test(String(w).trim());
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
@@ -290,7 +332,8 @@ function blockLines(lines) {
     const parts = L.t.split(CELL); if (parts.filter((x) => OPT_RE.test(normOpts({ t: x.trim(), b: [] }).t)).length < 2) return [L];
     let k = 0; return parts.map((x) => { const o = { t: x, b: (L.b || []).slice(k, k + x.length), c: (L.c || []).slice(k, k + x.length) }; k += x.length + CELL.length; return o; });
   }).map((L) => (L.t ? normOpts(L) : L));
-  const hasCau = lines.some((L) => Q_RE.test(L.t));
+  // đề đánh số "1." mà lẫn vài dòng "Câu 32:" → vẫn coi là đề đánh số (theo số dòng mỗi kiểu)
+  const nCau = lines.filter((L) => Q_RE.test(L.t)).length, hasCau = nCau > 0 && nCau * 2 > lines.filter((L) => NUM_RE.test(L.t)).length;
   const startRe = hasCau ? Q_RE : NUM_RE;
   const blocks = []; let cur = null, sec = null, key = null;
   for (const L of lines) {
@@ -303,7 +346,7 @@ function blockLines(lines) {
     const st = sectionType(L.t);
     if (st !== undefined) { sec = st; cur = null; continue; }
     // đề trộn "Câu 3:" với "1." (Word tự đánh số): "1." chỉ mở câu mới khi câu trước đã có phương án
-    const m = L.t.match(startRe) || (hasCau && (!cur || cur.lines.some((x) => OPT_RE.test(x.t))) && L.t.match(NUM_RE));
+    const m = L.t.match(startRe) || (hasCau && (!cur || cur.lines.some((x) => OPT_RE.test(x.t) || /^[•●▪◦]\s/.test(x.t))) && L.t.match(NUM_RE)) || (!hasCau && L.t.match(Q_RE));
     if (m) { const off = m[0].length; cur = { num: +m[1], sec, head: { t: L.t.slice(off), b: L.b.slice(off) }, lines: [] }; blocks.push(cur); continue; }
     const am = L.t.match(ANS_RE); if (am && [...am[1].matchAll(KEY_PAIRS)].length >= 2) { key = am[1]; cur = null; continue; } // "Đáp án: 1B, 2A, 3C" = bảng đáp án
     if (cur) cur.lines.push(L);
@@ -336,7 +379,8 @@ function parseBlock(B, keyAns) {
       const tm = text.match(TF_END); if (tm) { val = tf(tm[1] || tm[2]); text = text.replace(TF_END, ''); }
       if (MARK_END.test(text)) { mk = true; text = text.replace(MARK_END, ''); }
       const bs = L.b.slice(m[0].length); const nb = bs.filter(Boolean).length;
-      stmts.push({ letter: m[1], text, val, mark: mk, bold: bs.length > 0 && nb / bs.length > 0.6 }); state = 'stmt'; return;
+      const cs = (L.c || []).slice(m[0].length).filter((x, k) => t[m[0].length + k] !== ' ');
+      stmts.push({ letter: m[1], text, val, mark: mk, bold: bs.length > 0 && nb / bs.length > 0.6, col: cs.length > 0 && cs.filter(Boolean).length / cs.length > 0.6 }); state = 'stmt'; return;
     }
     if (PAIR_RE.test(t) && t.length < 200) { const [l, ...r] = t.replace(ITEM_RE, '').split(PAIR_RE); pairs.push([clean(l), clean(r.join(' '))]); state = 'pair'; return; }
     if ((m = t.match(ITEM_RE))) { items.push({ label: (m[0].match(/\d+/) || [''])[0], text: t.slice(m[0].length).trim() }); state = 'item'; return; }
@@ -367,22 +411,33 @@ function parseBlock(B, keyAns) {
   const ansTF = ans.match(W('đúng|sai|đ|s|true|false')) || (/^[ĐS]{2,8}$/i.test(ans.replace(/[\s,;\-–]/g, '')) ? ans.replace(/[\s,;\-–]/g, '').split('') : null);
   const ansPairs = [...ans.matchAll(/(\d{1,2})\s*[-–→>:.)]?\s*([a-hA-H])(?![\p{L}])/gu)].map((m) => [+m[1], m[2].toLowerCase()]);
   const TFW = /^(đúng|sai|có|không|true|false|yes|no|đ|s)$/i;
+  // bảng "Đúng ‖ phát biểu" (cột Đúng/Sai/Có/Không đứng trước) → đưa cột đó ra cuối như bảng thường
+  if (rows.length >= 2 && rows.every((r) => r.length >= 2 && TFW.test(r[0].t)) && !rows.every((r) => TFW.test(r[r.length - 1].t))) rows.forEach((r) => r.push(r.shift()));
+  // "c) Lời bài hát … KHÔNG" – chữ in hoa cuối ý (có khi rơi xuống dòng riêng)
+  for (const x of stmts) { const m2 = x.val === null && x.text.match(/\s*(?<![\p{L}])(CÓ|KHÔNG|ĐÚNG|SAI)$/u); if (m2) { x.val = /^(CÓ|ĐÚNG)$/.test(m2[1]); x.yn = /^(CÓ|KHÔNG)$/.test(m2[1]); x.text = x.text.slice(0, m2.index); } }
   if (!t && rows.length >= 2 && !opts.length) {
     const two = rows.filter((r) => r.length >= 2);
     if (two.length === rows.length && two.every((r) => TFW.test(r[r.length - 1].t))) t = 'yesno';
     else if (two.length === rows.length && (rows.every((r) => /^(bước|step)\s*\d+/i.test(r[0].t)) || /sắp\s*xếp|thứ\s*tự|trình\s*tự/i.test(qtext))) t = 'order';
     else if (two.length === rows.length) t = 'match';
   }
+  // phương án gạch đầu dòng "• Lock (Đúng)" (bộ IC3 GS6 Level 3): đổi thành A, B, C… – trừ câu sắp xếp
+  if (!opts.length && !stmts.length && !rows.length && items.length >= 2 && items.every((x) => !x.label) && !/sắp\s*xếp|thứ\s*tự|trình\s*tự|các\s*bước/i.test(qtext) && t !== 'order' && t !== 'match') {
+    items.forEach((x, i) => { const mark = MARK_END.test(x.text); opts.push({ letter: String.fromCharCode(65 + i), text: x.text.replace(MARK_END, ''), mark }); }); items.length = 0;
+  }
   if (!t) {
     if (pairs.length >= 2) t = 'match';
     else if (items.length >= 2 && stmts.length >= 2 && ansPairs.length >= 2) t = 'match';
     else if (!opts.length && (items.length >= 2 || stmts.length >= 2) && /sắp\s*xếp|thứ\s*tự|trình\s*tự|các\s*bước/i.test(qtext)) t = 'order';
-    else if (stmts.length && !opts.length && (stmts.some((s) => s.val !== null) || ansTF || /đúng\s*hay\s*sai|đúng\s*[\/-]\s*sai|đúng\s*sai/i.test(qtext))) t = 'yesno';
+    // "a. AND (Đúng)" chỉ đánh dấu vài ý, không ý nào "(Sai)" → là câu chọn đáp án, không phải Đúng/Sai
+    else if (stmts.length && !opts.length && ((stmts.some((s) => s.val === false) || stmts.every((s) => s.val !== null)) || ansTF || /đúng\s*hay\s*sai|đúng\s*[\/-]\s*sai|đúng\s*sai/i.test(qtext))) t = 'yesno';
     else if (opts.length >= 2) t = 'one';
     else if (stmts.length >= 2) t = 'one';
     else return { skip: true, num: B.num, q: qtext, why: 'Không thấy phương án trả lời' };
   }
-  if ((t === 'one' || t === 'multi') && !opts.length && stmts.length) opts.push(...stmts.map((s) => ({ letter: s.letter.toUpperCase(), text: s.text, mark: s.mark, bold: s.bold })));
+  if ((t === 'one' || t === 'multi') && !opts.length && stmts.length) opts.push(...stmts.map((s) => ({ letter: s.letter.toUpperCase(), text: s.text, mark: s.mark || s.val === true, bold: s.bold, col: s.col })));
+  // dấu "(Đúng)" rơi xuống dòng sau → nằm cuối phần chữ nối thêm
+  for (const o of opts) if (MARK_END.test(o.text)) { o.mark = true; o.text = o.text.replace(MARK_END, ''); }
 
   const out = { t, q: qtext, e: exp };
   if (t === 'one' || t === 'multi') {
@@ -412,6 +467,7 @@ function parseBlock(B, keyAns) {
     if (vals.some((v) => v === null) && src.some((s) => s.mark || s.bold) && !src.every((s) => s.bold)) vals = src.map((s) => !!(s.mark || s.bold));
     if (vals.some((v) => v === null)) { warn.push('Chưa rõ ý nào Đúng/Sai – hãy kiểm tra lại'); vals = vals.map((v) => v ?? true); }
     out.a = vals;
+    if (src.some((x) => x.yn) || /chọn\s*có\s*nếu|chọn\s*có\s*hoặc\s*không/i.test(qtext)) out.lab = ['Có', 'Không'];
   }
   if (t === 'match') {
     if (rows.length >= 2 && !pairs.length) { out.L = rows.map((r) => r.slice(0, -1).map((c) => c.t).join(' – ')); out.R = rows.map((r) => r[r.length - 1].t); out.a = rows.map((_, i) => i); }
@@ -481,6 +537,6 @@ export function parseRows(rows) {
 export const rowsToText = (rows) => ({ lines: rows.map((r) => makeLine([{ s: r.filter(Boolean).join(r.length > 1 && r.filter(Boolean).length > 1 ? CELL : ''), b: false }])), pages: 1, scanned: false });
 
 export function parseQuestions(extracted) {
-  const { blocks, keys } = blockLines(extracted.lines);
+  const { blocks, keys } = blockLines(unglueAll(extracted.lines));
   return blocks.map((B) => parseBlock(B, keys[B.num]));
 }

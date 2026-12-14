@@ -78,18 +78,33 @@ export function createModes(C) {
       joined = null; showUI(); toast(`${M.ic} Đã mở phòng ${M.name} – mã ${host.code}. Các bạn vào Đấu trường để thấy phòng của em!`, 5000);
     }, `${MODES[mode].ic} Tạo phòng ${MODES[mode].name}`);
   }
+  // 🤖 bạn ảo: chủ phòng thêm để chơi thử một mình – tự trả lời (đúng ~70%), Hacker thì tự kiếm ₿; chạy ngay trên máy chủ phòng
+  const isBot = (id) => String(id).startsWith('bot:');
+  function addBot() {
+    if (!host || host.ph !== 'lb') return; const M = MODES[host.mode]; if (host.P.size >= M.cap) return toast('Phòng đã đủ người.');
+    const k = [...host.P.keys()].filter(isBot).length + 1, id = 'bot:' + k;
+    host.P.set(id, { id, n: `🤖 Bạn ảo ${k}`, sc: 0, tm: host.P.size % 2, st: 0, pw: PW_WORDS[Math.floor(Math.random() * PW_WORDS.length)], tried: {} });
+    C.audio && C.audio.sfx('join');
+  }
+  function botTick(now) {
+    for (const p of host.P.values()) {
+      if (!isBot(p.id)) continue;
+      if (host.ph === 'q' && now >= host.qAt && !host.ans.has(p.id)) { if (!p.at) p.at = host.qAt + 1500 + Math.random() * MODES[host.mode].t * 600; if (now >= p.at) { const a = q().a; hostAnswer(p.id, host.k, Math.random() < 0.7 ? a : (a + 1) % q().o.length); } }
+      if (host.ph === 'play' && now >= (p.at || 0)) { p.sc += 10 + Math.floor(Math.random() * 30); p.at = now + 3000 + Math.random() * 3000; }
+    }
+  }
   function hostStart() {
     if (host.P.size < 2) return toast('👥 Cần ít nhất 2 bạn trong phòng mới bắt đầu được.');
     if (host.mode === 'tug') shuffle([...host.P.values()]).forEach((p, i) => (p.tm = i % 2));
     for (const p of host.P.values()) { p.sc = 0; p.st = 0; }
     host.rope = 0; host.stars = MODES[host.mode].stars || 0; host.k = -1; host.w = '';
-    if (host.mode === 'hack') { for (const p of host.P.values()) { p.pw = ''; p.tried = {}; } host.ph = 'play'; host.g = Date.now(); host.endAt = host.g + MODES.hack.dur * 1000; return; }
+    if (host.mode === 'hack') { for (const p of host.P.values()) { p.pw = isBot(p.id) ? p.pw : ''; p.tried = {}; p.at = 0; } host.ph = 'play'; host.g = Date.now(); host.endAt = host.g + MODES.hack.dur * 1000; return; }
     nextQ();
   }
   function nextQ() {
     const M = MODES[host.mode];
     if (host.k + 1 >= host.order.length || (host.mode === 'star' && host.stars <= 0) || (host.mode === 'tug' && Math.abs(host.rope) >= 1)) return endGame();
-    host.k++; host.ph = 'q'; host.ans = new Map(); host.qAt = Date.now() + (host.mode === 'tug' && host.k === 0 ? 9800 : 2500) /* câu đầu kéo co chờ màn giới thiệu 2 đội */; host.dl = host.qAt + M.t * 1000; host.win = null;
+    host.k++; host.ph = 'q'; host.ans = new Map(); for (const p of host.P.values()) p.at = 0; host.qAt = Date.now() + (host.mode === 'tug' && host.k === 0 ? 9800 : 2500) /* câu đầu kéo co chờ màn giới thiệu 2 đội */; host.dl = host.qAt + M.t * 1000; host.win = null;
   }
   function q() { return host.src.pool[host.order[host.k]]; }
   function hostAnswer(id, k, i) {
@@ -115,7 +130,7 @@ export function createModes(C) {
   }
   function hostTick() {
     if (!host) return;
-    const now = Date.now();
+    const now = Date.now(); botTick(now);
     if (host.ph === 'play' && now > host.endAt) return endGame();
     if (host.ph === 'q') { const all = host.ans.size >= host.P.size; if (now > host.dl || all) reveal(); }
     else if (host.ph === 'rv' && now - host.revAt > 3200) nextQ();
@@ -161,7 +176,7 @@ export function createModes(C) {
   // ---------- 💻 Hacker: chủ phòng giữ ₿ & mật khẩu, xử lý mở ổ dữ liệu và hack ----------
   function hostHack(id, m) {
     const p = host && host.P.get(id); if (!p || host.ph !== 'play') return;
-    const reply = (to, msg) => (to === myId() ? HK && HK.onMsg(msg) : social.send(to, 'rhx', { c: host.code, ...msg }));
+    const reply = (to, msg) => (to === myId() ? HK && HK.onMsg(msg) : isBot(to) ? null : social.send(to, 'rhx', { c: host.code, ...msg }));
     if (m.k === 'pw' && PW_WORDS.includes(m.w) && !p.pw) p.pw = m.w;
     if (m.k === 'op' && m.t === 'add') p.sc += Math.max(0, Math.min(100, Math.round(+m.v) || 0));
     if (m.k === 'op' && m.t === 'mul' && (+m.v === 2 || +m.v === 3)) p.sc = Math.max(p.sc + 10, p.sc * m.v); // ×₿ khi còn 0 ₿ vẫn được chút ít
@@ -218,7 +233,7 @@ export function createModes(C) {
     T3.setTeams(mk(0), mk(1)); T3.setRope(rm.r || 0); T3.lift(rm.ph === 'end' || ui.classList.contains('intro') ? 0 : 0.2);
     if (rm.ph === 'end') T3.end(rm.w === '' ? null : +rm.w);
   }
-  const lookOf = (id) => (id === myId() ? C.look() : (social.get(id) || {}).L || {});
+  const lookOf = (id) => { if (id === myId()) return C.look(); if (isBot(id)) { const k = +String(id).slice(4); return { skin: ['#ffe0c2', '#f6c9a0', '#e8b07f', '#c98d5c', '#9a6440'][k % 5], topColor: ['#ff9500', '#34c759', '#af52de', '#0a84ff', '#ff2d55'][k % 5], hairColor: ['#1b1b1f', '#5b3a1e', '#8d5524'][k % 3] }; } return (social.get(id) || {}).L || {}; };
   function update(dt) {
     hostTick();
     if (!ui || ui.hidden || (!host && !joined)) return;
@@ -242,7 +257,7 @@ export function createModes(C) {
     if (rm.ph === 'lb') {
       body = `<div class="md-lobby"><h2>${M.ic} Phòng ${esc(M.name)}</h2><p class="muted">${esc(M.d)}</p><p>Mã phòng <b class="md-code">${rm.c}</b> · ${rm.P.length}/${rm.cap} bạn</p>
         <div class="md-ppl">${rm.P.map((p) => `<div class="md-pp ${rm.m === 'tug' ? 't' + p[3] : ''}">${C.portrait(lookOf(p[0]), 64)}<b>${esc(p[1])}</b>${p[0] === (host ? myId() : joined.hid) ? '<small>👑 Chủ phòng</small>' : ''}</div>`).join('')}</div>
-        ${isHost ? `<button class="btn red big-btn" id="mdStart" ${rm.P.length < 2 ? 'disabled' : ''}>Bắt đầu ▶</button><p class="muted">${rm.P.length < 2 ? 'Chờ bạn vào phòng… (bạn bè vào Đấu trường → “Đấu với bạn” sẽ thấy phòng này)' : 'Đủ người rồi, bấm Bắt đầu!'}</p>` : '<p class="muted">⏳ Chờ chủ phòng bắt đầu…</p>'}</div>`;
+        ${isHost ? `<div class="md-hb"><button class="btn ghost" id="mdBot" ${rm.P.length >= rm.cap ? 'disabled' : ''} title="Bạn ảo tự trả lời – để chơi thử khi chỉ có một mình">🤖 Thêm bạn ảo</button><button class="btn red big-btn" id="mdStart" ${rm.P.length < 2 ? 'disabled' : ''}>Bắt đầu ▶</button></div><p class="muted">${rm.P.length < 2 ? 'Chờ bạn vào phòng… (bạn bè vào Đấu trường → “Đấu với bạn” sẽ thấy phòng này)' : 'Đủ người rồi, bấm Bắt đầu!'}</p>` : '<p class="muted">⏳ Chờ chủ phòng bắt đầu…</p>'}</div>`;
     } else if (rm.ph === 'end') {
       const rank = rm.P.slice().sort((a, b) => (rm.m === 'star' ? b[4] - a[4] : 0) || b[2] - a[2]);
       const title = rm.m === 'tug' ? (rm.w === '' ? '🤝 Hoà!' : `${TEAM[+rm.w].e} ${TEAM[+rm.w].n} thắng!`) : rm.w ? `🏆 ${esc((rm.P.find((p) => p[0] === rm.w) || [])[1] || '')} thắng!` : '🤝 Hoà!';
@@ -273,6 +288,7 @@ export function createModes(C) {
     ui.dataset.ph = rm.ph; $('.md-layer', ui).innerHTML = top + `<div class="md-body">${body}</div>`; sync3D(rm);
     $('#mdExit', ui).onclick = () => { if (rm.ph === 'lb' || rm.ph === 'end' || confirm('Rời phòng giữa trận?')) leave(); };
     const st = $('#mdStart', ui); if (st) st.onclick = hostStart;
+    const bt = $('#mdBot', ui); if (bt) bt.onclick = addBot;
     const ag = $('#mdAgain', ui); if (ag) ag.onclick = () => { host.order = shuffle(host.src.pool.map((_, i) => i)).slice(0, MODES[host.mode].qs); host.ph = 'lb'; uiKey = ''; };
     ui.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => answer(+b.dataset.o)));
   }

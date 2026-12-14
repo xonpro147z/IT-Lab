@@ -1,5 +1,5 @@
 // Khu vực giáo viên – SOẠN ĐỀ: danh sách đề, trình soạn câu hỏi (6 dạng), ảnh/GIF/video, meme, nhập PDF/Word, xem thử
-import { renderQ, isAnswered, isCorrect, mediaEl, showMeme, TYPE_LABEL, qText, fmt, plain, answerText, QCOL } from './qrender.js';
+import { renderQ, isAnswered, isCorrect, mediaEl, showMeme, pickMeme, TYPE_LABEL, qText, fmt, plain, answerText, QCOL } from './qrender.js';
 import { extractPdf, extractDocx, extractText, extractHtml, csvRows, parseRows, rowsToText, parseQuestions } from './pdfimport.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, topicOf, isLesson, subjOptions, topicOptions, cover } from './subjects.js';
 import L1 from './bank-l1.js';
@@ -187,19 +187,19 @@ function drawList() {
   const S = lib.sets.filter((s) => !isLesson(s)), sj = LF.subject === 'other' ? OTHER : SUBJECTS.find((x) => x.id === LF.subject);
   const inSj = S.filter((s) => LF.subject === '*' || subjOf(s).id === LF.subject), nq = norm(LF.q);
   const shown = inSj.filter((s) => (LF.st === 'all' || (LF.st === 'pub') === !!s.published) && (!nq || norm(s.title).includes(nq))).sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  const cnt = (f) => inSj.filter(f).length, empties = S.filter((s) => !s.published && !s.qs.length && s.kind !== 'office' && s.id !== editId);
+  const cnt = (f) => inSj.filter(f).length, empties = S.filter((s) => !s.published && !s.qs.length && s.kind !== 'office' && s.kind !== 'notice' && s.id !== editId);
   pane().innerHTML = `<div class="lib"><aside class="lib-side"><h2>Thư viện</h2>
       <button data-sj="*" class="${LF.subject === '*' ? 'on' : ''}"><i>📚</i>Tất cả đề<em>${S.length}</em></button>
       ${GROUPS.map((g) => `<div class="lib-grp">${g.n}</div>` + g.subs.map((x) => `<button data-sj="${x.id}" class="${LF.subject === x.id ? 'on' : ''}">${cover(x, "sm")}<span class="sjn">${x.n}<small>${x.k}</small></span><em>${S.filter((s) => subjOf(s).id === x.id).length || ''}</em></button>`).join('')).join('')}
       ${S.some((s) => subjOf(s) === OTHER) ? `<button data-sj="other" class="${LF.subject === 'other' ? 'on' : ''}"><i class="sjb" style="--c:#8e8e93">?</i>Chưa xếp môn<em>${S.filter((s) => subjOf(s) === OTHER).length}</em></button>` : ''}
-      <hr><button id="imp"><i>📄</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="offAsg"><i>💼</i>Giao dự án Office</button><button id="mm"><i>😂</i>Meme chung</button></aside>
+      <hr><button id="imp"><i>📄</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="offAsg"><i>💼</i>Giao dự án Office</button><button id="notiAdd"><i>📌</i>Ghim thông báo cho học sinh</button><button id="mm"><i>😂</i>Meme chung</button></aside>
     <section class="lib-main"><div class="lib-top"><div class="lib-search">🔍<input id="lq" placeholder="Tìm kiếm theo tên đề" value="${C.esc(LF.q)}"></div><button class="btn qzb" id="nw">＋ Tạo đề mới</button></div>
       <h1>${sj ? sj.n + (sj.k ? ` <small class="muted">${sj.k}</small>` : '') : 'Được tạo bởi tôi'}</h1>
       <div class="lib-tabs">${[['all', 'Tất cả', cnt(() => true)], ['pub', 'Đã xuất bản', cnt((s) => s.published)], ['draft', 'Bản nháp', cnt((s) => !s.published)]].map(([k, n, c]) => `<button data-st="${k}" class="${LF.st === k ? 'on' : ''}">${n} (${c})</button>`).join('')}</div>
       ${empties.length ? `<div class="lib-clean"><span>🧹 Có <b>${empties.length}</b> bản nháp trống (chưa có câu hỏi)</span><button class="btn sm ghost" id="libClean">Xoá bản nháp trống</button></div>` : ''}
       <div class="card lib-tbl"><div class="lib-hd"><span>Chi tiết đề</span><span>Cập nhật</span><span></span></div>
       ${shown.map((s) => { const x = subjOf(s), bad = s.qs.filter((q) => problems(q).length).length; return `<div class="lib-row" data-id="${s.id}">${cover(x, "row")}
-        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">ĐÃ XUẤT BẢN</em>' : '<em class="drafttag">NHÁP</em>'}<small>${s.kind === 'office' ? `💼 ${(s.office || []).length + (s.officeCustom || []).length} dự án Office` : `📝 ${s.qs.length} câu`} · ${x.n}${topicOf(s) ? ' · ' + C.esc(topicOf(s).n) : ''}${s.grade ? ' · ' + C.esc(s.grade) : ''}${s.byName ? ' · ' + C.esc(s.byName) : ''}${bad ? ` · <span class="warnline">⚠ ${bad} câu cần sửa</span>` : ''}</small></div>
+        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">ĐÃ XUẤT BẢN</em>' : '<em class="drafttag">NHÁP</em>'}<small>${s.kind === 'notice' ? '📌 Thông báo' : s.kind === 'office' ? `💼 ${(s.office || []).length + (s.officeCustom || []).length} dự án Office` : `📝 ${s.qs.length} câu`} · ${x.n}${topicOf(s) ? ' · ' + C.esc(topicOf(s).n) : ''}${s.grade ? ' · ' + C.esc(s.grade) : ''}${s.byName ? ' · ' + C.esc(s.byName) : ''}${bad ? ` · <span class="warnline">⚠ ${bad} câu cần sửa</span>` : ''}</small></div>
         <span class="lib-at">${ago(s.updated)}</span>
         <span class="lib-act"><button class="btn sm ghost" data-play title="Tổ chức trò chơi với đề này">▶ Chơi</button><button class="btn sm ghost" data-pv title="Xem thử">👁</button><button class="btn sm ghost" data-d title="Nhân bản">⧉</button><button class="btn sm ghost" data-x title="Xoá">🗑</button></span></div>`; }).join('') || `<div class="lib-empty"><div style="font-size:44px">${sj ? sj.ic : '📚'}</div><h3>${S.length ? 'Không có đề nào khớp' : 'Chưa có đề nào'}</h3><p class="muted">Tạo đề mới hoặc nhập nhanh từ PDF/Word. Đề <b>xuất bản</b> sẽ hiện trong phần Ôn luyện của học sinh, đúng tab môn.</p><button class="btn qzb" data-nw2>＋ Tạo đề mới</button></div>`}</div>
       <p class="muted" style="font-size:13px">Mẫu soạn đề để nhập nhanh: <a href="#" data-sample="pdf">tải mẫu PDF</a> · <a href="#" data-sample="docx">tải mẫu Word</a></p></section></div>`;
@@ -211,11 +211,12 @@ function drawList() {
   C.$('#nw').onclick = createSet; const n2 = P.querySelector('[data-nw2]'); if (n2) n2.onclick = createSet;
   C.$('#imp').onclick = () => { view = 'import'; importState = null; drawImport(); };
   C.$('#offAsg').onclick = () => officeModal();
+  C.$('#notiAdd').onclick = () => noticeModal();
   C.$('#mm').onclick = () => { view = 'memes'; drawMemes(); };
   P.querySelectorAll('[data-sample]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); const p = await C.T.sample(b.dataset.sample); if (p) C.toast('Đã lưu: ' + p, 4000); }));
   P.querySelectorAll('.lib-row').forEach((row) => {
     const s = lib.sets.find((x) => x.id === row.dataset.id);
-    row.onclick = (e) => { if (e.target.closest('button')) return; if (s.kind === 'office') return officeModal(s); view = 'edit'; editId = s.id; drawEdit(); };
+    row.onclick = (e) => { if (e.target.closest('button')) return; if (s.kind === 'office') return officeModal(s); if (s.kind === 'notice') return noticeModal(s); view = 'edit'; editId = s.id; drawEdit(); };
     row.querySelector('[data-pv]').onclick = () => (s.qs.length ? preview(s, 0) : C.toast('Đề chưa có câu nào'));
     row.querySelector('[data-play]').onclick = () => { if (!s.qs.length) return C.toast('Đề chưa có câu nào'); window.__arenaPick = s.id; C.go && C.go('arena'); };
     row.querySelector('[data-d]').onclick = async () => { const n = JSON.parse(JSON.stringify(s)); n.id = rid('s'); n.title = s.title + ' (bản sao)'; n.published = false; n.qs.forEach((x) => (x.id = rid('g'))); lib.sets.unshift(n); await C.T.putSet(n); drawList(); };
@@ -439,6 +440,7 @@ function settingsModal(s, publish) {
     <div class="muted" style="font-size:13px;margin:-4px 0 6px 26px">🔒 Chỉ bật Kiểm tra (tắt Luyện tập) = <b>đề kiểm tra chính thức</b>: máy HS không nhận đáp án, máy giáo viên chấm qua mạng LAN, mỗi em xem điểm tối đa 3 lần; đề này không đưa lên Internet.</div>
     <label class="chk"><input type="checkbox" id="oS" ${s.shuffle ? 'checked' : ''}> Trộn thứ tự câu</label>
     <label class="chk">⏰ Hạn làm bài <input class="field mini" id="oDue" type="date" value="${s.due || ''}" style="width:auto"> <span class="muted">(không bắt buộc – học sinh thấy hạn, làm xong đúng hạn được +30 XP)</span></label>
+    <label class="chk"><input type="checkbox" id="oMR" ${s.memeRandom ? 'checked' : ''}> 🎲 <b>Meme ngẫu nhiên</b> <span class="muted">– mỗi lần đúng/sai hiện một meme bất kì trong kho của thầy cô (Meme chung + meme của mọi đề + meme từng câu)</span></label>
     <details class="memebox"><summary>😂 Meme riêng của đề <span class="muted">(${s.memes.ok.length + s.memes.no.length}) – để trống thì dùng Meme chung</span></summary></details>
     ${publish ? '<p class="muted" style="font-size:13px">Sau khi xuất bản, đề hiện trong phần <b>Ôn luyện</b> của học sinh (đúng tab môn) qua mạng LAN, và qua Internet nếu trường đã cài.</p>' : ''}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>${publish ? '🚀 Xuất bản' : 'Lưu'}</button></div></div></div>`);
@@ -452,12 +454,12 @@ function settingsModal(s, publish) {
     s.title = v('sT').value.trim() || s.title; s.subject = v('sS').value; s.topic = v('sTp').value; s.grade = v('sG').value.trim(); s.desc = v('sD').value.trim();
     s.cls = [...document.querySelectorAll('.asgc:checked')].map((x) => x.value); s.shared = !!(v('oSh') && v('oSh').checked);
     s.practice = v('oP').checked; s.exam = v('oE').checked; if (!s.practice && !s.exam) s.practice = true;
-    s.time = Math.max(0, Math.min(180, +v('oT').value || 0)); s.shuffle = v('oS').checked; s.due = v('oDue').value || '';
+    s.time = Math.max(0, Math.min(180, +v('oT').value || 0)); s.shuffle = v('oS').checked; s.memeRandom = v('oMR').checked; s.due = v('oDue').value || '';
     if (publish) { s.published = true; setTimeout(() => aiAuto(C.T, C.toast), 1500); }
     const saved = touch(true); d.remove(); drawEdit();
     if (publish || s.published) Promise.resolve(saved).then(async () => { // báo rõ đề đã lên cơ sở dữ liệu chưa → học sinh làm ở nhà bất cứ lúc nào
       const r = C.T.cloudPub ? await C.T.cloudPub(s.id).catch(() => null) : null;
-      C.toast(r && r.ok ? `🚀 Đã xuất bản & đưa lên mạng cho lớp ${r.cls.map((c) => c.replace(/_/g, ' ')).join(', ')} – học sinh làm ở trường hoặc ở nhà bất cứ lúc nào.` : `🚀 Đã xuất bản cho học sinh ở trường.${r && r.msg ? ' ⚠️ Chưa lên mạng: ' + r.msg : ''}`, 9000);
+      C.toast(r && r.ok ? `🚀 Đã xuất bản & đưa lên mạng cho lớp ${(r.cls || []).map((c) => c.replace(/_/g, ' ')).join(', ')} – học sinh làm ở trường hoặc ở nhà bất cứ lúc nào.` : `🚀 Đã xuất bản cho học sinh ở trường.${r && r.msg ? ' ⚠️ Chưa lên mạng: ' + r.msg : ''}`, 9000);
     });
   };
 }
@@ -553,8 +555,8 @@ function preview(s, start) {
     if (!isAnswered(q, st) || (q.t === 'hot' && !st.ans)) return C.toast('Hãy trả lời trước đã');
     const ok = isCorrect(q, st); st.locked = true; st.reveal && st.reveal();
     d.querySelector('#pvb').insertAdjacentHTML('beforeend', `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? '✅ Chính xác!' : '❌ Chưa đúng.'}</b> ${C.esc(q.e || '')}</div>`);
-    const own = ok ? q.okm : q.nom; const list = own ? [own] : (ok ? s.memes.ok : s.memes.no).length ? (ok ? s.memes.ok : s.memes.no) : ok ? lib.memes.ok : lib.memes.no;
-    showMeme(list, lib.base, ok);
+    const [list, base] = pickMeme(q, ok, { ...s, base: lib.base }, { ...lib.memes, base: lib.base }, lib.sets.map((x) => ({ ...x, base: lib.base })));
+    showMeme(list, base, ok);
   };
   draw();
 }
@@ -791,4 +793,27 @@ async function officeModal(s0) {
     C.toast(r && r.ok ? `🚀 Đã giao cho lớp ${(r.cls || []).map((c) => c.replace(/_/g, ' ')).join(', ')} – học sinh làm ở trường hoặc ở nhà.` : `🚀 Đã giao cho học sinh ở trường (mạng LAN).${r && r.msg ? ' ⚠️ Chưa lên mạng: ' + r.msg : ''}`, 6000);
   };
   list(); custom();
+}
+
+// ================= THÔNG BÁO GHIM (hiện trên Trang chủ và Ôn luyện của học sinh) =================
+async function noticeModal(s0) {
+  const s = s0 ? { ...s0 } : { ...newSet('Thông báo ' + new Date().toLocaleDateString('vi-VN')), kind: 'notice', exam: false };
+  const d = h(`<div class="ic3-modal"><div class="card qz-form"><h3>📌 ${s0 ? 'Sửa' : 'Ghim'} thông báo</h3>
+    <label>Tiêu đề<input class="field" id="nT" value="${C.esc(s.title)}" maxlength="80"></label>
+    <label>Nội dung<textarea class="field" id="nB" rows="4" maxlength="600" placeholder="vd: Thứ Sáu kiểm tra Excel – các em ôn lại hàm SUMIF và biểu đồ.">${C.esc(s.notice || '')}</textarea></label>
+    <div class="qz-2"><label>Hiện đến hết ngày <small class="muted">(để trống = luôn hiện)</small><input class="field" id="nDue" type="date" value="${s.due || ''}"></label><div></div></div>
+    <div class="asgbox"><b>Gửi cho lớp</b> <small class="muted">(để trống = mọi lớp thầy cô phụ trách)</small><div>${((C.ME && C.ME.cls) || []).map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="nc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Học sinh trong mạng LAN đều nhận được.</span>'}</div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${s0 ? '<button class="btn ghost" data-del style="color:#d70015;margin-right:auto">Gỡ thông báo</button>' : ''}<button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>📌 Ghim</button></div></div></div>`);
+  document.body.appendChild(d);
+  const $d = (q) => d.querySelector(q);
+  $d('[data-c]').onclick = () => d.remove();
+  if (s0) $d('[data-del]').onclick = async () => { s0.published = false; await C.T.putSet(s0); if (C.T.cloudPub) await C.T.cloudPub(s0.id).catch(() => null); await C.T.delSet(s0.id); lib.sets = lib.sets.filter((x) => x.id !== s0.id); d.remove(); drawList(); C.toast('Đã gỡ thông báo'); };
+  $d('[data-ok]').onclick = async () => {
+    const body = $d('#nB').value.trim(); if (!body) return C.toast('Hãy nhập nội dung thông báo');
+    Object.assign(s, { title: $d('#nT').value.trim() || s.title, notice: body.slice(0, 600), due: $d('#nDue').value || '', cls: [...d.querySelectorAll('.nc:checked')].map((x) => x.value), kind: 'notice', qs: [], practice: true, exam: false, published: true, updated: Date.now() });
+    const i = lib.sets.findIndex((x) => x.id === s.id); if (i >= 0) lib.sets[i] = s; else lib.sets.unshift(s);
+    await C.T.putSet(s); d.remove(); drawList();
+    const r = C.T.cloudPub ? await C.T.cloudPub(s.id).catch(() => null) : null;
+    C.toast(r && r.ok ? '📌 Đã ghim – học sinh thấy ở Trang chủ và Ôn luyện (ở trường và ở nhà).' : `📌 Đã ghim cho học sinh ở trường.${r && r.msg ? ' ⚠️ Chưa lên mạng: ' + r.msg : ''}`, 6000);
+  };
 }

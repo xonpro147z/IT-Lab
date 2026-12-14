@@ -1,93 +1,83 @@
-name: Build LabControl
+# Tự động đóng gói TinHocLab cho Windows (.exe), macOS (.dmg) và Linux (.deb)
+# Chạy khi đẩy tag dạng v1.0.0, hoặc bấm "Run workflow" trong thẻ Actions.
+name: Build IT Island
 
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  agent:
+  build:
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, exe: labcontrol-agent.exe, script: '*.cmd', name: labcontrol-agent-windows-x64 }
-          - { os: ubuntu-22.04, exe: labcontrol-agent, script: '*.sh', name: labcontrol-agent-linux-x64 }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: "agent\ncrates/lc-core" }
-      - name: Thư viện hệ thống (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libxcb1-dev libgl1-mesa-dev
-      - name: Kiểm thử và build Agent
-        shell: bash
-        run: |
-          (cd crates/lc-core && cargo test --release)
-          cd agent && cargo test --release && cargo build --release
-      - name: Gom file (Agent + script cài nằm chung một thư mục)
-        shell: bash
-        run: |
-          mkdir dist
-          cp agent/target/release/${{ matrix.exe }} deploy/agent/${{ matrix.script }} LICENSE dist/
-          cp docs/HUONG-DAN.md dist/
-      - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.name }}", path: dist/* }
-
-  console:
-    # bộ cài máy giáo viên mang theo Agent (Windows + Linux) để cập nhật máy học sinh từ xa
-    needs: [agent]
-    strategy:
-      matrix:
-        include:
-          - { os: windows-latest, name: labcontrol-console-windows }
-          - { os: ubuntu-22.04, name: labcontrol-console-linux }
-          # bản Mac chạy được cả chip Apple (M1…) lẫn Intel
-          - { os: macos-latest, name: labcontrol-console-macos, args: "--target universal-apple-darwin --bundles app,dmg" }
+          - os: windows-latest
+            cmd: npm run dist:win
+          - os: macos-latest
+            cmd: npm run dist:mac
+          - os: ubuntu-latest
+            cmd: npm run dist:linux
+          # bản Giáo viên (đi chung Release; tệp tên IT-Island-GiaoVien-…)
+          - os: windows-latest
+            cmd: npm run dist:teacher:win
+          - os: macos-latest
+            cmd: npm run dist:teacher:mac
+          - os: ubuntu-latest
+            cmd: npm run dist:teacher:linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: console/package-lock.json }
-      - uses: dtolnay/rust-toolchain@stable
-        with: { targets: "${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}" }
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: console/src-tauri }
-      - name: Thư viện hệ thống (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
-      - uses: actions/download-artifact@v4
-        with: { name: labcontrol-agent-windows-x64, path: console/src-tauri/resources/agent/windows }
-      - uses: actions/download-artifact@v4
-        with: { name: labcontrol-agent-linux-x64, path: console/src-tauri/resources/agent/linux }
-      - name: Build Console
-        working-directory: console
-        run: npm ci && npx tauri build ${{ matrix.args }}
-      - name: Gom file
-        shell: bash
-        run: |
-          mkdir dist
-          find console/src-tauri/target -path '*/release/bundle/*' \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' \) -exec cp {} dist/ \;
-          if [ "$RUNNER_OS" = "Windows" ]; then cp deploy/console/mo-tuong-lua-may-giao-vien.cmd dist/; fi
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Kiểm tra đủ file & import (chặn bản thiếu file → trắng trang)
+        run: node tools/check-imports.mjs
+      - name: Test đơn vị
+        run: node --test test/unit/*.test.js
+      - name: Đóng gói
+        run: ${{ matrix.cmd }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
       - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.name }}", path: dist/* }
+        with:
+          name: IT-Island-${{ matrix.os }}-${{ strategy.job-index }}
+          # latest*.yml chỉ lấy của bản học sinh (máy học sinh tự cập nhật theo tệp này)
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.deb
+            dist/*.AppImage
+            dist/*.zip
+            dist/*.blockmap
+            dist/latest*.yml
+            dist-teacher/*.exe
+            dist-teacher/*.dmg
+            dist-teacher/*.deb
+            dist-teacher/*.AppImage
+            dist-teacher/*.zip
+            dist-teacher/*.blockmap
+            dist-teacher/teacher*.yml
+          if-no-files-found: ignore
 
+  # Chỉ 1 job tạo Release, sau khi cả 3 máy đóng gói xong (tránh tạo trùng)
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [agent, console]
-    runs-on: ubuntu-24.04
-    permissions: { contents: write }
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: artifacts }
-      - name: Gom file phát hành
-        run: |
-          mkdir out
-          cp artifacts/labcontrol-console-windows/* artifacts/labcontrol-console-linux/* artifacts/labcontrol-console-macos/* out/
-          (cd artifacts/labcontrol-agent-windows-x64 && zip -qr ../../out/labcontrol-agent-windows-x64.zip .)
-          (cd artifacts/labcontrol-agent-linux-x64 && chmod +x labcontrol-agent install-agent-linux.sh && tar czf ../../out/labcontrol-agent-linux-x64.tar.gz .)
-          (cd out && sha256sum * > SHA256SUMS.txt)
-      - uses: softprops/action-gh-release@v2
-        with: { files: out/*, generate_release_notes: true }
+        with:
+          path: out
+          merge-multiple: true
+      - name: Tạo Release và đính kèm file cài đặt
+        uses: softprops/action-gh-release@v2
+        with:
+          # tệp nằm trong out/dist/… và out/dist-teacher/… (mỗi máy tải lên giữ nguyên thư mục) → lấy mọi cấp
+          files: out/**/*

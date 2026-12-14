@@ -72,6 +72,7 @@
       const D = daily(key), cap = (SRC[src] || ['', 60])[1], used = D.xp[src] || 0, give = Math.max(0, Math.min(Math.round(xp), cap - used));
       if (!give || !addXP(key, give, me)) { if (!give && why) pop(`Hôm nay đã đủ XP từ ${(SRC[src] || [src])[0]} – thử phòng học khác nhé!`); return 0; }
       D.xp[src] = used + give; saveDaily(key, D);
+      try { const H = get('thl.xp.days', {}), day = today(), M = (H[key] = H[key] || {}); M[day] = (M[day] || 0) + give; for (const k of Object.keys(M).sort().slice(0, -60)) delete M[k]; set('thl.xp.days', H); } catch {} // lịch học 7 ngày ở trang chủ
       pop(`+${give} XP · ${why || (SRC[src] || [src])[0]}`);
       try { window.dispatchEvent(new CustomEvent('thl-xp', { detail: { src, give } })); } catch {}
       return give;
@@ -104,6 +105,7 @@
       if (me && me !== p) (me.badges = me.badges || {})[id] = p.badges[id];
       return true;
     },
+    days() { const key = meKey(); return key ? get('thl.xp.days', {})[key] || {} : {}; },
     me() { const key = meKey(); return key ? get('thl.ic3.profiles', {})[key] || null : null; },
     // danh sách nhiệm vụ hôm nay cho giao diện
     state() {

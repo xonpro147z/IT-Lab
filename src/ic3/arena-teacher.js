@@ -13,7 +13,7 @@ let MT = null; // cảnh núi trên bảng giáo viên (giữ qua các lần c�
 export const MODES = [
   ['classic', '⚡', 'Cổ điển', 'Cả lớp cùng trả lời từng câu. Đúng và nhanh được nhiều điểm.'],
   ['team', '🤝', 'Đấu đội', 'Chia 2–4 đội ngẫu nhiên. Điểm đội = điểm trung bình các thành viên.'],
-  ['tug', '🪢', 'Kéo co đội', 'Chia 2 đội Xanh – Đỏ. Mỗi câu đúng kéo dây về phía đội mình – đội nào kéo dây qua vạch giữa nhiều hơn sẽ thắng.'],
+  ['tug', '🪢', 'Kéo co đội', 'Cả lớp chia 2 đội Xanh – Đỏ, mỗi em tự trả lời liên tục (không chờ chuyển câu). Mỗi câu đúng kéo dây về đội mình; kéo qua vạch hoặc hết giờ thì đội đang thắng thế thắng.'],
   ['hacker', '💻', 'Hacker', 'Tự trả lời theo tốc độ riêng. Đúng được mở rương ₿, có thể HACK đoán mật khẩu để lấy ₿ của bạn.'],
   ['cafe', '☕', 'Quán cà phê', 'Trả lời đúng để có món, phục vụ khách lấy tiền, nâng cấp quán.'],
   ['mastery', '🏔️', 'Đỉnh cao tinh thông', 'Leo núi: phải trả lời ĐÚNG mọi câu mới lên đỉnh, câu sai sẽ quay lại hỏi tiếp.'],
@@ -59,11 +59,16 @@ async function render(soft) {
       <div class="arprog"><i id="arBar"></i></div><div class="muted" id="arAnsN"></div>${ST.mode === 'tug' ? '<div id="arTug"></div>' : ''}</div>
       <div class="card arside"><h3>Bảng xếp hạng</h3><ol class="arrank" id="arRank"></ol></div></div>`;
   }
-  if (ST.phase === 'play') {
+  if (ST.phase === 'play' && ST.mode === 'tug') {
+    body = `<div class="card artug"><div id="arTug" class="play"></div><div class="tg-hud" id="tgHudT"></div></div>
+      <div class="artcols"><div class="card arside" id="tgCol1"></div><div class="card arside" id="tgCol0"></div></div>
+      <details class="card"><summary><b>Bảng chi tiết từng học sinh</b> <span class="muted">(đã làm, đúng, lượt kéo)</span></summary><div id="arPlay"></div></details>`;
+  } else if (ST.phase === 'play') {
     body = `<div class="arq"><div class="card arqbox"><div class="arqtop"><span class="pill">${MODE_LBL[ST.mode]}</span><span class="pill">Mỗi em tự làm theo tốc độ riêng</span><span class="arclock" id="arClock"></span></div>
       <div id="arPlay"></div></div><div class="card arside"><h3>${ST.teams ? 'Các đội' : 'Bảng xếp hạng'}</h3><ol class="arrank" id="arRank"></ol></div></div>`;
   }
-  if (ST.phase === 'end') {
+  if (ST.phase === 'end' && ST.mode === 'tug') body = tugEndT(players);
+  else if (ST.phase === 'end') {
     const top = players.slice(0, 3), TM = ST.teams, tie = TM && TM[1] && TM[0].avg === TM[1].avg;
     // chơi theo đội: bục là của cả đội (đội thắng ở giữa, kèm các thành viên), không vinh danh từng em
     const teamPod = TM ? `<div class="arpod">${[1, 0, 2].filter((i) => TM[i]).map((i) => { const mem = players.filter((p) => p.team === TM[i].i); return `<div class="pd p${i + 1} tpd" style="--c:${TM[i].color}"><div class="tav">${mem.slice(0, 5).map((p) => `<span title="${esc(p.name)}">${portrait(p.look, 40)}</span>`).join('')}</div><b style="color:${TM[i].color}">${tie ? '' : i === 0 ? '🏆 ' : ''}${esc(TM[i].name)}</b><span>${TM[i].avg} điểm TB · ${TM[i].n} em${mem[0] ? `<br>⭐ ${esc(mem[0].name)}` : ''}</span><div class="blk">${tie ? '=' : i + 1}</div></div>`; }).join('')}</div>` : '';
@@ -82,6 +87,7 @@ async function render(soft) {
   if (ST.phase === 'question') btn('⏭ Kết thúc câu này', 'ghost', () => act('next'));
   if (ST.phase === 'reveal') btn(ST.qi + 1 >= ST.total ? '🏆 Xem kết quả' : '▶ Câu tiếp theo', 'red', () => act('next'));
   if (ST.phase !== 'end' && ST.phase !== 'lobby') btn('Dừng trận', 'ghost', async () => { if (await sure('Dừng trận đấu?', 'Kết quả đến câu hiện tại sẽ được lưu.', 'Dừng')) act('end'); });
+  if (ST.phase !== 'end') { const bb = btn('🤖 +10 học sinh ảo', 'ghost', () => act('bots', { n: 10, acc: 0.7 })); bb.title = 'Thêm 10 bạn ảo tự trả lời (đúng khoảng 70%) để thầy cô thử trò chơi một mình. Bạn ảo không được lưu vào kết quả.'; }
   if (ST.phase === 'end') btn('＋ Trận mới', 'red', async () => { await T.arena('close'); ST = null; resetRanks(); onState(null); render(); });
   const mb = btn(isMuted() ? '🔇' : '🔊', 'ghost', () => { setMuted(!isMuted()); mb.textContent = isMuted() ? '🔇' : '🔊'; onState(ST); }); mb.title = 'Bật/tắt nhạc';
   btn(document.fullscreenElement ? '🗗 Thu nhỏ' : '⛶ Trình chiếu', 'ghost', () => { if (document.fullscreenElement) { document.exitFullscreen(); document.body.classList.remove('arproj'); } else { document.documentElement.requestFullscreen().catch(() => {}); document.body.classList.add('arproj'); } setTimeout(render, 300); });
@@ -106,6 +112,8 @@ function updateLive() {
     const w = $('#arWait'); if (w) w.textContent = players.length ? '' : '– đang chờ học sinh vào phòng…';
     const s = $('#arStart'); if (s) s.disabled = !players.length;
   }
+  if (ST.phase === 'play' && ST.mode === 'tug') { tickClock(); const tg = $('#arTug'); if (tg) tug3(tg); tugLive(); }
+  if (ST.phase === 'end' && ST.mode === 'tug') { const tg = $('#arTug'); if (tg) tug3(tg); }
   if (ST.phase === 'play') {
     tickClock();
     const pl = $('#arPlay'), tot = ST.total;
@@ -133,14 +141,41 @@ function updateLive() {
 // ---------- sân kéo co 3D trên màn chiếu: nhân vật thật của học sinh, đội Xanh (team 1) trái – đội Đỏ (team 0) phải ----------
 let T3 = null, T3intro = false;
 function dropTug() { if (T3) { T3.dispose(); T3 = null; } T3intro = false; }
+const TN = [['🔴', 'ĐỘI ĐỎ', '#ff3b30'], ['🔵', 'ĐỘI XANH', '#0a84ff']];
+// kéo co (màn chiếu): thanh dây, số bạn và lượt kéo mỗi đội, ngôi sao từng đội
+function tugLive() {
+  const { esc, $ } = ctx, ps = ST.players || [], P = ST.pulls || [0, 0], r = ST.rope || 0, n = (k) => ps.filter((p) => p.team === k).length, pos = 50 + r * 50;
+  const h = $('#tgHudT'); if (h) h.innerHTML = `<div class="tg-t b"><b>🔵 ĐỘI XANH</b><span>${n(1)} bạn · ${P[1]} lượt kéo</span></div>
+    <div class="tg-meter"><i class="gl"></i><i class="gr"></i><i class="mid"></i><em style="left:${pos}%">🎀</em><div class="tg-fill" style="left:${Math.min(50, pos)}%;width:${Math.abs(pos - 50)}%;background:${r > 0 ? '#ff3b30' : '#0a84ff'}"></div></div>
+    <div class="tg-t r"><b>ĐỘI ĐỎ 🔴</b><span>${n(0)} bạn · ${P[0]} lượt kéo</span></div><div class="tg-clock">⏱ <span id="arClock"></span></div>`;
+  for (const k of [0, 1]) { const c = $('#tgCol' + k); if (!c) continue; const L = ps.filter((p) => p.team === k).sort((a, b) => b.pulls - a.pulls);
+    const html = `<h3 style="color:${TN[k][2]}">${TN[k][0]} ${TN[k][1]} <small class="muted">${L.length} bạn</small></h3><ol class="arrank tgr">${L.map((p, i) => `<li class="${p.online ? '' : 'off'}"><span class="pav">${portrait(p.look, 26)}</span><span class="nm">${i < 3 && p.pulls ? ['🥇', '🥈', '🥉'][i] + ' ' : ''}${esc(p.name)}</span><b>${p.pulls} 🪢</b></li>`).join('')}</ol>`;
+    if (c.dataset.k !== html) { c.dataset.k = html; c.innerHTML = html; } }
+  const pl = $('#arPlay'); if (pl) pl.innerHTML = `<table class="tbl"><tr><th>#</th><th>Học sinh</th><th>Đội</th><th>Đã làm</th><th>Đúng</th><th>Lượt kéo</th><th>Điểm</th></tr>${ps.map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td style="color:${TN[p.team] ? TN[p.team][2] : ''}">${TN[p.team] ? TN[p.team][0] : ''}</td><td>${p.answeredN}</td><td>${p.correct}</td><td>${p.pulls}</td><td>${p.score}</td></tr>`).join('')}</table>`;
+}
+// công bố kết quả kéo co trên màn chiếu: sân 3D đội thắng ăn mừng, tên đội thắng thật to, thống kê 2 đội, 3 ngôi sao mỗi đội
+function tugEndT(ps) {
+  const { esc } = ctx, w = ST.win ?? null, P = ST.pulls || [0, 0];
+  const st = (k) => { const L = ps.filter((p) => p.team === k), a = L.reduce((x, p) => x + p.answeredN, 0), c = L.reduce((x, p) => x + p.correct, 0); return { L: L.sort((x, y) => y.pulls - x.pulls), acc: a ? Math.round((c / a) * 100) : 0, a }; };
+  const S2 = [st(0), st(1)], order = w === 1 ? [1, 0] : [0, 1];
+  const card = (k) => `<div class="tgc ${w === k ? 'won' : ''}" style="--c:${TN[k][2]}"><div class="tgc-h"><b>${w === k ? '🏆 ' : ''}${TN[k][0]} ${TN[k][1]}</b><span>${w === k ? 'CHIẾN THẮNG' : w === null ? 'HOÀ' : 'Á QUÂN'}</span></div>
+    <div class="tgc-n"><span><b>${S2[k].L.length}</b>bạn</span><span><b>${P[k]}</b>lượt kéo</span><span><b>${S2[k].acc}%</b>trả lời đúng</span></div>
+    <div class="tgc-star">${S2[k].L.slice(0, 3).filter((p) => p.pulls).map((p, i) => `<div><span class="pav">${portrait(p.look, 54)}</span><em>${['🥇', '🥈', '🥉'][i]}</em><b>${esc(p.name)}</b><small>${p.pulls} lượt kéo</small></div>`).join('') || '<p class="muted">Chưa có lượt kéo</p>'}</div>
+    <div class="tgc-all">${S2[k].L.slice(3).map((p) => `<span>${esc(p.name)} <b>${p.pulls}</b></span>`).join('')}</div></div>`;
+  return `<div class="card artug end" style="--c:${w === null ? '#ff9500' : TN[w][2]}"><div id="arTug" class="end"></div>
+      <div class="tg-ban"><small>KẾT QUẢ KÉO CO · ${esc(ST.title)}</small><h1>${w === null ? '🤝 HAI ĐỘI HOÀ!' : `${TN[w][0]} ${TN[w][1]} CHIẾN THẮNG!`}</h1></div></div>
+    <div class="tgcards">${order.map(card).join('')}</div>
+    <details class="card"><summary><b>Bảng điểm từng học sinh</b> <span class="muted">· kết quả đã lưu vào thẻ "Kết quả"</span></summary><table class="tbl"><tr><th>Hạng</th><th>Học sinh</th><th>Lớp</th><th>Đội</th><th>Đúng</th><th>Lượt kéo</th><th>Điểm</th></tr>${ps.map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${esc(p.class)}</td><td>${TN[p.team] ? TN[p.team][0] : ''}</td><td>${p.correct}/${p.answeredN}</td><td>${p.pulls}</td><td><b>${p.score}</b></td></tr>`).join('')}</table></details>`;
+}
 function tug3(tg) {
   if (!T3) T3 = createTug3D(document.createElement('div'));
   if (T3.el.parentNode !== tg) tg.appendChild(T3.el);
   const ps = ST.players || [], side = (i) => ps.filter((p) => p.team === i).map((p) => ({ id: p.pid, name: p.name, look: p.look }));
   T3.setTeams(side(1), side(0));
-  const t = ST.teams || [], R = t.find((x) => x.i === 0) || { avg: 0 }, B = t.find((x) => x.i === 1) || { avg: 0 };
-  T3.setRope((R.avg - B.avg) / Math.max(600, R.avg + B.avg));
-  if (!T3intro && ST.qi === 0 && ST.startIn > 6000) { T3intro = true; tg.classList.add('big'); T3.intro(() => {}).then(() => tg.classList.remove('big')); }
+  if (ST.rope !== undefined) T3.setRope(ST.rope);
+  else { const t = ST.teams || [], R = t.find((x) => x.i === 0) || { avg: 0 }, B = t.find((x) => x.i === 1) || { avg: 0 }; T3.setRope((R.avg - B.avg) / Math.max(600, R.avg + B.avg)); }
+  if (ST.phase === 'end') T3.end(ST.win ?? null);
+  if (!T3intro && ((ST.phase === 'play' && ST.startIn > 2500) || (ST.phase === 'question' && ST.qi === 0 && ST.startIn > 6000))) { /* kéo co: màn lia máy quay giới thiệu 2 đội */ T3intro = true; tg.classList.add('big'); T3.intro(() => {}).then(() => tg.classList.remove('big')); }
 }
 function renderSetup() {
   const { $, T, toast, esc } = ctx;
@@ -165,7 +200,7 @@ function renderSetup() {
     const syncTitle = () => { const x = sets.find((y) => 'S:' + y.id === $('#arSrc').value); if (x) $('#arTitle').value = x.title; }; $('#arSrc').onchange = syncTitle; syncTitle();
     if (window.__arenaPick) { const o = $('#arSrc').querySelector(`option[value="S:${window.__arenaPick}"]`); if (o) { $('#arSrc').value = o.value; $('#arTitle').value = o.textContent.replace(/ \(\d+ câu\)$/, ''); } window.__arenaPick = null; } // bấm "▶ Chơi" ở Thư viện
     let mode = 'classic';
-    const showOpts = () => { const self = ['hacker', 'cafe', 'mastery'].includes(mode); document.querySelectorAll('.ar-self').forEach((e) => (e.hidden = !self)); document.querySelectorAll('.ar-cls').forEach((e) => (e.hidden = self)); document.querySelectorAll('.ar-mast').forEach((e) => (e.hidden = mode !== 'mastery')); document.querySelectorAll('.ar-team').forEach((e) => (e.hidden = mode !== 'team')); if (self && +$('#arCount').value < 15) $('#arCount').value = '20'; };
+    const showOpts = () => { const self = ['hacker', 'cafe', 'mastery', 'tug'].includes(mode); document.querySelectorAll('.ar-self').forEach((e) => (e.hidden = !self)); document.querySelectorAll('.ar-cls').forEach((e) => (e.hidden = self)); document.querySelectorAll('.ar-mast').forEach((e) => (e.hidden = mode !== 'mastery')); document.querySelectorAll('.ar-team').forEach((e) => (e.hidden = mode !== 'team')); if (self && +$('#arCount').value < 15) $('#arCount').value = '20'; };
     $('#arModes').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; document.querySelectorAll('#arModes button').forEach((x) => x.classList.toggle('on', x === b)); showOpts(); };
     $('#arCreate').onclick = async () => {
       const src = $('#arSrc').value, simple = $('#arSimple').checked;

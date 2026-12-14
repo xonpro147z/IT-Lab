@@ -184,6 +184,31 @@ class Teachers {
     this.remember(u, String(next), this.me); return { ok: true };
   }
   // đề đã xuất bản → lên Firebase để học sinh ở nhà cũng ôn được; huỷ xuất bản/xoá → gỡ xuống
+  // lấy bài HS làm ở nhà (res/main/{u}) mới hơn mốc 'since' của từng em; trả về danh sách bản ghi kết quả
+  async pullRes(users, since = {}) {
+    const fb = this.fb(); if (!fb || !this.me || this.me.local) return { ok: false, rows: [], since };
+    // theo mốc 'at' (giờ máy chủ), lấy cả mốc cũ: bài trùng mã bị addResult bỏ – không lọt bài cùng mili-giây
+    const rows = [], next = { ...since }, q = (t) => `?orderBy=%22at%22&startAt=${t}&limitToFirst=300`;
+    for (const u of users) {
+      if (!/^[a-z0-9_.-]{1,60}$/.test(u)) continue;
+      const t0 = +since[u] || 0;
+      try {
+        const R = (await fb.get(`res/main/${u}${q(t0)}`, 15000)) || {};
+        for (const v of Object.values(R)) { try { rows.push({ ...JSON.parse(v.j), u }); } catch {} if (+v.at > (+next[u] || 0)) next[u] = +v.at; }
+      } catch (e) { if (e.status === 401 || e.status === 403) continue; return { ok: false, rows, since: next, msg: e.message }; } // em chưa có tài khoản trên mạng: bỏ qua
+    }
+    return { ok: true, rows, since: next };
+  }
+  // dọn bài ở nhà quá 1 năm (luật chỉ cho GV lớp đó xoá bài cũ hơn 365 ngày) – giữ Firebase gói miễn phí gọn
+  async cleanRes(users) {
+    const fb = this.fb(); if (!fb || !this.me || this.me.local) return 0;
+    const cut = Date.now() - 366 * 864e5; let n = 0;
+    for (const u of users) {
+      if (!/^[a-z0-9_.-]{1,60}$/.test(u)) continue;
+      try { const R = (await fb.get(`res/main/${u}?orderBy=%22at%22&endAt=${cut}&limitToFirst=200`, 15000)) || {}; for (const k of Object.keys(R)) { await fb.del(`res/main/${u}/${k}`, 8000); n++; } } catch {}
+    }
+    return n;
+  }
   myCls() { return [...new Set(((this.me && this.me.cls) || []).map(cid).filter(Boolean))]; }
   asgCls(set) { const mine = this.myCls(), want = Array.isArray(set.cls) && set.cls.length ? set.cls.map(cid) : mine; return [...new Set(want)].filter((c) => c && (this.me.r === 'admin' || mine.includes(c))); } // lớp GV chọn trong đề (đề không chọn lớp = mọi lớp mình phụ trách, giống mạng LAN), chỉ lớp đang phụ trách
   async publish(set, mediaDir) {
@@ -191,7 +216,7 @@ class Teachers {
     if (!this.me || this.me.local || this.me.offline) return { ok: false, msg: 'Thầy cô đang đăng nhập không có Internet – đăng nhập lại khi có mạng, đề sẽ tự lên.' };
     if (!set || !set.id) return { ok: false };
     const key = String(set.id).replace(/[.#$\[\]/]/g, '_');
-    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length || (set.kind === 'office' && ((set.office || []).length || (set.officeCustom || []).length))))) { for (const c of this.myCls()) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); await fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); return { ok: false, msg: set.published && set.exam && !set.practice ? 'Bài kiểm tra chỉ làm ở lớp – muốn học sinh làm ở nhà thì bật thêm “Ôn luyện”.' : '' }; } // đề hoặc bài giảng
+    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length || (set.kind === 'office' && ((set.office || []).length || (set.officeCustom || []).length)) || (set.kind === 'notice' && !!set.notice)))) { for (const c of this.myCls()) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); await fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); return { ok: false, msg: set.published && set.exam && !set.practice ? 'Bài kiểm tra chỉ làm ở lớp – muốn học sinh làm ở nhà thì bật thêm “Ôn luyện”.' : '' }; } // đề hoặc bài giảng
     const up = (this.T.cfg.smediaUp = this.T.cfg.smediaUp || {});
     for (const f of new Set(JSON.stringify(set).match(MEDIA_RE) || [])) {
       if (up[f]) continue; const p = path.join(mediaDir, f); if (!fs.existsSync(p) || fs.statSync(p).size > 600 * 1024) continue;
@@ -244,6 +269,8 @@ const TEACHER_RULES = {
   sses: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': `auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('k').isString() && newData.child('k').val() === root.child('spw/' + newData.child('sid').val() + '/' + newData.child('u').val()).val() && !root.child('sacc/' + newData.child('sid').val() + '/' + newData.child('u').val() + '/lk').exists()))` } },
   log: { '.read': IS_A, $id: { '.write': `(${IS_T}) && !data.exists()`, '.validate': `newData.child('by').val() === ${WHO} && newData.child('a').isString() && newData.child('a').val().length <= 40 && newData.child('t').isNumber()` } }, // nhật ký chỉ thêm
   sacc: { $sid: { '.read': IS_A, $u: { '.read': `(${SELF}) || ${MYSTU('data')}`, '.write': `(${IS_A}) || ((!data.exists() || (${KOF('data')} && ${TC("data.child('k').val()")})) && (!newData.exists() || (${KOF('newData')} && ${TC("newData.child('k').val()")})))` } } },
+  // res/{sid}/{u}/{id}: bài HS làm ở NHÀ (không gặp máy GV qua LAN) – chỉ thêm, không sửa/xoá; GV lớp mình đọc rồi chấm lại trên máy GV
+  res: { $sid: { $u: { '.read': `(${SELF}) || ${MYSTU(SACC)}`, '.indexOn': ['at'], $id: { '.write': `((${SELF}) && !data.exists()) || (${MYSTU(SACC)} && !newData.exists() && data.child('at').val() < now - 31536000000)`, '.validate': "newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 1000 && newData.child('at').val() === now && newData.child('j').isString() && newData.child('j').val().length < 40000 && $id.length <= 64" } } } },
   prog: { $sid: { $u: { '.read': `(${SELF}) || ${MYSTU(SACC)}`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } }, // tiến độ TỰ LUYỆN do máy HS ghi – không phải điểm chính thức
   // đề: riêng tư mặc định; setsPub/{id} = chia sẻ cho mọi GV (kho chung); setsBy/{id} = chủ đề
   setsBy: { '.read': 'auth != null', $id: { '.write': `(${IS_A}) || (${IS_T} && (!data.exists() || data.val() === ${WHO}) && (!newData.exists() || newData.val() === ${WHO}))` } },
@@ -260,16 +287,21 @@ async function cloudSets(conf, store, dir, cls) {
   const fb = new Fb(c, store), mdir = path.join(dir, 'media-cache'), cacheF = path.join(dir, `cloud-sets-${cid(cls) || '_'}.json`);
   try {
     const ck = cid(cls); if (!ck) throw new Error('no class'); // chưa đăng nhập HS online: dùng bản đã lưu
-    const t = {}, out = [];
-    for (const id of Object.keys((await fb.get(`asg/main/${ck}`, 20000)) || {})) { const v = await fb.get(`sets/${id}`, 20000).catch(() => null); if (v) t[id] = v; }
-    for (const v of Object.values(t)) { try { const s = JSON.parse(v); if (s && s.id && Array.isArray(s.qs)) out.push(s); } catch {} }
+    const out = [];
+    const ids = Object.keys((await fb.get(`asg/main/${ck}`, 20000)) || {});
+    const vals = await Promise.all(ids.map((id) => fb.get(`sets/${id}`, 20000).catch(() => null))); // song song: 20 đề không phải chờ 20 lượt
+    for (const v of vals) { try { const s = v && JSON.parse(v); if (s && s.id && Array.isArray(s.qs)) out.push(s); } catch {} }
+    cloudSets.err = ids.length ? '' : 'Lớp ' + cls + ' chưa được giao đề nào trên mạng';
     fs.mkdirSync(mdir, { recursive: true });
     for (const f of new Set(JSON.stringify(out).match(MEDIA_RE) || [])) {
       const p = path.join(mdir, f); if (fs.existsSync(p)) continue;
       const b = await fb.get(`smedia/${f.replace('.', '_')}`, 30000).catch(() => null); if (b) fs.writeFileSync(p, Buffer.from(b, 'base64'));
     }
     fs.writeFileSync(cacheF, JSON.stringify(out)); return out;
-  } catch { try { return JSON.parse(fs.readFileSync(cacheF, 'utf8')); } catch { return []; } }
+  } catch (e) {
+    cloudSets.err = e.message === 'no class' ? 'Chưa đăng nhập tài khoản học sinh' : e.status === 401 || e.status === 403 ? 'Máy chưa mở được phiên trên mạng cho tài khoản này – thầy cô kiểm tra đã “Đưa tài khoản lên mạng” và dán Quy tắc mới chưa' : 'Không tải được đề trên mạng (' + (e.message || 'mất mạng') + ')';
+    try { return JSON.parse(fs.readFileSync(cacheF, 'utf8')); } catch { return []; }
+  }
 }
 
 module.exports = { Teachers, TEACHER_RULES, H, cloudSets };

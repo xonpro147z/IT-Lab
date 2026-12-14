@@ -85,6 +85,7 @@ contextBridge.exposeInMainWorld('desktop', {
       stop: () => ipcRenderer.invoke('ic3:t:stop'),
       setRoom: (o) => ipcRenderer.invoke('ic3:t:setRoom', o),
       results: () => ipcRenderer.invoke('ic3:t:results'),
+      pullHome: () => ipcRenderer.invoke('ic3:t:pullHome'),
       del: (ids) => ipcRenderer.invoke('ic3:t:delete', ids),
       exportCsv: (name, csv) => ipcRenderer.invoke('ic3:t:export', { name, csv }),
       importFiles: () => ipcRenderer.invoke('ic3:t:import'),

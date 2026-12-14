@@ -14,3 +14,5 @@ button { font-family: inherit; }
 .btn.primary { background: #0f6cbd; border-color: #0f6cbd; color: #fff; }
 .btn.primary:hover { background: #115ea3; }
 [hidden] { display: none !important; }
+/* màn hình nhỏ: mọi hộp thoại không vượt khỏi khung nhìn, dài thì cuộn bên trong */
+.modal { max-width: min(720px, calc(100vw - 24px)); min-width: min(360px, calc(100vw - 24px)); max-height: calc(100vh - 24px); box-sizing: border-box; }

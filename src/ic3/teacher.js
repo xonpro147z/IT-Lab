@@ -43,7 +43,7 @@ const dstr = (t) => new Date(t).toLocaleString('vi-VN');
 const iso = (d) => d.toISOString().slice(0, 10);
 const MODE = { exam: 'Kiểm tra', practice: 'Luyện tập', review: 'Ôn câu sai', challenge: 'Thử thách 60s', pcbuild: 'Thi lắp ráp PC', arena: 'Đấu trường', office: 'Office' };
 
-let info = null, results = [], page = 'home', sub = {}, newIds = new Set(), ME = null;
+let typingRes = [], info = null, results = [], page = 'home', sub = {}, newIds = new Set(), ME = null;
 const F = { sch: '', cls: '', level: '', test: '', mode: '', from: iso(new Date(Date.now() - 6 * 864e5)), to: iso(new Date()), min: 0, best: false, q: '' };
 const ICON = {
   home: '<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -171,14 +171,15 @@ async function forgot(rec) {
 async function main(me) {
   ME = me || (await T.acct.status()).me || { n: 'Giáo viên', r: 'admin', local: true };
   document.body.classList.remove('qz-login');
-  info = await T.info(); results = (await T.results()).filter((r) => r.mode !== 'typing'); await loadCustomQs();
+  if (T.pullHome) T.pullHome().then((r) => { if (r && r.n) { toast(`🏠 Nhận ${r.n} bài học sinh làm ở nhà`); T.results().then((all) => { results = all.filter((x) => x.mode !== 'typing'); typingRes = all.filter((x) => x.mode === 'typing'); draw(); }); } }).catch(() => {});
+  info = await T.info(); { const all = await T.results(); results = all.filter((r) => r.mode !== 'typing'); typingRes = all.filter((r) => r.mode === 'typing'); } await loadCustomQs();
   if (!main.bound) {
     main.bound = true;
     setTimeout(() => aiAuto(T, toast), 8000); // AI tự viết lời giải cho câu chưa có (chạy ngầm, cần khoá Gemini)
     T.onEvent((e) => {
       if (!ME) return;
-      if (e.type === 'result' && e.data && e.data.mode === 'typing') return; // điểm gõ phím chỉ dùng cho Bảng vàng
-      if (e.type === 'result') { results.push(e.data); newIds.add(e.data.id); if (e.data.mode !== 'arena') toast(`📥 ${e.data.name} (${e.data.class}) vừa nộp: ${e.data.score}/1000`); if (page === 'reports' || page === 'home') draw(); }
+      if (e.type === 'result' && e.data && e.data.mode === 'typing') { typingRes.push(e.data); return; } // điểm gõ phím: Bảng vàng + cột Gõ phím ở Lớp của tôi
+      if (e.type === 'result') { results.push(e.data); newIds.add(e.data.id); if (e.data.mode !== 'arena' && e.data.via !== 'home') toast(`📥 ${e.data.name} (${e.data.class}) vừa nộp: ${e.data.score}/1000`); if (page === 'reports' || page === 'home') draw(); }
       if (e.type === 'arena') { onArenaEvent(e.data); return; }
       if (e.type === 'online') { info.online = e.data; if (page === 'students' && sub.students === 'online') draw(); drawRail(); }
       if (e.type === 'state') { info = e.data; drawRail(); drawTop(); }
@@ -229,8 +230,8 @@ function draw() {
   if (page === 'library') { app.innerHTML = `<div class="qz-page wide" id="pane"></div>`; return paneSets({ ...C, go }); }
   if (page === 'lessons') { app.innerHTML = `<div class="qz-page wide" id="pane"></div>`; return paneLessons({ ...C, go }); }
   if (page === 'reports') {
-    app.innerHTML = `<div class="qz-page">${head()}${subtabs('reports', [['results', 'Kết quả làm bài'], ['stats', 'Thống kê'], ['lb', 'Xếp hạng XP']])}<div id="pane"></div></div>`; bindSub('reports');
-    ({ results: paneResults, stats: paneStats, lb: paneLb })[sub.reports](); return;
+    app.innerHTML = `<div class="qz-page">${head()}${subtabs('reports', [['results', 'Kết quả làm bài'], ['ic3', 'Báo cáo Tin học'], ['class', 'Lớp của tôi'], ['stats', 'Thống kê'], ['lb', 'Xếp hạng XP']])}<div id="pane"></div></div>`; bindSub('reports');
+    { const P = { results: paneResults, ic3: paneIc3, class: paneClass, stats: paneStats, lb: paneLb }; (P[sub.reports] || paneResults)(); } return;
   }
   if (page === 'students') {
     app.innerHTML = `<div class="qz-page">${head()}${subtabs('students', [['accounts', 'Tài khoản học sinh'], ['online', `Đang online (${info.online.length})`]])}<div id="pane"></div></div>`; bindSub('students');
@@ -430,7 +431,7 @@ function paneResults() {
     </div>
     <div class="sumrow"><div class="card sum"><b>${r.length}</b><span>lượt làm bài</span></div><div class="card sum"><b>${students}</b><span>học sinh</span></div><div class="card sum"><b>${avg}</b><span>điểm TB (không tính thử thách)</span></div><div class="card sum"><b>${passRate}%</b><span>tỉ lệ đạt (≥ 700)</span></div></div>
     <div class="card tblwrap"><table class="tbl"><thead><tr><th>STT</th><th>Tên</th><th>Lớp</th><th>Trường</th><th>Cấp độ</th><th>Bài thi</th><th>Chế độ</th><th>Điểm</th><th>Lần</th><th>Đúng</th><th>Thời gian</th><th>Nộp bài</th></tr></thead>
-    <tbody>${r.map((x, i) => `<tr data-id="${x.id}" class="${newIds.has(x.id) ? 'new' : ''}"><td>${i + 1}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.class)}</td><td>${esc(x.school)}</td><td>${lvName(x.level)}</td><td>${esc(x.testTitle)}</td><td>${MODE[x.mode] || esc(x.mode)}</td><td><span class="sc ${x.score >= PASS ? 'p' : x.score >= 500 ? 'm' : 'f'}">${x.score}</span>${bestIds.has(x.id) && (att.get(x.name.toLowerCase() + '|' + x.class + '|' + x.testId) || 0) > 1 ? ' <span title="Điểm cao nhất của em ở đề này">🏆</span>' : ''}</td><td>${att.get(x.id) || 1}/${att.get(x.name.toLowerCase() + '|' + x.class + '|' + x.testId) || 1}</td><td>${x.correct}/${x.total}</td><td>${fmtT(x.duration)}</td><td>${dstr(x.at)}</td></tr>`).join('') || '<tr><td colspan="12" class="muted" style="text-align:center;padding:40px">Chưa có kết quả nào trong khoảng thời gian này.</td></tr>'}</tbody></table></div>`;
+    <tbody>${r.map((x, i) => `<tr data-id="${x.id}" class="${newIds.has(x.id) ? 'new' : ''}"><td>${i + 1}</td><td><b>${esc(x.name)}</b>${x.via === 'home' ? ' <span title="Làm ở nhà, nhận qua Internet">🏠</span>' : ''}</td><td>${esc(x.class)}</td><td>${esc(x.school)}</td><td>${lvName(x.level)}</td><td>${esc(x.testTitle)}</td><td>${MODE[x.mode] || esc(x.mode)}</td><td><span class="sc ${x.score >= PASS ? 'p' : x.score >= 500 ? 'm' : 'f'}">${x.score}</span>${bestIds.has(x.id) && (att.get(x.name.toLowerCase() + '|' + x.class + '|' + x.testId) || 0) > 1 ? ' <span title="Điểm cao nhất của em ở đề này">🏆</span>' : ''}</td><td>${att.get(x.id) || 1}/${att.get(x.name.toLowerCase() + '|' + x.class + '|' + x.testId) || 1}</td><td>${x.correct}/${x.total}</td><td>${fmtT(x.duration)}</td><td>${dstr(x.at)}</td></tr>`).join('') || '<tr><td colspan="12" class="muted" style="text-align:center;padding:40px">Chưa có kết quả nào trong khoảng thời gian này.</td></tr>'}</tbody></table></div>`;
   newIds.clear();
   const bind = (id, k, num) => ($('#' + id).onchange = (e) => { F[k] = e.target.type === 'checkbox' ? e.target.checked : num ? +e.target.value : e.target.value; paneResults(); });
   if ($('#fSch')) bind('fSch', 'sch'); bindQuick(paneResults); bind('fCls', 'cls'); bind('fLv', 'level'); bind('fTest', 'test'); bind('fMode', 'mode'); bind('fFrom', 'from'); bind('fTo', 'to'); bind('fMin', 'min', true); bind('fBest', 'best');
@@ -535,6 +536,100 @@ function paneStats() {
   b('sSch', 'sch'); b('sFrom', 'from'); b('sTo', 'to');
 }
 
+// ---------- Báo cáo Tin học: chỉ bài Ôn luyện IC3 (kiểm tra, luyện tập, ôn câu sai, đề thầy cô) – mỗi em một dòng ----------
+const isIc3 = (x) => !['office', 'pcbuild', 'arena', 'typing', 'challenge'].includes(x.mode);
+async function paneIc3() {
+  const key = (n, c) => String(n || '').trim().toLowerCase() + '|' + String(c || '').trim().toUpperCase(), now = Date.now(), DAY = 864e5;
+  const from = new Date(F.from + 'T00:00:00').getTime(), to = new Date(F.to + 'T23:59:59').getTime();
+  let acc = []; try { acc = (await T.accList()).list || []; } catch {}
+  const classes = [...new Set([...results.filter(isIc3).map((x) => x.class), ...acc.map((a) => a.cls)].filter(Boolean))].sort();
+  if (!F.cls && classes.length) F.cls = classes[0];
+  const st = new Map(), mk = (name, cls, school) => ({ name, cls, school: school || '', L: [], dom: DOMS.map(() => [0, 0]), exam: 0 });
+  for (const a of acc) if (a.cls === F.cls) st.set(key(a.name, a.cls), mk(a.name, a.cls, a.school));
+  const R = results.filter((x) => isIc3(x) && x.class === F.cls && x.at >= from && x.at <= to).sort((a, b) => a.at - b.at);
+  const cdom = DOMS.map(() => [0, 0]);
+  for (const x of R) {
+    const k = key(x.name, x.class); if (!st.has(k)) st.set(k, mk(x.name, x.class, x.school)); const e = st.get(k);
+    e.L.push(x); if (x.mode === 'exam') e.exam++;
+    for (const [d, v] of Object.entries(x.domains || {})) { const i = d - 1; if (!e.dom[i]) continue; e.dom[i][0] += v[0]; e.dom[i][1] += v[1]; cdom[i][0] += v[0]; cdom[i][1] += v[1]; }
+  }
+  const all = [...st.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  const avg = (L) => (L.length ? Math.round(L.reduce((a, b) => a + b.score, 0) / L.length) : null);
+  const trend = (e) => { if (e.L.length < 4) return null; const n = Math.min(3, Math.floor(e.L.length / 2)); return avg(e.L.slice(-n)) - avg(e.L.slice(0, n)); };
+  const weak = (e) => { let b = null; e.dom.forEach(([c, t], i) => { if (t >= 3 && (!b || c / t < b.p)) b = { i, p: c / t }; }); return b && b.p < 0.8 ? b : null; };
+  const status = (e) => { const a = avg(e.L), last = e.L.length ? e.L[e.L.length - 1].at : 0; return !e.L.length ? ['never', 'Chưa làm bài'] : now - last > 7 * DAY ? ['idle', `${Math.floor((now - last) / DAY)} ngày chưa làm`] : a < 500 ? ['low', 'Cần kèm thêm'] : a < PASS ? ['mid', 'Gần đạt'] : ['ok', 'Đạt']; };
+  const done = all.filter((e) => e.L.length), cAvg = avg(R), pass = R.length ? Math.round((R.filter((x) => x.score >= PASS).length / R.length) * 100) : 0;
+  const cnt = (f) => all.filter((e) => status(e)[0] === f).length;
+  const dp = cdom.map(([c, t]) => (t ? Math.round((c / t) * 100) : null)), wi = dp.reduce((b, p, i) => (p !== null && (b < 0 || p < dp[b]) ? i : b), -1);
+  const col = (p) => (p === null ? '#c7c7cc' : p >= 80 ? '#34c759' : p >= 50 ? '#ffcc00' : '#ff3b30');
+  $('#pane').innerHTML = `${quickRange()}<div class="card filters"><label>Lớp<select id="iCls">${classes.map((c) => `<option ${c === F.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label>Từ ngày<input type="date" id="iFrom" value="${F.from}"></label><label>Đến ngày<input type="date" id="iTo" value="${F.to}"></label><span class="grow"></span><button class="btn sm" id="iExp">⬇️ Xuất báo cáo Tin học (Excel)</button></div>
+    <div class="ckpi"><div><b>${done.length}/${all.length}</b><span>em đã làm bài</span></div><div><b>${R.length}</b><span>lượt làm bài</span></div><div class="${cAvg >= PASS ? 'ok' : 'idle'}"><b>${cAvg ?? '—'}</b><span>điểm TB (/1000)</span></div><div class="ok"><b>${pass}%</b><span>lượt đạt từ ${PASS}</span></div><div class="never"><b>${cnt('never') + cnt('idle') + cnt('low')}</b><span>em cần chú ý</span></div></div>
+    <div class="card" style="padding:16px 20px;margin-bottom:14px"><h3 style="margin:0 0 10px">Tỉ lệ đúng theo chủ đề – lớp ${esc(F.cls || '')}${wi >= 0 ? ` <span class="muted" style="font-size:13px;font-weight:500">· yếu nhất: <b style="color:#c4001a">${DOMS[wi]}</b> – nên ôn lại cả lớp</span>` : ''}</h3>
+      <div class="bars">${DOMS.map((n, i) => `<div class="br"><span>${i + 1}. ${n}</span><div class="bt"><i style="width:${dp[i] || 0}%;background:${col(dp[i])}"></i></div><b>${dp[i] === null ? '—' : dp[i] + '%'}</b></div>`).join('')}</div></div>
+    <div class="card" style="padding:0;overflow:auto"><table class="tbl cls"><tr><th>#</th><th>Học sinh</th><th>Lượt</th><th>Kiểm tra</th><th>Điểm TB</th><th>Cao nhất</th><th>Gần nhất</th><th>Tiến bộ</th><th>Chủ đề yếu</th><th>Lần cuối</th><th>Tình trạng</th></tr>
+      ${all.map((e, i) => { const [f, t] = status(e), a = avg(e.L), tr = trend(e), w = weak(e), last = e.L[e.L.length - 1];
+        return `<tr><td>${i + 1}</td><td><a href="#" data-who="${esc(e.name)}"><b>${esc(e.name)}</b></a></td><td>${e.L.length || '—'}</td><td>${e.exam || '—'}</td><td class="${a >= PASS ? 'g' : ''}">${a ?? '—'}</td><td>${e.L.length ? Math.max(...e.L.map((x) => x.score)) : '—'}</td><td>${last ? last.score : '—'}</td>
+          <td>${tr === null ? '<span class="muted">—</span>' : `<span style="color:${tr > 0 ? '#1f8a3b' : tr < 0 ? '#c4001a' : '#6e6e73'};font-weight:700">${tr > 0 ? '▲ +' : tr < 0 ? '▼ ' : ''}${tr}</span>`}</td>
+          <td>${w ? `${w.i + 1}. ${DOMS[w.i]} <span class="muted">(${Math.round(w.p * 100)}%)</span>` : '<span class="muted">—</span>'}</td><td>${last ? new Date(last.at).toLocaleDateString('vi-VN') : '—'}</td><td><span class="cflag ${f === 'mid' ? 'idle' : f}">${t}</span></td></tr>`; }).join('') || '<tr><td colspan="11" class="muted">Chưa có học sinh nào trong lớp này.</td></tr>'}</table></div>
+    <p class="muted" style="font-size:12.5px">Chỉ gồm bài Ôn luyện IC3 (luyện tập, kiểm tra, ôn câu sai, đề thầy cô giao) – không gồm Office, lắp máy, Đấu trường, gõ phím. "Tiến bộ" = điểm TB 3 bài gần nhất trừ 3 bài đầu tiên (cần ít nhất 4 bài). "Chủ đề yếu" = chủ đề em đúng dưới 80% (ít nhất 3 câu). Bấm tên một em để xem từng bài.</p>`;
+  bindQuick(paneIc3);
+  $('#iCls').onchange = (ev) => { F.cls = ev.target.value; paneIc3(); };
+  $('#iFrom').onchange = (ev) => { F.from = ev.target.value; F.rk = ''; paneIc3(); };
+  $('#iTo').onchange = (ev) => { F.to = ev.target.value; F.rk = ''; paneIc3(); };
+  $('#pane').querySelectorAll('[data-who]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); F.q = a.dataset.who; go('reports', 'results'); }));
+  $('#iExp').onclick = () => {
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [['BÁO CÁO TÌNH HÌNH LÀM BÀI TIN HỌC (IC3)', 'Lớp ' + F.cls, 'Từ', F.from, 'Đến', F.to], ['Số em đã làm', `${done.length}/${all.length}`, 'Lượt làm bài', R.length, 'Điểm TB lớp', cAvg ?? '', 'Tỉ lệ lượt đạt', pass + '%'], [],
+      ['STT', 'Họ tên', 'Lớp', 'Trường', 'Số lượt', 'Số bài kiểm tra', 'Điểm TB (/1000)', 'Cao nhất', 'Gần nhất', 'Tiến bộ', 'Chủ đề yếu nhất', 'Lần làm cuối', 'Tình trạng', ...DOMS.map((d, i) => `CĐ${i + 1} đúng %`)],
+      ...all.map((e, i) => { const w = weak(e), last = e.L[e.L.length - 1]; return [i + 1, e.name, e.cls, e.school, e.L.length, e.exam, avg(e.L) ?? '', e.L.length ? Math.max(...e.L.map((x) => x.score)) : '', last ? last.score : '', trend(e) ?? '', w ? DOMS[w.i] : '', last ? new Date(last.at).toLocaleDateString('vi-VN') : '', status(e)[1], ...e.dom.map(([c, t]) => (t ? Math.round((c / t) * 100) : ''))]; }),
+      [], ['TỈ LỆ ĐÚNG THEO CHỦ ĐỀ (CẢ LỚP)'], ...DOMS.map((d, i) => [`${i + 1}. ${d}`, dp[i] === null ? '' : dp[i] + '%'])];
+    T.exportCsv(`BaoCaoTinHoc_${F.cls}_${F.from}_${F.to}.csv`, rows.map((r) => r.map(q).join(',')).join('\r\n')).then((p) => p && toast('Đã xuất: ' + p, 4000));
+  };
+}
+// ---------- Lớp của tôi: mỗi em một dòng, gộp mọi phòng (Ôn luyện, Office, gõ phím, lắp máy, Đấu trường) ----------
+async function paneClass() {
+  const key = (n, c) => String(n || '').trim().toLowerCase() + '|' + String(c || '').trim().toUpperCase(), now = Date.now(), DAY = 864e5;
+  const from = new Date(F.from + 'T00:00:00').getTime(), to = new Date(F.to + 'T23:59:59').getTime();
+  let acc = []; try { acc = (await T.accList()).list || []; } catch {}
+  const classes = [...new Set([...results.map((x) => x.class), ...acc.map((a) => a.cls)].filter(Boolean))].sort();
+  if (!F.cls && classes.length) F.cls = classes[0];
+  const st = new Map(), mk = (name, cls, school) => ({ name, cls, school: school || '', ic3: [], off: new Map(), mos: 0, wpm: 0, pc: 0, arena: 0, last: 0, n: 0, stuck: [] });
+  for (const a of acc) if (a.cls === F.cls) st.set(key(a.name, a.cls), mk(a.name, a.cls, a.school));
+  for (const x of [...results, ...typingRes]) {
+    if (x.class !== F.cls || x.at < from || x.at > to) continue;
+    const k = key(x.name, x.class); if (!st.has(k)) st.set(k, mk(x.name, x.class, x.school)); const e = st.get(k);
+    e.n++; e.last = Math.max(e.last, x.at);
+    if (x.mode === 'office') { if (String(x.testId).startsWith('mos-')) e.mos = Math.max(e.mos, x.score); else { const o = e.off.get(x.testId) || 0; e.off.set(x.testId, Math.max(o, x.score)); if (x.score < 1000 && (x.wrong || []).length) e.stuck.push(x.testTitle); } }
+    else if (x.mode === 'typing') e.wpm = Math.max(e.wpm, x.score);
+    else if (x.mode === 'pcbuild') e.pc = Math.max(e.pc, x.score);
+    else if (x.mode === 'arena') e.arena++;
+    else if (x.mode !== 'challenge') e.ic3.push(x.score);
+  }
+  const all = [...st.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  const avg = (L) => (L.length ? Math.round(L.reduce((a, b) => a + b, 0) / L.length) : null);
+  const offDone = (e) => [...e.off.values()].filter((v) => v >= 1000).length;
+  const flag = (e) => (!e.n ? ['never', 'Chưa làm gì'] : now - e.last > 7 * DAY ? ['idle', `${Math.floor((now - e.last) / DAY)} ngày chưa làm`] : avg(e.ic3) !== null && avg(e.ic3) < 500 ? ['low', 'Điểm IC3 thấp'] : e.stuck.length ? ['stuck', 'Kẹt dự án Office'] : ['ok', 'Ổn']);
+  const cnt = (f) => all.filter((e) => flag(e)[0] === f).length;
+  const cell = (v, good) => (v === null || v === 0 || v === '' ? '<td class="muted">—</td>' : `<td class="${good ? 'g' : ''}">${v}</td>`);
+  $('#pane').innerHTML = `${quickRange()}<div class="card filters"><label>Lớp<select id="cCls">${classes.map((c) => `<option ${c === F.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label>Từ ngày<input type="date" id="cFrom" value="${F.from}"></label><label>Đến ngày<input type="date" id="cTo" value="${F.to}"></label><span class="grow"></span><button class="btn sm" id="cExp">⬇️ Xuất Excel cả lớp</button></div>
+    <div class="ckpi"><div><b>${all.length}</b><span>học sinh</span></div><div class="ok"><b>${cnt('ok')}</b><span>đang ổn</span></div><div class="never"><b>${cnt('never')}</b><span>chưa làm gì</span></div><div class="idle"><b>${cnt('idle')}</b><span>&gt;7 ngày nghỉ</span></div><div class="low"><b>${cnt('low') + cnt('stuck')}</b><span>cần kèm thêm</span></div></div>
+    <div class="card" style="padding:0;overflow:auto"><table class="tbl cls"><tr><th>#</th><th>Học sinh</th><th>Lượt</th><th>IC3 TB</th><th>Office xong</th><th>MOS</th><th>Gõ phím</th><th>Lắp máy</th><th>Đấu trường</th><th>Lần cuối</th><th>Tình trạng</th></tr>
+      ${all.map((e, i) => { const [f, t] = flag(e), a = avg(e.ic3); return `<tr><td>${i + 1}</td><td><a href="#" data-who="${esc(e.name)}"><b>${esc(e.name)}</b></a></td><td>${e.n}</td>${cell(a, a >= 700)}${cell(e.off.size ? `${offDone(e)}/${e.off.size}` : '', e.off.size && offDone(e) === e.off.size)}${cell(e.mos, e.mos >= 700)}${cell(e.wpm ? e.wpm + ' từ/ph' : '')}${cell(e.pc)}${cell(e.arena)}<td>${e.last ? new Date(e.last).toLocaleDateString('vi-VN') : '—'}</td><td><span class="cflag ${f}" title="${esc(e.stuck.join('\n'))}">${t}</span></td></tr>`; }).join('') || '<tr><td colspan="11" class="muted">Chưa có học sinh nào trong lớp này.</td></tr>'}</table></div>
+    <p class="muted" style="font-size:12.5px">Bấm tên một em để xem từng bài em đã làm. Dữ liệu gồm bài nộp qua mạng LAN và Internet trong khoảng ngày đã chọn; "Office xong" = số dự án đạt trọn điểm / số dự án đã nộp.</p>`;
+  bindQuick(paneClass);
+  $('#cCls').onchange = (ev) => { F.cls = ev.target.value; paneClass(); };
+  $('#cFrom').onchange = (ev) => { F.from = ev.target.value; F.rk = ''; paneClass(); };
+  $('#cTo').onchange = (ev) => { F.to = ev.target.value; F.rk = ''; paneClass(); };
+  $('#pane').querySelectorAll('[data-who]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); Object.assign(F, { q: a.dataset.who }); sub.reports = 'results'; go('reports', 'results'); }));
+  $('#cExp').onclick = () => {
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [['BÁO CÁO TỔNG HỢP LỚP', F.cls, 'Từ', F.from, 'Đến', F.to], [], ['STT', 'Họ tên', 'Lớp', 'Trường', 'Số lượt nộp bài', 'IC3 điểm TB (/1000)', 'Số bài IC3', 'Dự án Office đạt trọn', 'Dự án Office đã nộp', 'Thi thử MOS cao nhất', 'Gõ phím (từ/phút)', 'Lắp máy cao nhất', 'Số trận Đấu trường', 'Lần làm cuối', 'Tình trạng', 'Dự án Office còn kẹt'],
+      ...all.map((e, i) => [i + 1, e.name, e.cls, e.school, e.n, avg(e.ic3) ?? '', e.ic3.length, offDone(e), e.off.size, e.mos || '', e.wpm || '', e.pc || '', e.arena || '', e.last ? new Date(e.last).toLocaleDateString('vi-VN') : '', flag(e)[1], e.stuck.join('; ')])];
+    T.exportCsv(`TongHopLop_${F.cls}_${F.from}_${F.to}.csv`, '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n')).then((p) => p && toast('Đã xuất: ' + p, 4000));
+  };
+}
 // ---------- xếp hạng ----------
 function paneLb() {
   const classes = [...new Set(results.map((x) => x.class))].sort();
