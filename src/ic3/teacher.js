@@ -41,7 +41,7 @@ async function loadCustomQs() { try { const L = await T.lib(); for (const st of 
 const fmtT = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}'${String(s % 60).padStart(2, '0')}"`;
 const dstr = (t) => new Date(t).toLocaleString('vi-VN');
 const iso = (d) => d.toISOString().slice(0, 10);
-const MODE = { exam: 'Kiểm tra', practice: 'Luyện tập', review: 'Ôn câu sai', challenge: 'Thử thách 60s', pcbuild: 'Thi lắp ráp PC', arena: 'Đấu trường' };
+const MODE = { exam: 'Kiểm tra', practice: 'Luyện tập', review: 'Ôn câu sai', challenge: 'Thử thách 60s', pcbuild: 'Thi lắp ráp PC', arena: 'Đấu trường', office: 'Office' };
 
 let info = null, results = [], page = 'home', sub = {}, newIds = new Set(), ME = null;
 const F = { sch: '', cls: '', level: '', test: '', mode: '', from: iso(new Date(Date.now() - 6 * 864e5)), to: iso(new Date()), min: 0, best: false, q: '' };
@@ -439,6 +439,28 @@ function paneResults() {
   $('#exp').onclick = () => exportCsv(r);
   app.querySelectorAll('.tbl tr[data-id]').forEach((tr) => (tr.onclick = () => detail(results.find((x) => x.id === tr.dataset.id))));
 }
+// 🔔 Cần chú ý: em lâu không làm bài / chưa làm bài nào / điểm gần đây thấp – và xuất báo cáo lớp ra Excel (CSV)
+async function watchCard(r, hard) {
+  const box = $('#watch'); if (!box) return;
+  let acc = []; try { acc = (await T.accList()).list || []; } catch {}
+  const key = (n, c) => String(n || '').trim().toLowerCase() + '|' + String(c || '').trim().toUpperCase(), now = Date.now(), DAY = 864e5;
+  const st = new Map();
+  for (const x of results) { const k = key(x.name, x.class), e = st.get(k) || { name: x.name, cls: x.class, school: x.school || '', n: 0, s: 0, hi: 0, last: 0, recent: [] }; e.n++; e.s += x.score; e.hi = Math.max(e.hi, x.score); e.last = Math.max(e.last, x.at); if (now - x.at < 14 * DAY) e.recent.push(x.score); st.set(k, e); }
+  for (const a of acc) { const k = key(a.name, a.cls); if (!st.has(k)) st.set(k, { name: a.name, cls: a.cls, school: a.school || '', n: 0, s: 0, hi: 0, last: 0, recent: [] }); }
+  const all = [...st.values()].filter((e) => !F.cls || e.cls === F.cls).sort((a, b) => a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name, 'vi'));
+  const never = all.filter((e) => !e.n), idle = all.filter((e) => e.n && now - e.last > 7 * DAY), low = all.filter((e) => e.recent.length >= 2 && e.recent.reduce((a, b) => a + b, 0) / e.recent.length < 500);
+  const chip = (e, why) => `<span class="wchip" title="${esc(e.school)}"><b>${esc(e.name)}</b> <i>${esc(e.cls)}</i>${why ? ' · ' + why : ''}</span>`;
+  const grp = (t, list, why) => list.length ? `<div class="wgrp"><h4>${t} <span>${list.length}</span></h4><div>${list.slice(0, 40).map((e) => chip(e, why(e))).join('')}${list.length > 40 ? `<span class="muted">… và ${list.length - 40} em nữa</span>` : ''}</div></div>` : '';
+  box.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;flex:1">🔔 Học sinh cần chú ý${F.cls ? ' · lớp ' + esc(F.cls) : ''}</h3><button class="btn sm ghost" id="wExp">⬇️ Xuất báo cáo lớp (Excel)</button></div>
+    ${never.length + idle.length + low.length ? grp('Chưa làm bài nào', never, () => '') + grp('Hơn 7 ngày không làm bài', idle, (e) => Math.floor((now - e.last) / DAY) + ' ngày') + grp('Điểm 2 tuần gần đây dưới 500', low, (e) => 'TB ' + Math.round(e.recent.reduce((a, b) => a + b, 0) / e.recent.length)) : '<p class="muted" style="margin:6px 0 0">✓ Không có em nào cần chú ý.</p>'}`;
+  $('#wExp').onclick = () => {
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`, fmtD = (t) => (t ? new Date(t).toLocaleDateString('vi-VN') : '');
+    const rows = [['BÁO CÁO LỚP', F.cls || 'Tất cả', 'Từ', F.from, 'Đến', F.to], [], ['STT', 'Họ tên', 'Lớp', 'Trường', 'Số lượt làm bài', 'Điểm TB (/1000)', 'Cao nhất', 'Lần làm cuối', 'Số ngày chưa làm', 'Ghi chú'],
+      ...all.map((e, i) => [i + 1, e.name, e.cls, e.school, e.n, e.n ? Math.round(e.s / e.n) : '', e.hi || '', fmtD(e.last), e.last ? Math.floor((now - e.last) / DAY) : '', !e.n ? 'Chưa làm bài nào' : now - e.last > 7 * DAY ? 'Lâu không làm bài' : low.includes(e) ? 'Điểm gần đây thấp' : '']),
+      [], ['CÂU HAY SAI NHẤT', 'Số lần sai', 'Số lượt', 'Tỉ lệ sai'], ...hard.map((h) => [h.q.q, h.w, h.n, Math.round(h.p * 100) + '%'])];
+    T.exportCsv(`BaoCaoLop_${F.cls || 'TatCa'}_${F.from}_${F.to}.csv`, rows.map((row) => row.map(q).join(',')).join('\r\n')).then((p) => p && toast('Đã xuất: ' + p, 4000));
+  };
+}
 function exportCsv(r) {
   const head = ['STT', 'Họ tên', 'Lớp', 'Trường', 'Cấp độ', 'Bài thi', 'Chế độ', 'Điểm (/1000)', 'Số câu đúng', 'Tổng số câu', 'Đạt', 'Thời gian (giây)', 'XP', ...DOMS.map((d, i) => `CĐ${i + 1} ${d}`), 'Nộp bài'];
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -448,13 +470,13 @@ function exportCsv(r) {
 }
 function detail(x) {
   const d = document.createElement('div'); d.className = 'ic3-modal detail';
-  const pc = x.mode === 'pcbuild';
+  const pc = x.mode === 'pcbuild' || x.mode === 'office';
   const wrong = pc ? [] : (x.wrong || []).map((id) => QBY[id]).filter(Boolean);
   d.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(x.name)} · ${esc(x.class)}</h3><button class="btn sm ghost" data-x>Đóng</button></div>
     <p class="muted">${esc(x.testTitle)} · ${MODE[x.mode] || ''} · ${dstr(x.at)} · máy ${esc(x.ip)}</p>
     <div class="sumrow"><div class="card sum"><b>${x.score}</b><span>điểm /1000</span></div><div class="card sum"><b>${x.correct}/${x.total}</b><span>${pc ? 'tiêu chí đạt' : 'câu đúng'}</span></div><div class="card sum"><b>${fmtT(x.duration)}</b><span>thời gian</span></div><div class="card sum"><b>+${x.xp}</b><span>XP</span></div></div>
     <div class="bars">${DOMS.map((n, i) => x.domains[i + 1] ? (() => { const [c, t] = x.domains[i + 1]; const p = Math.round((c / t) * 100); return `<div class="br"><span>${i + 1}. ${n}</span><div class="bt"><i style="width:${p}%;background:${p > 80 ? '#34c759' : p > 50 ? '#ffcc00' : '#ff3b30'}"></i></div><b>${c}/${t}</b></div>`; })() : '').join('')}</div>
-    ${pc ? ((x.wrong || []).length ? `<h4>Lỗi trong khi lắp (${x.wrong.length})</h4><ol style="font-size:14px;line-height:1.6">${x.wrong.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p>✅ Không mắc lỗi nào.</p>') : wrong.length ? `<h4>Câu làm sai (${wrong.length})</h4><ol style="font-size:14px;line-height:1.6">${wrong.map((q) => `<li>${esc(q.q)} <span class="muted">– ${q._set ? esc(q._set) : `CĐ${q.d}, ${q.id[0] === '1' ? 'Level 1' : 'Level 2'}`}</span></li>`).join('')}</ol>` : '<p>✅ Không có câu sai.</p>'}
+    ${pc ? ((x.wrong || []).length ? `<h4>${x.mode === 'office' ? 'Nhiệm vụ chưa làm được' : 'Lỗi trong khi lắp'} (${x.wrong.length})</h4><ol style="font-size:14px;line-height:1.6">${x.wrong.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p>✅ Không mắc lỗi nào.</p>') : wrong.length ? `<h4>Câu làm sai (${wrong.length})</h4><ol style="font-size:14px;line-height:1.6">${wrong.map((q) => `<li>${esc(q.q)} <span class="muted">– ${q._set ? esc(q._set) : `CĐ${q.d}, ${q.id[0] === '1' ? 'Level 1' : 'Level 2'}`}</span></li>`).join('')}</ol>` : '<p>✅ Không có câu sai.</p>'}
     ${x.ans && x.qids ? `<h4>📋 Bài làm chi tiết</h4><div class="adet">${x.qids.map((id, i) => { const q = QBY[id]; if (!q) return ''; const ok = !(x.wrong || []).includes(id); return `<div class="ad ${ok ? 'ok' : 'no'}"><b>${i + 1}. ${esc(q.q)}</b><span>${ok ? '✅' : '❌'} Em chọn: ${esc(givenText(q, x.ans[i]))}</span>${ok ? '' : `<span class="muted">Đáp án đúng: ${esc(answerText(q))}</span>`}</div>`; }).join('')}</div>` : ''}
     <div style="margin-top:14px"><button class="btn sm ghost" data-del style="color:#d70015">Xoá kết quả này</button></div></div>`;
   document.body.appendChild(d);
@@ -469,6 +491,22 @@ function paneOnline() {
     : `<div class="card" style="padding:30px;text-align:center">${info.running ? 'Chưa có học sinh nào kết nối vào máy này qua mạng LAN của lớp. Học sinh ở nhà (qua Internet) không hiện ở đây – xem điểm của các em ở Báo cáo.' : 'Hãy bật “nhận kết quả” ở trên để thấy học sinh online.'}</div>`;
 }
 
+// Office: mỗi dự án bao nhiêu em làm, điểm TB, thời gian TB; nhiệm vụ học sinh hay kẹt nhất
+function officeCard(all) {
+  const r = all.filter((x) => x.mode === 'office'); if (!r.length) return '';
+  const P = new Map(), W = new Map(), last = new Map();
+  for (const x of r) {
+    const e = P.get(x.testTitle) || { n: 0, s: 0, t: 0, st: new Set(), mos: String(x.testId || '').startsWith('mos-') }; e.n++; e.s += x.score; e.t += x.duration || 0; e.st.add(x.name + '|' + x.class); P.set(x.testTitle, e);
+    for (const w of x.wrong || []) { const k = x.testTitle + ' › ' + w, f = W.get(k) || { n: 0, who: new Set() }; f.n++; f.who.add(x.name); W.set(k, f); }
+    const k = x.name + '|' + x.class; if (!last.has(k) || last.get(k).at < x.at) last.set(k, x);
+  }
+  const mm = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+  const stuck = [...last.values()].filter((x) => x.score < 1000 && (x.wrong || []).length).sort((a, b) => a.class.localeCompare(b.class) || a.name.localeCompare(b.name, 'vi')).slice(0, 40);
+  return `<div class="card" style="padding:18px 20px;margin-top:16px"><h3 style="margin:0 0 10px">💼 Office – dự án &amp; thi thử MOS</h3>
+    <div class="grid2"><div><table class="tbl"><tr><th>Dự án</th><th>HS</th><th>Lượt</th><th>TB /1000</th><th>TG TB</th></tr>${[...P.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 20).map(([k, e]) => `<tr><td>${e.mos ? '🏆 ' : ''}${esc(k)}</td><td>${e.st.size}</td><td>${e.n}</td><td>${Math.round(e.s / e.n)}</td><td>${mm(e.t / e.n)}</td></tr>`).join('')}</table></div>
+    <div><h4 style="margin:0 0 6px">Nhiệm vụ hay kẹt nhất</h4><table class="tbl"><tr><th>Nhiệm vụ</th><th>Lần sai</th><th>Số em</th></tr>${[...W.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 10).map(([k, f]) => `<tr><td style="font-size:13px">${esc(k)}</td><td>${f.n}</td><td>${f.who.size}</td></tr>`).join('')}</table></div></div>
+    ${stuck.length ? `<h4 style="margin:14px 0 6px">Em đang kẹt (lần nộp gần nhất chưa trọn)</h4><div>${stuck.map((x) => `<span class="wchip" title="${esc((x.wrong || []).join('\n'))}"><b>${esc(x.name)}</b> <i>${esc(x.class)}</i> · ${esc(x.testTitle.replace(/^(Word|Excel|PowerPoint): /, ''))} · kẹt ${x.wrong.length} nhiệm vụ · ${mm(x.duration || 0)}</span>`).join('')}</div>` : ''}</div>`;
+}
 // ---------- thống kê ----------
 function paneStats() {
   const r = filtered().filter((x) => x.mode !== 'challenge');
@@ -488,8 +526,11 @@ function paneStats() {
     <div class="card"><h3>👥 Theo lớp</h3><table class="tbl">${head('Lớp')}${group((x) => x.class).sort().map(row).join('')}</table></div></div>
   <div class="grid2" style="margin-top:16px"><div class="card"><h3>📝 Theo đề</h3><table class="tbl">${head('Đề')}${byTest.map(row).join('')}</table></div>
     <div class="card"><h3>Tỉ lệ đúng theo chủ đề IC3</h3><div class="bars">${DOMS.map((n, i) => { const [c, t] = dom[i]; const p = t ? Math.round((c / t) * 100) : 0; return `<div class="br"><span>${i + 1}. ${n}</span><div class="bt"><i style="width:${p}%;background:${p > 80 ? '#34c759' : p > 50 ? '#ffcc00' : '#ff3b30'}"></i></div><b>${t ? p + '%' : '—'}</b></div>`; }).join('')}</div></div></div>
-  ${hard.length ? `<div class="card" style="padding:18px 20px;margin-top:16px"><h3 style="margin:0 0 10px">15 câu học sinh hay sai nhất</h3><table class="tbl"><tr><th>Câu hỏi</th><th>Sai / lượt</th><th>Tỉ lệ sai</th></tr>${hard.map((h) => `<tr><td>${esc(h.q.q)}</td><td>${h.w}/${h.n}</td><td>${Math.round(h.p * 100)}%</td></tr>`).join('')}</table></div>` : ''}`;
+  ${officeCard(filtered())}
+  <div class="card" id="watch" style="padding:18px 20px;margin-top:16px"><h3 style="margin:0 0 6px">🔔 Học sinh cần chú ý</h3><p class="muted" style="margin:0">Đang xem danh sách tài khoản…</p></div>
+  ${hard.length ? `<div class="card" style="padding:18px 20px;margin-top:16px"><h3 style="margin:0 0 10px">15 câu học sinh hay sai nhất <span class="muted" style="font-size:13px;font-weight:500">– nên giảng lại</span></h3><table class="tbl"><tr><th>Câu hỏi</th><th>Sai / lượt</th><th>Tỉ lệ sai</th></tr>${hard.map((h) => `<tr><td>${esc(h.q.q)}</td><td>${h.w}/${h.n}</td><td>${Math.round(h.p * 100)}%</td></tr>`).join('')}</table></div>` : ''}`;
   bindQuick(paneStats);
+  watchCard(r, hard);
   const b = (id, k) => { const e = $('#' + id); if (e) e.onchange = (ev) => { F[k] = ev.target.value; F.rk = ''; paneStats(); }; };
   b('sSch', 'sch'); b('sFrom', 'from'); b('sTo', 'to');
 }

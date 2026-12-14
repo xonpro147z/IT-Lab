@@ -29,3 +29,10 @@
 - Vườn hoa là riêng từng học sinh trên máy đó (giống Nông trại), chưa đồng bộ cho cả lớp xem chung.
 - Đổi Chất lượng sang Thấp trong lúc chơi chưa giảm số hạt tuyết ngay (áp dụng khi mở lại Đảo).
 - Chọn chủ đề: nhóm Lắp ráp máy tính / Luyện gõ / Lập trình chỉ hiện khi thầy cô có đề thuộc nhóm đó (ngân hàng IC3 có sẵn không có câu loại này).
+
+## 1.76.0
+- Lộ trình/sao/điểm MOS lưu theo máy (như tiến độ Office cũ) – huy hiệu thì lưu vào hồ sơ em đang đăng nhập. Hai em dùng chung máy sẽ thấy chung tiến độ Office.
+- Dự án AI tạo: AI có thể đặt nhiệm vụ đã "đúng sẵn" (vd. in đậm hàng đã đậm) – thầy cô xem lại danh sách nhiệm vụ trước khi giao, bấm ✕ Bỏ dự án chưa ổn.
+- Thi thử MOS đi một chiều (không quay lại dự án trước) vì mỗi dự án mở tệp mới.
+- Trộn thư chỉ có danh sách mẫu + "Type a New List"; chưa đọc danh sách từ tệp Excel em tự lưu.
+- Đề dự án mới viết bằng tiếng Việt; khi chọn English, nhiệm vụ vẫn hiện tiếng Việt.

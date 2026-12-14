@@ -26,7 +26,7 @@ export function portrait(look = {}, size = 44) {
   const p = [];
   p.push(`<rect x="10" y="40" width="28" height="12" rx="2" fill="${top}" stroke="rgba(0,0,0,.15)"/>`);
   if (look.top === 'uniform') p.push('<path d="M20 40l4 6 4-6" fill="#e53935"/>');
-  if (look.back && /^(angel|fairy|butterfly|bat|dragon|rainbow)$/.test(look.back)) { const wc = look.back === 'rainbow' ? '#ffd400' : look.back === 'bat' ? '#3a2a4a' : look.back === 'dragon' ? '#43a047' : (look.backColor || '#ffffff'); p.unshift(`<path d="M10 44q-12-14-8-26q6 10 10 14z" fill="${wc}" stroke="rgba(0,0,0,.2)"/><path d="M38 44q12-14 8-26q-6 10-10 14z" fill="${wc}" stroke="rgba(0,0,0,.2)"/>`); }
+  if (look.back && /^(angel|fairy|butterfly|bat|dragon|rainbow|bee|leaf|swan|phoenix|crystal|mecha|neon|starwing)$/.test(look.back)) { const wc = look.back === 'rainbow' ? '#ffd400' : look.back === 'bat' ? '#3a2a4a' : look.back === 'dragon' ? '#43a047' : (look.backColor || '#ffffff'); p.unshift(`<path d="M10 44q-12-14-8-26q6 10 10 14z" fill="${wc}" stroke="rgba(0,0,0,.2)"/><path d="M38 44q12-14 8-26q-6 10-10 14z" fill="${wc}" stroke="rgba(0,0,0,.2)"/>`); }
   // tóc phía sau
   const COVER = ['nonla', 'wizard', 'beanie', 'crown', 'helmet', 'dino', 'viking', 'santa', 'chefhat', 'pirate', 'straw'];
   if (hair === 'afro' && !COVER.includes(hat)) p.push(`<circle cx="24" cy="18" r="17" fill="${h}"/>`);

@@ -134,7 +134,7 @@ class TeacherServer {
   }
   delSet(id) { this.lib.sets = this.lib.sets.filter((x) => x.id !== id); this.saveLib(); this.gcMedia(); return true; }
   setMemes(m) { this.lib.memes = { ok: Array.isArray(m?.ok) ? m.ok : [], no: Array.isArray(m?.no) ? m.no : [] }; this.saveLib(); this.gcMedia(); return this.lib.memes; }
-  publicLib() { return { sets: this.lib.sets.filter((x) => x.published && ((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length))), memes: this.lib.memes }; }
+  publicLib() { return { sets: this.lib.sets.filter((x) => x.published && ((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length || (x.kind === 'office' && ((x.office || []).length || (x.officeCustom || []).length))))), memes: this.lib.memes }; }
   saveMedia(buf) {
     buf = Buffer.from(buf);
     if (buf.length > 80 * 1024 * 1024) throw new Error('Tệp quá lớn (tối đa 80 MB)');
@@ -415,6 +415,10 @@ class TeacherServer {
     if (kind === 'typing') { // xếp hạng gõ phím: tốc độ tốt nhất (từ/phút), cùng độ chính xác
       for (const r of this.results) { if (r.mode !== 'typing' || (cls && r.class !== cls) || (period === 'week' && weekKey(r.at) !== wk)) continue; const k = r.name.toLowerCase() + '|' + r.class, e = map.get(k); if (!e || r.score > e.wpm || (r.score === e.wpm && r.correct > e.acc)) map.set(k, { name: r.name, class: r.class, wpm: r.score, acc: r.correct, at: r.at }); }
       return [...map.values()].sort((a, b) => b.wpm - a.wpm || b.acc - a.acc).slice(0, 50);
+    }
+    if (String(kind || '').startsWith('mos-')) { // thi thử MOS Office: điểm cao nhất mỗi em
+      for (const r of this.results) { if (r.mode !== 'office' || r.testId !== kind || (cls && r.class !== cls) || (period === 'week' && weekKey(r.at) !== wk)) continue; const k = r.name.toLowerCase() + '|' + r.class, e = map.get(k); if (!e || r.score > e.best) map.set(k, { name: r.name, class: r.class, best: r.score }); }
+      return [...map.values()].sort((a, b) => b.best - a.best).slice(0, 50);
     }
     for (const r of this.results) {
       if (r.mode === 'typing') continue; // kết quả gõ phím có bảng riêng

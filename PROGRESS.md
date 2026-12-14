@@ -1,6 +1,7 @@
 # PROGRESS – P0 phân quyền
 
 ## Đã xong
+- 1.76.0: Office pro (13 dự án, MOS, tốc độ, lộ trình, giao dự án + AI). Test: 13 unit PASS (thêm officepath.test.js); Playwright: 10 dự án mới tự giải bằng API → chấm đủ điểm, ban đầu 0 điểm; Trộn thư và Slide Master bấm bằng giao diện; tốc độ Excel/Word bằng phím thật (3 sao); thi MOS 4 dự án tới bảng điểm; trang Luyện tập (lộ trình, huy hiệu, giấy chứng nhận, bài giao, dự án AI mở và chấm được); giáo viên: hộp Giao dự án Office + AI giả lập, thẻ Office ở Thống kê. NOT TESTED: Gemini thật, gửi kết quả Office qua LAN thật / bảng xếp hạng MOS của lớp, in giấy chứng nhận ra máy in, áo mới trên đảo (chưa xem ảnh 3D).
 - 1.71.0: AI tự viết lời giải (ngầm, máy giáo viên); học sinh chỉ thấy khi làm sai. Test: Playwright giáo viên (AI giả lập tự chạy sau 8 giây, nhãn hiện đúng) + học sinh (đúng → không hiện, sai → hiện lời giải). NOT TESTED: Gemini thật, giới hạn lượt thật.
 - 1.70.0: giao diện làm bài, định dạng chữ + AI lời giải (giáo viên), đồng bộ XP, cờ, biển. Test: 10/10 unit PASS; Playwright: màn làm bài (ảnh cạnh câu, lightbox, Có/Không, lời giải), soạn câu giáo viên (thanh định dạng, AI giả lập), biển sau trường, ảnh cờ. NOT TESTED: gọi Gemini thật (dùng giả lập), đồng bộ XP qua 2 máy thật.
 - 1.69.0: Bản đồ lớn – ghim HTML, tên hiện khi rê chuột. Test: ảnh Playwright bản đồ + rê chuột vào Nông trại (33 ghim, không lỗi trang). NOT TESTED: màn cảm ứng (không có rê chuột – tên hiện khi chạm giữ/focus).

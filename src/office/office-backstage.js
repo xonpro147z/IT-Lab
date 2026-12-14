@@ -2,7 +2,7 @@
 // Includes a simulated Windows file system, Save As / Open dialogs, Info > Protect, Print and Options.
 const Office = (() => {
   const params = new URLSearchParams(location.search);
-  const MODE = params.get('ex') ? 'practice' : 'free';
+  const MODE = params.get('ex') || params.get('exam') ? 'practice' : 'free';
   const FILE = {};
   let A = null; // adapter of the current app
   const p2 = (n) => String(n).padStart(2, '0');
@@ -401,6 +401,7 @@ const Office = (() => {
       runner.onList = () => (location.href = 'practice.html#' + A.app.toLowerCase());
       const e = runner.exercises.find((x) => x.id === params.get('ex'));
       if (e) { runner.start(e); resetFile(e.title); }
+      else if (params.get('exam')) { runner.startExam(); resetFile(runner.ex ? runner.ex.title : A.defaultName); }
     } else {
       ex.textContent = 'Practice'; ex.title = 'Open the practice area (auto-graded projects)'; ex.onclick = () => (location.href = 'practice.html#' + A.app.toLowerCase());
       runner.pane && (runner.pane.hidden = true);

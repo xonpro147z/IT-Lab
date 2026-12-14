@@ -7,9 +7,10 @@
 <link rel="stylesheet" href="common.css">
 <link rel="stylesheet" href="ui/mono.css">
 <link rel="stylesheet" href="ui/lab.css">
+<link rel="stylesheet" href="ui/home.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
-<body class="lab">
+<body class="lab home">
 <header class="hd">
   <span class="badge">TH-01</span>
   <span class="ttl">IT ISLAND <em>//</em> PHÒNG THỰC HÀNH TIN HỌC</span>
@@ -19,7 +20,7 @@
   <input class="hin" id="studentName" placeholder="Họ tên học sinh">
 </header>
 <nav class="tabs">
-  <a class="on" href="#s0">00 · TRANG CHỦ</a>
+  <a class="on" href="#s0">00 · TỔNG QUAN</a>
   <a href="#s1">01 · PHẦN CỨNG &amp; MẠNG</a>
   <a href="#s2">02 · LẬP TRÌNH</a>
   <a href="#s3">03 · KỸ NĂNG</a>
@@ -30,24 +31,15 @@
 
 <main class="wrap">
   <section id="s0">
-    <h2 class="sh"><span class="no">00</span><span class="tx">PHÒNG THỰC HÀNH &amp; MÔ HÌNH LẮP RÁP TRỰC TIẾP</span><span class="rt">KÉO ĐỂ XOAY · CUỘN ĐỂ PHÓNG TO</span></h2>
-    <div class="hero">
-      <div class="intro">
-        <span class="kick">DÀNH CHO HỌC SINH · CHẠY KHÔNG CẦN MẠNG</span>
-        <h1>Hiểu máy tính.<br>Từ <mark>bên trong</mark>.</h1>
-        <p>Tự tay lắp một chiếc máy tính 3D, viết code Python – Web – C++, kéo thả khối Scratch, luyện gõ phím và thực hành Word, Excel, PowerPoint. Làm đến đâu, máy chấm đến đó.</p>
-        <div class="cta">
-          <a class="bb" data-nav="pcbuild/pcbuild.html">▶ LẮP RÁP NGAY</a>
-          <a class="bb" data-nav="space/space.html">SPACE · CODE</a>
-          <a class="bb ghost" data-nav="scratch/scratch.html">SCRATCH</a>
-        </div>
-        <div class="stats">
-          <div style="--c:var(--yellow)"><b>5</b><span>linh kiện lắp ráp</span></div>
-          <div style="--c:var(--blue)"><b>31</b><span>thử thách code</span></div>
-          <div style="--c:var(--pink)"><b>9</b><span>thử thách Scratch</span></div>
-          <div style="--c:var(--green)"><b>9</b><span>thử thách mạng</span></div>
-        </div>
-      </div>
+    <div class="dash">
+      <div class="pane0 me" id="meBox"><span class="lb">HỒ SƠ · HÔM NAY</span><p class="hello">Đang tải…</p></div>
+      <a class="pxband big" data-nav="ic3/world/world.html"><span class="qsum" id="qSum">🎯 Nhiệm vụ hôm nay – vào đảo để xem</span><span class="row"><span class="pxt"><b>IT ISLAND</b>ÔN LUYỆN · NHIỆM VỤ · ĐẤU TRƯỜNG CÙNG LỚP</span><span class="pxgo">VÀO ĐẢO ›</span></span></a>
+      <div class="pane0 todo" id="todoBox"><span class="lb">VIỆC CỦA EM</span><p class="empty">Đang tải…</p></div>
+    </div>
+    <div class="hero2">
+      <div><h2 class="sh"><span class="no">00</span><span class="tx">BẢN ĐỒ KỸ NĂNG</span><span class="rt">BẤM ĐỂ VÀO PHÒNG</span></h2>
+        <div class="skills" id="skills"></div></div>
+      <div class="h3wrap"><span class="lb3"><span>MÔ HÌNH LẮP RÁP TRỰC TIẾP · <b>KÉO ĐỂ XOAY</b></span><a data-nav="pcbuild/pcbuild.html">LẮP RÁP NGAY ›</a></span>
       <div id="hero3d">
         <canvas></canvas>
         <div class="tags"></div>
@@ -59,13 +51,7 @@
           <button data-act="wire">KHUNG DÂY</button>
           <button data-act="reset" class="plain">ĐẶT LẠI</button>
         </div>
-      </div>
-    </div>
-    <a class="pxband" data-nav="ic3/world/world.html"><span class="pxt"><b>IT ISLAND</b>ÔN LUYỆN · THAY ĐỒ · ĐẤU TRƯỜNG CÙNG LỚP</span><span class="pxgo">VÀO ĐẢO ›</span></a>
-    <div class="steps">
-      <div class="step"><span class="lb">BƯỚC 01 · CHỌN PHÒNG</span><h3>Chọn một phòng học bên dưới</h3><p>Phần cứng, lập trình, kỹ năng, kiến thức hay văn phòng – mỗi phòng có bài và thử thách riêng.</p></div>
-      <div class="step"><span class="lb">BƯỚC 02 · LÀM THỬ THÁCH</span><h3>Làm bài, máy chấm ngay</h3><p>Lắp đúng linh kiện, code chạy đúng, khối Scratch làm đúng việc – kết quả hiện ra liền.</p></div>
-      <div class="step"><span class="lb">BƯỚC 03 · XEM TIẾN ĐỘ</span><h3>Nhập tên &amp; theo dõi</h3><p>Nhập họ tên ở góc trên. Thanh tiến độ của từng phòng được lưu lại trên máy này.</p></div>
+      </div></div>
     </div>
   </section>
 
@@ -158,17 +144,18 @@
 <script>
   const $ = (id) => document.getElementById(id);
   PixelBG.mount(document.querySelector('.pxband'));
+  window.HOMEP = {}; // tiến độ từng phòng → bản đồ kỹ năng (home.js)
   const nameInput = $('studentName');
   nameInput.value = Progress.student();
   nameInput.addEventListener('input', () => Progress.setStudent(nameInput.value));
-  const setP = (id, done, total) => { const m = $('m' + id), b = $('b' + id); if (m) m.textContent = done + '/' + total; if (b) b.style.width = Math.min(100, done / total * 100) + '%'; };
+  const setP = (id, done, total) => { HOMEP[id] = [done, total]; const m = $('m' + id), b = $('b' + id); if (m) m.textContent = done + '/' + total; if (b) b.style.width = Math.min(100, done / total * 100) + '%'; };
   const ls = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
   setP('Pc', Progress.doneCount('pc'), 4);
   setP('Space', Object.keys(ls('thl.space').done || {}).length, 31);
   setP('Scratch', Object.keys(ls('thl.scratch').done || {}).length, 9);
   setP('Net', Object.keys(ls('thl.net').done || {}).length, 9);
   { const sf = ls('thl.safe'); const v = Object.keys((sf.pass || {}).done || {}).length + ((sf.priv || {}).done ? 1 : 0) + Object.keys((sf.mail || {}).ans || {}).length + Object.keys((sf.cases || {}).ans || {}).length; setP('Safe', v, 22); }
-  setP('W', Progress.doneCount('word'), 12); setP('X', Progress.doneCount('excel'), 8); setP('P', Progress.doneCount('ppt'), 8);
+  setP('W', Progress.doneCount('word'), 17); setP('X', Progress.doneCount('excel'), 13); setP('P', Progress.doneCount('ppt'), 11);
   const qz = Progress.get('explore', 'quiz'); if (qz) setP('Q', qz.score, qz.max); else { $('mQ').textContent = 'đố vui'; }
   if (window.desktop) window.desktop.version().then((v) => { $('ver').textContent = 'REV ' + v; $('ver2').textContent = 'REV ' + v; });
   // thanh tab: đánh dấu mục đang xem
@@ -187,5 +174,6 @@
   $('reset').onclick = () => { if (confirm('Xoá toàn bộ kết quả bài tập đã lưu?')) { Progress.reset(); try { localStorage.removeItem('thl.space'); localStorage.removeItem('thl.scratch'); } catch {} location.reload(); } };
 </script>
 <script type="module" src="ui/hero3d.js"></script>
+<script type="module" src="ui/home.js"></script>
 </body>
 </html>

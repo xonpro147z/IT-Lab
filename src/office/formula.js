@@ -155,6 +155,7 @@ const XL = (() => {
       if (!Array.isArray(tbl)) return E.value; const T = tbl[0].map((_, c) => tbl.map((r) => r[c])); return F.VLOOKUP(v, T, row, approx);
     },
     INDEX: (tbl, r, c = 1) => (Array.isArray(tbl) ? ((tbl[num(r) - 1] || [])[num(c) - 1] ?? E.ref) : tbl),
+    XLOOKUP: (v, look, ret, nf) => { const a = flat([look]).map((x) => x.v), b = flat([ret]).map((x) => x.v); const i = a.findIndex((x) => (typeof v === 'number' ? x === v : str(x).toLowerCase() === str(v).toLowerCase())); return i < 0 ? (nf === undefined ? E.na : nf) : b[i]; },
     MATCH: (v, rng, type = 1) => { const a = flat([rng]).map((x) => x.v); const i = a.findIndex((x) => str(x).toLowerCase() === str(v).toLowerCase()); return i < 0 ? E.na : i + 1; },
     RANK: (v, rng, order = 0) => { v = num(v); const a = flat([rng]).map((x) => x.v).filter((x) => typeof x === 'number'); if (!a.includes(v)) return E.na; return 1 + a.filter((x) => (num(order) ? x < v : x > v)).length; },
   };

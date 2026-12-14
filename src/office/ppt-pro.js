@@ -547,6 +547,8 @@ const PX = (() => {
 PX.buildRibbon();
 PX.migrate(P); renderAll();
 if (typeof PPT_EXERCISES_PRO === 'function') runner.exercises.push(...PPT_EXERCISES_PRO(makeSlide));
+if (typeof PPT_EXERCISES_MORE === 'function') runner.exercises.push(...PPT_EXERCISES_MORE(makeSlide));
+if (typeof OfficeX !== 'undefined') runner.exercises.push(...OfficeX.custom('ppt', makeSlide));
 Object.assign(api, {
   PX, get FILE() { return Office.FILE; },
   seq: (i) => (P.slides[i] && P.slides[i].seq) || [],

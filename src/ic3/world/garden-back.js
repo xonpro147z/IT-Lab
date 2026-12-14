@@ -60,7 +60,7 @@ function floaters(n, o) {
 
 export function buildBackGarden(root, W, opt = {}) {
   const GZ = opt.GZ, low = !!opt.low, tiny = !!opt.tiny, r = rng(4242), K = tiny ? 0.25 : low ? 0.45 : 1;
-  const meadow = new THREE.Group(); root.add(meadow); let swing = null;
+  const meadow = new THREE.Group(); root.add(meadow); let swing = null; const dense = []; // [InstancedMesh, số gốc] – máy giật thì vẽ bớt
   // ---- lưới ô 0.5 m: đánh dấu chỗ không mọc cỏ (lối đi, bồn, hồ, ghế...) ----
   const GW = Math.ceil((X1 - X0) * 2), GH = Math.ceil((ZT - ZB) * 2), block = new Uint8Array(GW * GH);
   const stamp = (x, z, rad) => { for (let gx = Math.floor((x - rad - X0) * 2); gx <= (x + rad - X0) * 2; gx++) for (let gz = Math.floor((z - rad - ZB) * 2); gz <= (z + rad - ZB) * 2; gz++) if (gx >= 0 && gz >= 0 && gx < GW && gz < GH && Math.hypot(X0 + gx / 2 - x, ZB + gz / 2 - z) <= rad) block[gz * GW + gx] = 1; };
@@ -195,7 +195,7 @@ export function buildBackGarden(root, W, opt = {}) {
     const A = new THREE.Color('#4f9f4c'), B = new THREE.Color('#b0d65e'), Bl = new THREE.Color('#3f9c88');
     P.forEach(([x, z], k) => { const s = 0.55 + r() * 0.55 + Math.max(0, noise(x * 0.7, z * 0.7)) * 0.4; o.position.set(x, 0, z); o.rotation.set(0, r() * 6.28, 0); o.scale.set(1 + r() * 0.3, s, 1 + r() * 0.3); o.updateMatrix(); g.setMatrixAt(k, o.matrix);
       const n = noise(x, z); g.setColorAt(k, c.copy(A).lerp(n > 0 ? B : Bl, Math.abs(n) * 0.9).offsetHSL(0, 0, (r() - 0.5) * 0.06)); });
-    g.receiveShadow = !low; meadow.add(g);
+    g.receiveShadow = !low; meadow.add(g); dense.push([g, g.count]);
   }
   // ---- hoa dại thành từng mảng màu ----
   {
@@ -207,7 +207,7 @@ export function buildBackGarden(root, W, opt = {}) {
     P.forEach(([x, z], k) => { const h = 0.5 + r() * 0.55, sc = 0.85 + r() * 0.7; o.rotation.set(0, r() * 6, 0); o.position.set(x, 0, z); o.scale.set(1, h, 1); o.updateMatrix(); stem.setMatrixAt(k, o.matrix);
       o.position.y = h; o.scale.setScalar(sc); o.updateMatrix(); head.setMatrixAt(k, o.matrix); o.position.y = h + 0.02; o.updateMatrix(); eye.setMatrixAt(k, o.matrix);
       const pi = Math.floor(((noise(x * 0.45 + 30, z * 0.45) + 1) / 2) * PAL.length * 0.999 + (r() < 0.15 ? r() * 3 : 0)) % PAL.length; head.setColorAt(k, c.set(PAL[pi][r() < 0.65 ? 0 : 1])); });
-    meadow.add(stem, head, eye);
+    meadow.add(stem, head, eye); for (const x of [stem, head, eye]) dense.push([x, x.count]);
   }
   // ---- viền hoa hai mép lối chính ----
   {
@@ -219,7 +219,7 @@ export function buildBackGarden(root, W, opt = {}) {
   // ---- cánh hoa bay theo gió + đom đóm buổi tối ----
   const petals = floaters(Math.round(1500 * K), { h: 5, speed: 1.6, size: 0.3, colors: ['#ff8fb8', '#ffd1e3', '#ffb35c', '#ff6f8e', '#fff3a8', '#ffffff'] });
   const flies = floaters(Math.round(600 * K), { h: 2.6, speed: 0.25, size: 0.5, add: true, seed: 99, colors: ['#fff59d', '#e6ff8a', '#ffe082'] });
-  meadow.add(petals.pts, flies.pts);
+  meadow.add(petals.pts, flies.pts); for (const p of [petals.pts, flies.pts]) dense.push([p, p.geometry.attributes.position.count]);
   // ---- bướm ----
   const flyG = new THREE.PlaneGeometry(0.34, 0.26).translate(0.17, 0, 0).rotateX(-Math.PI / 2), bugs = [];
   for (let k = 0; k < (tiny ? 0 : low ? 6 : 14); k++) {
@@ -230,6 +230,7 @@ export function buildBackGarden(root, W, opt = {}) {
 
   let near = false;
   return {
+    detail(k) { for (const [o, n] of dense) { const c = Math.max(1, Math.floor(n * k)); if (o.isInstancedMesh) o.count = c; else o.geometry.setDrawRange(0, c); } }, // k: 0..1
     update(dt, t) {
       const p = W.ppos; if (!p) return;
       const d = Math.hypot(p.x - CX, p.z + 268); near = d < 120; meadow.visible = near; if (!near) return;

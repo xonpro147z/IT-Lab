@@ -645,3 +645,24 @@ body.qz .qzl-card .linkbtn { font-size: 13px; color: var(--ink3); margin-top: 6p
 .aiq { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
 .aiq .muted { font-size: 12.5px; }
 .wg-qt mark.qhl, .fmtprev mark.qhl { background: #ffe94d; }
+
+/* 1.73: học sinh cần chú ý */
+.wgrp { margin-top: 12px; }
+.wgrp h4 { margin: 0 0 6px; font-size: 13.5px; color: #3a3a3c; }
+.wgrp h4 span { background: #ffe5e3; color: #c62828; border-radius: 999px; padding: 1px 8px; font-size: 12px; margin-left: 4px; }
+.wgrp > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.wchip { background: #f5f5f7; border-radius: 999px; padding: 4px 11px; font-size: 13px; }
+.wchip i { font-style: normal; color: #8e8e93; font-size: 12px; }
+/* 1.73: AI soạn đề từ bài học */
+.aigen { margin-top: 16px; border: 1.5px solid #e0dcff; background: linear-gradient(180deg, #faf8ff, #fff); border-radius: 16px; padding: 14px 16px; display: grid; gap: 10px; }
+.aigh { display: grid; gap: 2px; } .aigh b { font-size: 15px; } .aigh .muted { font-size: 13px; }
+.aigo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
+.aigo label { display: flex; align-items: center; gap: 6px; }
+/* 1.76: giao dự án Office */
+.offm { max-height: 92vh; overflow: auto; }
+.oftabs { display: flex; gap: 6px; align-items: center; margin: 10px 0 6px; } .oftabs button { border: 0; background: var(--bg2, #f2f2f7); padding: 6px 14px; border-radius: 980px; cursor: pointer; font: inherit; } .oftabs button.on { background: #1d1d1f; color: #fff; } .oftabs .muted { margin-left: auto; font-size: 13px; }
+.oflist { max-height: 260px; overflow: auto; border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 4px; }
+.offm .ofi { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; margin: 0; padding: 7px 8px; border-radius: 8px; cursor: pointer; } .ofi:hover { background: rgba(0,0,0,.04); }
+.offm .ofi span { display: flex; flex-direction: column; min-width: 0; } .ofi small { color: #6e6e73; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ofai { margin-top: 12px; background: #f6f3ff; border-radius: 12px; padding: 10px 14px; } .ofai summary { cursor: pointer; font-weight: 600; }
+.ofcx { background: #fff; border-radius: 10px; padding: 8px 12px; margin-top: 8px; } .ofcx ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }

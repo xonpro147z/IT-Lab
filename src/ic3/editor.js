@@ -187,19 +187,19 @@ function drawList() {
   const S = lib.sets.filter((s) => !isLesson(s)), sj = LF.subject === 'other' ? OTHER : SUBJECTS.find((x) => x.id === LF.subject);
   const inSj = S.filter((s) => LF.subject === '*' || subjOf(s).id === LF.subject), nq = norm(LF.q);
   const shown = inSj.filter((s) => (LF.st === 'all' || (LF.st === 'pub') === !!s.published) && (!nq || norm(s.title).includes(nq))).sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  const cnt = (f) => inSj.filter(f).length, empties = S.filter((s) => !s.published && !s.qs.length && s.id !== editId);
+  const cnt = (f) => inSj.filter(f).length, empties = S.filter((s) => !s.published && !s.qs.length && s.kind !== 'office' && s.id !== editId);
   pane().innerHTML = `<div class="lib"><aside class="lib-side"><h2>Thư viện</h2>
       <button data-sj="*" class="${LF.subject === '*' ? 'on' : ''}"><i>📚</i>Tất cả đề<em>${S.length}</em></button>
       ${GROUPS.map((g) => `<div class="lib-grp">${g.n}</div>` + g.subs.map((x) => `<button data-sj="${x.id}" class="${LF.subject === x.id ? 'on' : ''}">${cover(x, "sm")}<span class="sjn">${x.n}<small>${x.k}</small></span><em>${S.filter((s) => subjOf(s).id === x.id).length || ''}</em></button>`).join('')).join('')}
       ${S.some((s) => subjOf(s) === OTHER) ? `<button data-sj="other" class="${LF.subject === 'other' ? 'on' : ''}"><i class="sjb" style="--c:#8e8e93">?</i>Chưa xếp môn<em>${S.filter((s) => subjOf(s) === OTHER).length}</em></button>` : ''}
-      <hr><button id="imp"><i>📄</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="mm"><i>😂</i>Meme chung</button></aside>
+      <hr><button id="imp"><i>📄</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="offAsg"><i>💼</i>Giao dự án Office</button><button id="mm"><i>😂</i>Meme chung</button></aside>
     <section class="lib-main"><div class="lib-top"><div class="lib-search">🔍<input id="lq" placeholder="Tìm kiếm theo tên đề" value="${C.esc(LF.q)}"></div><button class="btn qzb" id="nw">＋ Tạo đề mới</button></div>
       <h1>${sj ? sj.n + (sj.k ? ` <small class="muted">${sj.k}</small>` : '') : 'Được tạo bởi tôi'}</h1>
       <div class="lib-tabs">${[['all', 'Tất cả', cnt(() => true)], ['pub', 'Đã xuất bản', cnt((s) => s.published)], ['draft', 'Bản nháp', cnt((s) => !s.published)]].map(([k, n, c]) => `<button data-st="${k}" class="${LF.st === k ? 'on' : ''}">${n} (${c})</button>`).join('')}</div>
       ${empties.length ? `<div class="lib-clean"><span>🧹 Có <b>${empties.length}</b> bản nháp trống (chưa có câu hỏi)</span><button class="btn sm ghost" id="libClean">Xoá bản nháp trống</button></div>` : ''}
       <div class="card lib-tbl"><div class="lib-hd"><span>Chi tiết đề</span><span>Cập nhật</span><span></span></div>
       ${shown.map((s) => { const x = subjOf(s), bad = s.qs.filter((q) => problems(q).length).length; return `<div class="lib-row" data-id="${s.id}">${cover(x, "row")}
-        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">ĐÃ XUẤT BẢN</em>' : '<em class="drafttag">NHÁP</em>'}<small>📝 ${s.qs.length} câu · ${x.n}${topicOf(s) ? ' · ' + C.esc(topicOf(s).n) : ''}${s.grade ? ' · ' + C.esc(s.grade) : ''}${s.byName ? ' · ' + C.esc(s.byName) : ''}${bad ? ` · <span class="warnline">⚠ ${bad} câu cần sửa</span>` : ''}</small></div>
+        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">ĐÃ XUẤT BẢN</em>' : '<em class="drafttag">NHÁP</em>'}<small>${s.kind === 'office' ? `💼 ${(s.office || []).length + (s.officeCustom || []).length} dự án Office` : `📝 ${s.qs.length} câu`} · ${x.n}${topicOf(s) ? ' · ' + C.esc(topicOf(s).n) : ''}${s.grade ? ' · ' + C.esc(s.grade) : ''}${s.byName ? ' · ' + C.esc(s.byName) : ''}${bad ? ` · <span class="warnline">⚠ ${bad} câu cần sửa</span>` : ''}</small></div>
         <span class="lib-at">${ago(s.updated)}</span>
         <span class="lib-act"><button class="btn sm ghost" data-play title="Tổ chức trò chơi với đề này">▶ Chơi</button><button class="btn sm ghost" data-pv title="Xem thử">👁</button><button class="btn sm ghost" data-d title="Nhân bản">⧉</button><button class="btn sm ghost" data-x title="Xoá">🗑</button></span></div>`; }).join('') || `<div class="lib-empty"><div style="font-size:44px">${sj ? sj.ic : '📚'}</div><h3>${S.length ? 'Không có đề nào khớp' : 'Chưa có đề nào'}</h3><p class="muted">Tạo đề mới hoặc nhập nhanh từ PDF/Word. Đề <b>xuất bản</b> sẽ hiện trong phần Ôn luyện của học sinh, đúng tab môn.</p><button class="btn qzb" data-nw2>＋ Tạo đề mới</button></div>`}</div>
       <p class="muted" style="font-size:13px">Mẫu soạn đề để nhập nhanh: <a href="#" data-sample="pdf">tải mẫu PDF</a> · <a href="#" data-sample="docx">tải mẫu Word</a></p></section></div>`;
@@ -210,11 +210,12 @@ function drawList() {
   const lc = C.$('#libClean'); if (lc) lc.onclick = async () => { if (!(await C.sure(`Xoá ${empties.length} bản nháp trống?`, 'Chỉ xoá đề chưa xuất bản và chưa có câu hỏi nào.', 'Xoá', true))) return; for (const s of empties) await C.T.delSet(s.id); lib.sets = lib.sets.filter((s) => !empties.includes(s)); drawList(); C.toast('Đã dọn ' + empties.length + ' bản nháp trống'); };
   C.$('#nw').onclick = createSet; const n2 = P.querySelector('[data-nw2]'); if (n2) n2.onclick = createSet;
   C.$('#imp').onclick = () => { view = 'import'; importState = null; drawImport(); };
+  C.$('#offAsg').onclick = () => officeModal();
   C.$('#mm').onclick = () => { view = 'memes'; drawMemes(); };
   P.querySelectorAll('[data-sample]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); const p = await C.T.sample(b.dataset.sample); if (p) C.toast('Đã lưu: ' + p, 4000); }));
   P.querySelectorAll('.lib-row').forEach((row) => {
     const s = lib.sets.find((x) => x.id === row.dataset.id);
-    row.onclick = (e) => { if (e.target.closest('button')) return; view = 'edit'; editId = s.id; drawEdit(); };
+    row.onclick = (e) => { if (e.target.closest('button')) return; if (s.kind === 'office') return officeModal(s); view = 'edit'; editId = s.id; drawEdit(); };
     row.querySelector('[data-pv]').onclick = () => (s.qs.length ? preview(s, 0) : C.toast('Đề chưa có câu nào'));
     row.querySelector('[data-play]').onclick = () => { if (!s.qs.length) return C.toast('Đề chưa có câu nào'); window.__arenaPick = s.id; C.go && C.go('arena'); };
     row.querySelector('[data-d]').onclick = async () => { const n = JSON.parse(JSON.stringify(s)); n.id = rid('s'); n.title = s.title + ' (bản sao)'; n.published = false; n.qs.forEach((x) => (x.id = rid('g'))); lib.sets.unshift(n); await C.T.putSet(n); drawList(); };
@@ -437,6 +438,7 @@ function settingsModal(s, publish) {
     <label class="chk"><input type="checkbox" id="oE" ${s.exam ? 'checked' : ''}> Cho làm <b>Kiểm tra</b>, thời gian <input class="field mini" id="oT" type="number" min="0" max="180" value="${s.time || 0}"> phút (0 = không giới hạn)</label>
     <div class="muted" style="font-size:13px;margin:-4px 0 6px 26px">🔒 Chỉ bật Kiểm tra (tắt Luyện tập) = <b>đề kiểm tra chính thức</b>: máy HS không nhận đáp án, máy giáo viên chấm qua mạng LAN, mỗi em xem điểm tối đa 3 lần; đề này không đưa lên Internet.</div>
     <label class="chk"><input type="checkbox" id="oS" ${s.shuffle ? 'checked' : ''}> Trộn thứ tự câu</label>
+    <label class="chk">⏰ Hạn làm bài <input class="field mini" id="oDue" type="date" value="${s.due || ''}" style="width:auto"> <span class="muted">(không bắt buộc – học sinh thấy hạn, làm xong đúng hạn được +30 XP)</span></label>
     <details class="memebox"><summary>😂 Meme riêng của đề <span class="muted">(${s.memes.ok.length + s.memes.no.length}) – để trống thì dùng Meme chung</span></summary></details>
     ${publish ? '<p class="muted" style="font-size:13px">Sau khi xuất bản, đề hiện trong phần <b>Ôn luyện</b> của học sinh (đúng tab môn) qua mạng LAN, và qua Internet nếu trường đã cài.</p>' : ''}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>${publish ? '🚀 Xuất bản' : 'Lưu'}</button></div></div></div>`);
@@ -450,7 +452,7 @@ function settingsModal(s, publish) {
     s.title = v('sT').value.trim() || s.title; s.subject = v('sS').value; s.topic = v('sTp').value; s.grade = v('sG').value.trim(); s.desc = v('sD').value.trim();
     s.cls = [...document.querySelectorAll('.asgc:checked')].map((x) => x.value); s.shared = !!(v('oSh') && v('oSh').checked);
     s.practice = v('oP').checked; s.exam = v('oE').checked; if (!s.practice && !s.exam) s.practice = true;
-    s.time = Math.max(0, Math.min(180, +v('oT').value || 0)); s.shuffle = v('oS').checked;
+    s.time = Math.max(0, Math.min(180, +v('oT').value || 0)); s.shuffle = v('oS').checked; s.due = v('oDue').value || '';
     if (publish) { s.published = true; setTimeout(() => aiAuto(C.T, C.toast), 1500); }
     const saved = touch(true); d.remove(); drawEdit();
     if (publish || s.published) Promise.resolve(saved).then(async () => { // báo rõ đề đã lên cơ sở dữ liệu chưa → học sinh làm ở nhà bất cứ lúc nào
@@ -573,6 +575,12 @@ function drawImport() {
       <div><b>Bảng đáp án cuối đề</b> kiểu <code>ĐÁP ÁN: 1.B 2.C 3.A</code> cũng được. Có thể ghi rõ dạng câu bằng nhãn <code>[Nhiều đáp án]</code> <code>[Đúng/Sai]</code> <code>[Ghép nối]</code> <code>[Sắp xếp]</code>. Dòng <code>Giải thích:</code> là tuỳ chọn.</div>
     </div><p class="muted" style="font-size:13px">PDF dạng ảnh chụp/scan không đọc được chữ. Word tự đánh số (danh sách tự động) có thể mất số “Câu 1” – khi đó hãy Lưu thành PDF rồi nhập. Câu “bấm vào hình” và ảnh minh hoạ thêm sau trong trình soạn đề.</p>
     <div style="display:flex;gap:8px"><button class="btn sm ghost" data-sample="pdf">⬇ Tải mẫu PDF</button><button class="btn sm ghost" data-sample="docx">⬇ Tải mẫu Word</button></div></details>
+    <div class="aigen"><div class="aigh"><b>✨ AI soạn đề từ bài học</b><span class="muted">Dán nội dung bài (hoặc chọn tệp bài giảng PDF/Word) – AI đọc và tự viết câu hỏi kèm đáp án, lời giải. Thầy cô xem lại trước khi lưu.</span></div>
+      <textarea class="field" id="aiSrc" rows="5" placeholder="Dán nội dung bài học, ví dụ: Bài 5 – Định dạng văn bản trong Word: căn lề, giãn dòng, phông chữ…"></textarea>
+      <div class="aigo"><label>Số câu <select class="field mini" id="aiN">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>Mức độ <select class="field mini" id="aiLv"><option value="dễ">Dễ (nhận biết)</option><option value="vừa" selected>Vừa (thông hiểu)</option><option value="khó">Khó (vận dụng)</option></select></label>
+        <label class="chk"><input type="checkbox" id="aiMix" checked> Nhiều dạng câu (đúng/sai, nhiều đáp án)</label><span style="flex:1"></span>
+        <button class="btn sm ghost" id="aiFile">📎 Chọn tệp bài học</button><button class="btn sm red" id="aiGo">✨ AI tạo câu hỏi</button></div><div class="muted" id="aiMsg" style="font-size:12.5px"></div></div>
     <details class="howto"><summary>Hoặc dán văn bản đề trực tiếp</summary><textarea class="field" id="txt" rows="8" placeholder="Câu 1: …&#10;A. …&#10;B. …&#10;Đáp án: B"></textarea><button class="btn sm" id="ptxt" style="margin-top:8px">Nhận dạng văn bản</button></details></div>`);
   pane().appendChild(c);
   C.$('#bk').onclick = () => { view = 'list'; drawList(); };
@@ -583,6 +591,49 @@ function drawImport() {
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); }; drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) readFile(f); };
   C.$('#ptxt').onclick = () => { const t = C.$('#txt').value; if (!t.trim()) return C.toast('Hãy dán nội dung đề'); finishImport(extractText(t), 'Đề dán từ văn bản'); };
+  // AI: tệp bài học → lấy chữ ra ô; bấm tạo → Gemini viết đề theo đúng mẫu "Câu 1: … A. … Đáp án:" → bộ nhận dạng sẵn có → màn xem lại
+  let aiName = 'Đề AI soạn';
+  C.$('#aiFile').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf,.docx,.pptx,.txt,.html,.htm'; i.onchange = async () => { const f = i.files[0]; if (!f) return; const m = C.$('#aiMsg'); m.textContent = 'Đang đọc tệp…'; try { const r = await readAny(f, (t) => (m.textContent = t)); const txt = r.rows ? r.rows.map((x) => x.join(' ')).join('\n') : r.ex.lines.map((l) => l.t).join('\n'); C.$('#aiSrc').value = txt.slice(0, 30000); aiName = 'Đề AI – ' + f.name.replace(/\.[a-z0-9]+$/i, ''); m.textContent = r.ex && r.ex.scanned ? '⚠️ Tệp là ảnh chụp/scan – không đọc được chữ.' : `Đã lấy ${txt.length.toLocaleString('vi-VN')} ký tự từ tệp.`; } catch (e) { m.textContent = 'Không đọc được tệp: ' + (e.message || e); } }; i.click(); };
+  C.$('#aiGo').onclick = async () => {
+    const src = C.$('#aiSrc').value.trim(), m = C.$('#aiMsg'), b = C.$('#aiGo');
+    if (src.length < 80) return C.toast('Hãy dán nội dung bài học (ít nhất vài câu) hoặc chọn tệp');
+    if (!aiKey()) return C.toast('Chưa có khoá AI – vào Cài đặt › AI soạn bài giảng để dán khoá Gemini (miễn phí).', 6000);
+    const n = +C.$('#aiN').value, mix = C.$('#aiMix').checked;
+    b.disabled = true; b.textContent = '✨ AI đang soạn…'; m.textContent = 'Thường mất 10–30 giây.';
+    const prompt = `Bạn là giáo viên Tin học THCS ở Việt Nam. Dựa CHỈ vào nội dung bài học dưới đây, soạn ${n} câu hỏi trắc nghiệm mức độ ${C.$('#aiLv').value} cho học sinh 11–15 tuổi, bằng tiếng Việt, đúng kiến thức trong bài, không hỏi ngoài bài.
+${mix ? 'Phần lớn là câu 1 đáp án (4 phương án A–D); thêm khoảng 2 câu [Nhiều đáp án] và 2 câu [Đúng/Sai].' : 'Tất cả là câu 1 đáp án, 4 phương án A–D.'} Phương án sai phải hợp lý, không đùa cợt. Vị trí đáp án đúng phân bố đều A/B/C/D.
+VIẾT ĐÚNG ĐỊNH DẠNG SAU, không thêm gì khác (không markdown, không in đậm):
+Câu 1: <câu hỏi>
+A. <phương án>
+B. <phương án>
+C. <phương án>
+D. <phương án>
+Đáp án: B
+Giải thích: <1–2 câu vì sao đúng, kết thúc bằng "Mẹo: …">
+
+Câu 2: [Nhiều đáp án] <câu hỏi>
+A. …
+B. …
+C. …
+D. …
+Đáp án: A, C
+Giải thích: …
+
+Câu 3: [Đúng/Sai] <câu dẫn>
+a) <ý>
+b) <ý>
+c) <ý>
+Đáp án: a-Đ, b-S, c-Đ
+Giải thích: …
+
+NỘI DUNG BÀI HỌC:
+${src.slice(0, 24000)}`;
+    const r = await C.T.ai({ key: aiKey(), prompt }).catch((e) => ({ ok: false, msg: e.message }));
+    b.disabled = false; b.textContent = '✨ AI tạo câu hỏi';
+    if (!r || !r.ok || !r.text) { m.textContent = '⚠️ ' + ((r && r.msg) || 'AI chưa trả lời – thử lại'); return; }
+    m.textContent = '';
+    finishImport(extractText(r.text.replace(/\*\*/g, '').replace(/^```\w*|```$/gm, '')), aiName);
+  };
 }
 // đọc mọi loại tệp → { ex: {lines…} } hoặc { rows: [[ô…]] } (bảng tính); ném lỗi kèm lời nhắc dễ hiểu. Dùng chung cho Bài giảng
 export async function readAny(f, onProg = () => {}, T = C.T) {
@@ -654,4 +705,90 @@ function drawReview() {
     view = 'edit'; editId = s.id; openQ = qs.findIndex((q) => problems(q).length); drawEdit();
     C.toast(`✅ Đã tạo đề ${qs.length} câu. Thầy/cô xem lại, thêm ảnh/meme rồi bật “Phát cho học sinh”.`, 5000);
   };
+}
+
+// ================= GIAO DỰ ÁN OFFICE (có hạn nộp) + AI TẠO DỰ ÁN MỚI =================
+// Dự án AI tạo chỉ gồm dữ liệu + "luật chấm" khai báo (OfficeX.RULES) – máy học sinh không chạy mã lạ.
+let OFFCAT = null;
+async function officeCatalog() {
+  if (OFFCAT) return OFFCAT;
+  for (const f of ['exercises-vi', 'exercises-word', 'exercises-word-pro', 'exercises-excel', 'exercises-excel-pro', 'exercises-ppt', 'exercises-ppt-pro', 'exercises-more', 'office-path']) {
+    if (document.querySelector(`script[data-off="${f}"]`)) continue;
+    await new Promise((ok) => { const sc = document.createElement('script'); sc.src = `../office/${f}.js`; sc.dataset.off = f; sc.onload = sc.onerror = ok; document.head.appendChild(sc); });
+  }
+  const dummy = () => ({}), loc = (l) => (window.OfficeLang ? OfficeLang.localize(l) : l);
+  try {
+    OFFCAT = { word: loc([...WORD_EXERCISES(), ...WORD_EXERCISES_PRO(), ...WORD_EXERCISES_MORE()]), excel: loc([...EXCEL_EXERCISES(), ...EXCEL_EXERCISES_PRO(), ...EXCEL_EXERCISES_MORE()]), ppt: loc([...PPT_EXERCISES(dummy), ...PPT_EXERCISES_PRO(dummy), ...PPT_EXERCISES_MORE(dummy)]) };
+  } catch (e) { console.warn(e); OFFCAT = { word: [], excel: [], ppt: [] }; }
+  return OFFCAT;
+}
+const OFFN = { word: 'Word', excel: 'Excel', ppt: 'PowerPoint' };
+const OFF_HELP = {
+  word: 'start = mảng 6–12 đoạn văn (chuỗi). Luật: {"t":"bold|italic|underline","p":"cụm từ"}, {"t":"size","p":..,"v":14}, {"t":"color","p":..,"v":"red|blue|green|yellow|black"}, {"t":"highlight","p":..}, {"t":"font","p":..,"v":"Times New Roman"}, {"t":"align","p":..,"v":"center|right|justify|left"}, {"t":"heading","p":..,"v":1}, {"t":"title","p":..}, {"t":"bullet","p":..}, {"t":"number","p":..}, {"t":"replace","p":"chữ sai","v":"chữ đúng"}, {"t":"cols","v":2}, {"t":"orient","v":"landscape"}, {"t":"picture"}, {"t":"table","v":3}. Mọi "p" phải là cụm từ CÓ NGUYÊN VĂN trong start và chỉ xuất hiện 1 lần.',
+  excel: 'start = {"cells":{"A1":"TIÊU ĐỀ","A3":"Cột 1",...,"B4":"120"},"head":"A3:D3"} – số ghi dạng chuỗi số, 5–10 hàng dữ liệu. Luật ("c" là ô hoặc vùng): {"t":"formula","c":"E4","v":"SUM|AVERAGE|MAX|MIN|COUNTIF|SUMIF|IF|VLOOKUP|XLOOKUP|RANK|IFERROR"}, {"t":"value","c":"E4","v":123}, {"t":"bold|italic|fill|border","c":"A3:D3"}, {"t":"merge","c":"A1:D1"}, {"t":"dec","c":"E4:E9","v":1}, {"t":"fmt","c":"D4:D9","v":"percent|money|date"}, {"t":"chart","v":"column|bar|line|pie"}, {"t":"cond"}, {"t":"width","c":"B","v":140}.',
+  ppt: 'start = mảng 3–6 slide {"title":"...","body":"dòng 1\\ndòng 2"} (slide 1 là slide tiêu đề, body là phụ đề). Luật ("s" là số thứ tự slide, bắt đầu từ 1): {"t":"slides","v":6}, {"t":"title","v":"tiêu đề phải có"}, {"t":"transition","s":"all"|2}, {"t":"anim","s":2}, {"t":"layout","s":3,"v":"twoContent|titleOnly|blank"}, {"t":"shape","s":2}, {"t":"image"}, {"t":"theme"}, {"t":"notes","s":3,"v":"chữ"}, {"t":"bg","s":1}, {"t":"size","s":1,"v":54}, {"t":"color","s":2,"v":"red|blue|green|yellow|white"}.',
+};
+async function aiOffice(app, desc, n) {
+  if (!aiKey()) return { ok: false, msg: 'Chưa có khoá AI – vào Cài đặt › AI soạn bài giảng để dán khoá Gemini (miễn phí).' };
+  const prompt = `Bạn là giáo viên Tin học THCS Việt Nam, soạn MỘT dự án thực hành ${OFFN[app]} (giống bài thi MOS) cho học sinh 11–15 tuổi.
+Yêu cầu của giáo viên: ${desc}
+Tình huống gần gũi đời sống học sinh, tài liệu bằng tiếng Việt. Đúng ${n} nhiệm vụ, mỗi nhiệm vụ chấm được tự động bằng đúng MỘT luật dưới đây.
+${OFF_HELP[app]}
+"text" là đề nhiệm vụ ngắn (được dùng **chữ đậm**), "hint" là gợi ý thao tác trên ribbon (tên lệnh tiếng Anh như Office).
+Chỉ trả về JSON: {"title":"...","intro":"1 câu","start":...,"tasks":[{"text":"...","hint":"...","r":{...}}]}`;
+  const r = await C.T.ai({ key: aiKey(), prompt });
+  if (!r.ok) return r;
+  let j; try { j = JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { return { ok: false, msg: 'AI trả lời sai định dạng – thử lại' }; }
+  const allowed = new Set(OfficeX.RULES[app]), txt = app === 'word' ? (j.start || []).map(String).join('\n') : '';
+  j.tasks = (j.tasks || []).filter((t) => t && t.r && allowed.has(t.r.t) && (app !== 'word' || !('p' in t.r) || txt.includes(String(t.r.p))));
+  if (!j.tasks.length) return { ok: false, msg: 'AI chưa tạo được nhiệm vụ chấm được – thử mô tả cụ thể hơn' };
+  return { ok: true, def: { app, id: 'ai' + Date.now().toString(36), title: String(j.title || 'Dự án mới').slice(0, 80), intro: String(j.intro || '').slice(0, 300), start: j.start, tasks: j.tasks } };
+}
+async function officeModal(s0) {
+  const cat = await officeCatalog();
+  const s = s0 ? JSON.parse(JSON.stringify(s0)) : { ...newSet('Dự án Office ' + new Date().toLocaleDateString('vi-VN')), kind: 'office', exam: false, office: [], officeCustom: [] };
+  const pick = new Set((s.office || []).map((x) => x.app + ':' + x.id)); let tab = 'word';
+  const d = h(`<div class="ic3-modal"><div class="card qz-form wide offm"><h3>💼 ${s0 ? 'Sửa' : 'Giao'} dự án Office</h3>
+    <div class="qz-2"><label>Tên bài giao<input class="field" id="ofT" value="${C.esc(s.title)}"></label><label>⏰ Hạn nộp<input class="field" id="ofDue" type="date" value="${s.due || ''}"></label></div>
+    <div class="asgbox"><b>Giao cho lớp</b> <small class="muted">(để trống = mọi lớp thầy cô phụ trách)</small><div>${((C.ME && C.ME.cls) || []).map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="ofc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Chưa được giao lớp nào – học sinh trong mạng LAN vẫn nhận được.</span>'}</div></div>
+    <div class="oftabs">${Object.keys(OFFN).map((a) => `<button data-tab="${a}">${OFFN[a]}</button>`).join('')}<span class="muted" id="ofCnt"></span></div>
+    <div class="oflist" id="ofList"></div>
+    <details class="ofai" ${s.officeCustom.length ? 'open' : ''}><summary>🤖 AI tạo dự án mới từ mô tả <span class="muted">(${s.officeCustom.length})</span></summary>
+      <div class="qz-2" style="margin-top:8px"><label>Ứng dụng<select class="field" id="ofApp">${Object.entries(OFFN).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label>Số nhiệm vụ<select class="field" id="ofN">${[4, 5, 6, 7].map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <label>Mô tả dự án<textarea class="field" id="ofDesc" rows="2" placeholder="vd: Bảng chi tiêu chuyến dã ngoại của lớp, dùng SUM, AVERAGE, định dạng tiền và biểu đồ cột"></textarea></label>
+      <button class="btn sm qzb" id="ofGo">✨ Tạo bằng AI</button> <span class="muted" id="ofSt"></span><div id="ofCustom"></div></details>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${s0 ? '<button class="btn ghost" data-del style="color:#d70015;margin-right:auto">Xoá</button>' : ''}<button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>🚀 Giao bài</button></div></div></div>`);
+  document.body.appendChild(d);
+  const $d = (q) => d.querySelector(q);
+  const cnt = () => ($d('#ofCnt').textContent = `Đã chọn ${pick.size + s.officeCustom.length} dự án`);
+  const list = () => {
+    d.querySelectorAll('.oftabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    $d('#ofList').innerHTML = cat[tab].map((e) => `<label class="ofi"><input type="checkbox" value="${tab}:${e.id}" ${pick.has(tab + ':' + e.id) ? 'checked' : ''}><span><b>${C.esc(e.title)}</b><small>${e.tasks.length} nhiệm vụ${e.speed ? ' · ⚡ tốc độ' : ''} · ${C.esc(e.intro || '')}</small></span></label>`).join('');
+    $d('#ofList').querySelectorAll('input').forEach((c) => (c.onchange = () => { c.checked ? pick.add(c.value) : pick.delete(c.value); cnt(); }));
+    cnt();
+  };
+  const custom = () => {
+    $d('#ofCustom').innerHTML = s.officeCustom.map((c, i) => `<div class="ofcx"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">📌 ${OFFN[c.app]}: ${C.esc(c.title)}</b><button class="btn sm ghost" data-rm="${i}">✕ Bỏ</button></div><ol>${c.tasks.map((t) => `<li>${fmt(C.esc(t.text))}</li>`).join('')}</ol></div>`).join('');
+    $d('#ofCustom').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { s.officeCustom.splice(+b.dataset.rm, 1); custom(); cnt(); }));
+    cnt();
+  };
+  d.querySelectorAll('.oftabs [data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; list(); }));
+  $d('#ofGo').onclick = async () => {
+    const desc = $d('#ofDesc').value.trim(); if (desc.length < 8) return C.toast('Hãy mô tả dự án cụ thể hơn một chút');
+    $d('#ofGo').disabled = true; $d('#ofSt').textContent = 'AI đang soạn…';
+    const r = await aiOffice($d('#ofApp').value, desc, +$d('#ofN').value).catch((e) => ({ ok: false, msg: e.message }));
+    $d('#ofGo').disabled = false; $d('#ofSt').textContent = r.ok ? `✓ Đã tạo ${r.def.tasks.length} nhiệm vụ – xem lại bên dưới` : '⚠️ ' + r.msg;
+    if (r.ok) { s.officeCustom.push(r.def); custom(); }
+  };
+  $d('[data-c]').onclick = () => d.remove();
+  if (s0) $d('[data-del]').onclick = async () => { if (!(await C.sure('Xoá bài giao này?', `“${s.title}” sẽ bị thu hồi khỏi học sinh.`, 'Xoá', true))) return; s0.published = false; await C.T.putSet(s0); if (C.T.cloudPub) await C.T.cloudPub(s0.id).catch(() => null); await C.T.delSet(s0.id); lib.sets = lib.sets.filter((x) => x.id !== s0.id); d.remove(); drawList(); };
+  $d('[data-ok]').onclick = async () => {
+    if (!pick.size && !s.officeCustom.length) return C.toast('Hãy chọn ít nhất một dự án');
+    Object.assign(s, { title: $d('#ofT').value.trim() || s.title, due: $d('#ofDue').value || '', cls: [...d.querySelectorAll('.ofc:checked')].map((x) => x.value), kind: 'office', office: [...pick].map((k) => { const [app, id] = k.split(':'); return { app, id }; }), qs: [], practice: true, exam: false, published: true, updated: Date.now() });
+    const i = lib.sets.findIndex((x) => x.id === s.id); if (i >= 0) lib.sets[i] = s; else lib.sets.unshift(s);
+    await C.T.putSet(s); d.remove(); drawList();
+    const r = C.T.cloudPub ? await C.T.cloudPub(s.id).catch(() => null) : null;
+    C.toast(r && r.ok ? `🚀 Đã giao cho lớp ${(r.cls || []).map((c) => c.replace(/_/g, ' ')).join(', ')} – học sinh làm ở trường hoặc ở nhà.` : `🚀 Đã giao cho học sinh ở trường (mạng LAN).${r && r.msg ? ' ⚠️ Chưa lên mạng: ' + r.msg : ''}`, 6000);
+  };
+  list(); custom();
 }

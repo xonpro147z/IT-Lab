@@ -1,4 +1,28 @@
 # CHANGELOG
+- 1.76.0 (Office "pro"):
+  - 13 dự án mới: Word (Đơn xin nghỉ học, Báo tường 20/11, Giấy khen – Trộn thư, 🩺 Biên bản lộn xộn, ⚡ Tốc độ phím tắt), Excel (Quỹ lớp – SUMIF/COUNTIF, Bảng điểm – IF lồng/RANK/Sort, Căng tin – XLOOKUP, 🩺 Bảng tính lỗi #DIV/0!/#N/A, ⚡ Tốc độ), PowerPoint (5 slide – Slide Master, 🩺 Slide quá tải, ⚡ Tốc độ). Tổng: Word 17, Excel 13, PowerPoint 11.
+  - Tính năng mới trong phần mềm mô phỏng: Word › Mailings (Select Recipients, Insert Merge Field, Preview Results ◀ ▶, Finish & Merge); PowerPoint › View › Slide Master (phông/màu tiêu đề, cỡ chữ nội dung, chân trang cho mọi slide); Excel có hàm XLOOKUP, phím Ctrl+1, Ctrl+Shift+%, Ctrl+Shift+$.
+  - 🏆 Thi thử MOS: 4 dự án ngẫu nhiên, 50 phút đếm ngược, không gợi ý, chấm khi nộp, điểm /1000 (đạt ≥ 700), bảng xếp hạng lớp (qua máy giáo viên) hoặc trên máy.
+  - ⚡ Thử thách tốc độ: chấm cả cách làm (phím tắt hay chuột) + thời gian chuẩn → 1–3 sao; gợi ý sang phòng Phím tắt.
+  - 🎯 Lộ trình Đồng → Bạc → Vàng cho từng ứng dụng: huy hiệu lưu vào hồ sơ học sinh, thưởng XP, in giấy chứng nhận; Bạc mở áo in logo Word/Excel/PowerPoint, Vàng mở áo Huy chương MOS trên đảo.
+  - Giáo viên: "💼 Giao dự án Office" (chọn dự án, hạn nộp, lớp) + 🤖 AI tạo dự án mới từ mô tả (AI chỉ trả dữ liệu + luật chấm có sẵn, máy học sinh không chạy mã lạ); Báo cáo › Thống kê có thẻ Office: điểm/thời gian TB từng dự án, nhiệm vụ hay kẹt nhất, em đang kẹt ở đâu. Học sinh thấy bài giao ở Ôn luyện, Trang chủ và đầu trang Luyện tập Office.
+  - Sửa: làm bài PowerPoint không cộng XP (tên phòng 'ppt' khác 'powerpoint').
+- 1.75.0 (Office giống bản gốc hơn – Word, Excel, PowerPoint, src/office/office-fidelity.js): ScreenTip kiểu Office khi rê chuột lên nút (tên lệnh, phím tắt, giải thích tiếng Việt); KeyTips – bấm Alt hiện chữ cái trên tab và nút, gõ Alt › H › 1 để in đậm… như Office thật; thanh công cụ mini khi bôi đen chữ (mờ dần khi chuột đi xa); menu chuột phải (Word/PowerPoint: Cut/Copy/Paste/Font…/Link…/New Comment; Excel: Cut/Copy/Paste/Insert/Delete/Clear Contents/Sort/Format Cells); hộp thoại Font (nút góc nhóm Font hoặc Ctrl+D); ô chọn phông/cỡ chữ dáng combo Office. Các tính năng chỉ gọi lại nút ribbon sẵn có nên máy chấm bài không đổi.
+- 1.74.0: Trang chủ mới (giữ phong cách phòng thí nghiệm): hồ sơ em đang đăng nhập (cấp, XP, chuỗi ngày, số câu), dải Vào đảo kèm tiến độ nhiệm vụ hôm nay, "Việc của em" (bài thầy cô giao – có hạn lên đầu, nhãn hạn/quá hạn – và Tiếp tục phòng mở gần nhất), Bản đồ kỹ năng 6 khu có vòng % tiến độ, mô hình lắp ráp 3D thu gọn. Chữ đọc dùng Inter (dễ đọc tiếng Việt), nhãn/số giữ chữ đơn cách. Chưa đăng nhập: lời mời đăng nhập trên đảo để lưu XP.
+- 1.73.0:
+  - Kiểm tra tự động trước khi build (tools/check-imports.mjs, chạy trong Actions): mọi import/export/require/<script src> phải khớp → bản thiếu file (trắng trang, đứng màn hình tải) không được build. Chạy cả khi push (workflow rules).
+  - Báo cáo › Thống kê: thẻ "🔔 Học sinh cần chú ý" (chưa làm bài nào / >7 ngày không làm / điểm 2 tuần gần đây < 500) + "Xuất báo cáo lớp (Excel)" gồm từng em và câu hay sai nhất.
+  - Đề có hạn làm bài (cài đặt đề › ⏰ Hạn làm bài): học sinh thấy hạn ở Ôn luyện (sắp hết hạn tô cam, quá hạn tô đỏ), đề có hạn lên đầu; làm xong đúng hạn +30 XP (1 lần mỗi đề).
+  - ✨ AI soạn đề từ bài học (Nhập đề): dán nội dung bài hoặc chọn tệp PDF/Word → Gemini viết câu hỏi (1 đáp án, nhiều đáp án, Đúng/Sai) kèm đáp án + lời giải → màn xem lại như nhập đề.
+  - Tên thú cưng (chữ duy nhất học sinh tự gõ mà bạn khác thấy) được lọc từ ngữ xấu; chat trên đảo vốn chỉ là câu có sẵn.
+  - Máy giật: sau khi đã hạ độ phân giải thấp nhất mà vẫn chậm → tự vẽ bớt cỏ/hoa/cánh hoa ở vườn (xuống tới 25%).
+  - Sửa: trang chủ Ôn luyện không tự hiện đề thầy cô khi đề tải về sau lúc mở trang (từ 1.67).
+- 1.72.0 (Đảo):
+  - Mưa / sương mù không còn trắng xoá: sương bắt đầu từ 24 m (trước 4 m), mưa từ 45 m.
+  - Cây thông Noel + 4 cây nhỏ dời ra bãi cỏ giữa Bảng vàng và Nông trại (trước đứng giữa lối lên Sân khấu và quanh quảng trường).
+  - Tủ đồ +40 món: áo (sơ mi caro, thuỷ thủ, Hawaii, bóng chày, áo phao, sườn xám, đầm dạ hội), váy/quần (chữ A, caro, ống loe), giày (dép lê, đá bóng, cao gót), mũ (tai bèo, bandana, sừng tuần lộc, tai cáo, tai nghe tai mèo), phụ kiện (tàn nhang, băng cá nhân, kính VR), sau lưng (gấu bông, mai rùa, kiếm), đồ cầm tay (trà sữa, que pháo hoa, máy ảnh, ván trượt, cần câu, robot mini).
+  - 8 đôi cánh mới đều BAY ĐƯỢC: ong, lá, thiên nga, phượng hoàng, pha lê, máy, neon, dải ngân hà; cánh hiếm (rồng, cầu vồng, phượng hoàng, pha lê, máy, neon, ngân hà) vỗ được 6 lần → bay cao hơn.
+  - Nhạc: thêm 5 bài cổ điển/dân gian đã hết bản quyền (Hoan ca – Beethoven, Ngôi sao lấp lánh, Canon – Pachelbel, Buổi sáng – phỏng theo Grieg, Hành khúc Thổ Nhĩ Kỳ – Mozart), tự phối bằng WebAudio; chế độ tự chọn xen 1 bài cổ điển sau ~3 phút; nhạc tự soạn đổi giai điệu mỗi vòng.
 - 1.71.4: Xuất bản / lưu cài đặt đề → đưa ngay lên cơ sở dữ liệu (Firebase) và báo rõ: "đã lên mạng cho lớp …" hoặc lý do chưa lên (chưa cài Internet, đăng nhập không mạng, chưa được giao lớp, bài kiểm tra chưa bật Ôn luyện).
 - 1.71.3: Học sinh ở nhà không thấy đề – (1) đề không chọn lớp chỉ hiện qua LAN, nay giao lên mạng cho mọi lớp GV phụ trách (giống LAN); (2) đề đã đưa lên mạng trước khi GV được giao lớp không bao giờ được giao lại – nay đăng nhập lại là giao lại; (3) máy HS lần đầu ở nhà chờ tải đề tới 15 giây thay vì 4 giây.
 - 1.71.2: "Đồng bộ lên mạng" chỉ đưa học sinh thầy cô đang phụ trách/tự tạo (trước đưa cả 53 em của mọi GV trên máy → báo lỗi hàng loạt); thông báo lỗi ghi rõ lớp cần nhờ quản trị viên giao (Trường: Lớp).

@@ -37,6 +37,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Kiểm tra đủ file & import (chặn bản thiếu file → trắng trang)
+        run: node tools/check-imports.mjs
+      - name: Test đơn vị
+        run: node --test test/unit/*.test.js
       - name: Đóng gói
         run: ${{ matrix.cmd }}
         env:

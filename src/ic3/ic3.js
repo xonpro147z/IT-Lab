@@ -96,6 +96,7 @@ export function sure(title, text, okLabel = 'Đồng ý', danger = false) {
     d.querySelector('[data-v="1"]').focus();
   });
 }
+const localDay = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); // yyyy-mm-dd theo giờ máy
 function toast(msg, ms = 2600) { const d = document.createElement('div'); d.textContent = msg; $('#toast').appendChild(d); setTimeout(() => d.remove(), ms); }
 setToast(toast);
 function floatXP(txt, el) { const r = (el || document.body).getBoundingClientRect(); const d = document.createElement('div'); d.className = 'xpfloat'; d.textContent = txt; d.style.left = r.left + r.width / 2 - 30 + 'px'; d.style.top = r.top + 10 + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 1000); }
@@ -118,14 +119,16 @@ $('#net').onclick = async () => {
 };
 let activity = 'Đang ở trang chủ';
 // ---------- đề của thầy cô (nhận qua LAN, lưu sẵn trên máy) ----------
-let TS = { sets: [], memes: { ok: [], no: [], base: '' } }, tsSig = '';
+let TS = { sets: [], memes: { ok: [], no: [], base: '' } }, tsSig = '', OFF = [];
 async function loadSets() {
   if (!api || !api.sets) return;
   try {
     const r = await api.sets(); TS = r;
     for (const st of r.sets) for (const q of st.qs || []) QBY[q.id] = { ...q, d: 0, _base: st.base, _set: st.id };
     const sig = JSON.stringify(r.sets.map((x) => [x.id, x.updated, (x.qs || []).length, (x.slides || []).length]));
-    if (sig !== tsSig) { const first = !tsSig; tsSig = sig; if (me && app.querySelector('.hero')) viewHome(); else if (me && app.querySelector('.sjhead')) viewSubject(); /* đề về muộn khi em đang mở trang sách */ if (!first && r.sets.length) toast('📚 Thầy cô vừa cập nhật đề mới'); }
+    OFF = r.sets.filter((x) => x.kind === 'office'); r.sets = r.sets.filter((x) => x.kind !== 'office'); // dự án Office: mở ở phòng Luyện tập Office
+    try { localStorage.setItem('thl.office.asg', JSON.stringify(OFF)); } catch {}
+    if (sig !== tsSig) { const first = !tsSig; tsSig = sig; if (me && app.querySelector('.hero, .h-top')) viewHome(); else if (me && app.querySelector('.sjhead')) viewSubject(); /* đề về muộn khi em đang mở trang sách */ if (!first && r.sets.length) toast('📚 Thầy cô vừa cập nhật đề mới'); }
   } catch {}
 }
 if (api) { loadSets(); setInterval(loadSets, 30000); api.onStudent((e) => { if (e.type === 'status' && e.data.connected) loadSets(); }); }
@@ -193,10 +196,13 @@ const ring = (v, c, size = 64) => { const r = 26, C = 2 * Math.PI * r; return `<
 function viewHome() {
   activity = 'Đang ở trang chủ'; drawMe();
   const L = levelInfo(me.xp), C = 2 * Math.PI * 42;
-  const wrongN = Object.keys(me.wrong).filter((id) => QBY[id]).length, nb = Object.keys(me.badges).length;
+  const wrongN = Object.keys(me.wrong).filter((id) => QBY[id]).length, nb = BADGES.filter((b) => me.badges[b.id]).length;
   const mine = SUBJECTS.find((x) => x.id === subjForClass(me.class)) || SUBJECTS[0];
   const cnt = (id, les) => TS.sets.filter((t) => subjOf(t).id === id && isLesson(t) === les).length;
-  const fresh = TS.sets.filter((t) => !isLesson(t)).sort((a, b) => (b.updated || b.at || 0) - (a.updated || a.at || 0)).slice(0, 3);
+  // đề thầy cô giao: đề có hạn mà em chưa làm lên đầu (hạn gần nhất trước), rồi tới đề mới nhất
+  const today = localDay(), undone = (t) => !(('T-' + t.id) in (me.best || {}));
+  const fresh = TS.sets.filter((t) => !isLesson(t)).sort((a, b) => (+(b.due && undone(b) && 1) || 0) - (+(a.due && undone(a) && 1) || 0) || (a.due && b.due && undone(a) ? a.due.localeCompare(b.due) : 0) || (b.updated || b.at || 0) - (a.updated || a.at || 0)).slice(0, 4);
+  const dueTag = (t) => { if (!t.due) return ''; if (!undone(t)) return '<em class="due ok">✓ Đã làm</em>'; const d = Math.round((new Date(t.due) - new Date(today)) / 864e5); return d < 0 ? '<em class="due late">Quá hạn</em>' : `<em class="due ${d <= 2 ? 'soon' : ''}">⏰ ${d === 0 ? 'Hạn hôm nay' : d === 1 ? 'Hạn ngày mai' : 'Hạn ' + t.due.split('-').reverse().slice(0, 2).join('/')}</em>`; };
   const st = window.THLXP ? THLXP.state() : null, embed = new URLSearchParams(location.search).has('embed');
   const qd = st ? st.quests.filter((x) => x.done).length : 0;
   app.innerHTML = `<div class="wrap home2">
@@ -213,7 +219,7 @@ function viewHome() {
     </div>
     <div class="h-mid">
       <button class="card cont" data-sj="${mine.id}" style="--c:${mine.c}">${cover(mine, 'big')}<span><small>📖 TIẾP TỤC HỌC · LỚP ${esc(me.class)}</small><b>${esc(mine.n)}</b><em>${mine.k}${cnt(mine.id, false) ? ` · ${cnt(mine.id, false)} đề` : ''}${cnt(mine.id, true) ? ` · ${cnt(mine.id, true)} bài giảng` : ''}</em><i class="go">Vào học ›</i></span></button>
-      <div class="card newsets"><h4>🆕 Đề mới của thầy cô</h4>${fresh.length ? fresh.map((t) => `<button data-set="${esc(t.id)}"><b>${esc(t.title)}</b><small>${esc(subjOf(t).n)} · ${(t.qs || []).length} câu</small><i>›</i></button>`).join('') : '<p class="muted">Chưa có đề mới. Kết nối máy thầy cô để nhận đề.</p>'}</div>
+      <div class="card newsets"><h4>🆕 Đề mới của thầy cô</h4>${OFF.map((t) => `<button data-off="1"><b>💼 ${esc(t.title)}</b><small>Dự án Office · ${(t.office || []).length + (t.officeCustom || []).length} dự án ${dueTag(t)}</small><i>›</i></button>`).join('')}${fresh.length || OFF.length ? fresh.map((t) => `<button data-set="${esc(t.id)}"><b>${esc(t.title)}</b><small>${esc(subjOf(t).n)} · ${(t.qs || []).length} câu ${dueTag(t)}</small><i>›</i></button>`).join('') : '<p class="muted">Chưa có đề mới. Kết nối máy thầy cô để nhận đề.</p>'}</div>
       <div class="tiles">
         <button class="tile" id="qaWrong">${wrongN ? `<span class="pill">${wrongN}</span>` : ''}<i>🧠</i><b>Ôn câu sai</b><small>${wrongN ? `${wrongN} câu cần ôn` : 'Chưa có câu sai'}</small></button>
         <button class="tile" id="qaLb"><i>🏆</i><b>Bảng xếp hạng</b><small>So XP với lớp</small></button>
@@ -225,6 +231,7 @@ function viewHome() {
   </div>`;
   bindSubjectArea();
   app.querySelector('.cont').onclick = () => { curSubj = mine.id; sessionStorage.setItem('thl.ic3.subj', curSubj); viewSubject(); };
+  app.querySelectorAll('[data-off]').forEach((b) => (b.onclick = () => (location.href = '../office/practice.html#giao')));
   app.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const t = TS.sets.find((x) => x.id === b.dataset.set); if (!t) return; curSubj = subjOf(t).id; sessionStorage.setItem('thl.ic3.subj', curSubj); viewSubject(); }));
   app.querySelectorAll('.dq').forEach((b) => (b.onclick = () => { const g = b.dataset.go; if (g === 'ic3') { app.querySelector('.cont').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } location.href = THLXP.link(g, 1); }));
   $('#qaWrong').onclick = () => startNotebook();
@@ -417,6 +424,7 @@ async function finishQuiz() {
     S.xp = hidden ? G.xp : correct * 10 + (score >= PASS ? 50 : 0) + (score === 1000 ? 100 : 0);
     let c = 0; res.forEach((r) => { c = r ? c + 1 : 0; S.maxCombo = Math.max(S.maxCombo, c); });
   }
+  const due = S.set && S.set.due; if (due && !(me.dueDone = me.dueDone || {})[S.set.id] && localDay() <= due) { me.dueDone[S.set.id] = 1; S.xp += 30; setTimeout(() => toast('⏰ Làm bài đúng hạn thầy cô giao: +30 XP!', 4000), 600); } // thưởng 1 lần mỗi đề
   me.xp += S.xp; me.st.tests++; if (score === 1000) me.st.perfect++; if (exam && score >= PASS) { me.st.passes++; (me.passLog = me.passLog || []).push({ name: S.title || 'Bài kiểm tra', score, t: Date.now() }); } // bằng khen treo trong Nhà của em
   me.st.maxCombo = Math.max(me.st.maxCombo, S.maxCombo);
   if (S.key !== 'NOTEBOOK') me.best[S.key] = Math.max(me.best[S.key] || 0, score);
@@ -529,7 +537,7 @@ async function viewLeaderboard(period = 'week') {
 }
 function viewBadges() {
   activity = 'Đang xem huy hiệu';
-  app.innerHTML = `<div class="wrap"><div class="backrow"><button class="btn sm ghost" id="home">‹ Trang chủ</button><h2 class="h2" style="margin:0">🎖 Huy hiệu của em (${Object.keys(me.badges).length}/${BADGES.length})</h2></div>
+  app.innerHTML = `<div class="wrap"><div class="backrow"><button class="btn sm ghost" id="home">‹ Trang chủ</button><h2 class="h2" style="margin:0">🎖 Huy hiệu của em (${BADGES.filter((b) => me.badges[b.id]).length}/${BADGES.length})</h2></div>
     <div class="badgegrid">${BADGES.map((b) => `<div class="card badge ${me.badges[b.id] ? 'got' : ''}"><div class="ic">${b.ic}</div><b>${b.name}</b><span>${b.desc}</span>${me.badges[b.id] ? `<div class="muted" style="font-size:11px;margin-top:6px">${new Date(me.badges[b.id]).toLocaleDateString('vi-VN')}</div>` : ''}</div>`).join('')}</div></div>`;
   $('#home').onclick = () => viewHome();
 }

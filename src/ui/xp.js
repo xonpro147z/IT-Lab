@@ -87,6 +87,7 @@
     },
     // gọi từ Progress.record của các phòng học: XP theo tỉ lệ điểm + tính việc trong ngày
     record(app, id, score, max, me) {
+      if (app === 'ppt') app = 'powerpoint'; // phòng PowerPoint ghi tiến độ với tên 'ppt'
       const base = BASE[app]; if (!base) return 0;
       const k = max > 0 ? Math.max(0, Math.min(1, score / max)) : 1;
       if (k < 0.3) return 0;
@@ -94,6 +95,16 @@
       if (k >= 0.6) API.bump(TASK_OF[app] || app, 1, me);
       return g;
     },
+    // huy hiệu lưu trong hồ sơ học sinh (đồng bộ lên mạng cùng hồ sơ); true = vừa nhận lần đầu
+    badge(id, me) {
+      const key = meKey(); if (!key) return false;
+      const P = get('thl.ic3.profiles', {}); const p = P[key]; if (!p) return false;
+      p.badges = p.badges || {}; if (p.badges[id]) return false;
+      p.badges[id] = Date.now(); set('thl.ic3.profiles', P);
+      if (me && me !== p) (me.badges = me.badges || {})[id] = p.badges[id];
+      return true;
+    },
+    me() { const key = meKey(); return key ? get('thl.ic3.profiles', {})[key] || null : null; },
     // danh sách nhiệm vụ hôm nay cho giao diện
     state() {
       const key = meKey(); if (!key) return null;

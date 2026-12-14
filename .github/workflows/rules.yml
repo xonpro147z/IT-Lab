@@ -1,7 +1,7 @@
 name: Test phân quyền Firebase
 on:
   push:
-    paths: ['cloud.js', 'teachers.js', 'accounts.js', 'test/rules/**', 'lan.js', 'grade.js', 'classkey.js', 'test/unit/**', '.github/workflows/rules.yml']
+    paths: ['src/**', 'tools/check-imports.mjs', 'cloud.js', 'teachers.js', 'accounts.js', 'test/rules/**', 'lan.js', 'grade.js', 'classkey.js', 'test/unit/**', '.github/workflows/rules.yml']
   pull_request:
   workflow_dispatch:
 jobs:
@@ -15,6 +15,8 @@ jobs:
         with: { node-version: '20' }
       - name: Test đơn vị (LAN, không cần emulator)
         run: node --test test/unit/*.test.js
+      - name: Kiểm tra đủ file & import
+        run: node tools/check-imports.mjs
       - name: Cài công cụ test
         working-directory: test/rules
         run: npm install --no-audit --no-fund

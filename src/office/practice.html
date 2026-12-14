@@ -37,6 +37,32 @@
   .office { margin-top: 56px; padding: 34px; border-radius: 28px; background: var(--bg2); display: flex; align-items: center; gap: 30px; }
   .office h2 { font-family: var(--font-display); font-size: 30px; letter-spacing: -0.025em; margin: 0 0 6px; }
   .office p { margin: 0; color: var(--ink2); }
+  /* 1.76: lộ trình, thi MOS, bài được giao, giấy chứng nhận */
+  .path { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin: 0 0 26px; }
+  .pcard { background: #fff; border-radius: 22px; padding: 20px 22px; box-shadow: 0 0 0 1px var(--line); }
+  .pcard h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 19px; }
+  .medals { display: flex; gap: 10px; margin: 6px 0 12px; }
+  .medal { flex: 1; text-align: center; padding: 10px 6px; border-radius: 16px; background: var(--bg2); opacity: .45; filter: grayscale(1); transition: .3s; }
+  .medal.on { opacity: 1; filter: none; background: linear-gradient(160deg, #fff7d6, #ffe9a8); box-shadow: inset 0 0 0 1px #f3d27a; }
+  .medal i { font-style: normal; font-size: 30px; display: block; } .medal b { font-size: 13px; } .medal small { display: block; font-size: 11.5px; color: var(--ink2); }
+  .pnext { font-size: 13.5px; color: var(--ink2); margin: 0 0 12px; }
+  .pill[disabled] { opacity: .35; cursor: not-allowed; }
+  .pbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mosbest { font-family: var(--font-display); font-size: 34px; font-weight: 700; } .mosbest small { font-size: 14px; color: var(--ink2); font-weight: 500; }
+  .lb { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13.5px; } .lb li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); } .lb li span { margin-left: auto; font-weight: 600; } .lb small { color: var(--ink2); }
+  .asg { background: linear-gradient(135deg, #eef4ff, #f7f0ff); border-radius: 22px; padding: 18px 22px; margin: 0 0 26px; }
+  .asg h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 19px; }
+  .asgi { background: #fff; border-radius: 14px; padding: 12px 14px; margin-top: 8px; box-shadow: 0 0 0 1px var(--line); }
+  .asgi .t { display: flex; gap: 10px; align-items: center; } .asgi .t b { flex: 1; } .asgi em { font-style: normal; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 980px; background: #e8f0fe; color: #1a56c4; } .asgi em.late { background: #fde7e9; color: #a4262c; } .asgi em.ok { background: #dff6dd; color: #107c10; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .chips a { font-size: 12.5px; padding: 4px 10px; border-radius: 980px; background: var(--bg2); color: var(--ink); text-decoration: none; cursor: pointer; } .chips a.ok { background: #dff6dd; color: #107c10; }
+  .stars3 { color: #ffb900; letter-spacing: 1px; } .stars3 .off { color: #d6d6d6; }
+  .cert-wrap { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50; display: grid; place-items: center; padding: 20px; }
+  .cert { width: min(860px, 96vw); aspect-ratio: 1.414; background: #fffdf6; border: 14px double #b8860b; padding: 42px 56px; box-sizing: border-box; text-align: center; font-family: Georgia, 'Times New Roman', serif; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+  .cert .k { letter-spacing: .3em; font-size: 13px; color: #8a6d1d; } .cert h1 { margin: 4px 0; font-size: 44px; color: #7a5a00; } .cert .nm { font-size: 34px; font-style: italic; border-bottom: 1px solid #c9a94a; display: inline-block; padding: 0 30px 4px; margin: 8px auto; }
+  .cert .md { font-size: 56px; } .cert .sig { display: flex; justify-content: space-between; margin-top: 24px; font-size: 14px; } .cert .sig div { width: 40%; border-top: 1px solid #999; padding-top: 6px; }
+  .cert-act { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+  @media print { body * { visibility: hidden !important; } .cert, .cert * { visibility: visible !important; } .cert { position: fixed; left: 0; top: 0; width: 100vw; border-width: 10px; } .cert-wrap { background: none; } }
+  @media (max-width: 760px) { .path { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body class="apple">
@@ -57,6 +83,8 @@
     <div class="segmented" id="lang" title="Ngôn ngữ đề bài"><button data-l="vi">🇻🇳 Tiếng Việt</button><button data-l="en">🇬🇧 English</button></div>
     <div class="sum" id="sum"></div>
   </div>
+  <div id="asgBox"></div>
+  <div class="path" id="path"></div>
   <div class="grid" id="grid"></div>
   <section class="office reveal">
     <div style="flex:1"><h2>Cần làm tự do?</h2><p>Khu <b>Office</b> mở Word, Excel, PowerPoint đầy đủ chức năng, không chấm điểm. Tệp đã lưu vẫn nằm trong thư mục Documents của máy giả lập.</p></div>
@@ -73,15 +101,70 @@
 <script src="exercises-excel-pro.js"></script>
 <script src="exercises-ppt.js"></script>
 <script src="exercises-ppt-pro.js"></script>
+<script src="exercises-more.js"></script>
+<script src="office-path.js"></script>
 <script>
   const dummy = () => ({});
   const APPS = {
-    word: { name: 'Word', page: 'word.html', color: '#185abd', letter: 'W', raw: [...WORD_EXERCISES(), ...WORD_EXERCISES_PRO()] },
-    excel: { name: 'Excel', page: 'excel.html', color: '#107c41', letter: 'X', raw: [...EXCEL_EXERCISES(), ...EXCEL_EXERCISES_PRO()] },
-    ppt: { name: 'PowerPoint', page: 'powerpoint.html', color: '#c43e1c', letter: 'P', raw: [...PPT_EXERCISES(dummy), ...PPT_EXERCISES_PRO(dummy)] },
+    word: { name: 'Word', page: 'word.html', color: '#185abd', letter: 'W', raw: [...WORD_EXERCISES(), ...WORD_EXERCISES_PRO(), ...WORD_EXERCISES_MORE(), ...OfficeX.custom('word')] },
+    excel: { name: 'Excel', page: 'excel.html', color: '#107c41', letter: 'X', raw: [...EXCEL_EXERCISES(), ...EXCEL_EXERCISES_PRO(), ...EXCEL_EXERCISES_MORE(), ...OfficeX.custom('excel')] },
+    ppt: { name: 'PowerPoint', page: 'powerpoint.html', color: '#c43e1c', letter: 'P', raw: [...PPT_EXERCISES(dummy), ...PPT_EXERCISES_PRO(dummy), ...PPT_EXERCISES_MORE(dummy), ...OfficeX.custom('ppt', dummy)] },
   };
-  const NEW = new Set(['w8', 'w9', 'w10', 'w11', 'w12', 'x7', 'x8', 'p6', 'p7', 'p8']);
+  const NEW = new Set(['w13', 'w14', 'w15', 'w16', 'w17', 'x9', 'x10', 'x11', 'x12', 'x13', 'p9', 'p10', 'p11']);
   let cur = (location.hash || '#word').slice(1); if (cur === 'powerpoint') cur = 'ppt'; if (!APPS[cur]) cur = 'word';
+  // ---- Lộ trình Đồng → Bạc → Vàng + thi thử MOS + bảng xếp hạng ----
+  function drawPath(A) {
+    const S = OfficeX.status(cur, A.raw); OfficeX.reward(cur, S.tier);
+    const best = OfficeX.mosBest(cur), mine = OfficeX.mosList(cur);
+    document.getElementById('path').innerHTML = `<div class="pcard"><h3>🎯 Lộ trình ${A.name}</h3>
+      <div class="medals">${OfficeX.TIERS.map(([, n, ic], i) => `<div class="medal ${S.tier > i ? 'on' : ''}"><i>${ic}</i><b>${n}</b><small>${i === 0 ? `${S.need[0]} dự án` : i === 1 ? `${S.need[1]} dự án + ⭐⭐ tốc độ` : `${S.need[2]} dự án + MOS ≥ ${OfficeX.PASS}`}</small></div>`).join('')}</div>
+      <p class="pnext">Đã xong trọn vẹn <b>${S.done}/${S.n}</b> dự án. ${S.tier < 3 ? 'Tiếp theo – ' + S.next : '🥇 Em đã đạt cấp cao nhất!'}</p>
+      <div class="pbtns"><button class="pill dark" id="cert" ${S.tier ? '' : 'disabled title="Đạt huy hiệu Đồng để in giấy chứng nhận"'}>🎓 In giấy chứng nhận</button><span class="muted" style="font-size:12.5px;align-self:center">Huy hiệu Bạc mở <b>áo in logo ${A.name}</b>, Vàng mở <b>áo huy chương MOS</b> trên đảo.</span></div></div>
+      <div class="pcard"><h3>🏆 Thi thử MOS</h3><p class="pnext" style="margin-bottom:6px">4 dự án ngẫu nhiên · 50 phút · không gợi ý · chấm khi nộp · đạt từ ${OfficeX.PASS}/1000</p>
+      <div class="mosbest">${best || '—'}<small> điểm cao nhất · ${mine.length} lần thi</small></div>
+      <div class="pbtns" style="margin-top:10px"><button class="pill dark" id="mos">Bắt đầu thi ›</button></div><ol class="lb" id="lb"><li class="muted">Đang tải bảng xếp hạng…</li></ol></div>`;
+    document.getElementById('mos').onclick = () => { document.body.classList.add('leaving'); setTimeout(() => (location.href = `${A.page}?exam=1`), 250); };
+    const c = document.getElementById('cert'); if (S.tier) c.onclick = () => cert(A, S.tier);
+    drawBoard();
+  }
+  async function drawBoard() {
+    const el = document.getElementById('lb'), w = OfficeX.who(), row = (r, i) => `<li><b>${i + 1}.</b> ${escapeHtml(r.name || 'Khách')} <small>${escapeHtml(r.class || r.cls || '')}</small><span>${r.best ?? r.score}</span></li>`;
+    let rows = null, head = '';
+    try { const api = window.desktop && window.desktop.ic3; if (api && api.leaderboard && w.cls) { const r = await api.leaderboard(w.cls, 'all', 'mos-' + cur); if (r && r.ok && r.rows.length) { rows = r.rows; head = `Lớp ${w.cls}`; } } } catch {}
+    if (!rows) { const m = new Map(); for (const r of OfficeX.mosList(cur)) { const k = (r.name || 'Khách') + '|' + (r.cls || ''); if (!m.has(k) || m.get(k).score < r.score) m.set(k, r); } rows = [...m.values()].sort((a, b) => b.score - a.score); head = 'Trên máy này'; }
+    el.innerHTML = rows.length ? `<li class="muted" style="border:0">🏅 Bảng xếp hạng · ${head}</li>` + rows.slice(0, 5).map(row).join('') : '<li class="muted">Chưa ai thi – hãy là người đầu tiên!</li>';
+  }
+  function cert(A, tier) {
+    const w = OfficeX.who(), [, n, ic] = OfficeX.TIERS[tier - 1], d = new Date();
+    const box = document.createElement('div'); box.className = 'cert-wrap';
+    box.innerHTML = `<div><div class="cert"><div class="k">IT ISLAND · CHỨNG NHẬN KĨ NĂNG TIN HỌC VĂN PHÒNG</div><h1>GIẤY CHỨNG NHẬN</h1><div class="md">${ic}</div><div>Chứng nhận em</div>
+      <div class="nm">${escapeHtml(w.name || 'Học sinh')}</div><div>${w.cls ? 'Lớp ' + escapeHtml(w.cls) + (w.school ? ' · ' + escapeHtml(w.school) : '') : ''}</div>
+      <div style="font-size:19px;margin-top:6px">đã đạt cấp độ <b>${n}</b> – <b>Microsoft ${A.name}</b> trong chương trình luyện tập Office</div>
+      <div style="font-size:14px;color:#666">Hoàn thành ${OfficeX.status(cur, A.raw).done} dự án · Điểm thi thử MOS cao nhất: ${OfficeX.mosBest(cur) || '—'}/1000</div>
+      <div class="sig"><div>Ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()}</div><div>Giáo viên xác nhận</div></div></div>
+      <div class="cert-act"><button class="pill dark" data-p>🖨 In / Lưu PDF</button><button class="pill" data-x>Đóng</button></div></div>`;
+    document.documentElement.appendChild(box); // body có transform (hiệu ứng trang) → fixed sẽ trôi theo cuộn
+    box.querySelector('[data-p]').onclick = () => window.print();
+    box.querySelector('[data-x]').onclick = () => box.remove();
+    box.onclick = (e) => { if (e.target === box) box.remove(); };
+  }
+  // ---- dự án thầy cô giao (nhận từ Ôn luyện / Trang chủ) ----
+  function drawAsg() {
+    const L = OfficeX.asg().filter((s) => (s.office || []).length || (s.officeCustom || []).length), box = document.getElementById('asgBox');
+    if (!L.length) { box.innerHTML = ''; return; }
+    const today = new Date(new Date().toDateString());
+    const find = (app, id) => (APPS[app] ? APPS[app].raw.find((e) => e.id === id) : null);
+    box.innerHTML = `<div class="asg"><h3>📌 Thầy cô giao (${L.length})</h3>${L.map((s) => {
+      const items = [...(s.office || []), ...(s.officeCustom || []).map((d) => ({ app: d.app, id: 'c_' + String(d.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 24) }))].map((x) => ({ ...x, e: find(x.app, x.id) })).filter((x) => x.e);
+      const ok = (x) => { const r = Progress.get(x.app, x.id); return r && r.score === r.max; }, done = items.filter(ok).length;
+      const dd = s.due ? Math.round((new Date(s.due) - today) / 864e5) : null;
+      const tag = done === items.length && items.length ? '<em class="ok">✓ ĐÃ XONG</em>' : dd === null ? '' : dd < 0 ? '<em class="late">QUÁ HẠN</em>' : `<em>⏰ ${dd === 0 ? 'HÔM NAY' : dd === 1 ? 'NGÀY MAI' : s.due.split('-').reverse().slice(0, 2).join('/')}</em>`;
+      return `<div class="asgi"><div class="t"><b>${escapeHtml(s.title)}</b><span class="muted" style="font-size:13px">${done}/${items.length} dự án${s.byName ? ' · ' + escapeHtml(s.byName) : ''}</span>${tag}</div>
+        <div class="chips">${items.map((x) => `<a class="${ok(x) ? 'ok' : ''}" data-go="${APPS[x.app].page}?ex=${encodeURIComponent(x.id)}">${ok(x) ? '✓ ' : ''}${APPS[x.app].name}: ${escapeHtml(x.e.title)}</a>`).join('')}</div></div>`;
+    }).join('')}</div>`;
+    box.querySelectorAll('[data-go]').forEach((a) => (a.onclick = () => (location.href = a.dataset.go)));
+  }
+  if (location.hash === '#giao') { const a = OfficeX.asg().flatMap((s) => [...(s.office || []), ...(s.officeCustom || [])]); cur = (a[0] && a[0].app) || 'word'; }
   function draw() {
     const A = APPS[cur]; A.list = OfficeLang.localize(A.raw);
     const vi = OfficeLang.get() === 'vi';
@@ -95,13 +178,14 @@
       return `<div class="pj" style="animation-delay:${i * 0.035}s" data-id="${e.id}"><div class="k"><i style="background:${A.color}">${A.letter}</i>Dự án ${i + 1} · ${e.tasks.length} nhiệm vụ${NEW.has(e.id) ? '<span class="new">Mới</span>' : ''}</div>
         <h3>${escapeHtml(e.title)}</h3><p>${escapeHtml(e.intro)}</p>${e.skills ? `<div class="tags">${e.skills.map((s) => `<span>${escapeHtml(s)}</span>`).join('')}</div>` : ''}
         <div class="pbar"><span style="width:${pct}%;background:${pct === 100 ? '#30d158' : A.color}"></span></div>
-        <div class="foot"><span class="sc ${pct === 100 ? 'ok' : ''}">${r ? (pct === 100 ? '✓ Hoàn thành' : `Tốt nhất: ${r.score}/${r.max}`) : 'Chưa làm'}</span><span class="go">${r ? 'Làm lại' : 'Bắt đầu'} ›</span></div></div>`;
+        <div class="foot"><span class="sc ${pct === 100 ? 'ok' : ''}">${e.speed ? `<span class="stars3">${[1, 2, 3].map((k) => `<span class="${k <= OfficeX.stars(e.id) ? '' : 'off'}">★</span>`).join('')}</span> ` : ''}${r ? (pct === 100 ? '✓ Hoàn thành' : `Tốt nhất: ${r.score}/${r.max}`) : 'Chưa làm'}</span><span class="go">${r ? 'Làm lại' : 'Bắt đầu'} ›</span></div></div>`;
     }).join('');
+    drawPath(A); drawAsg();
     document.querySelectorAll('.pj').forEach((c) => (c.onclick = () => { document.body.classList.add('leaving'); setTimeout(() => (location.href = `${A.page}?ex=${c.dataset.id}`), 250); }));
   }
   document.querySelectorAll('#seg button').forEach((b) => (b.onclick = () => { cur = b.dataset.a; history.replaceState(null, '', '#' + cur); draw(); }));
   document.querySelectorAll('#lang button').forEach((b) => (b.onclick = () => { OfficeLang.set(b.dataset.l); draw(); }));
-  draw();
+  draw(); if (!window.THLXP) setTimeout(draw, 900); // xp.js nạp sau → nhận huy hiệu
 </script>
 </body>
 </html>

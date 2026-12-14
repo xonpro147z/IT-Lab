@@ -3,6 +3,7 @@
 // hoặc dựng riêng (slime, mây, robot, ma, rồng). Lưu: me.pets = [{ sp, name, love, t }], me.petOn = [chỉ số đang dắt theo].
 import * as THREE from 'three';
 import { load, instance } from './assets.js';
+import { isBad, clean } from './clean.js';
 
 // src: q = Quaternius, v = Vuena, p = tự dựng · h = chiều cao (m) · voice = tiếng kêu
 export const PETS = [
@@ -231,7 +232,7 @@ export function createPets(C) {
       const L = { i, slot, g, x: P.pos.x + Math.sin(ang) * 1.8, z: P.pos.z + Math.cos(ang) * 1.8, y: P.ground || 0, face: P.face, act: null, actT: 0, dur: 0, v: 0, idle: 0, mode: 'follow' };
       L.trig = { id: 'pet', i, x: L.x, z: L.z, r: 1.9, fy: 0 }; W.triggers.push(L.trig);
       g.position.set(L.x, L.y, L.z); scene.add(g); live.push(L);
-      g.userData.tagY = petHeight(g) + 0.45; if (C.tagFor) C.tagFor(g, `${petInfo(p.sp).icon} ${esc(p.name)}`).classList.add('pettag'); });
+      g.userData.tagY = petHeight(g) + 0.45; if (C.tagFor) C.tagFor(g, `${petInfo(p.sp).icon} ${esc(clean(p.name, petInfo(p.sp).name))}`).classList.add('pettag'); });
   }
   const face = (L, tx, tz, dt, k = 8) => { let a = Math.atan2(tx - L.x, tz - L.z) - L.face; a = Math.atan2(Math.sin(a), Math.cos(a)); L.face += a * Math.min(1, dt * k); };
   const moveTo = (L, tx, tz, sp, dt) => { const dx = tx - L.x, dz = tz - L.z, d = Math.hypot(dx, dz); if (d < 0.05) return 0; const s = Math.min(d, sp * dt); L.x += (dx / d) * s; L.z += (dz / d) * s; face(L, tx, tz, dt); return s / dt; };
@@ -301,7 +302,7 @@ export function createPets(C) {
   function askName(title, def, cb) {
     modal(`<div class="big">✏️</div><h2>${title}</h2><input id="petName" maxlength="16" value="${esc(def)}" style="width:100%;font:600 16px var(--sf);padding:10px 12px;border-radius:12px;border:2px solid #d1d1d6;margin:8px 0 14px"><div class="foot"><button class="btn ghost" id="pnBack">Quay lại</button><button class="btn red" id="pnOk">Xong</button></div>`);
     const ip = document.getElementById('petName'); ip.focus(); ip.select();
-    const ok = () => { const n = ip.value.trim(); if (n) cb(n.slice(0, 16)); else openPanel(); };
+    const ok = () => { const n = ip.value.trim(); if (n && isBad(n)) { ip.style.borderColor = '#ff3b30'; ip.select(); return toast('🙅 Tên có từ ngữ không phù hợp – các bạn khác cũng nhìn thấy tên này, em đặt tên khác nhé!'); } if (n) cb(n.slice(0, 16)); else openPanel(); };
     document.getElementById('pnOk').onclick = ok; ip.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') ok(); }; document.getElementById('pnBack').onclick = () => openPanel();
   }
   function openPanel() {

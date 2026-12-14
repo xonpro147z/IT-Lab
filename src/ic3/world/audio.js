@@ -8,6 +8,27 @@ function prng(seed) { let s = 0; for (const c of seed) s = (s * 31 + c.charCodeA
 // ---------- các bài nhạc nền ----------
 // deg: bậc hợp âm trong gam (0 = I); bass/beat/arp: kiểu đệm; lead: nhạc cụ giai điệu
 const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
+// giai điệu [nốt MIDI (sẽ chơi cao hơn 1 quãng tám), số phách]; nốt 0 = lặng
+const PD = (() => {
+  const odeA = [[64, 1], [64, 1], [65, 1], [67, 1], [67, 1], [65, 1], [64, 1], [62, 1], [60, 1], [60, 1], [62, 1], [64, 1]];
+  const odeEnd1 = [[64, 1.5], [62, 0.5], [62, 2]], odeEnd2 = [[62, 1.5], [60, 0.5], [60, 2]];
+  const odeB = [[62, 1], [62, 1], [64, 1], [60, 1], [62, 1], [64, 0.5], [65, 0.5], [64, 1], [60, 1], [62, 1], [64, 0.5], [65, 0.5], [64, 1], [62, 1], [60, 1], [62, 1], [55, 2]];
+  const tw1 = [[60, 1], [60, 1], [67, 1], [67, 1], [69, 1], [69, 1], [67, 2], [65, 1], [65, 1], [64, 1], [64, 1], [62, 1], [62, 1], [60, 2]];
+  const tw2 = [[67, 1], [67, 1], [65, 1], [65, 1], [64, 1], [64, 1], [62, 2]];
+  const cv1 = [[66, 4], [64, 4], [62, 4], [61, 4], [59, 4], [57, 4], [59, 4], [61, 4]];
+  const cv2 = [[62, 2], [61, 2], [59, 2], [57, 2], [55, 2], [54, 2], [55, 2], [52, 2], [50, 2], [54, 2], [57, 2], [55, 2], [54, 2], [50, 2], [54, 2], [52, 2]];
+  const cv3 = [[50, 1], [54, 1], [57, 1], [55, 1], [54, 1], [50, 1], [54, 1], [52, 1], [50, 1], [47, 1], [50, 1], [57, 1], [55, 1], [59, 1], [57, 1], [55, 1], [54, 1], [50, 1], [52, 1], [61, 1], [62, 1], [66, 1], [69, 1], [57, 1], [59, 1], [55, 1], [57, 1], [54, 1], [50, 1], [62, 1], [62, 1.5], [61, 0.5]];
+  const gr = [[67, 1], [64, 0.5], [62, 0.5], [60, 0.5], [62, 0.5], [64, 1], [67, 1], [64, 0.5], [62, 0.5], [60, 0.5], [62, 0.5], [64, 0.5], [62, 0.5], [64, 0.5], [67, 0.5], [64, 0.5], [67, 0.5], [69, 1], [64, 0.5], [69, 0.5], [67, 0.5], [64, 0.5], [62, 0.5], [60, 2.5]];
+  const tA = [[59, 0.25], [57, 0.25], [56, 0.25], [57, 0.25], [60, 0.5], [0, 0.5], [62, 0.25], [60, 0.25], [59, 0.25], [60, 0.25], [64, 0.5], [0, 0.5], [65, 0.25], [64, 0.25], [63, 0.25], [64, 0.25], [71, 0.25], [69, 0.25], [68, 0.25], [69, 0.25], [71, 0.25], [69, 0.25], [68, 0.25], [69, 0.25], [72, 1]];
+  const tB = [[69, 0.5], [72, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [69, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [69, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [66, 0.5], [64, 1]];
+  return {
+    ode: [...odeA, ...odeEnd1, ...odeA, ...odeEnd2, ...odeB, ...odeA, ...odeEnd2],
+    twinkle: [...tw1, ...tw2, ...tw2, ...tw1],
+    canon: [...cv1, ...cv2, ...cv3, ...cv1],
+    grieg: [...gr, ...gr.map(([n, b]) => [n ? n + 12 : 0, b]), ...gr],
+    turkish: [...tA, ...tB, ...tA, [0, 1]],
+  };
+})();
 export const TRACKS = {
   morning: { name: 'Buổi sáng trên đảo', bpm: 104, root: 60, scale: MAJ, prog: [0, 4, 5, 3], lead: 'marimba', comp: 'uke', beat: 'shaker', bass: 'pop' },
   farm: { name: 'Nông trại vui vẻ', bpm: 116, root: 67, scale: MAJ, prog: [0, 3, 0, 4], lead: 'whistle', comp: 'strum', beat: 'country', bass: 'walk' },
@@ -17,6 +38,12 @@ export const TRACKS = {
   rain: { name: 'Ngày mưa', bpm: 76, root: 64, scale: MIN, prog: [0, 3, 6, 2], lead: 'piano', comp: 'arp', beat: 'none', bass: 'long' },
   xmas: { name: 'Jingle Bells (Giáng sinh)', bpm: 132, root: 60, scale: MAJ, prog: [0, 0, 0, 0, 3, 0, 1, 4, 0, 0, 0, 0, 3, 0, 4, 0], lead: 'bell', comp: 'strum', beat: 'shaker', bass: 'pop', song: JINGLE },
   teacher: { name: 'Tri ân thầy cô (20/11)', bpm: 78, root: 62, scale: MAJ, prog: [0, 5, 3, 4], lead: 'musicbox', comp: 'arp', beat: 'soft', bass: 'long' },
+  // nhạc cổ điển / dân gian đã hết bản quyền (phạm vi công cộng) – giai điệu chép lại, IT Island tự phối & chơi bằng WebAudio
+  ode: { name: 'Hoan ca – Beethoven (1824)', classic: true, bpm: 100, root: 60, scale: MAJ, prog: [0, 4, 0, 4, 0, 4, 0, 0, 4, 0, 4, 4, 0, 4, 0, 0], lead: 'bell', comp: 'uke', beat: 'soft', bass: 'pop', song: PD.ode },
+  twinkle: { name: 'Ngôi sao lấp lánh – dân ca Pháp', classic: true, bpm: 96, root: 60, scale: MAJ, prog: [0, 3, 3, 4, 0, 4, 0, 4, 0, 3, 3, 4], lead: 'musicbox', comp: 'arp', beat: 'none', bass: 'long', song: PD.twinkle },
+  canon: { name: 'Canon cung Rê – Pachelbel', classic: true, bpm: 132, root: 62, scale: MAJ, prog: [0, 4, 5, 2, 3, 0, 3, 4], lead: 'piano', comp: 'arp', beat: 'none', bass: 'long', song: PD.canon },
+  grieg: { name: 'Buổi sáng – phỏng theo Grieg (1875)', classic: true, bpm: 92, root: 60, scale: MAJ, prog: [0, 0, 3, 0], lead: 'whistle', comp: 'pad', beat: 'none', bass: 'long', song: PD.grieg },
+  turkish: { name: 'Hành khúc Thổ Nhĩ Kỳ – Mozart', classic: true, bpm: 112, root: 57, scale: MIN, prog: [0], lead: 'piano', comp: 'none', beat: 'none', bass: 'none', song: PD.turkish },
   festival: { name: 'Lễ hội sân khấu', bpm: 122, root: 62, scale: MAJ, prog: [0, 4, 5, 3], lead: 'synth', comp: 'stab', beat: 'dance', bass: 'octave' },
 };
 // tạo giai điệu: 4 câu nhạc (A, A', B, C) mỗi câu 1 ô nhịp 16 nốt móc kép, hợp với hợp âm của ô nhịp đó
@@ -98,6 +125,7 @@ export function createAudio(store) {
     const old = M.out; if (old) { old.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.6); setTimeout(() => old.disconnect(), 3000); }
     const out = ctx.createGain(); out.gain.value = 0.0001; out.gain.setTargetAtTime(0.9, ctx.currentTime + 0.3, 0.8); out.connect(musicBus); send(out, 0.35);
     Object.assign(M, { cur: id, T, out, mel: composeMelody(T, id), song: T.song ? T.song.flatMap(([n, b]) => [n, ...Array(Math.round(b * 4) - 1).fill(null)]) : null, step: 0, next: ctx.currentTime + 0.4 });
+    M.since = ctx.currentTime; M.dur = (M.song ? M.song.length : 16 * T.prog.length * 4) * (60 / T.bpm / 4);
     if (!M.timer) M.timer = setInterval(schedule, 40);
   }
   function stopMusic() { if (M.out) { const o = M.out; o.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4); setTimeout(() => o.disconnect(), 2000); } M.out = null; M.cur = null; }
@@ -129,7 +157,8 @@ export function createAudio(store) {
       if (T.beat === 'conga') { if ([0, 3, 6, 10, 12].includes(i)) INST.conga([0, 6].includes(i) ? 180 : 260, t, out, 0.5); if (i % 4 === 2) INST.shaker(t, out, 0.7); }
       if (T.beat === 'soft' && i % 8 === 4) INST.shaker(t, out, 0.5);
       if (T.beat === 'dance') { if (i % 4 === 0) INST.kick(t, out, 0.8); if (i % 4 === 2) INST.hat(t, out, 1); if (i === 4 || i === 12) INST.snare(t, out, 0.6); }
-      M.step++; M.next += s16 * (i % 2 === 0 ? 1.0 : 1.0);
+      M.step++; M.next += s16;
+      if (!M.song && M.step % (16 * T.prog.length * 4) === 0) M.mel = composeMelody(T, M.cur + ':' + M.step); // hết 4 vòng: soạn giai điệu mới
     }
   }
 
@@ -257,7 +286,12 @@ export function createAudio(store) {
     update(dt, e) {
       if (!ctx || ctx.state !== 'running') return;
       musicDuck = e.duck ?? 1; musicBus.gain.setTargetAtTime(cfg.on ? cfg.music * musicDuck : 0, ctx.currentTime, 0.5);
-      const want = cfg.track !== 'auto' ? cfg.track : e.want;
+      let want = cfg.track !== 'auto' ? cfg.track : e.want;
+      // tự chọn: nghe nhạc khu vực ~3 phút thì xen 1 bài cổ điển (phát 2 lượt) rồi quay lại – chơi lâu không nhàm
+      if (cfg.track === 'auto' && e.want !== 'festival') {
+        if (M.inter && ctx.currentTime < M.interEnd) want = M.inter;
+        else { M.inter = null; if (M.cur === want && M.since != null && ctx.currentTime - M.since > 180) { const C = Object.keys(TRACKS).filter((k) => TRACKS[k].classic && k !== M.last); M.inter = M.last = C[Math.floor(Math.random() * C.length)]; want = M.inter; M.interEnd = ctx.currentTime + 2 * TRACKS[want].song.reduce((a, x) => a + x[1], 0) * 60 / TRACKS[want].bpm + 2; } }
+      }
       if (cfg.on && cfg.music > 0 && want !== M.cur) startTrack(want);
       lvl(A.waves, 0.05 + 0.3 * e.shore); lvl(A.wind, 0.015 + 0.08 * e.wind); lvl(A.rain, 0.25 * e.rain, 1); lvl(A.fount, 0.12 * e.fount); lvl(A.fire, 0.18 * e.fire);
       if (e.fire > 0.05) { fireT -= dt; if (fireT <= 0) { fireT = 0.05 + Math.random() * 0.3; noise(ctx.currentTime, 0.02, ambBus, 0.15 * e.fire, 'highpass', 3000); } }

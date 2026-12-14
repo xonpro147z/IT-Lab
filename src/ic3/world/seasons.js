@@ -132,13 +132,14 @@ export function createSeason(kind, C) {
   const ups = [];
   const col = (x, z, r) => W.colliders.push({ x, z, r });
   if (kind === 'xmas') {
-    const tree = xmasTree(-1, -18, 1, !globalThis.THL_LOW); root.add(tree.group); col(-1, -18, 2.8); ups.push((dt, t, st) => tree.update(t, st.night));
-    for (const [x, z] of [[-9, -6], [9, -6], [-6, 10], [6, 10]]) { const s = xmasTree(x, z, 0.42, false); root.add(s.group); col(x, z, 1.2); ups.push((dt, t, st) => s.update(t + x, st.night)); }
+    const TX = 30, TZ = 9; // bãi cỏ trống giữa Bảng vàng và Nông trại, cách xa lối đi (trước đặt giữa lối lên Sân khấu → cản đường)
+    const tree = xmasTree(TX, TZ, 1, !globalThis.THL_LOW); root.add(tree.group); col(TX, TZ, 2.8); ups.push((dt, t, st) => tree.update(t, st.night));
+    for (const [x, z] of [[25.5, 12.5], [34.5, 12.5], [24, 6.5], [36, 6.5]]) { const s = xmasTree(x, z, 0.42, false); root.add(s.group); col(x, z, 1.2); ups.push((dt, t, st) => s.update(t + x, st.night)); }
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshBasicMaterial({ map: banner([['🎄 MERRY CHRISTMAS 🎄', 92], ['Giáng sinh an lành', 60]], ['#c62828', '#2e7d32', '#c62828']), side: THREE.DoubleSide }));
-    sign.position.set(-1, 8.4, -18); root.add(sign);
+    sign.position.set(TX, 8.4, TZ); root.add(sign);
     const snow = fall(scene, globalThis.THL_LOW ? 1500 : 3200, { box: 60, h: 20, size: 0.3, maxPx: 10, speed: 1.5, sway: 0.5, map: dot(), colors: ['#ffffff'], opacity: 0.95 }); ups.push((dt, t, st, p) => snow(dt, t, st.cx ?? p.x, st.cz ?? p.z, st.pr));
-    W.labels.push({ id: 'xmas', text: 'Cây thông Noel', icon: '🎄', pos: new THREE.Vector3(-1, 9.4, -18) });
-    W.triggers.push({ id: 'xmas', x: -1, z: -14.6, r: 3.6, pr: { ic: '🎄', t: 'Cây thông Noel', s: 'Bấm để nghe nhạc Giáng sinh và nhận quà', b: 'Mở quà 🎁' }, fn: () => gift() });
+    W.labels.push({ id: 'xmas', text: 'Cây thông Noel', icon: '🎄', pos: new THREE.Vector3(TX, 9.4, TZ) });
+    W.triggers.push({ id: 'xmas', x: TX, z: TZ + 3.4, r: 3.6, pr: { ic: '🎄', t: 'Cây thông Noel', s: 'Bấm để nghe nhạc Giáng sinh và nhận quà', b: 'Mở quà 🎁' }, fn: () => gift() });
     let lastGift = +localStorage.getItem('thl.xmasGift') || 0;
     function gift() {
       const today = new Date().toDateString();

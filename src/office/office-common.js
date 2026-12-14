@@ -23,7 +23,7 @@ function buildTitlebar({ app, letter }) {
   $('#tellme').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const q = e.target.value.trim().toLowerCase(); if (!q) return;
-    const btn = $$('#ribbon .rb, #ribbon [title]').find((b) => (b.title + ' ' + b.textContent).toLowerCase().includes(q));
+    const btn = $$('#ribbon .rb, #ribbon [title], #ribbon [data-tip]').find((b) => ((b.title || b.dataset.tip || '') + ' ' + b.textContent).toLowerCase().includes(q)); // data-tip: ScreenTip đã chuyển title sang
     if (!btn) return toast(`No command found for "${e.target.value}"`, 'warn');
     const panel = btn.closest('.rpanel'); const tab = panel && $(`#tabs [data-tab="${panel.id.slice(3)}"]`); if (tab) tab.click();
     btn.style.outline = '2px solid #f29d2b'; setTimeout(() => (btn.style.outline = ''), 1500);
@@ -157,11 +157,19 @@ async function pickImage() {
 
 // ---- MOS-style exam task pane ----
 const TL = (en, vi) => (typeof OfficeLang !== 'undefined' ? OfficeLang.t(en, vi) : en);
+const plainTxt = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
 class TaskRunner {
   constructor({ app, exercises, load, api }) {
     Object.assign(this, { app, exercises, load, api });
     this.ex = null; this.cur = 0; this.results = null; this.marks = {}; this.t0 = 0; this.timer = null;
-    this.pane = $('#taskpane');
+    this.pane = $('#taskpane'); this.keys = new Set(); this.exam = null;
+    // ghi lại phím tắt em đã bấm trong dự án (chấm "cách làm" ở thử thách tốc độ)
+    document.addEventListener('keydown', (e) => {
+      if (!this.ex || ['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+      const m = (e.ctrlKey || e.metaKey ? 'ctrl+' : '') + (e.shiftKey ? 'shift+' : '') + (e.altKey ? 'alt+' : '');
+      this.keys.add(m + e.key.toLowerCase()); if (/^Digit\d$/.test(e.code)) this.keys.add(m + e.code.slice(5));
+      if (e.shiftKey && e.code === 'Digit5') this.keys.add(m + '%');
+    }, true);
   }
   // bản đề bài theo ngôn ngữ đang chọn (tài liệu và cách chấm giữ nguyên)
   lx(ex) { return typeof OfficeLang !== 'undefined' ? OfficeLang.localize([ex])[0] : ex; }
@@ -181,7 +189,7 @@ class TaskRunner {
   bindLang(root, redraw) { root.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); OfficeLang.set(b.dataset.lang); redraw(); })); }
   free() { this.ex = null; this.pane.hidden = true; clearInterval(this.timer); this.load(null); }
   start(ex) {
-    this.ex = ex; this.cur = 0; this.results = null; this.marks = {};
+    this.ex = ex; this.cur = 0; this.results = null; this.marks = {}; this.keys.clear();
     this.load(ex);
     this.pane.hidden = false; this.pane.classList.remove('min');
     this.t0 = Date.now(); clearInterval(this.timer);
@@ -202,12 +210,14 @@ class TaskRunner {
       <div class="tp-text">${t.text}${res ? `<div class="res" style="color:${res[this.cur] ? '#107c10' : '#c50f1f'}">${res[this.cur] ? TL('✔ Correct', '✔ Đúng') : TL('✘ Not correct yet', '✘ Chưa đúng') + (t.hint ? TL(' — Hint: ', ' — Gợi ý: ') + t.hint : '')}</div>` : ''}</div>
       <div class="tp-act"><label><input type="checkbox" data-m="done" ${mk.done ? 'checked' : ''}> ${TL('Mark task complete', 'Đánh dấu đã làm xong')}</label><label><input type="checkbox" data-m="review" ${mk.review ? 'checked' : ''}> ${TL('Mark for review', 'Đánh dấu để xem lại')}</label>
         <div style="display:flex;gap:6px;margin-top:auto"><button class="btn" data-a="prev">◀ ${TL('Previous', 'Trước')}</button><button class="btn" data-a="next">${TL('Next', 'Tiếp')} ▶</button></div></div></div>`;
+    if (this.exam) this.examHead();
     this.pane.querySelectorAll('.tp-tabs button').forEach((b) => b.onclick = () => { this.cur = +b.dataset.i; this.render(); });
     this.pane.querySelectorAll('[data-m]').forEach((c) => c.onchange = () => { this.marks[this.cur] = { ...(this.marks[this.cur] || {}), [c.dataset.m]: c.checked }; this.render(); });
     this.bindLang(this.pane, () => this.render());
     this.pane.onclick = async (e) => {
       const a = e.target.dataset.a; if (!a) return;
       if (a === 'check') this.check();
+      if (a === 'xnext') { if (await modal(this.exam.i + 1 < this.exam.list.length ? '<h3>Sang dự án tiếp?</h3><p>Dự án này sẽ được chấm ngay và <b>không quay lại được</b>.</p>' : '<h3>Nộp bài thi?</h3><p>Bài thi sẽ được chấm điểm và kết thúc.</p>', [['Huỷ'], ['Đồng ý', 'primary']]).then((r) => r.i === 1)) this.examNext(); }
       if (a === 'next') { this.cur = (this.cur + 1) % ex.tasks.length; this.render(); }
       if (a === 'prev') { this.cur = (this.cur - 1 + ex.tasks.length) % ex.tasks.length; this.render(); }
       if (a === 'min') { this.pane.classList.toggle('min'); e.target.textContent = this.pane.classList.contains('min') ? '▴' : '▾'; }
@@ -221,11 +231,66 @@ class TaskRunner {
     const score = this.results.filter(Boolean).length;
     Progress.record(this.app, ex.id, score, ex.tasks.length);
     this.render();
-    const pct = Math.round(score / ex.tasks.length * 100);
+    const pct = Math.round(score / ex.tasks.length * 100), secs = Math.floor((Date.now() - this.t0) / 1000), X = typeof OfficeX !== 'undefined' ? OfficeX : null;
+    // thử thách tốc độ: 1 sao = đúng hết; +1 dùng đủ phím tắt; +1 xong trong thời gian chuẩn
+    const used = ex.tasks.map((t) => !t.keys || t.keys.every((k) => this.keys.has(k)));
+    let stars = 0, extra = '';
+    if (ex.speed) {
+      const allKeys = used.every(Boolean), fast = secs <= ex.speed.par; stars = score === ex.tasks.length ? 1 + (allKeys ? 1 : 0) + (fast ? 1 : 0) : 0;
+      const isNew = X && X.setStars(ex.id, stars);
+      extra = `<div class="spd"><div class="stars">${[1, 2, 3].map((i) => `<span class="${i <= stars ? 'on' : ''}">★</span>`).join('')}</div>
+        <p>⏱ ${secs} giây / chuẩn ${ex.speed.par} giây ${fast ? '✅' : '❌'} · ⌨️ phím tắt ${used.filter(Boolean).length}/${ex.tasks.length} ${allKeys ? '✅' : '❌'}${isNew && stars ? ' · 🎉 Kỉ lục mới!' : ''}</p>
+        ${allKeys ? '' : '<p style="font-size:13px">Chưa quen phím tắt? Luyện ở phòng <a href="../keys/keys.html">⚡ Phím tắt</a>.</p>'}</div>`;
+    }
+    if (X) {
+      X.submit({ testId: 'off-' + ex.id, testTitle: `${X.APPS[this.app]}: ${plainTxt(ex.title)}`, score: Math.round(score / ex.tasks.length * 1000), correct: score, total: ex.tasks.length, duration: secs, xp: Math.round(pct / 5), wrong: ex.tasks.filter((_, i) => !this.results[i]).map((t) => plainTxt(t.text)) });
+      const got = X.reward(this.app, X.status(this.app, this.exercises).tier);
+      if (got.length) extra += `<div class="newbadge">🎖 Huy hiệu mới: <b>${got.join(', ')}</b> – xem ở Lộ trình Office!</div>`;
+    }
     modal(`<h3>${score === ex.tasks.length ? TL('🎉 Excellent work!', '🎉 Xuất sắc!') : TL('Project results', 'Kết quả dự án')}</h3>
       <p><b>${escapeHtml(ex.title)}</b>${Progress.student() ? ' — ' + escapeHtml(Progress.student()) : ''} · ${TL('Time', 'Thời gian')}: ${this.elapsed()}</p>
       <div style="font-size:30px;font-weight:700;color:${pct >= 80 ? '#107c10' : pct >= 50 ? '#b35c00' : '#c50f1f'}">${TL(`${score}/${ex.tasks.length} tasks correct`, `Đúng ${score}/${ex.tasks.length} nhiệm vụ`)} (${pct}%)</div>
-      <div style="margin-top:10px">${ex.tasks.map((t, i) => `<div style="padding:3px 0">${this.results[i] ? '✅' : '❌'} ${TL('Task', 'Nhiệm vụ')} ${i + 1}: ${t.text.replace(/<[^>]+>/g, '')}</div>`).join('')}</div>`, [[TL('Close', 'Đóng'), 'primary']]);
+      ${extra}<div style="margin-top:10px">${ex.tasks.map((t, i) => `<div style="padding:3px 0">${this.results[i] ? '✅' : '❌'} ${TL('Task', 'Nhiệm vụ')} ${i + 1}: ${t.text.replace(/<[^>]+>/g, '')}${ex.speed && t.keys ? (used[i] ? ' <small class="how k">⚡ phím tắt</small>' : ' <small class="how m">🖱 chuột</small>') : ''}</div>`).join('')}</div>`, [[TL('Close', 'Đóng'), 'primary']]);
+  }
+  // ---------- Thi thử MOS: 4 dự án ngẫu nhiên, 50 phút, không gợi ý, chấm khi nộp, điểm /1000 ----------
+  startExam(n = 4, mins = 50) {
+    const pool = this.exercises.filter((e) => !e.speed && !e.custom).sort(() => Math.random() - 0.5);
+    this.exam = { list: pool.slice(0, Math.min(n, pool.length)), i: 0, got: [], t0: Date.now(), end: Date.now() + mins * 60e3 };
+    clearInterval(this.examTm);
+    this.examTm = setInterval(() => { const E = this.exam; if (!E) return clearInterval(this.examTm); const left = Math.max(0, Math.round((E.end - Date.now()) / 1000)), el = $('#xmLeft'); if (el) { el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; el.classList.toggle('low', left < 300); } if (!left) this.examFinish(true); }, 1000);
+    this.start(this.exam.list[0]);
+  }
+  examHead() {
+    const E = this.exam, ex = this.lx(this.ex), last = E.i + 1 === E.list.length, h = this.pane.querySelector('.tp-head');
+    h.innerHTML = `<span class="proj">🏆 Thi thử MOS · Dự án ${E.i + 1}/${E.list.length}</span><b>${escapeHtml(ex.title)}</b><span class="timer xm" title="Thời gian còn lại">⏳ <span id="xmLeft">--:--</span></span>
+      <span style="font-size:12px;color:#605e5c">Không có gợi ý · chấm khi nộp</span><button class="hbtn submit" data-a="xnext">${last ? 'Nộp bài thi' : 'Dự án tiếp ▶'}</button>`;
+  }
+  examGrade() { const E = this.exam, ex = this.lx(this.ex); if (E.got[E.i]) return; E.got[E.i] = { title: ex.title, tasks: ex.tasks.map((t) => { let ok = false; try { ok = !!t.check(this.api); } catch {} return { ok, text: plainTxt(t.text) }; }) }; }
+  examNext() { const E = this.exam; this.examGrade(); if (E.i + 1 < E.list.length) { E.i++; this.start(E.list[E.i]); } else this.examFinish(); }
+  async examFinish(auto) {
+    const E = this.exam; if (!E || E.done) return; E.done = true; clearInterval(this.examTm);
+    this.examGrade();
+    const all = E.got.filter(Boolean).flatMap((g) => g.tasks), total = E.list.reduce((s, e) => s + e.tasks.length, 0), ok = all.filter((t) => t.ok).length;
+    const score = Math.round(ok / total * 1000), secs = Math.round((Date.now() - E.t0) / 1000), X = typeof OfficeX !== 'undefined' ? OfficeX : null, w = X ? X.who() : { name: '' };
+    const prevBest = X ? X.mosBest(this.app) : 0;
+    if (X) {
+      X.addMos({ app: this.app, score, secs, at: Date.now(), name: w.name, cls: w.cls });
+      X.submit({ testId: 'mos-' + this.app, testTitle: `Thi thử MOS – ${X.APPS[this.app]} (${E.list.length} dự án)`, score, correct: ok, total, duration: secs, xp: Math.round(score / 20), wrong: E.got.filter(Boolean).flatMap((g) => g.tasks.filter((t) => !t.ok).map((t) => `[${g.title}] ${t.text}`)) });
+      try { window.THLXP && THLXP.award(this.app === 'ppt' ? 'powerpoint' : this.app, Math.round(score / 15), 'Thi thử MOS'); } catch {}
+    }
+    const got = X ? X.reward(this.app, X.status(this.app, this.exercises).tier) : [];
+    this.exam = null; this.ex = null; this.pane.hidden = true;
+    let board = '';
+    try { const L = X ? X.mosList(this.app) : []; const best = new Map(); for (const r of L) { const k = (r.name || 'Khách') + '|' + (r.cls || ''); if (!best.has(k) || best.get(k).score < r.score) best.set(k, r); } board = [...best.values()].sort((a, b) => b.score - a.score || a.secs - b.secs).slice(0, 5).map((r, i) => `<li><b>${i + 1}.</b> ${escapeHtml(r.name || 'Khách')} <small>${escapeHtml(r.cls || '')}</small><span>${r.score}</span></li>`).join(''); } catch {}
+    const pass = score >= (X ? X.PASS : 700);
+    await modal(`<h3>${pass ? '🏆 ĐẠT' : '📋 Chưa đạt'} – Thi thử MOS ${X ? X.APPS[this.app] : ''}</h3>
+      <p style="margin-top:-6px;color:#605e5c">${auto ? '⏰ Hết giờ – bài tự nộp. ' : ''}Thời gian: ${Math.floor(secs / 60)} phút ${secs % 60} giây · cần ${X ? X.PASS : 700}/1000 để đạt</p>
+      <div style="font-size:40px;font-weight:700;color:${pass ? '#107c10' : '#c50f1f'}">${score}<small style="font-size:16px;color:#605e5c"> /1000</small>${score > prevBest && prevBest ? ' <small style="font-size:14px">🎉 kỉ lục mới</small>' : ''}</div>
+      ${got.length ? `<div class="newbadge">🎖 Huy hiệu mới: <b>${got.join(', ')}</b></div>` : ''}
+      <div class="xmres">${E.got.map((g) => g ? `<div><b>${escapeHtml(g.title)}</b> – ${g.tasks.filter((t) => t.ok).length}/${g.tasks.length}<div>${g.tasks.map((t) => `<div style="font-size:13px;padding:1px 0">${t.ok ? '✅' : '❌'} ${escapeHtml(t.text)}</div>`).join('')}</div></div>` : '').join('')}
+        ${E.list.slice(E.got.length).map((e) => `<div><b>${escapeHtml(this.lx(e).title)}</b> – chưa làm (0/${e.tasks.length})</div>`).join('')}</div>
+      ${board ? `<h4 style="margin:12px 0 4px">🏅 Bảng điểm trên máy này</h4><ol class="xmboard">${board}</ol>` : ''}`, [['Về Luyện tập', 'primary']]);
+    this.onList && this.onList();
   }
 }
 

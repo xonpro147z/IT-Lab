@@ -580,6 +580,8 @@ WP.buildRibbon();
 { const _ld = runner.load; runner.load = (ex) => { if (ex && ex.onStart) ex.onStart(); _ld(ex); WP.history.length = 0; WP.compareInfo = null; if (ex && ex.after) ex.after(); }; }
 // Old file menu replaced by the full backstage
 if (typeof WORD_EXERCISES_PRO === 'function') runner.exercises.push(...WORD_EXERCISES_PRO());
+if (typeof WORD_EXERCISES_MORE === 'function') runner.exercises.push(...WORD_EXERCISES_MORE());
+if (typeof OfficeX !== 'undefined') runner.exercises.push(...OfficeX.custom('word'));
 Object.assign(api, {
   get FILE() { return Office.FILE; }, WP, L,
   changes: () => WP.changesList().map((x) => ({ type: x.tagName === 'INS' ? 'ins' : 'del', text: x.textContent, author: x.dataset.a })),

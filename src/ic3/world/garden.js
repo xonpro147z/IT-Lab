@@ -112,5 +112,5 @@ export function createGarden(C) {
     deco.update(dt, t);
     for (const v of V) for (let k = v.drops.length - 1; k >= 0; k--) { const d = v.drops[k]; d.userData.v += 9.8 * dt; d.position.y -= d.userData.v * dt; if (d.position.y < 0.47) { v.g.remove(d); v.drops.splice(k, 1); } }
   }
-  return { setUser, update, plant, water, act, promptOf, get state() { return S; } };
+  return { setUser, update, plant, water, act, promptOf, detail: (k) => deco.detail(k), get state() { return S; } };
 }

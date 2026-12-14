@@ -410,6 +410,8 @@ XP.buildRibbon();
 // re-run the initial load so the workbook model exists
 loadBook(null);
 if (typeof EXCEL_EXERCISES_PRO === 'function') runner.exercises.push(...EXCEL_EXERCISES_PRO());
+if (typeof EXCEL_EXERCISES_MORE === 'function') runner.exercises.push(...EXCEL_EXERCISES_MORE());
+if (typeof OfficeX !== 'undefined') runner.exercises.push(...OfficeX.custom('excel'));
 Object.assign(api, {
   XP, get FILE() { return Office.FILE; },
   sheets: () => { XP.saveCur(); return XP.BK.sheets; },

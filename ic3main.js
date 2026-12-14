@@ -159,7 +159,7 @@ function init({ teacher: teacherApp } = {}) {
     const own = teacher.publicLib();
     // bản Giáo viên cài trên chính máy này (thư mục dữ liệu riêng): đọc thẳng đề đã xuất bản, không cần mạng
     if (!teacherApp) { try { const td = path.join(app.getPath('appData'), 'TinHocLab Giáo viên', 'ic3'), L = JSON.parse(fs.readFileSync(path.join(td, 'sets.json'), 'utf8'));
-      for (const x of L.sets || []) if (x.published && ((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length)) && !sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(path.join(td, 'media')), own: true });
+      for (const x of L.sets || []) if (x.published && ((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length || (x.kind === 'office' && ((x.office || []).length || (x.officeCustom || []).length)))) && !sets.some((y) => y.id === x.id)) sets.push({ ...x, base: fileURL(path.join(td, 'media')), own: true });
     } catch {} }
     for (const x of own.sets) { const i = sets.findIndex((y) => y.id === x.id); const v = { ...x, base: fileURL(teacher.mediaDir), own: true }; if (i >= 0) sets[i] = v; else sets.push(v); }
     if (!(memes.ok.length || memes.no.length) && (own.memes.ok.length || own.memes.no.length)) memes = { ...own.memes, base: fileURL(teacher.mediaDir) };

@@ -9,7 +9,7 @@ import { createNPCs } from './npc.js';
 import { createSea } from './sea.js';
 import { createSecret } from './secret.js';
 import { screenTex } from './school.js';
-import { makeAvatar, animate, CATALOG, DEFAULT, sanitize, unlocked, itemNeed, needText, disposeAvatar, randomLook, setRiding, RIDE_SPEED, auraClock, makeRide, setRideEnv, setRideDay } from './avatar.js';
+import { WINGS as FLY_BACKS, WING_PRO, makeAvatar, animate, CATALOG, DEFAULT, sanitize, unlocked, itemNeed, needText, disposeAvatar, randomLook, setRiding, RIDE_SPEED, auraClock, makeRide, setRideEnv, setRideDay } from './avatar.js';
 import { RoomEnvironment } from '../../vendor/three/RoomEnvironment.js';
 import { createQuests } from './quests.js';
 import { openHome } from './home.js';
@@ -48,7 +48,7 @@ function saveMe() { if (!me) return; profiles = store.get('thl.ic3.profiles', {}
 const looks = () => store.get('thl.ic3.looks', {});
 const myLook = () => sanitize(looks()[meKey] || DEFAULT);
 function saveLook(L) { const all = looks(); all[meKey] = L; store.set('thl.ic3.looks', all); }
-const stats = () => ({ lv: levelInfo(me.xp).lv, ...farm.stats });
+const stats = () => ({ lv: levelInfo(me.xp).lv, ...farm.stats, badges: me.badges || {} });
 function worldId() { const all = store.get('thl.ic3.wid', {}); if (!all[meKey]) { all[meKey] = Math.random().toString(36).slice(2, 10); store.set('thl.ic3.wid', all); } return all[meKey]; }
 
 // ---------- nhiệm vụ hằng ngày ----------
@@ -243,10 +243,10 @@ function groundAt(x, z, cy = 0.3) {
 function jump() {
   if (P.lock || riding) return;
   if (P.swim) { audio.sfx('splash'); splashAt(P.pos.x, P.pos.z, 1.6); return; }
-  const back = player.userData.L.back, wings = /^(angel|fairy|butterfly|bat|dragon|rainbow)$/.test(back);
+  const back = player.userData.L.back, wings = FLY_BACKS.includes(back);
   if (acts.busy()) return;
   if (P.y <= P.ground + 0.01) { P.vy = wings ? 9 : 7.5; P.flaps = 0; stopEmote(); audio.sfx('jump'); }
-  else if (wings && P.flaps < 3) { P.vy = 6.5; P.flaps++; audio.sfx('flap'); }
+  else if (wings && P.flaps < (WING_PRO.includes(back) ? 6 : 3)) { P.vy = 6.5; P.flaps++; audio.sfx('flap'); }
 }
 function step(dt) {
   pruneKeys();
@@ -285,7 +285,7 @@ function step(dt) {
     }
   }
   // nhảy, lượn (cánh), bay (ba lô phản lực)
-  const L = player.userData.L, wings = /^(angel|fairy|butterfly|bat|dragon|rainbow)$/.test(L.back), jet = L.back === 'jetpack';
+  const L = player.userData.L, wings = FLY_BACKS.includes(L.back), jet = L.back === 'jetpack';
   P.ground = groundAt(P.pos.x, P.pos.z, P.y);
   const holdUp = free && keys.has('Space') && !riding;
   let fly = false;
@@ -947,7 +947,7 @@ function openSettings() {
       <div class="row"><span>🔔 Hiệu ứng</span>${range('sfx', a.sfx)}</div>
       <div class="row"><span>🌿 Âm thanh thiên nhiên</span>${range('amb', a.amb)}</div>
       <div class="row"><span>🎼 Bài nhạc</span><select id="sTrack"><option value="auto">Tự chọn theo khu vực & giờ</option>${Object.entries(TRACKS).map(([id, t]) => `<option value="${id}" ${a.track === id ? 'selected' : ''}>${t.name}</option>`).join('')}</select></div>
-      <p class="muted np">Đang phát: <b id="sNow">${audio.playing ? TRACKS[audio.playing].name : '—'}</b> · nhạc do IT Island tự soạn</p>
+      <p class="muted np">Đang phát: <b id="sNow">${audio.playing ? TRACKS[audio.playing].name : '—'}</b> · nhạc IT Island tự soạn và nhạc cổ điển đã hết bản quyền (Beethoven, Mozart, Pachelbel, Grieg)</p>
       <div class="row"><b>🕐 Thời gian</b><div class="chips" id="sTime"><button data-v="real">Giờ thật</button>${PHASES.map(([id, n, ic]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}${SHOWS.map(([id, n, ic]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}</div></div>
       <div class="row"><b>🌦️ Thời tiết</b><div class="chips" id="sWeather"><button data-v="auto">Tự động</button>${Object.entries(WEATHER).map(([id, [n, ic]]) => `<button data-v="${id}">${ic} ${n}</button>`).join('')}</div></div>
       <p class="muted" style="font-size:12.5px">"Giờ thật" lấy theo đồng hồ máy tính. "Tự động": thời tiết đổi mỗi 2 giờ, giống nhau trên máy của cả lớp. Đổi ở đây chỉ áp dụng cho máy của em.</p>
@@ -970,7 +970,7 @@ $('#hudSky').onclick = () => openSettings();
 function help() {
   modal(`<div class="big">🗺️</div><h2>Cách chơi</h2><div class="helpg">
     <div><b>🚶 Đi lại</b><span><kbd>W A S D</kbd> / mũi tên · <b>bấm chuột</b> xuống đất · giữ <kbd>Shift</kbd> chạy nhanh</span></div>
-    <div><b>🦘 Nhảy, bay</b><span><kbd>Space</kbd> · có <b>cánh</b>: bấm thêm để vỗ cánh, giữ để lượn · có <b>ba lô phản lực</b>: giữ để bay</span></div>
+    <div><b>🦘 Nhảy, bay</b><span><kbd>Space</kbd> · có <b>cánh</b>: bấm thêm để vỗ cánh bay lên (cánh hiếm vỗ được 6 lần), giữ để lượn · có <b>ba lô phản lực</b>: giữ để bay</span></div>
     <div><b>🚗 Đi xe</b><span>Trạm xe có ô tô và xe máy dựng từ mô hình thật: xe cổ 1930, Pontiac GTO, BMW M6, Mustang GT, Tesla Roadster, Mustang 1969, Shelby GT500, siêu xe mui trần, xe ý tưởng; Honda PCX, Yamaha Aerox, mô tô cổ BMW R12 (mở khoá theo cấp) · <b>giữ</b> <kbd>V</kbd> hoặc nút 🚲 để lên / xuống xe</span></div>
     <div><b>🎥 Góc nhìn</b><span>kéo chuột hoặc <kbd>Q</kbd> / <kbd>R</kbd> · lăn chuột để phóng to</span></div>
     <div><b>✋ Tương tác</b><span>đến gần rồi bấm <kbd>E</kbd> · <kbd>M</kbd> bản đồ · các nút ở thanh dưới: túi đồ, biểu cảm, nói, đập tay, 📸 chụp ảnh</span></div>
@@ -1240,6 +1240,7 @@ function tuneQuality(rawDt) {
   if (Q.acc < 2 || Q.cool > 0) return; const ms = (Q.acc / Q.n) * 1000; Q.acc = 0; Q.n = 0;
   const max = Math.min(devicePixelRatio, LOW ? 1 : 1.5);
   if (ms > 24 && Q.pr > 0.75) { Q.pr = Math.max(0.75, Q.pr - 0.25); applyQuality(); Q.cool = 3; Q.drops++; }
+  else if (ms > 24 && (Q.det ?? 1) > 0.25) { Q.det = Math.max(0.25, (Q.det ?? 1) - 0.25); garden.detail(Q.det); Q.cool = 3; } // độ phân giải đã thấp nhất mà vẫn giật → vẽ bớt cỏ/hoa/cánh hoa
   else if (ms < 13 && Q.pr < max && Q.drops < 2) { /* đã phải hạ 2 lần thì giữ nguyên, khỏi lên xuống liên tục gây giật */ Q.pr = Math.min(max, Q.pr + 0.25); applyQuality(); Q.cool = 6; }
 }
 // đổi vật liệu PBR (MeshStandard) sang Lambert rẻ hơn nhiều; dùng chung đối tượng màu nên code đổi màu về sau vẫn có tác dụng

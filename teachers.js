@@ -191,7 +191,7 @@ class Teachers {
     if (!this.me || this.me.local || this.me.offline) return { ok: false, msg: 'Thầy cô đang đăng nhập không có Internet – đăng nhập lại khi có mạng, đề sẽ tự lên.' };
     if (!set || !set.id) return { ok: false };
     const key = String(set.id).replace(/[.#$\[\]/]/g, '_');
-    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length))) { for (const c of this.myCls()) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); await fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); return { ok: false, msg: set.published && set.exam && !set.practice ? 'Bài kiểm tra chỉ làm ở lớp – muốn học sinh làm ở nhà thì bật thêm “Ôn luyện”.' : '' }; } // đề hoặc bài giảng
+    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length || (set.kind === 'office' && ((set.office || []).length || (set.officeCustom || []).length))))) { for (const c of this.myCls()) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); await fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); return { ok: false, msg: set.published && set.exam && !set.practice ? 'Bài kiểm tra chỉ làm ở lớp – muốn học sinh làm ở nhà thì bật thêm “Ôn luyện”.' : '' }; } // đề hoặc bài giảng
     const up = (this.T.cfg.smediaUp = this.T.cfg.smediaUp || {});
     for (const f of new Set(JSON.stringify(set).match(MEDIA_RE) || [])) {
       if (up[f]) continue; const p = path.join(mediaDir, f); if (!fs.existsSync(p) || fs.statSync(p).size > 600 * 1024) continue;
