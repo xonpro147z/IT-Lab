@@ -3,6 +3,7 @@ import { TRACKS, LEVELS, CHALLENGES, byId } from './challenges.js';
 import { PyRunner } from './run/py.js';
 import { buildDoc } from './run/web.js';
 import { CppRunner } from './run/cpp.js';
+import { appIcon } from '../ui/appicons.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -80,47 +81,95 @@ function pyHint(err) {
 const errLine = (err) => { const all = [...String(err).matchAll(/File "main\.py", line (\d+)/g)]; return all.length ? +all[all.length - 1][1] : 0; };
 
 // ---------- trang chủ & danh sách ----------
+// màu nhận diện từng ngôn ngữ (chỉ dùng cho giao diện)
+const ACC = { python: ['#2c5f8a', '#f2c94c'], web: ['#e4572e', '#f7c948'], cpp: ['#1e4f9c', '#7fb3ff'] };
+const LVC = { 1: '#1f9d55', 2: '#d98b00', 3: '#d23f31' };
+const FACTS = [
+  'Python được đặt tên theo một chương trình hài của Anh, không phải theo con trăn.',
+  'Lỗi phần mềm gọi là "bug" vì năm 1947 có một con bướm đêm mắc kẹt trong máy tính Mark II.',
+  'Trang web đầu tiên trên thế giới ra đời năm 1991 và đến nay vẫn còn xem được.',
+  'C++ được dùng để viết nhiều trò chơi lớn và cả trình duyệt web em đang dùng.',
+  'Ada Lovelace viết chương trình máy tính đầu tiên từ năm 1843 – trước khi có máy tính điện!',
+  'Lệnh print("Xin chào") là chương trình đầu tiên của hàng triệu lập trình viên.',
+  'Mỗi trang web em mở đều được dựng từ HTML, tô màu bằng CSS và "sống" nhờ JavaScript.',
+  'Lập trình viên giỏi không nhớ hết mọi lệnh – họ biết cách tìm và thử lại khi sai.',
+  'Học sinh Việt Nam thường xuyên đạt huy chương tại Olympic Tin học Quốc tế (IOI) bằng C++.',
+  'Chú rùa turtle trong Python bắt nguồn từ ngôn ngữ Logo dạy trẻ em lập trình từ năm 1967.',
+];
+const DEMO = [
+  ['main.py', [['k', 'for'], [' i '], ['k', 'in'], [' '], ['f', 'range'], ['(1, 4):\n    '], ['f', 'print'], ['('], ['s', '"Xin chào lần"'], [', i)']], 'Xin chào lần 1\nXin chào lần 2\nXin chào lần 3'],
+  ['index.html', [['t', '<h1'], [' '], ['a', 'style'], ['='], ['s', '"color:tomato"'], ['t', '>'], ['Chào thế giới!'], ['t', '</h1>']], '▣ Chào thế giới!  (chữ màu đỏ cà chua)'],
+  ['main.cpp', [['k', 'int'], [' n = 5;\n'], ['f', 'cout'], [' << n * n << '], ['s', '"\\n"'], [';']], '25'],
+];
+const lvTag = (lv) => `<span class="lvchip" style="--c:${LVC[lv]}">${LEVELS[lv]}</span>`;
 function navHtml(cur) {
   const p = prog();
   const cnt = (t) => { const L = CHALLENGES.filter((c) => c.track === t); return `${L.filter((c) => p.done[c.id]).length}/${L.length}`; };
   return `<nav class="nav"><div class="browse"><i>≡</i> Duyệt</div>
-    <a href="#/" class="${cur === 'home' ? 'on' : ''}">Bắt đầu</a>
+    <a href="#/" class="${cur === 'home' ? 'on' : ''}"><span>🏠 Bắt đầu</span></a>
     <div class="sec">THỬ THÁCH</div>
-    ${TRACKS.map((t) => `<a href="#/t/${t.id}" class="${cur === t.id ? 'on' : ''}">${t.name}<small>${CHALLENGES.some((c) => c.track === t.id) ? cnt(t.id) : 'sắp có'}</small></a>`).join('')}
+    ${TRACKS.map((t) => `<a href="#/t/${t.id}" class="${cur === t.id ? 'on' : ''}"><span class="ni">${appIcon(t.id, 20)}${t.name}</span><small>${CHALLENGES.some((c) => c.track === t.id) ? cnt(t.id) : 'sắp có'}</small></a>`).join('')}
     <div class="sec">SÂN CHƠI</div>
-    ${TRACKS.map((t) => `<a href="#/play/${t.id}">${t.name}<small>${t.file}</small></a>`).join('')}
+    ${TRACKS.map((t) => `<a href="#/play/${t.id}"><span class="ni">${appIcon(t.id, 20)}${t.name}</span><small>${t.file}</small></a>`).join('')}
   </nav>`;
 }
 function rowsHtml(list) {
   const p = prog();
-  return `<div class="rows">${list.map((c, i) => `<a class="row ${p.done[c.id] ? 'done' : ''}" href="#/c/${c.id}"><span class="st">${p.done[c.id] ? '✓' : '○'}</span><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="t">${esc(c.title)}${c.turtle ? '<span class="tag">turtle</span>' : ''}</span><span class="lv">${LEVELS[c.level]}</span><span class="go">›</span></a>`).join('')}</div>`;
+  return `<div class="cgrid">${list.map((c, i) => `<a class="ccard ${p.done[c.id] ? 'done' : ''}" href="#/c/${c.id}" style="--c:${LVC[c.level]}">
+    <div class="cc-top"><span class="no">#${String(i + 1).padStart(2, '0')}</span>${p.done[c.id] ? '<span class="ok">✓ Đã xong</span>' : p.tries[c.id] ? `<span class="tr">${p.tries[c.id]} lần thử</span>` : '<span class="new">Chưa làm</span>'}</div>
+    <b>${esc(c.title)}</b><div class="cc-ft">${lvTag(c.level)}${c.turtle ? '<span class="tag">🐢 turtle</span>' : ''}<span class="go">›</span></div></a>`).join('')}</div>`;
+}
+let demoTimer = null;
+function heroDemo() {
+  clearInterval(demoTimer); let k = 0, n = 0;
+  const show = () => {
+    const el = $('#heroCode'), out = $('#heroOut'), fn = $('#heroFile'); if (!el) return clearInterval(demoTimer);
+    const [file, toks, res] = DEMO[k], full = toks.map(([a, b]) => (b === undefined ? a : b)).join('');
+    n++; let left = n, html = '';
+    for (const [a, b] of toks) { const txt = b === undefined ? a : b, cls = b === undefined ? '' : a, part = txt.slice(0, Math.max(0, left)); left -= txt.length; if (part) html += cls ? `<span class="${cls}">${esc(part)}</span>` : esc(part); }
+    fn.textContent = file; el.innerHTML = html + '<i class="caret"></i>'; out.textContent = n >= full.length ? '$ chạy ▶\n' + res : '';
+    if (n > full.length + 28) { n = 0; k = (k + 1) % DEMO.length; }
+  };
+  demoTimer = setInterval(show, 70);
 }
 function home() {
   setTop('', '');
-  const p = prog(), total = CHALLENGES.length, done = CHALLENGES.filter((c) => p.done[c.id]).length;
-  app.innerHTML = `<div class="docs">${navHtml('home')}<main class="page">
-    <h1>Space</h1>
-    <p>Viết code, chạy thử và vượt thử thách – ngay trong IT Island, <b>không cần mạng</b>. Trình soạn thảo dùng chính lõi của <b>Visual Studio Code</b>: tô màu cú pháp, gợi ý, tự thụt lề.</p>
-    <p>Mở một thử thách và bắt đầu:</p>
-    <pre class="codebox">chọn thử thách  →  viết code  →  ▶ Chạy  <span class="c">(Ctrl+Enter)</span>
-                               →  ✓ Nộp bài <span class="c">(Ctrl+Shift+Enter)</span></pre>
-    <p>Mỗi thử thách có <b>ví dụ mẫu</b> để em tự thử và các <b>bài kiểm tra ẩn</b>. Nộp bài khi qua hết mọi bài kiểm tra là hoàn thành. Bí quá thì bấm <b>Gợi ý</b>.</p>
-    <p>Đã hoàn thành <b>${done}/${total}</b> thử thách.</p>
-    <div class="bar"><i style="width:${total ? (done / total) * 100 : 0}%"></i></div>
-    <div class="cards">${TRACKS.map((t) => { const L = CHALLENGES.filter((c) => c.track === t.id); return `<a href="#/t/${t.id}"><b>${t.name}</b><span>${L.length ? `${L.filter((c) => p.done[c.id]).length}/${L.length} thử thách` : 'sắp có thử thách'}</span></a>`; }).join('')}</div>
-    <p>Muốn tự do sáng tạo? Mở <b>Sân chơi</b>:</p>
-    <pre class="codebox" style="white-space:pre-wrap">${TRACKS.map((t) => `<a href="#/play/${t.id}">space play ${t.id}</a>${' '.repeat(8 - t.id.length)}<span class="c"># ${esc(t.desc)}</span>`).join('\n')}</pre>
-    ${TRACKS.filter((t) => CHALLENGES.some((c) => c.track === t.id)).map((t) => `<h2>${t.name}<small>${CHALLENGES.filter((c) => c.track === t.id && p.done[c.id]).length}/${CHALLENGES.filter((c) => c.track === t.id).length} đã xong</small></h2>${rowsHtml(CHALLENGES.filter((c) => c.track === t.id))}`).join('')}
+  const p = prog(), total = CHALLENGES.length, done = CHALLENGES.filter((c) => p.done[c.id]).length, runs = Object.values(p.tries).reduce((a, b) => a + b, 0);
+  const next = CHALLENGES.find((c) => !p.done[c.id] && p.tries[c.id]) || CHALLENGES.find((c) => !p.done[c.id]);
+  const day = Math.floor(Date.now() / 864e5), undone = CHALLENGES.filter((c) => !p.done[c.id]), daily = (undone.length ? undone : CHALLENGES)[day % (undone.length || CHALLENGES.length)];
+  app.innerHTML = `<div class="docs">${navHtml('home')}<main class="page wide">
+    <section class="hero">
+      <div class="hl"><span class="kicker">~/space · phòng lập trình</span>
+        <h1>Viết code.<br><em>Chạy thử.</em><br>Vượt thử thách.</h1>
+        <p>Trình soạn thảo dùng lõi <b>Visual Studio Code</b> – tô màu cú pháp, gợi ý lệnh – chạy ngay trên máy, <b>không cần mạng</b>.</p>
+        <div class="hcta">${next ? `<a class="btn pri big" href="#/c/${next.id}">▶ ${p.tries[next.id] ? 'Tiếp tục' : 'Bắt đầu'}: ${esc(next.title)}</a>` : '<span class="btn ok big">🏆 Em đã giải hết thử thách!</span>'}<a class="btn ghost big" href="#/play/python">Mở sân chơi</a></div>
+        <div class="hstats"><span><b>${done}</b>/${total} thử thách</span><span><b>${runs}</b> lần nộp bài</span><span><b>${TRACKS.length}</b> ngôn ngữ</span></div></div>
+      <div class="hr"><div class="term"><div class="tbar"><i></i><i></i><i></i><span id="heroFile">main.py</span></div><pre id="heroCode"></pre><pre id="heroOut"></pre></div></div>
+    </section>
+    <h2>Chọn ngôn ngữ <small>mỗi ngôn ngữ có thử thách từ dễ đến khó</small></h2>
+    <div class="tracks">${TRACKS.map((t) => { const L = CHALLENGES.filter((c) => c.track === t.id), d = L.filter((c) => p.done[c.id]).length, [a1, a2] = ACC[t.id] || ['#333', '#999'];
+      return `<div class="tcard" style="--a1:${a1};--a2:${a2}"><div class="tc-h">${appIcon(t.id, 54)}<div><b>${t.name}</b><code>${t.file}</code></div></div><p>${esc(t.desc)}</p>
+        <div class="tc-lv">${[1, 2, 3].map((lv) => { const n = L.filter((c) => c.level === lv).length; return n ? `<span style="--c:${LVC[lv]}">${n} ${LEVELS[lv].toLowerCase()}</span>` : ''; }).join('')}</div>
+        <div class="tc-bar"><i style="width:${L.length ? (d / L.length) * 100 : 0}%"></i></div><div class="tc-ft"><span>${d}/${L.length} xong</span><a class="btn" href="#/play/${t.id}">Sân chơi</a><a class="btn pri" href="#/t/${t.id}">Thử thách ›</a></div></div>`; }).join('')}</div>
+    <div class="duo">
+      <a class="daily" href="#/c/${daily.id}" style="--a1:${(ACC[daily.track] || ['#333'])[0]}"><span class="kick">🎯 THỬ THÁCH HÔM NAY</span><div class="dl">${appIcon(daily.track, 44)}<div><b>${esc(daily.title)}</b><div>${lvTag(daily.level)} <span class="muted">${TRACKS.find((t) => t.id === daily.track).name}</span></div></div></div><span class="go">Giải ngay ›</span></a>
+      <div class="fact"><span class="kick">💡 BẠN CÓ BIẾT?</span><p>${esc(FACTS[day % FACTS.length])}</p></div>
+    </div>
+    <h2>Cách làm một thử thách</h2>
+    <div class="steps"><div><b>1</b><span>Đọc đề & ví dụ mẫu</span></div><div><b>2</b><span>Viết code</span></div><div><b>3</b><span>▶ Chạy <kbd>Ctrl+Enter</kbd></span></div><div><b>4</b><span>✓ Nộp bài <kbd>Ctrl+Shift+Enter</kbd></span></div></div>
+    <p class="muted">Mỗi thử thách có ví dụ mẫu và các bài kiểm tra ẩn. Qua hết là hoàn thành – bí quá thì bấm <b>Gợi ý</b>.</p>
   </main></div>`;
+  heroDemo();
 }
 function trackPage(tid) {
   const t = TRACKS.find((x) => x.id === tid); if (!t) return home();
   setTop(`<b>${t.name}</b>`, '');
-  const L = CHALLENGES.filter((c) => c.track === tid), p = prog(), done = L.filter((c) => p.done[c.id]).length;
-  app.innerHTML = `<div class="docs">${navHtml(tid)}<main class="page">
-    <h1>${t.name}</h1><p>${esc(t.desc)}</p>
-    ${L.length ? `<p>Đã hoàn thành <b>${done}/${L.length}</b>.</p><div class="bar"><i style="width:${(done / L.length) * 100}%"></i></div>
-    ${[1, 2, 3].map((lv) => { const x = L.filter((c) => c.level === lv); return x.length ? `<h2>${LEVELS[lv]}<small>${x.filter((c) => p.done[c.id]).length}/${x.length}</small></h2>${rowsHtml(x)}` : ''; }).join('')}`
+  const L = CHALLENGES.filter((c) => c.track === tid), p = prog(), done = L.filter((c) => p.done[c.id]).length, [a1, a2] = ACC[tid] || ['#333', '#999'];
+  app.innerHTML = `<div class="docs">${navHtml(tid)}<main class="page wide">
+    <section class="thero" style="--a1:${a1};--a2:${a2}">${appIcon(tid, 72)}<div class="th-t"><h1>${t.name}</h1><p>${esc(t.desc)}</p>
+      ${L.length ? `<div class="th-bar"><i style="width:${(done / L.length) * 100}%"></i></div><span class="th-n">${done}/${L.length} thử thách đã xong${done === L.length ? ' · 🏆 Hoàn thành cả lộ trình!' : ''}</span>` : ''}</div>
+      <a class="btn big" href="#/play/${t.id}">Sân chơi ${t.file}</a></section>
+    ${L.length ? [1, 2, 3].map((lv) => { const x = L.filter((c) => c.level === lv); return x.length ? `<h2><span class="lvh" style="--c:${LVC[lv]}">${LEVELS[lv]}</span><small>${x.filter((c) => p.done[c.id]).length}/${x.length}</small></h2>${rowsHtml(x)}` : ''; }).join('')
       : `<p class="soon">Thử thách ${t.name} sẽ có trong bản tới. Em có thể dùng Sân chơi ngay bây giờ:</p><pre class="codebox"><a href="#/play/${t.id}">space play ${t.id}</a></pre>`}
   </main></div>`;
 }

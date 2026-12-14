@@ -1,4 +1,10 @@
 # CHANGELOG
+- 1.78.1: Đảo › Phòng tin học: mỗi lượt luyện gõ hợp lệ (≥5 từ, chính xác ≥50%) được XP – 6 đến 21 XP tuỳ tốc độ và độ chính xác, phá kỷ lục +5; tính nhiệm vụ "Hoàn thành bài luyện gõ phím"; chung giới hạn 80 XP gõ phím/ngày với phòng Luyện gõ.
+- 1.78.0:
+  - Đảo › Phòng tin học › Luyện gõ phím: có chú mèo gõ phím như phòng Luyện gõ (mèo gõ đúng phím em bấm, nhăn mặt khi gõ sai, vui khi xong bài; chọn 13 màu lông, nhớ theo máy).
+  - Trang chủ: mỗi thẻ phòng có biểu tượng ứng dụng (Word, Excel, PowerPoint, Office, Python, Web, C++, Scratch…) và một dòng "mồi tò mò" (mẹo, câu hỏi, kỷ lục của em, huy hiệu Office đang có).
+  - Space làm lại giao diện: khối giới thiệu nền tối có màn hình code tự gõ (Python/HTML/C++), nút Tiếp tục thử thách đang dở, thẻ ngôn ngữ có biểu tượng + số bài theo cấp độ + tiến độ, "Thử thách hôm nay", "Bạn có biết?" đổi mỗi ngày, 4 bước làm bài; trang từng ngôn ngữ có đầu trang màu riêng và thử thách dạng thẻ (màu theo cấp độ, đã xong/số lần thử).
+  - Biểu tượng là ô màu + chữ tự vẽ (src/ui/appicons.js), không sao chép logo thương hiệu.
 - 1.77.0:
   - Nhân vật: đồ cầm tay (kem, kính lúp, cờ, sách…) không còn cắm xuyên vào áo/tay – cầm phía trước bàn tay. Ô xem trước trong Tủ đồ không còn dấu ✕ / ? : đồ sau lưng, phụ kiện mặt, đồ cầm tay chưa có biểu tượng được chụp 3D từ chính nhân vật.
   - 6 món cấp siêu cao (✦): Cánh Thần Hoàng Kim (cấp 32, hai đôi cánh), Gậy Sao Băng (34), Vương miện Tinh tú (35), Cánh Cực Quang (36, ánh sáng chuyển động), Hào quang Thần thánh (38), Cánh Vũ Trụ (40, hành tinh bay quanh). Các cánh mới đều bay được.

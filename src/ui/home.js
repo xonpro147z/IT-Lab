@@ -1,6 +1,7 @@
 // Trang chủ: hồ sơ em đang đăng nhập (cấp, XP, chuỗi ngày), nhiệm vụ hôm nay, bài thầy cô giao, "tiếp tục" phòng đang học dở, bản đồ kỹ năng.
 // Chỉ đọc dữ liệu đã có (hồ sơ IC3, THLXP, đề từ máy thầy cô) – không tạo dữ liệu mới ngoài 'thl.last' (phòng mở gần nhất).
 import { levelInfo } from '../ic3/levels.js';
+import { appIcon } from './appicons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -81,3 +82,39 @@ document.addEventListener('click', (e) => {
 }, true);
 
 drawMe(); drawQuests(); drawSkills(); drawTodo();
+
+// ---- biểu tượng ứng dụng + "mồi tò mò" trên từng thẻ phòng ----
+function decorateCards() {
+  const sp = get('thl.space', { done: {} }), b = (me && me.badges) || {};
+  const medal = (a) => (b[`off-${a}-3`] ? '🥇 Em đã đạt Vàng' : b[`off-${a}-2`] ? '🥈 Bạc – còn 1 bậc lên Vàng' : b[`off-${a}-1`] ? '🥉 Đồng – thử lên Bạc nhé' : '');
+  const tbw = Math.max(0, ...Object.values(get('thl.type.pb', {})).map((x) => (x && x.wpm) || 0));
+  const M = [
+    ['pcbuild/pcbuild.html#teardown', 'teardown', '🔧 Kéo từng linh kiện ra xem bên trong máy'],
+    ['pcbuild/pcbuild.html', 'pcbuild', '⏱ Thử lắp đủ một bộ máy dưới 3 phút'],
+    ['explore/', 'explore', '🔍 USB-C, HDMI, DisplayPort khác nhau ra sao?'],
+    ['network/', 'network', '📡 Nhìn tận mắt gói tin chạy qua router'],
+    ['space/space.html#/play', 'python', '🐢 Vẽ hoa, vẽ sao bằng chú rùa turtle'],
+    ['space/', ['python', 'web', 'cpp'], (sp.done && Object.keys(sp.done).length) ? `✅ Đã giải ${Object.keys(sp.done).length} thử thách – giải tiếp nào!` : '🚀 Bài đầu tiên chỉ cần 1 dòng code'],
+    ['scratch/', 'scratch', '🤖 Bấm Kiểm tra – máy tự chạy và chấm'],
+    ['keys/', 'keys', '⚡ Mẹo: Ctrl+Shift+T mở lại tab vừa lỡ đóng'],
+    ['typing/', 'typing', tbw ? `🐱 Kỷ lục của em: ${tbw} WPM` : '🐱 Chú mèo gõ phím cùng em'],
+    ['wiki/', 'wiki', '📚 Vì sao máy tính dùng số 0 và 1?'],
+    ['ic3/world/', 'island', '🦋 Cấp 40 mở khoá Cánh Vũ Trụ'],
+    ['safety/', 'safety', '🕵️ Em có nhận ra thư lừa đảo không?'],
+    ['office/index.html', 'office', '💼 Word, Excel, PowerPoint ngay trong máy'],
+    ['office/practice.html#word', 'word', medal('word') || '✉️ Làm giấy khen bằng Trộn thư'],
+    ['office/practice.html#excel', 'excel', medal('excel') || '📊 XLOOKUP, SUMIF và biểu đồ'],
+    ['office/practice.html#powerpoint', 'ppt', medal('ppt') || '🏆 Thi thử MOS 50 phút'],
+    ['career/career.html#map', 'career', '🧭 14 nghề IT – một ngày làm việc ra sao?'],
+    ['career/career.html#quiz', 'quiz', '🎯 12 câu hỏi tìm nghề hợp với em'],
+    ['career/career.html#me', 'profile', '🏅 Mọi huy hiệu của em ở một chỗ'],
+  ];
+  document.querySelectorAll('.card[data-nav]').forEach((c) => {
+    if (c.querySelector('.apic')) return;
+    const m = M.find(([k]) => c.dataset.nav.startsWith(k)); if (!m) return;
+    const ids = Array.isArray(m[1]) ? m[1] : [m[1]];
+    c.insertAdjacentHTML('afterbegin', `<i class="apic ${ids.length > 1 ? 'multi' : ''}">${ids.map((i) => appIcon(i, ids.length > 1 ? 30 : 42)).join('')}</i>`);
+    const ft = c.querySelector('.ft'); if (ft) ft.insertAdjacentHTML('beforebegin', `<em class="hook">${esc(m[2])}</em>`);
+  });
+}
+decorateCards();

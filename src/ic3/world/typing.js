@@ -1,6 +1,7 @@
 // Luyện gõ phím 60 giây (Phòng tin học): gõ đúng từng từ, bấm Space để sang từ tiếp theo.
 // Gõ tiếng Việt bằng Telex/VNI như bình thường (ô gõ nhận chữ có dấu), hoặc chọn chế độ "không dấu".
 // Kết quả: số TỪ ĐÚNG mỗi phút + độ chính xác → lên Bảng vàng gõ phím của lớp.
+import { Cat, CATS } from '../../typing/cat.js';
 const SENTENCES = [
   'Máy tính gồm phần cứng và phần mềm làm việc cùng nhau', 'Bộ xử lí trung tâm được ví như bộ não của máy tính', 'Bộ nhớ RAM chỉ lưu dữ liệu tạm thời khi máy đang chạy',
   'Em nên đặt mật khẩu mạnh gồm chữ hoa chữ thường số và kí hiệu', 'Không chia sẻ mật khẩu của mình cho bất kì ai', 'Hãy sao lưu dữ liệu quan trọng lên đám mây',
@@ -17,18 +18,28 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function createTyping(box, { best = null, onDone, tone } = {}) {
-  let mode = 'vi', T = 60, words = [], i = 0, res = [], start = 0, timer = null, done = false;
+  let mode = 'vi', T = 60, words = [], i = 0, res = [], start = 0, timer = null, done = false, cat = null;
+  // chú mèo gõ phím (dùng chung với phòng Gõ phím): chọn màu lông, lưu theo máy
+  const catId = () => { try { return JSON.parse(localStorage.getItem('thl.type.cfg') || '{}').cat || 'orange'; } catch { return 'orange'; } };
+  const setCat = (id) => { try { const c = JSON.parse(localStorage.getItem('thl.type.cfg') || '{}'); c.cat = id; localStorage.setItem('thl.type.cfg', JSON.stringify(c)); } catch {} };
+  function mountCat() {
+    if (cat) cat.destroy(); const host = box.querySelector('#tyCat'); if (!host) return;
+    const def = CATS.find((c) => c.id === catId()) || CATS[1]; cat = new Cat(host); cat.build(def);
+    box.querySelector('.tystage').style.background = def.bg;
+    box.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => { setCat(b.dataset.cat); box.querySelectorAll('[data-cat]').forEach((x) => x.classList.toggle('on', x === b)); mountCat(); box.querySelector('#tyIn')?.focus(); }));
+  }
   function setup() {
     clearInterval(timer); done = false; i = 0; res = []; start = 0;
     words = shuffle(SENTENCES).join(' ').split(/\s+/).map((w) => (mode === 'vi' ? w : strip(w)).toLowerCase());
-    box.innerHTML = `<div class="typ">
+    box.innerHTML = `<div class="typ withcat"><div class="tycat"><div class="tystage"><div class="tybadge">⌨️ <span id="tyKeys">Gõ phím để mèo gõ cùng em</span></div><div id="tyCat"></div></div>
+      <div class="tychips">${CATS.map((c) => `<button data-cat="${c.id}" class="${c.id === catId() ? 'on' : ''}" title="${c.name}" style="background:${c.body};box-shadow:inset 0 0 0 3px ${c.bg}"></button>`).join('')}</div></div><div class="tymain">
       <div class="tyhead"><div class="tymodes"><button data-m="vi" class="${mode === 'vi' ? 'on' : ''}">Tiếng Việt có dấu</button><button data-m="en" class="${mode === 'en' ? 'on' : ''}">Không dấu</button></div>
         <div class="tystat"><span>⏱ <b id="tyT">${T}</b>s</span><span>⚡ <b id="tyW">0</b> từ/phút</span><span>🎯 <b id="tyA">100</b>%</span>${best ? `<span class="muted">Kỷ lục: <b>${best.wpm}</b> từ/phút</span>` : ''}</div></div>
       <div class="tywords" id="tyWords"></div>
       <input class="tyin" id="tyIn" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Bấm vào đây và bắt đầu gõ… (Space để sang từ tiếp theo)">
-      <p class="tyhelp">${mode === 'vi' ? 'Gõ có dấu bằng <b>Telex</b> hoặc <b>VNI</b> như bình thường (vd: <code>tieengs</code> → tiếng).' : 'Gõ chữ không dấu – nên tắt bộ gõ tiếng Việt.'} Đồng hồ chạy khi em gõ chữ đầu tiên · Esc để làm lại.</p></div>`;
+      <p class="tyhelp">${mode === 'vi' ? 'Gõ có dấu bằng <b>Telex</b> hoặc <b>VNI</b> như bình thường (vd: <code>tieengs</code> → tiếng).' : 'Gõ chữ không dấu – nên tắt bộ gõ tiếng Việt.'} Đồng hồ chạy khi em gõ chữ đầu tiên · Esc để làm lại.</p></div></div></div>`;
     box.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { mode = b.dataset.m; setup(); }));
-    paint(); const inp = box.querySelector('#tyIn'); inp.oninput = onInput; inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); setup(); } };
+    mountCat(); paint(); const inp = box.querySelector('#tyIn'); inp.oninput = onInput; inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); setup(); return; } if (cat) cat.press(e.code); const k = box.querySelector('#tyKeys'); if (k && e.key.length <= 9) { const ks = (k.dataset.k ? k.dataset.k.split('\u0001') : []).concat(e.key === ' ' ? '␣' : e.key).slice(-4); k.dataset.k = ks.join('\u0001'); k.innerHTML = ks.map((x) => `<b>${esc(x)}</b>`).join(''); } };
     inp.addEventListener('compositionend', onInput); setTimeout(() => inp.focus(), 50);
   }
   function paint() {
@@ -47,7 +58,7 @@ export function createTyping(box, { best = null, onDone, tone } = {}) {
     let v = inp.value.normalize('NFC');
     if (/\s/.test(v)) {
       const parts = v.split(/\s+/); const last = parts.pop();
-      for (const p of parts) { if (!p) continue; res[i] = p.toLowerCase() === words[i]; if (tone) tone(res[i] ? [880] : [220], 0.03); i++; }
+      for (const p of parts) { if (!p) continue; res[i] = p.toLowerCase() === words[i]; if (!res[i] && cat) cat.react('oops'); if (tone) tone(res[i] ? [880] : [220], 0.03); i++; }
       inp.value = last; paint(); const s = stats(); box.querySelector('#tyW').textContent = s.wpm; box.querySelector('#tyA').textContent = s.acc;
     }
     const cur = box.querySelector('.tywords .cur'); if (cur) cur.classList.toggle('bad', !!inp.value && !words[i].startsWith(inp.value.toLowerCase().normalize('NFC')));
@@ -59,7 +70,8 @@ export function createTyping(box, { best = null, onDone, tone } = {}) {
   function finish() {
     clearInterval(timer); done = true; const s = stats(); s.mode = mode;
     const rec = !best || s.wpm > best.wpm;
-    box.innerHTML = `<div class="tyres"><div style="font-size:56px">${s.wpm >= 30 ? '🏆' : s.wpm >= 15 ? '⭐' : '💪'}</div><h3>${s.wpm} từ/phút</h3>
+    if (cat) cat.react(s.acc >= 85 ? 'happy' : 'oops');
+    box.querySelector('.tymain').innerHTML = `<div class="tyres"><div style="font-size:56px">${s.wpm >= 30 ? '🏆' : s.wpm >= 15 ? '⭐' : '💪'}</div><h3>${s.wpm} từ/phút</h3>
       <p>Đúng <b>${s.ok}</b>/${s.total} từ · chính xác <b>${s.acc}%</b> · ${mode === 'vi' ? 'tiếng Việt có dấu' : 'không dấu'}</p>
       ${rec && s.wpm > 0 ? '<p class="tyrec">🎉 Kỷ lục mới của em! Đã gửi lên Bảng vàng gõ phím.</p>' : best ? `<p class="muted">Kỷ lục của em: ${best.wpm} từ/phút</p>` : ''}
       <button class="btn red" id="tyAgain">Gõ lại</button></div>`;
@@ -67,5 +79,5 @@ export function createTyping(box, { best = null, onDone, tone } = {}) {
     if (s.total) onDone && onDone(s, rec);
   }
   setup();
-  return { close: () => { clearInterval(timer); done = true; } };
+  return { close: () => { clearInterval(timer); done = true; if (cat) { cat.destroy(); cat = null; } } };
 }

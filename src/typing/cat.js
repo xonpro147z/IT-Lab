@@ -47,23 +47,25 @@ export class Cat {
     this.pointer = null;
     this.build(CATS[1]);
     // mắt nhìn theo con trỏ chuột; vuốt đầu mèo
-    window.addEventListener('pointermove', (e) => {
+    this._pm = (e) => {
       const m = this.svg.getScreenCTM(); if (!m) return;
       const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
       this.pointer = { x: pt.x, y: pt.y, t: performance.now() };
       const onHead = Math.hypot((pt.x - 210) / 80, (pt.y - 118) / 68) < 1;
       if (onHead && e.target.closest && e.target.closest('.catsvg')) { this.pet = performance.now(); this.wake(); if (Math.random() < 0.08) this.spawn('♥', pt.x, pt.y - 10, '#ff6b8a'); }
-    });
+    }; window.addEventListener('pointermove', this._pm);
     this.svg.addEventListener('pointerdown', (e) => {
       const m = this.svg.getScreenCTM(); const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
       this.wake(); this.pet = performance.now();
       for (let i = 0; i < 3; i++) setTimeout(() => this.spawn('♥', pt.x + (Math.random() - 0.5) * 30, pt.y - 10, '#ff6b8a'), i * 120);
       if (this.onPet) this.onPet();
     });
-    const loop = (t) => { this.tick(t); requestAnimationFrame(loop); };
+    const loop = (t) => { if (this.dead) return; this.tick(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
 
+  // dừng vòng vẽ khi đóng cửa sổ (dùng trên đảo)
+  destroy() { this.dead = true; window.removeEventListener('pointermove', this._pm); this.svg.remove(); }
   spawn(txt, x, y, color, size = 18) {
     const t = el('text', { x, y, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, fill: color, 'font-family': 'Arial, sans-serif' }, this.fxLayer);
     t.textContent = txt; this.fx.push({ t, x, y, born: performance.now(), life: 1400, dx: (Math.random() - 0.5) * 20 });

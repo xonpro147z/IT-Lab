@@ -1113,6 +1113,12 @@ function saveTyping(s, rec) {
   const pr = store.get('thl.ic3.profiles', {}), p = pr[meKey];
   if (p && rec) { p.typing = { wpm: s.wpm, acc: s.acc, mode: s.mode, at: Date.now() }; store.set('thl.ic3.profiles', pr); loadMe(); }
   markDaily('play');
+  // mỗi lượt gõ hợp lệ (≥5 từ, chính xác ≥50%) được XP: nhanh + chính xác thì nhiều hơn, phá kỷ lục +5 (giới hạn XP gõ phím mỗi ngày nằm trong xp.js)
+  if (s.total >= 5 && s.acc >= 50) {
+    const x = Math.round(6 + (Math.min(s.wpm, 60) / 4) * (s.acc / 100)) + (rec ? 5 : 0), g = gainXP('typing', x, 'Luyện gõ phím');
+    if (window.THLXP && me) { THLXP.bump('typing', 1, me); saveMe(); drawQuest(); }
+    toast(g > 0 ? `⌨️ +${g} XP luyện gõ phím!` : '⌨️ Hôm nay em đã nhận đủ XP gõ phím – vẫn luyện tiếp để phá kỷ lục nhé!');
+  } else toast('Gõ ít nhất 5 từ và đúng từ 50% để nhận XP nhé!');
   if (api && s.total >= 5) api.submit({ name: me.name, class: me.class, school: me.school || '', level: 0, testId: 'TYPING', testTitle: `⌨️ Gõ phím: ${s.wpm} từ/phút (${s.acc}%)`, mode: 'typing', score: s.wpm, correct: s.acc, total: 100, duration: 60, xp: 0, at: Date.now() }).catch(() => {});
 }
 async function typingRows() {
