@@ -1,4 +1,5 @@
 # CHANGELOG
+- 1.76.1: Sửa bước "Kiểm tra đủ file & import" lỗi trên Windows (đường dẫn D:\D:\…) làm hỏng bản build 1.76.0.
 - 1.76.0 (Office "pro"):
   - 13 dự án mới: Word (Đơn xin nghỉ học, Báo tường 20/11, Giấy khen – Trộn thư, 🩺 Biên bản lộn xộn, ⚡ Tốc độ phím tắt), Excel (Quỹ lớp – SUMIF/COUNTIF, Bảng điểm – IF lồng/RANK/Sort, Căng tin – XLOOKUP, 🩺 Bảng tính lỗi #DIV/0!/#N/A, ⚡ Tốc độ), PowerPoint (5 slide – Slide Master, 🩺 Slide quá tải, ⚡ Tốc độ). Tổng: Word 17, Excel 13, PowerPoint 11.
   - Tính năng mới trong phần mềm mô phỏng: Word › Mailings (Select Recipients, Insert Merge Field, Preview Results ◀ ▶, Finish & Merge); PowerPoint › View › Slide Master (phông/màu tiêu đề, cỡ chữ nội dung, chân trang cho mọi slide); Excel có hàm XLOOKUP, phím Ctrl+1, Ctrl+Shift+%, Ctrl+Shift+$.

@@ -3,8 +3,9 @@
 // Chạy: node tools/check-imports.mjs   (thoát mã 1 nếu có lỗi)
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)) /* pathname hỏng trên Windows (D:\D:\...) */, '..');
 const SKIP = /node_modules|[\\/]vendor[\\/]|[\\/]dist[\\/]|[\\/]\.git[\\/]|[\\/]tools[\\/]anatomy-thl[\\/]/;
 const walk = (d, out = []) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (SKIP.test(p + '/')) continue; e.isDirectory() ? walk(p, out) : out.push(p); } return out; };
 const files = walk(ROOT).filter((f) => /\.(m?js|html)$/.test(f));
