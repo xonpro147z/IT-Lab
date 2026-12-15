@@ -18,15 +18,14 @@ jobs:
         include:
           - os: windows-latest
             cmd: npm run dist:win
+          # macOS: 2 bản (Học sinh + Giáo viên) chung 1 máy – GitHub hay thiếu máy Mac, xin 2 máy dễ bị huỷ vì chờ quá 15 phút
           - os: macos-latest
-            cmd: npm run dist:mac
+            cmd: npm run dist:mac && npm run dist:teacher:mac
           - os: ubuntu-latest
             cmd: npm run dist:linux
           # bản Giáo viên (đi chung Release; tệp tên IT-Island-GiaoVien-…)
           - os: windows-latest
             cmd: npm run dist:teacher:win
-          - os: macos-latest
-            cmd: npm run dist:teacher:mac
           - os: ubuntu-latest
             cmd: npm run dist:teacher:linux
     runs-on: ${{ matrix.os }}
