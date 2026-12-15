@@ -187,12 +187,12 @@ class TeacherServer {
   // ======================= ĐẤU TRƯỜNG (thi đấu trực tiếp) =======================
   // Chế độ: classic (cả lớp cùng câu, kiểu Kahoot) · team (đấu đội) · hacker · cafe · mastery (đỉnh cao tinh thông)
   // 3 chế độ cuối: mỗi em tự làm theo tốc độ riêng trong thời gian giới hạn
-  arenaCreate({ title, qs, time, mode, dur, teams, nq, goal, map, hint }) {
+  arenaCreate({ title, qs, time, mode, dur, teams, nq, goal, map, hint, setId }) {
     if (!Array.isArray(qs) || !qs.length) throw new Error('Chưa có câu hỏi');
     let code; do { code = String(100000 + crypto.randomInt(900000)); } while (this.arena && this.arena.code === code);
     mode = ['classic', 'team', 'tug', 'hacker', 'cafe', 'mastery'].includes(mode) ? mode : 'classic';
     this.arena = { code, title: String(title || 'Đấu trường IC3').slice(0, 80), time: Math.max(5, Math.min(120, +time || 20)), qs: qs.slice(0, mode === 'mastery' && +nq > 0 ? Math.min(60, +nq) : 60), qi: -1, phase: 'lobby', players: new Map(), qStart: 0, deadline: 0, created: Date.now(), saved: false,
-      mode, self: SELF_MODES.includes(mode), dur: Math.max(1, Math.min(30, +dur || 5)), nTeams: mode === 'team' ? Math.max(2, Math.min(4, +teams || 2)) : mode === 'tug' ? 2 : 0, endAt: 0, goal: [0.6, 0.8, 0.9, 1].includes(+goal) ? +goal : 1, hint: !!hint, map: ['snow', 'volcano', 'jungle'].includes(map) ? map : 'snow', rope: 0, pulls: [0, 0] };
+      mode, self: SELF_MODES.includes(mode), dur: Math.max(1, Math.min(30, +dur || 5)), nTeams: mode === 'team' ? Math.max(2, Math.min(4, +teams || 2)) : mode === 'tug' ? 2 : 0, endAt: 0, goal: [0.6, 0.8, 0.9, 1].includes(+goal) ? +goal : 1, hint: !!hint, setId: typeof setId === 'string' ? setId.slice(0, 80) : '', /* máy HS tự lấy meme của bộ đề này */ map: ['snow', 'volcano', 'jungle'].includes(map) ? map : 'snow', rope: 0, pulls: [0, 0] };
     this.onEvent('arena', this.arenaTeacherState());
     return this.arenaTeacherState();
   }
@@ -425,7 +425,7 @@ class TeacherServer {
     const A = this.arena; this.arenaTick();
     const now = Date.now(), ranked = this.arenaRanked();
     const pub = (x, i) => ({ pid: x.pid, name: x.name, class: x.class, look: x.look, score: x.score, rank: i + 1, me: x === meP, team: x.team, mast: x.mast ? x.mast.length : undefined, done: x.done || undefined });
-    const s = { ok: true, code: A.code, title: A.title, phase: A.phase, qi: A.qi, total: A.qs.length, time: A.time, startIn: Math.max(0, A.qStart - now), timeLeft: Math.max(0, A.deadline - now), n: ranked.length, mode: A.mode, self: A.self, need: A.mode === 'mastery' ? Math.ceil(A.qs.length * (A.goal || 1)) : undefined, map: A.map, endIn: A.phase === 'play' ? Math.max(0, A.endAt - now) : 0, teams: teamStand(A) };
+    const s = { ok: true, code: A.code, title: A.title, setId: A.setId, phase: A.phase, qi: A.qi, total: A.qs.length, time: A.time, startIn: Math.max(0, A.qStart - now), timeLeft: Math.max(0, A.deadline - now), n: ranked.length, mode: A.mode, self: A.self, need: A.mode === 'mastery' ? Math.ceil(A.qs.length * (A.goal || 1)) : undefined, map: A.map, endIn: A.phase === 'play' ? Math.max(0, A.endAt - now) : 0, teams: teamStand(A) };
     if (A.phase === 'play') s.top = ranked.slice(0, 12).map(pub);
     if (A.phase === 'lobby' || A.phase === 'end') s.players = ranked.slice(0, 80).map(pub);
     else if (!s.top) s.top = ranked.slice(0, 5).map(pub);

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createTug3D } from './tug3d.js';
 import { createHackPlay, PW_WORDS } from './hack.js';
 import { buildSources, openTopicPicker } from './topicpick.js';
+import { pickMeme, showMeme, hideMeme } from '../qrender.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -40,8 +41,9 @@ export function createModes(C) {
   const meName = () => (C.getMe() || {}).name || 'Em';
 
   // ---------- nguồn câu hỏi ----------
-  let teacherSets = [];
-  async function loadSets() { try { const r = C.api && C.api.sets ? await C.api.sets() : null; teacherSets = (r && r.sets) || []; } catch { teacherSets = []; } }
+  let teacherSets = [], teacherMemes = null, memeT = 0;
+  async function loadSets() { try { const r = C.api && C.api.sets ? await C.api.sets() : null; teacherSets = (r && r.sets) || []; teacherMemes = (r && r.memes) || null; } catch { teacherSets = []; } }
+  const memeOf = (src) => (ok) => { const set = teacherSets.find((x) => 'set:' + x.id === src.id); const [l, b] = pickMeme({}, ok, set, teacherMemes, teacherSets); if (showMeme(l, b, ok, 0, null, true)) { clearTimeout(memeT); memeT = setTimeout(hideMeme, 2200); } }; // meme góc phải, tự tắt
   const sources = () => buildSources(teacherSets, poolFrom, C.getMe());
 
   // ======================= SẢNH CHỌN CHẾ ĐỘ =======================
@@ -309,7 +311,7 @@ export function createModes(C) {
   }
 
   // ---------- 🧟 Chặn Zombie: tải riêng khi vào chơi (zombie.js) ----------
-  function zombie(src) { const shell = soloShell('zd2', '🧟 Chặn Zombie'); import('./zombie.js').then((m) => m.zombieGame({ shell, C, shuffle, esc }, src)).catch(() => { shell.close(); toast('Không mở được Chặn Zombie.'); }); }
+  function zombie(src) { const shell = soloShell('zd2', '🧟 Chặn Zombie'); import('./zombie.js').then((m) => m.zombieGame({ shell, C, shuffle, esc, meme: memeOf(src) }, src)).catch(() => { shell.close(); toast('Không mở được Chặn Zombie.'); }); }
 
   // ---------- 🚂 Đoàn tàu tri thức: nhãn trái của toa = đáp án câu hỏi trên toa trước ----------
   function train(src) {

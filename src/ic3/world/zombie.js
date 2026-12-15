@@ -48,7 +48,7 @@ function robotSprite() { return mk(80, 80, (g) => { g.fillStyle = '#b0bec5'; rr(
 let ATLAS = null; // dùng chung giữa các lần chơi
 function atlas() { if (!ATLAS) { ATLAS = { z: {}, kid: [kidSprite(0), kidSprite(1)], robot: robotSprite() }; for (const t in ZT) ATLAS.z[t] = [0, 1, 2, 3].map((f) => zombieSprite(t, f)); } return ATLAS; }
 
-export function zombieGame({ shell: sh, C, shuffle, esc }, src) {
+export function zombieGame({ shell: sh, C, shuffle, esc, meme = () => {} }, src) {
   const pool = src.pool.filter((q) => q.o && q.o.length >= 2 && q.o.length <= 4);
   if (pool.length < 3) { sh.close(); return C.toast('Bộ câu hỏi này chưa đủ câu 2–4 đáp án cho Chặn Zombie.'); }
   const A = atlas(), low = !!(globalThis.THL_LOW || globalThis.THL_TINY);
@@ -76,7 +76,7 @@ export function zombieGame({ shell: sh, C, shuffle, esc }, src) {
   function answer(i) {
     if (!q || !qState || qState.done || (S.phase !== 'wave' && !S.review) || i >= q.o.length) return;
     qState.done = true; const ok = i === q.a; // mỗi câu chỉ tính 1 lần
-    if (!S.res.has(q)) S.res.set(q, { ok, pick: i }); if (ok) S.ok++;
+    if (!S.res.has(q)) S.res.set(q, { ok, pick: i }); if (ok) S.ok++; meme(ok);
     sh.body.querySelectorAll('[data-o]').forEach((b) => { const k = +b.dataset.o; b.disabled = true; b.classList.toggle('good', k === q.a); b.classList.toggle('bad', k === i && !ok); });
     if (ok) {
       S.streak++; const e = 10 + Math.min(10, S.streak * 2); S.energy += e; S.score += 100 + S.streak * 10; say(`✔ Chính xác! +${e} ⚡`, 'ok'); C.audio && C.audio.sfx('star');

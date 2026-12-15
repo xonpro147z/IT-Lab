@@ -1,5 +1,5 @@
 // IT Island – Đấu trường phía học sinh: nhập mã, sảnh chờ (thấy nhân vật các bạn), trả lời câu hỏi, xếp hạng, bục vinh quang
-import { renderQ, qText, isAnswered, answerText, TYPE_LABEL, setToast } from '../qrender.js';
+import { renderQ, qText, isAnswered, answerText, TYPE_LABEL, setToast, pickMeme, showMeme, hideMeme } from '../qrender.js';
 import { createTug3D } from './tug3d.js';
 import { PW } from './hack.js';
 import { fixGame } from './hack-fix.js';
@@ -14,6 +14,16 @@ const $ = (s, r = document) => r.querySelector(s);
 const SKEY = 'thl.ic3.arena';
 
 export function createArena(C) {
+  // meme đúng/sai giống phần ôn luyện: lấy bộ đề + meme chung từ máy em (1 lần), tìm theo mã đề GV gửi kèm
+  let TSP = null, memeT = 0;
+  async function meme(q, ok, corner) {
+    try {
+      const T = await (TSP = TSP || (C.api && C.api.sets ? C.api.sets().catch(() => null) : Promise.resolve(null))); if (!T || !S) return;
+      const set = (T.sets || []).find((x) => x.id === S.setId), oq = (set && q && (set.qs || []).find((x) => x.id === q.id)) || {};
+      const [l, b] = pickMeme(oq, ok, set, T.memes, T.sets || []);
+      if (corner) { if (showMeme(l, b, ok, 0, null, true)) { clearTimeout(memeT); memeT = setTimeout(hideMeme, 2400); } } else showMeme(l, b, ok, 3500);
+    } catch {}
+  }
   const { THREE, esc } = C;
   setToast(C.toast);
   let S = null;            // trạng thái mới nhất từ máy giáo viên
@@ -219,7 +229,7 @@ export function createArena(C) {
     if (ph === 'reveal' && lastPhase !== 'reveal' + S.qi) {
       lastPhase = 'reveal' + S.qi; qKey = '';
       const L = S.me.last || { ok: false, pts: 0, none: true };
-      if (C.player) C.player.userData.pose = L.ok ? 'cheer' : 'sad';
+      if (C.player) C.player.userData.pose = L.ok ? 'cheer' : 'sad'; meme(S.q, L.ok, false);
       L.ok ? C.tone([523, 659, 784, 1046], 0.1, 'triangle', 0.08) : C.tone([300, 220], 0.2, 'sawtooth', 0.14, 0.05);
       M.innerHTML = `<div class="ar-res ${L.ok ? 'ok' : 'no'}">${S.mode === 'tug' ? '<div class="ar-tug3"></div>' : ''}<div class="big">${L.ok ? '🎉 Chính xác!' : L.none ? '⏰ Hết giờ!' : '😢 Chưa đúng'}</div>
         <div class="pts">${L.ok ? '+' + L.pts : '+0'}</div>${S.me.streak >= 3 ? `<div>🔥 Chuỗi ${S.me.streak} câu đúng – thưởng thêm!</div>` : ''}
@@ -315,7 +325,7 @@ export function createArena(C) {
     if (me.last && me.last.qn !== SP.lastQn) {
       const first = SP.lastQn === -1 && SP.qn === -1; SP.lastQn = me.last.qn;
       if (!first) {
-        SP.fbUntil = now + (me.last.ok ? 900 : 2200);
+        SP.fbUntil = now + (me.last.ok ? 900 : 2200); meme(me.last.q, me.last.ok, true); /* chơi nhanh: meme nhỏ ở góc, tự tắt */
         const mt = S.mode === 'mastery' ? (me.last.saved ? '<div>🪢 Dây bảo hiểm đã giữ chuỗi đúng cho em!</div>' : '') + (me.last.retry ? '<div class="muted">🔁 Câu này sẽ quay lại sau 2 câu – đọc kỹ đáp án để làm lại nhé.</div>' : '') + (me.last.shield ? '<div>🛡️ Khiên đã giữ điểm cho em.</div>' : '') : '';
         const extra = mt + (me.last.ok && me.last.food ? `<div style="font-size:18px">📦 Nhập hàng: +${me.last.food.g} mỗi món đang bán</div>` : '');
         Q.innerHTML = `<div class="sp-fb ${me.last.ok ? 'ok' : 'no'}"><div class="big">${me.last.ok ? (S.mode === 'tug' ? '💪 Chính xác! Đội em kéo dây!' : S.mode === 'mastery' ? '🧗 Chính xác! Leo lên 1 bậc' : '🎉 Chính xác!') : '😢 Chưa đúng'}</div>${extra}${me.last.ok ? '' : `${S.mode === 'mastery' && !me.last.shield ? '<div class="muted">−40 điểm (độ cao không giảm)</div>' : ''}<div class="ans">Đáp án: <b>${esc(answerText(me.last.q))}</b></div>${S.mode === 'mastery' ? '<div class="muted">Câu này sẽ quay lại để em làm lại nhé!</div>' : ''}`}</div>`;

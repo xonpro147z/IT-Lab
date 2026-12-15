@@ -209,7 +209,7 @@ function renderSetup() {
       if (simple) { const p2 = pool.filter((q) => q.t === 'one' || q.t === 'multi' || q.t === 'yesno' || q.t === 'drop'); if (p2.length >= 3) pool = p2; }
       if (!pool.length) return toast('Nguồn này chưa có câu hỏi.');
       const qs = shuffle(pool).map((q) => { const x = { ...q }; delete x._set; delete x._base; delete x.okm; delete x.nom; return x; });
-      try { ST = await T.arena('create', { title: $('#arTitle').value, qs, time: +$('#arTime').value, mode, dur: +$('#arDur').value, teams: +$('#arTeams').value, nq: +$('#arNq').value, goal: +$('#arGoal').value, hint: !!($('#arHint') && $('#arHint').checked), map: $('#arMap').value }); render(); }
+      try { ST = await T.arena('create', { title: $('#arTitle').value, qs, setId: st0.id, time: +$('#arTime').value, mode, dur: +$('#arDur').value, teams: +$('#arTeams').value, nq: +$('#arNq').value, goal: +$('#arGoal').value, hint: !!($('#arHint') && $('#arHint').checked), map: $('#arMap').value }); render(); }
       catch (e) { toast('Không tạo được phòng: ' + e.message); }
     };
   });
