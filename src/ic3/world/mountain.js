@@ -33,14 +33,14 @@ function scenery(lite) {
 export function createMountain(cv, opt = {}) {
   const M = MAPS[opt.map] || MAPS.snow, kind = MAPS[opt.map] ? opt.map : 'snow';
   const lite = !!opt.lite || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const g = cv.getContext('2d'), sc = scenery(lite), CPS = [0.25, 0.5, 0.75];
+  const g = cv.getContext('2d'), sc = scenery(lite), CPS = [0.2, 0.4, 0.6, 0.8], STAGE = ['Khu rừng', 'Vách đá', 'Vùng tuyết', 'Đỉnh núi'];
   let vw = 0, vh = 0, raf = 0, last = performance.now(), dead = false, gate = 0;
   const C = new Map(), parts = []; let banner = null;
   const ro = new ResizeObserver(fit); ro.observe(cv.parentElement || cv);
   function fit() {
     const r = (cv.parentElement || cv).getBoundingClientRect(), dpr = Math.min(lite ? 1 : 1.5, devicePixelRatio || 1);
     vw = Math.max(200, r.width); vh = Math.max(160, r.height); cv.width = vw * dpr; cv.height = vh * dpr; cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
-    const pr = opt.padRight ? opt.padRight() : 0, k = Math.max((vw - pr) / W, vh / H), ox = (vw - pr - W * k) / 2, oy = Math.min(0, vh - H * k); // phủ kín khung, đỉnh núi ở giữa
+    const pr = opt.padRight ? opt.padRight() : 0, pl = opt.padLeft ? opt.padLeft() : 0, k = Math.max((vw - pr - pl) / W, vh / H), ox = pl + (vw - pr - pl - W * k) / 2, oy = Math.min(0, vh - H * k); // phủ kín khung, đỉnh núi ở giữa
     g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
   }
   fit();
@@ -116,7 +116,7 @@ export function createMountain(cv, opt = {}) {
   function trail() {
     g.setLineDash([22, 18]); g.lineWidth = 7; g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)';
     g.beginPath(); PTS.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.setLineDash([]);
-    CPS.forEach((t, i) => cave(at(t), i)); flag(at(1));
+    CPS.forEach((t, i) => cave(at(t), i)); flag(at(1)); const f = at(0); sign({ x: f.x + 120, y: f.y + 10 }, 'Chân núi');
   }
   function cave(p, i) {
     const x = p.x, y = p.y + 6;
@@ -126,7 +126,7 @@ export function createMountain(cv, opt = {}) {
     g.fillStyle = '#4a5358'; g.beginPath(); g.moveTo(x - 28, y); g.quadraticCurveTo(x - 28, y - 42, x, y - 44); g.quadraticCurveTo(x + 28, y - 42, x + 28, y); g.fill(); // cửa hang
     g.fillStyle = '#f4f8fa'; g.beginPath(); g.ellipse(x - 8, y - 70, 34, 7, 0, 0, TAU); g.fill();
     g.save(); g.translate(x - 66, y - 4); g.rotate(-0.35); g.fillStyle = '#3b3b3b'; g.fillRect(0, -16, 34, 12); g.fillStyle = '#ffb020'; for (let s = 0; s < 34; s += 12) g.fillRect(s, -16, 6, 12); g.fillStyle = '#6b5a45'; g.fillRect(4, -4, 4, 14); g.fillRect(26, -4, 4, 14); g.restore(); // rào chắn
-    sign({ x: x + 80, y: y - 16 }, `★ ${(i + 1) * 25}% ★`);
+    sign({ x: x + 80, y: y - 16 }, `⛺ ${i + 1} · ${STAGE[i]}`);
   }
   function sign(p, txt) {
     g.font = '800 20px Georgia,serif'; const w = g.measureText(txt).width + 34, h = 38, x = p.x - w / 2, y = p.y - h - 20;
@@ -182,5 +182,5 @@ export function createMountain(cv, opt = {}) {
   }
   function destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); }
   raf = requestAnimationFrame(frame);
-  return { update, celebrate, destroy, map: kind };
+  return { update, celebrate, destroy, refit: fit, map: kind };
 }

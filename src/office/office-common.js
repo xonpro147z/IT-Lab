@@ -158,6 +158,49 @@ async function pickImage() {
 // ---- MOS-style exam task pane ----
 const TL = (en, vi) => (typeof OfficeLang !== 'undefined' ? OfficeLang.t(en, vi) : en);
 const plainTxt = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+// Mẹo cho người mới: [mẫu tìm trong đề, tên lệnh trên ribbon để 👉 (nếu có), mẹo tiếng Việt, mẹo tiếng Anh]
+const COACH_TIPS = [
+  [/\bSUMIF\b/, null, 'SUMIF cộng có điều kiện: =SUMIF(vùng điều kiện, "điều kiện", vùng cần cộng).', 'SUMIF adds with a condition: =SUMIF(range, "criteria", sum_range).'],
+  [/\bCOUNTIF\b/, null, 'COUNTIF đếm ô thoả điều kiện: =COUNTIF(vùng, "điều kiện").', 'COUNTIF counts cells that match: =COUNTIF(range, "criteria").'],
+  [/\bXLOOKUP\b/, null, 'XLOOKUP tra cứu: =XLOOKUP(giá trị cần tìm, cột tìm, cột kết quả, giá trị khi không thấy).', 'XLOOKUP: =XLOOKUP(lookup_value, lookup_array, return_array, if_not_found).'],
+  [/\bIFERROR\b/, null, 'IFERROR thay lỗi bằng giá trị khác: =IFERROR(công thức, 0).', 'IFERROR replaces errors: =IFERROR(formula, 0).'],
+  [/\bSUM\b|total|tổng/i, 'AutoSum', 'Hàm SUM cộng một vùng: gõ =SUM(ô đầu:ô cuối) rồi Enter, hoặc bấm AutoSum.', 'SUM adds a range: type =SUM(first:last) and press Enter, or use AutoSum.'],
+  [/\bAVERAGE\b|trung bình|\bTB\b/i, null, 'Hàm AVERAGE tính trung bình: =AVERAGE(ô đầu:ô cuối).', 'AVERAGE: =AVERAGE(first:last).'],
+  [/\bMAX\b|\bMIN\b/, null, 'MAX lấy số lớn nhất, MIN lấy số nhỏ nhất: =MAX(C3:C12), =MIN(C3:C12).', 'MAX/MIN: =MAX(C3:C12), =MIN(C3:C12).'],
+  [/"Pass"|"Đạt"|otherwise|nếu/i, null, 'Dùng hàm IF: =IF(điều kiện, "khi đúng", "khi sai"), ví dụ =IF(D3>=5,"Pass","Fail").', 'Use IF: =IF(condition, "if true", "if false"), e.g. =IF(D3>=5,"Pass","Fail").'],
+  [/multiply|nhân|×/i, null, 'Phép nhân dùng dấu *: ví dụ =B4*C4.', 'Multiply with *: e.g. =B4*C4.'],
+  [/divide|chia/i, null, 'Phép chia dùng dấu /: ví dụ =B4/C4.', 'Divide with /: e.g. =B4/C4.'],
+  [/\$[A-Z]+\$\d+|absolute|tuyệt đối/i, null, 'Địa chỉ tuyệt đối có dấu $ (vd $C$10) để khi kéo công thức ô đó không đổi. Bấm F4 để thêm $ nhanh.', 'An absolute reference ($C$10) stays fixed when you copy the formula. Press F4 to add $.'],
+  [/[A-Z]\d+:[A-Z]\d+/, null, 'Kéo chuột từ ô đầu tới ô cuối để chọn vùng. Nếu là công thức: gõ ở ô đầu rồi kéo nút điền (ô vuông nhỏ góc dưới phải) để chép xuống.', 'Drag from the first to the last cell to select a range. For a formula: type it in the first cell, then drag the fill handle down.'],
+  [/Currency|Accounting|tiền/i, 'Accounting Number Format', 'Chọn vùng ô, rồi chọn định dạng Currency/Accounting ở nhóm Number (thẻ Home).', 'Select the cells, then choose Currency/Accounting in the Number group (Home).'],
+  [/Percent|phần trăm/i, 'Percent Style', 'Chọn vùng ô rồi bấm % (Percent Style) ở nhóm Number, hoặc Ctrl+Shift+%.', 'Select the cells and click % (Percent Style), or press Ctrl+Shift+%.'],
+  [/decimal|thập phân/i, 'Increase Decimal', 'Dùng Increase Decimal / Decrease Decimal ở nhóm Number để thêm/bớt chữ số thập phân.', 'Use Increase/Decrease Decimal in the Number group.'],
+  [/fill color|màu nền|tô nền/i, 'Fill Color', 'Chọn vùng rồi bấm mũi tên Fill Color (thùng sơn) ở thẻ Home.', 'Select the cells, then use Fill Color (paint bucket) on Home.'],
+  [/chart|biểu đồ/i, 'Recommended Charts', 'Chọn vùng dữ liệu trước, rồi vào thẻ Insert và chọn biểu đồ.', 'Select the data first, then choose a chart on the Insert tab.'],
+  [/delete sheet|Sheet\d/i, null, 'Bấm chuột phải vào tên sheet ở dưới đáy cửa sổ → Delete.', 'Right-click the sheet tab at the bottom → Delete.'],
+  [/\bSave\b|\bLưu (?!ý)/i, null, 'Vào File → Save As → chọn thư mục (Documents/Desktop), gõ tên và chọn kiểu file → Save.', 'Go to File → Save As → choose the folder, type the name, pick the file type → Save.'],
+  [/Export|PDF/i, null, 'Vào File → Export (hoặc Save As) → chọn PDF.', 'Go to File → Export (or Save As) → choose PDF.'],
+  [/Ctrl\+/i, null, 'Giữ phím Ctrl rồi bấm phím chữ được nêu trong đề (ví dụ Ctrl+B). Nhớ chọn chữ/ô trước.', 'Hold Ctrl and press the key named in the task (e.g. Ctrl+B). Select first.'],
+  [/in đậm/i, 'Bold', 'In đậm: nút B (Bold) ở thẻ Home, hoặc Ctrl+B.', ''], [/in nghiêng/i, 'Italic', 'In nghiêng: nút I (Italic), hoặc Ctrl+I.', ''], [/gạch chân/i, 'Underline', 'Gạch chân: nút U (Underline), hoặc Ctrl+U.', ''],
+  [/căn giữa/i, 'Center', 'Căn giữa: Center ở nhóm Paragraph, hoặc Ctrl+E.', ''], [/căn phải/i, 'Align Right', 'Căn phải: Align Right, hoặc Ctrl+R.', ''], [/căn đều/i, 'Justify', 'Căn đều hai bên: Justify, hoặc Ctrl+J.', ''],
+  [/cỡ chữ|cỡ \d+|\d+ pt/i, 'Font Size', 'Cỡ chữ: ô số Font Size ở thẻ Home.', 'Font Size box on the Home tab.'], [/phông|font\b/i, 'Font', 'Phông chữ: ô Font ở thẻ Home (bấm Ctrl+A trước nếu đổi cả văn bản).', 'Font box on the Home tab.'],
+  [/màu chữ|font colou?r|\b(Red|Yellow|White|Blue)\b/, 'Font Color', 'Màu chữ: mũi tên Font Color (chữ A gạch màu) ở thẻ Home.', 'Font Color (the A with a colored bar) on Home.'],
+  [/giãn dòng|line spacing/i, 'Line and Paragraph Spacing', 'Giãn dòng: nút Line and Paragraph Spacing ở nhóm Paragraph.', ''],
+  [/orientation|Landscape|khổ ngang/i, 'Orientation', 'Thẻ Layout → Orientation → Landscape.', 'Layout → Orientation → Landscape.'],
+  [/margins|lề/i, 'Margins', 'Thẻ Layout → Margins → chọn kiểu lề.', 'Layout → Margins.'], [/columns|cột báo|hai cột/i, 'Columns', 'Thẻ Layout → Columns → Two.', 'Layout → Columns → Two.'],
+  [/highlight|tô sáng/i, 'Text Highlight Color', 'Chọn chữ rồi dùng Text Highlight Color (bút dạ quang) ở thẻ Home.', 'Select the text, then Text Highlight Color on Home.'],
+  [/hyperlink|liên kết/i, 'Link', 'Chọn chữ → thẻ Insert → Link (Ctrl+K) → gõ địa chỉ.', 'Select the text → Insert → Link (Ctrl+K).'], [/page number|số trang/i, 'Page Number', 'Thẻ Insert → Page Number → chọn vị trí.', 'Insert → Page Number.'],
+  [/table|bảng|Period/i, null, 'Bấm vào ô của bảng rồi gõ; dùng phím Tab để sang ô bên cạnh.', 'Click a table cell and type; press Tab to move to the next cell.'],
+  [/Merge Field|Finish &|Mail Merge|chèn trường|DanhHieu/i, null, 'Thẻ Mailings: đặt con trỏ đúng chỗ → Insert Merge Field → chọn tên trường. Cuối cùng Finish & Merge.', 'Mailings: place the cursor → Insert Merge Field. Then Finish & Merge.'],
+  [/new slide|slide mới|Add slide|Thêm .*slide|Thêm trang chiếu|trang chiếu mới/i, 'New Slide', 'Thẻ Home → New Slide (Ctrl+M), bấm mũi tên để chọn bố cục.', 'Home → New Slide (Ctrl+M).'],
+  [/layout|bố cục/i, 'Layout', 'Thẻ Home → Layout → chọn bố cục.', 'Home → Layout.'], [/insert a picture|chèn (?:một )?(?:ảnh|hình ảnh)|một hình ảnh|\bPictures\b|stock/i, 'Pictures', 'Thẻ Insert → Pictures.', 'Insert → Pictures.'], [/reorder|thứ tự (?:các )?slide|sắp xếp (?:lại )?(?:các )?slide/i, null, 'Kéo hình thu nhỏ của slide ở cột bên trái lên/xuống để đổi thứ tự.', 'Drag the slide thumbnails on the left up or down to reorder.'], [/\bshape\b|hình (?:khối|ngôi sao|vẽ)|\bStar\b/i, 'Shapes', 'Thẻ Insert → Shapes → chọn hình rồi kéo vẽ trên slide.', 'Insert → Shapes, then drag on the slide.'],
+  [/transition|chuyển slide|chuyển trang|Duration|thời lượng/i, null, 'Thẻ Transitions → chọn hiệu ứng; Duration ở bên phải; Apply To All để áp cho mọi slide.', 'Transitions tab → pick an effect; Duration on the right; Apply To All.'],
+  [/animation|hiệu ứng (?!chuyển)/i, null, 'Chọn đối tượng trên slide → thẻ Animations → chọn hiệu ứng; Start/Delay ở bên phải.', 'Select the object → Animations → pick an effect; Start/Delay on the right.'],
+  [/slide show|trình chiếu/i, null, 'Bấm F5 để trình chiếu từ đầu, Esc để thoát.', 'Press F5 to start from the beginning, Esc to exit.'], [/theme|chủ đề/i, null, 'Thẻ Design → chọn một Theme.', 'Design → pick a Theme.'],
+  [/background|nền/i, null, 'Thẻ Design → Format Background → chọn kiểu nền → Apply to All.', 'Design → Format Background → Apply to All.'], [/notes|ghi chú/i, null, 'Bấm vào ô "Click to add notes" dưới slide rồi gõ.', 'Click "Click to add notes" under the slide and type.'],
+  [/xoá slide|delete slide|trùng/i, null, 'Bấm chuột phải vào slide ở cột bên trái → Delete Slide (hoặc chọn rồi bấm Delete).', 'Right-click the slide thumbnail → Delete Slide.'],
+  [/#N\/A|#DIV|#REF|báo lỗi/i, null, 'Bấm vào ô báo lỗi, đọc công thức trên thanh công thức (fx) để tìm chỗ sai rồi sửa.', 'Click the error cell and read its formula in the formula bar (fx) to find the mistake.'], [/tiêu đề slide|title of slide|placeholder|enter the title|đặt tiêu đề|nhập tiêu đề|có tiêu đề/i, null, 'Bấm vào ô chữ trên slide/tài liệu rồi gõ hoặc sửa nội dung.', 'Click into the placeholder/text and type.'],
+];
 class TaskRunner {
   constructor({ app, exercises, load, api }) {
     Object.assign(this, { app, exercises, load, api });
@@ -189,7 +232,7 @@ class TaskRunner {
   bindLang(root, redraw) { root.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); OfficeLang.set(b.dataset.lang); redraw(); })); }
   free() { this.ex = null; this.pane.hidden = true; clearInterval(this.timer); this.load(null); }
   start(ex) {
-    this.ex = ex; this.cur = 0; this.results = null; this.marks = {}; this.keys.clear();
+    this.ex = ex; this.cur = 0; this.results = null; this.marks = {}; this.keys.clear(); this.coachLv = {}; this.coachMsg = ''; this.hintsUsed = 0;
     this.load(ex);
     this.pane.hidden = false; this.pane.classList.remove('min');
     this.t0 = Date.now(); clearInterval(this.timer);
@@ -207,23 +250,77 @@ class TaskRunner {
         <span class="timer" title="${TL('Time elapsed', 'Thời gian đã làm')}">⏱ <span id="tpTimer">${this.elapsed()}</span></span>
         <button class="hbtn" data-a="list">${TL('Projects', 'Danh sách dự án')}</button><button class="hbtn" data-a="restart">${TL('Restart project', 'Làm lại từ đầu')}</button><button class="hbtn submit" data-a="check">${TL('Submit project', 'Nộp bài')}</button><button class="hbtn" data-a="min" title="${TL('Minimize', 'Thu nhỏ')}">▾</button></div>
       <div class="tp-body"><div class="tp-tabs">${ex.tasks.map((_, i) => { const m = this.marks[i] || {}; const st = res ? (res[i] ? 'ok' : 'bad') : ''; return `<button data-i="${i}" class="${i === this.cur ? 'on' : ''} ${st}">${TL('Task', 'Nhiệm vụ')} ${i + 1}<span class="m">${res ? (res[i] ? '✔' : '✘') : (m.done ? '✓' : '') + (m.review ? ' ⚑' : '')}</span></button>`; }).join('')}</div>
-      <div class="tp-text">${t.text}${res ? `<div class="res" style="color:${res[this.cur] ? '#107c10' : '#c50f1f'}">${res[this.cur] ? TL('✔ Correct', '✔ Đúng') : TL('✘ Not correct yet', '✘ Chưa đúng') + (t.hint ? TL(' — Hint: ', ' — Gợi ý: ') + t.hint : '')}</div>` : ''}</div>
+      <div class="tp-text">${t.text}${res ? `<div class="res" style="color:${res[this.cur] ? '#107c10' : '#c50f1f'}">${res[this.cur] ? TL('✔ Correct', '✔ Đúng') : TL('✘ Not correct yet', '✘ Chưa đúng') + (t.hint ? TL(' — Hint: ', ' — Gợi ý: ') + t.hint : '')}</div>` : ''}${this.exam ? '' : this.coachHtml(t)}</div>
       <div class="tp-act"><label><input type="checkbox" data-m="done" ${mk.done ? 'checked' : ''}> ${TL('Mark task complete', 'Đánh dấu đã làm xong')}</label><label><input type="checkbox" data-m="review" ${mk.review ? 'checked' : ''}> ${TL('Mark for review', 'Đánh dấu để xem lại')}</label>
         <div style="display:flex;gap:6px;margin-top:auto"><button class="btn" data-a="prev">◀ ${TL('Previous', 'Trước')}</button><button class="btn" data-a="next">${TL('Next', 'Tiếp')} ▶</button></div></div></div>`;
     if (this.exam) this.examHead();
-    this.pane.querySelectorAll('.tp-tabs button').forEach((b) => b.onclick = () => { this.cur = +b.dataset.i; this.render(); });
+    this.pane.querySelectorAll('.tp-tabs button').forEach((b) => b.onclick = () => { this.cur = +b.dataset.i; this.coachMsg = ''; this.render(); });
     this.pane.querySelectorAll('[data-m]').forEach((c) => c.onchange = () => { this.marks[this.cur] = { ...(this.marks[this.cur] || {}), [c.dataset.m]: c.checked }; this.render(); });
     this.bindLang(this.pane, () => this.render());
     this.pane.onclick = async (e) => {
       const a = e.target.dataset.a; if (!a) return;
       if (a === 'check') this.check();
+      if (a && a.startsWith('co-')) return this.coach(a, e.target, t);
       if (a === 'xnext') { if (await modal(this.exam.i + 1 < this.exam.list.length ? '<h3>Sang dự án tiếp?</h3><p>Dự án này sẽ được chấm ngay và <b>không quay lại được</b>.</p>' : '<h3>Nộp bài thi?</h3><p>Bài thi sẽ được chấm điểm và kết thúc.</p>', [['Huỷ'], ['Đồng ý', 'primary']]).then((r) => r.i === 1)) this.examNext(); }
-      if (a === 'next') { this.cur = (this.cur + 1) % ex.tasks.length; this.render(); }
-      if (a === 'prev') { this.cur = (this.cur - 1 + ex.tasks.length) % ex.tasks.length; this.render(); }
+      if (a === 'next') { this.cur = (this.cur + 1) % ex.tasks.length; this.coachMsg = ''; this.render(); }
+      if (a === 'prev') { this.cur = (this.cur - 1 + ex.tasks.length) % ex.tasks.length; this.coachMsg = ''; this.render(); }
       if (a === 'min') { this.pane.classList.toggle('min'); e.target.textContent = this.pane.classList.contains('min') ? '▴' : '▾'; }
       if (a === 'restart') { const r = await modal(TL('<h3>Restart project</h3><p>All changes you made in this project will be lost. Do you want to restart?</p>', '<h3>Làm lại từ đầu</h3><p>Mọi thay đổi em đã làm trong dự án này sẽ mất. Em có muốn làm lại không?</p>'), [[TL('Cancel', 'Huỷ')], [TL('Restart', 'Làm lại'), 'primary']]); if (r.i === 1) this.start(this.ex); }
       if (a === 'list') this.onList && this.onList();
     };
+  }
+  // ---- Tự khám phá: gợi ý từng bậc cho người mới (không dùng khi thi) ----
+  coachInfo(t) {
+    const bold = [...t.text.matchAll(/<b>(.*?)<\/b>/g)].map((m) => m[1].replace(/<[^>]+>/g, '')), all = (t.text + ' ' + (t.hint || '')).replace(/<[^>]+>/g, ' ').toLowerCase();
+    const quotes = bold.filter((b) => /^".+"$/.test(b)).map((b) => b.slice(1, -1));
+    const ctl = $$('#ribbon [title], #ribbon [data-tip], #ribbon button, #ribbon .rb').flatMap((el) => [el.title, el.dataset.tip, el.getAttribute('aria-label'), el.children.length <= 2 ? el.textContent : ''].filter(Boolean).map((n) => ({ el, n: n.replace(/\s*\(.*\)\s*$/, '').replace(/\s+/g, ' ').trim() }))).filter((c) => c.n.length >= 3 && c.n.length <= 32); // tên lệnh: tooltip hoặc chữ trên nút
+    const seen = new Set(), cmds = [];
+    for (const c of ctl.sort((x, y) => y.n.length - x.n.length)) { // tên dài trước: "Font Color" thắng "Font"
+      const n = c.n.toLowerCase(), hit = new RegExp('(^|[^a-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)').test(all);
+      if (!hit || seen.has(n) || [...seen].some((s) => s.includes(n))) continue; seen.add(n); cmds.push(c);
+    }
+    cmds.sort((x, y) => all.indexOf(x.n.toLowerCase()) - all.indexOf(y.n.toLowerCase()));
+    const raw = (t.text + ' ' + (t.hint || '')).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&'), tips = [];
+    for (const [re, cmd, vi, en] of COACH_TIPS) {
+      if (!re.test(raw) || tips.length >= 2) continue; if (vi || en) tips.push(TL(en || vi, vi || en));
+      const c = cmd && !seen.has(cmd.toLowerCase()) && ctl.find((x) => x.n.toLowerCase() === cmd.toLowerCase() && x.el.offsetParent !== undefined); if (c) { seen.add(cmd.toLowerCase()); cmds.push(c); }
+    }
+    return { quotes, cmds: cmds.slice(0, 4), tips };
+  }
+  coachHtml(t) {
+    const I = this.coachInfo(t), lv = (this.coachLv || {})[this.cur] || 0;
+    const tabOf = (el) => { const p = el.closest('.rpanel'), b = p && $(`#tabs [data-tab="${p.id.slice(3)}"]`); return b ? b.textContent.trim() : ''; };
+    const auto = I.cmds.length ? TL('Look for ', 'Tìm lệnh ') + I.cmds.map((c) => `<b>${escapeHtml(c.n)}</b>${tabOf(c.el) ? TL(' on the ', ' ở thẻ ') + '<b>' + escapeHtml(tabOf(c.el)) + '</b>' : ''}`).join(', ') + '.' : TL('Bold words in the task are command names. Type one into the Tell me box (Alt+Q) to find it.', 'Chữ in đậm trong đề thường là tên lệnh. Gõ tên đó vào ô "Tell me" (Alt+Q) để tìm.');
+    return `<div class="tp-coach"><b>🧭 ${TL('Explore', 'Tự khám phá')}</b>
+      ${I.quotes.length ? `<button class="hbtn" data-a="co-find">🔍 ${TL('Find the text', 'Tìm đoạn cần sửa')}</button>` : ''}
+      <button class="hbtn" data-a="co-hint">💡 ${TL('Hint', 'Gợi ý')}</button>
+      ${I.cmds.length ? I.cmds.map((c, i) => `<button class="hbtn" data-a="co-show" data-k="${i}" ${lv < 1 ? 'hidden' : ''}>👉 ${escapeHtml(c.n)}</button>`).join('') : ''}
+      <button class="hbtn" data-a="co-try">✅ ${TL('Check this task', 'Em làm đúng chưa?')}</button>
+      <div class="tp-coach-msg" ${lv < 1 && !this.coachMsg ? 'hidden' : ''}>${this.coachMsg || (lv >= 1 ? (t.hint ? '💡 ' + t.hint + '<br>' : '') + (!t.hint ? I.tips.map((x) => '💡 ' + x + '<br>').join('') : '') + (I.cmds.length || (!t.hint && !I.tips.length) ? '🧭 ' + auto : '') + (I.cmds.length ? TL(' Still stuck? Click 👉 to see where it is.', ' Vẫn chưa thấy? Bấm 👉 để em xem lệnh nằm ở đâu.') : '') : '')}</div></div>`;
+  }
+  coach(a, btn, t) {
+    const I = this.coachInfo(t); this.coachMsg = '';
+    if (a === 'co-hint') { this.coachLv = { ...(this.coachLv || {}), [this.cur]: 1 }; this.hintsUsed = (this.hintsUsed || 0) + 1; return this.render(); }
+    if (a === 'co-find') { // bước 1: chỉ đoạn chữ cần chọn
+      const el = this.api && this.api.block && I.quotes.map((q) => this.api.block(q)).find(Boolean);
+      if (!el) { this.coachMsg = TL('Scroll through the document to find the quoted text.', 'Em kéo xem tài liệu để tìm đoạn chữ trong dấu ngoặc kép nhé.'); return this.render(); }
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('coach-text'); setTimeout(() => el.classList.remove('coach-text'), 2600);
+      this.coachMsg = TL('Here it is – select (highlight) this text first, then apply the command.', 'Đây rồi – bôi đen (chọn) đoạn này trước, rồi mới bấm lệnh.'); return this.render();
+    }
+    if (a === 'co-show') { // bậc cao nhất: mở đúng thẻ và nháy vòng quanh nút lệnh
+      const c = I.cmds[+btn.dataset.k]; if (!c) return;
+      const p = c.el.closest('.rpanel'), tab = p && $(`#tabs [data-tab="${p.id.slice(3)}"]`); if (tab && !tab.hidden) tab.click();
+      document.querySelectorAll('.coach-ring').forEach((x) => x.classList.remove('coach-ring')); c.el.classList.add('coach-ring'); c.el.scrollIntoView({ block: 'nearest', inline: 'center' });
+      const tip = document.createElement('div'); tip.className = 'coach-tip'; tip.textContent = TL('Click here: ', 'Bấm vào đây: ') + c.n; document.body.appendChild(tip);
+      const r = c.el.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - 220, r.left)) + 'px'; tip.style.top = r.bottom + 8 + 'px';
+      const off = () => { c.el.classList.remove('coach-ring'); tip.remove(); }; setTimeout(off, 4000); c.el.addEventListener('click', off, { once: true });
+      this.hintsUsed = (this.hintsUsed || 0) + 1; return;
+    }
+    if (a === 'co-try') { // tự kiểm tra 1 nhiệm vụ – không chấm điểm, không lưu
+      let ok = false; try { ok = !!t.check(this.api); } catch { ok = false; }
+      this.coachMsg = ok ? TL('✔ Correct! Move on to the next task.', '✔ Đúng rồi! Sang nhiệm vụ tiếp theo nhé.') : TL('✘ Not yet. Read the bold words again, or click 💡 Hint.', '✘ Chưa đúng. Đọc lại các chữ in đậm, hoặc bấm 💡 Gợi ý.');
+      if (ok) this.marks[this.cur] = { ...(this.marks[this.cur] || {}), done: true }; return this.render();
+    }
   }
   check() {
     const ex = this.lx(this.ex);

@@ -1,4 +1,28 @@
 # CHANGELOG
+- 1.89.1 (Office – Tự khám phá phủ toàn bộ): thêm bảng mẹo cho người mới (hàm SUM/AVERAGE/MAX/MIN/IF/SUMIF/COUNTIF/XLOOKUP/IFERROR, phép nhân/chia, địa chỉ $, chọn vùng + nút điền, định dạng tiền/%, thập phân, biểu đồ, lỗi #N/A, lưu/xuất PDF, phím tắt, xoá sheet, chữ tiếng Việt in đậm/căn giữa…, bố cục trang, trộn thư, slide mới, ảnh, hình, chuyển trang, hiệu ứng, trình chiếu, ghi chú, đổi thứ tự slide). Dò lệnh cả theo chữ trên nút. Kiểm tra tự động trên 41 dự án / 231 nhiệm vụ: nhiệm vụ nào cũng có gợi ý; 167 nhiệm vụ có nút 👉 chỉ đúng chỗ trên ribbon.
+- 1.89.0 (Office – Tự khám phá cho người mới): dưới mỗi nhiệm vụ luyện tập có thanh "🧭 Tự khám phá" gợi ý từng bậc, học sinh tự bấm khi cần: 🔍 Tìm đoạn cần sửa (cuộn tới và tô vàng đoạn chữ trong đề) → 💡 Gợi ý (lời gợi ý + tên lệnh nằm ở thẻ nào, tự dò từ chữ in đậm trong đề) → 👉 nút từng lệnh (mở đúng thẻ ribbon, nháy vòng cam quanh nút + "Bấm vào đây") → ✅ Em làm đúng chưa? (tự kiểm tra 1 nhiệm vụ, không chấm điểm). Áp dụng cho Word/Excel/PowerPoint, tiếng Việt và tiếng Anh; không hiện khi thi.
+- 1.88.0 (🧟 Chặn Zombie làm lại – kiểu làn đường Plants vs. Zombies, tự vẽ):
+  - Bảng câu hỏi + 4 đáp án là bảng cố định phía trên, chữ tự xuống dòng, không còn bị cắt "…", không đè lên zombie. Chọn bằng chuột, chạm, phím A–D hoặc 1–4. Đã kiểm tra 1024×768, 1366×768, 1920×1080.
+  - Sân trường IT-Lab 4 làn (A–D): căn cứ, hàng rào, cây, luống hoa, sân cỏ caro. Học sinh cầm laptop bắn "gói dữ liệu", robot phòng thủ. Toàn bộ nhân vật là hình vẽ (không emoji), vẽ sẵn 1 lần rồi dùng lại.
+  - 4 loại zombie khác hẳn hình dáng: thường, nhanh (mũ lưỡi trai), giáp (mũ sắt), Trùm Virus (vương miện, chỉ gục khi trả lời đúng 3 câu). Có hoạt ảnh đi, chớp khi trúng đòn, bị đẩy lùi, tan biến.
+  - Đúng: cả hàng bắn (làn em chọn bắn đôi), +năng lượng theo chuỗi. Sai/hết giờ: zombie lao lên, căn cứ −5 máu. Mỗi câu chỉ tính 1 lần. Câu dài: zombie đi chậm trong lúc đọc (3–10 giây) rồi mới tính giờ 20 giây.
+  - 5 đợt, khó dần. Nghỉ giữa đợt mua nâng cấp: sức mạnh, khiên căn cứ, làm chậm, hồi phục, robot tự bắn.
+  - Màn hướng dẫn + đếm ngược 3-2-1; thắng/thua; thua thì chọn "Tiếp tục ôn tập" (không zombie) hoặc xem kết quả: số câu đúng, % chính xác, đợt, điểm, XP và danh sách câu sai kèm đáp án đúng.
+  - Trò chơi chỉ tải khi mở (zombie.js riêng); máy yếu chạy 30 khung/giây; thoát game là dừng vòng lặp, bộ hẹn giờ và phím.
+- 1.87.1 (Đỉnh cao tinh thông – đồ hoạ): cảnh núi luôn làm nền phía sau câu hỏi (núi dời sang phải, thấy mình và các bạn đang leo); bảng câu hỏi dạng thẻ nổi, nút đáp án to có độ nổi; hướng dẫn kiểu giấy da kèm 5 chặng màu; trạm nghỉ hoàng hôn có lều, lửa trại, ba lô nhún nhảy; mini game có dải ruy-băng cam. Chỉ dùng CSS + canvas sẵn có, không thêm ảnh, không làm mờ (blur).
+- 1.87.0 (Đấu trường – Đỉnh cao tinh thông làm lại kiểu Mastery Peak):
+  - Màn hướng dẫn 4 dòng + đếm ngược 9 giây (bấm "Bắt đầu leo" để vào ngay).
+  - 5 chặng (Chân núi → Khu rừng → Vách đá → Vùng tuyết → Đỉnh núi), 4 trạm nghỉ ở 20/40/60/80% mục tiêu. GV chọn mục tiêu 60/80/90/100%.
+  - Độ cao chỉ tăng khi trả lời đúng (nắm vững câu). Câu sai quay lại sau 2 câu, −40 điểm nhưng không tụt độ cao.
+  - Trạm nghỉ: chọn 1 trong 3 ba lô bí ẩn: Bình oxy (+150), Dây leo (sai không mất chuỗi), La bàn (3 câu ×2 điểm), Khiên (sai không bị trừ điểm), Gợi ý (bớt 1 phương án sai – chỉ khi GV bật), Tiếp tế đồng đội (tặng Dây leo cho bạn đang thấp nhất), Mini game.
+  - 6 mini game ngắn, luôn có Thử lại / Bỏ qua: lật thẻ, vẽ vòng tròn, vượt chướng ngại (Space/chuột/chạm), ghi nhớ trình tự, sắp xếp hành trang, phản xạ. Chỉ thêm điểm (≤200), không tăng độ cao.
+  - Lưu riêng % đúng ngay lần đầu và % tinh thông sau ôn luyện. Bảng GV thêm cột Sai, Làm lại, Đúng lần đầu, Tinh thông. Tổng kết của học sinh hiện các số này.
+- 1.86.0 (Đấu trường – Hacker làm lại kiểu Cyber Hack):
+  - Đầu trận: 20 giây chọn 1 trong 5 mật khẩu giả lập (không liên quan tài khoản), hết giờ tự chọn; màn chọn kèm 3 dòng luật chơi. Chưa chọn thì chưa trả lời được.
+  - Đúng 1 câu → chọn 1 trong 3 gói dữ liệu: +100/+250/+500 ₿, nhân đôi (trần +1500), khiên, bộ giải mã (lần hack tới chỉ còn 2 lựa chọn), lượt HACK.
+  - HACK: danh sách mục tiêu có avatar, tên, ₿ (không nhảy chỗ khi điểm đổi); đoán 1 trong 3 mật khẩu, đúng lấy 20% (tường lửa giảm 5%/cấp), sai mất lượt + khoá 12 giây; mật khẩu đã đoán sai được nhớ và không hiện lại. Chống bắt nạt: bạn vừa bị hack được bảo vệ 30 giây, không hack 1 bạn quá 2 lần liền, không hack bạn 0 ₿.
+  - Bị hack: làm 1 trong 5 thử thách khôi phục (nối dây đúng màu, nhớ chuỗi ký tự, sắp xếp mã nhị phân, đóng cổng tường lửa, giải mã ký hiệu). Đề và đáp án do máy GV giữ; sai 3 lần vẫn được chơi tiếp.
+  - Tổng kết: độ chính xác, số lần giải mã thành công/đã thử, số lần khôi phục, danh hiệu cá nhân.
 - 1.85.0 (đồ hoạ đảo nhẹ hơn, hình không đổi):
   - Cây, đá, bụi, cỏ dại, hoa chia theo ô 64 m: ô ngoài tầm nhìn và ngoài vùng đổ bóng không còn bị vẽ. Đo tại quảng trường: số tam giác mỗi khung hình 582k → 361k (−38%); lượt tính bóng chỉ còn cây/đá gần nhân vật (trước đây vẽ cây cả đảo mỗi khung hình).
   - Bóng đổ tính lại 30 lần/giây thay vì mỗi khung hình (bớt ~nửa lượt vẽ bóng; mắt không phân biệt).

@@ -84,7 +84,7 @@ select.rs, input.rs { height: 24px; border: 1px solid #d1d1d1; border-bottom-col
 #status input[type=range] { width: 100px; accent-color: #616161; }
 
 /* MOS-style exam task pane */
-#taskpane { flex: none; background: #fff; border-top: 1px solid #c8c6c4; display: flex; flex-direction: column; height: 178px; font-size: 13px; }
+#taskpane { flex: none; background: #fff; border-top: 1px solid #c8c6c4; display: flex; flex-direction: column; height: 200px; font-size: 13px; }
 #taskpane.min { height: 34px; overflow: hidden; }
 #taskpane .tp-head { height: 34px; background: #2b2b2b; color: #fff; display: flex; align-items: center; gap: 14px; padding: 0 12px; flex: none; }
 #taskpane .tp-head b { font-weight: 600; }
@@ -308,3 +308,13 @@ ol.mlp { list-style: none; counter-reset: a; } ol.mlp > li { counter-increment: 
 ul.mlb { list-style: disc; } ul.mlb ul { list-style: circle; } ul.mlb ul ul { list-style: square; }
 .thsec { font-size: 11px; font-weight: 600; color: #c43e1c; padding: 6px 6px 2px; }
 .selpane .it { display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid #edebe9; cursor: pointer; font-size: 13px; } .selpane .it:hover { background: #f3f2f1; }
+/* Tự khám phá (gợi ý từng bậc cho người mới) */
+#taskpane .tp-coach { margin: 8px -12px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px dashed var(--line); background: #fffbea; font-size: 13px; }
+#taskpane .tp-coach .hbtn { background: #fff; border: 1px solid #e3c66a; border-radius: 14px; padding: 3px 10px; cursor: pointer; }
+#taskpane .tp-coach .hbtn:hover { background: #fff3c4; }
+#taskpane .tp-coach-msg { flex-basis: 100%; color: #5b4500; line-height: 1.45; }
+.coach-ring { outline: 3px solid #f29d2b !important; outline-offset: 2px; border-radius: 4px; animation: coachPulse .8s ease-in-out infinite alternate; position: relative; z-index: 5; }
+@keyframes coachPulse { to { outline-color: #ffd166; box-shadow: 0 0 0 6px rgba(242,157,43,.25); } }
+.coach-tip { position: fixed; z-index: 9999; background: #f29d2b; color: #fff; font: 700 13px system-ui; padding: 6px 10px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.2); pointer-events: none; }
+.coach-tip::before { content: ''; position: absolute; top: -6px; left: 14px; border: 6px solid transparent; border-top: 0; border-bottom-color: #f29d2b; }
+.coach-text { background: #fff3a0 !important; box-shadow: 0 0 0 3px #f29d2b; transition: background .3s; }

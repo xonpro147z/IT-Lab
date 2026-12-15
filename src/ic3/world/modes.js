@@ -308,53 +308,8 @@ export function createModes(C) {
     sh.o.appendChild(d); d.querySelector('button').onclick = sh.close;
   }
 
-  // ---------- 🧟 Chặn Zombie: 4 làn A–D, zombie giơ bảng đáp án; bắn trúng zombie mang đáp án đúng ----------
-  function zombie(src) {
-    const sh = soloShell('zb', '🧟 Chặn Zombie'), list = shuffle(src.pool.filter((q) => q.o.length === 4)).slice(0, 10);
-    if (list.length < 3) { sh.close(); return toast('Bộ câu hỏi này chưa đủ câu 4 đáp án cho Chặn Zombie.'); }
-    sh.body.innerHTML = '<div class="zb-q"><small></small><b></b></div><canvas class="zb-cv"></canvas>';
-    const cv = sh.body.querySelector('canvas'), g = cv.getContext('2d'), qEl = sh.body.querySelector('.zb-q b'), qN = sh.body.querySelector('.zb-q small');
-    let qi = -1, zs = [], lane = 1, shots = [], hearts = 3, ok = 0, speed = 34, alive = true, t0 = performance.now(), flash = 0, msg = '', msgT = 0, fx = [];
-    const L = ['A', 'B', 'C', 'D'];
-    function wave() {
-      qi++; if (qi >= list.length || hearts <= 0) { alive = false; return finish(sh, ok, list.length, 8); }
-      const q = list[qi]; qEl.textContent = q.q; qN.textContent = `CÂU ${qi + 1}/${list.length}`;
-      zs = q.o.map((o, i) => ({ lane: i, x: 0.6 + Math.random() * 0.08, txt: o, good: i === q.a, hp: 1, wob: Math.random() * 6 })); speed = 0.045 + qi * 0.005; // tỉ lệ bề ngang màn hình / giây
-    }
-    function shoot(l) { if (!alive) return; lane = l; shots.push({ lane: l, x: 0.12 }); C.audio && C.audio.sfx('whoosh'); }
-    const onKey = (e) => { const i = 'abcd'.indexOf(e.key.toLowerCase()), j = '1234'.indexOf(e.key); if (i >= 0 || j >= 0) shoot(i >= 0 ? i : j); if (e.key === 'ArrowUp') lane = Math.max(0, lane - 1); if (e.key === 'ArrowDown') lane = Math.min(3, lane + 1); if (e.key === ' ') shoot(lane); };
-    window.addEventListener('keydown', onKey);
-    cv.onpointerdown = (e) => { const r = cv.getBoundingClientRect(); shoot(Math.max(0, Math.min(3, Math.floor(((e.clientY - r.top) / r.height) * 4)))); };
-    let last = performance.now(), raf;
-    function frame(now) {
-      raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const W = (cv.width = cv.clientWidth * devicePixelRatio), H = (cv.height = cv.clientHeight * devicePixelRatio), lh = H / 4, s = devicePixelRatio;
-      for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#7cb342' : '#689f38'; g.fillRect(0, i * lh, W, lh); g.fillStyle = 'rgba(255,255,255,.18)'; g.font = `800 ${lh * 0.35}px system-ui`; g.fillText(L[i], W * 0.17, i * lh + lh * 0.62); }
-      g.fillStyle = '#8d6e63'; for (let y = 0; y < H; y += 26 * s) { g.fillRect(W * 0.12, y, 12 * s, 22 * s); } // hàng rào
-      g.font = `${lh * 0.55}px system-ui, "Apple Color Emoji"`; g.textBaseline = 'middle'; g.fillText('🧒', W * 0.02, lane * lh + lh / 2); g.font = `${lh * 0.35}px system-ui, "Apple Color Emoji"`; g.fillText('🔫', W * 0.065, lane * lh + lh * 0.55);
-      if (alive) {
-        for (const z of zs) { if (z.hp <= 0) continue; z.x -= speed * dt; z.wob += dt * 6;
-          if (z.x < 0.15) { z.hp = 0; if (z.good) { hearts--; flash = 0.6; msg = '💔 Zombie mang đáp án đúng đã vượt rào!'; msgT = 2; zs.forEach((k) => (k.hp = 0)); setTimeout(wave, 900); } } }
-        for (const b of shots) { b.x += dt * 1.6; const z = zs.find((k) => k.hp > 0 && k.lane === b.lane && Math.abs(k.x - b.x) < 0.04); if (z) { b.dead = true; z.hp = 0; fx.push({ x: z.x, lane: z.lane, t: 0, good: z.good });
-            if (z.good) { ok++; msg = '🎯 Chính xác! +1 ⭐'; msgT = 1.6; C.audio && C.audio.sfx('star'); zs.forEach((k) => (k.hp = 0)); setTimeout(wave, 700); } else { msg = '❌ Sai rồi – zombie này giơ đáp án sai'; msgT = 1.6; C.audio && C.audio.sfx('pop'); } } if (b.x > 1.1) b.dead = true; }
-        shots = shots.filter((b) => !b.dead);
-      }
-      for (const z of zs) { if (z.hp <= 0) continue; const x = z.x * W, y = z.lane * lh + lh / 2 + Math.sin(z.wob) * 3 * s;
-        g.font = `${lh * 0.62}px system-ui, "Apple Color Emoji"`; g.fillText('🧟', x, y);
-        const bw = Math.min(W * 0.3, 40 * s + g.measureText(z.txt).width), bx = x + lh * 0.55; g.font = `700 ${Math.min(lh * 0.2, 22 * s)}px system-ui`; const tw = g.measureText(z.txt).width + 70 * s;
-        g.fillStyle = '#f5e6c4'; g.strokeStyle = '#8d6e63'; g.lineWidth = 3 * s; g.beginPath(); g.roundRect(bx, y - lh * 0.28, Math.min(tw, W * 0.42), lh * 0.56, 10 * s); g.fill(); g.stroke();
-        g.fillStyle = '#5d4037'; g.beginPath(); g.arc(bx + 24 * s, y, 16 * s, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `800 ${16 * s}px system-ui`; g.textAlign = 'center'; g.fillText(L[z.lane], bx + 24 * s, y + 1); g.textAlign = 'left';
-        g.fillStyle = '#3e2723'; g.font = `700 ${Math.min(lh * 0.2, 22 * s)}px system-ui`; g.fillText(cut(z.txt, 34), bx + 48 * s, y + 1); }
-      g.fillStyle = '#4fc3f7'; for (const b of shots) { g.beginPath(); g.arc(b.x * W, b.lane * lh + lh / 2, 7 * s, 0, 7); g.fill(); }
-      for (const f of fx) { f.t += dt; g.globalAlpha = Math.max(0, 1 - f.t * 1.5); g.font = `${lh * 0.5}px system-ui, "Apple Color Emoji"`; g.fillText(f.good ? '💥' : '💨', f.x * W, f.lane * lh + lh / 2 - f.t * 40 * s); g.globalAlpha = 1; } fx = fx.filter((f) => f.t < 0.7);
-      if (flash > 0) { flash -= dt; g.fillStyle = `rgba(255,0,0,${flash * 0.4})`; g.fillRect(0, 0, W, H); }
-      if (msgT > 0) { msgT -= dt; g.font = `800 ${24 * s}px system-ui`; g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(W / 2 - 300 * s, 14 * s, 600 * s, 44 * s); g.fillStyle = '#fff'; g.fillText(msg, W / 2, 37 * s); g.textAlign = 'left'; }
-      sh.stat.innerHTML = `${'❤️'.repeat(Math.max(0, hearts))}${'🖤'.repeat(3 - Math.max(0, hearts))} · ⭐ ${ok}`;
-      if (alive && hearts <= 0) { alive = false; setTimeout(() => finish(sh, ok, list.length, 8), 600); }
-    }
-    raf = requestAnimationFrame(frame); wave();
-    sh.o._stop = () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); };
-  }
+  // ---------- 🧟 Chặn Zombie: tải riêng khi vào chơi (zombie.js) ----------
+  function zombie(src) { const shell = soloShell('zd2', '🧟 Chặn Zombie'); import('./zombie.js').then((m) => m.zombieGame({ shell, C, shuffle, esc }, src)).catch(() => { shell.close(); toast('Không mở được Chặn Zombie.'); }); }
 
   // ---------- 🚂 Đoàn tàu tri thức: nhãn trái của toa = đáp án câu hỏi trên toa trước ----------
   function train(src) {

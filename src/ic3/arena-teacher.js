@@ -121,7 +121,7 @@ function updateLive() {
     if (pl && ST.mode === 'mastery') { // cùng cảnh núi với máy học sinh, thấy cả lớp
       if (!pl.querySelector('.armt canvas') || !MT) { pl.innerHTML = '<div class="armt"><canvas></canvas></div><div id="arMtTbl"></div>'; MT = createMountain(pl.querySelector('canvas'), { map: ST.map }); }
       const need = ST.need || tot; MT.update({ climbers: players.map((p) => ({ pid: p.pid, name: p.name, t: (p.mast || 0) / need, done: p.done })) });
-      const h = `<table class="tbl"><tr><th>#</th><th>Học sinh</th><th>Độ cao</th><th>Trạm</th><th>Đã làm</th><th>Chính xác</th><th>Điểm</th></tr>${players.slice(0, 60).map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}${p.done ? ' 🚩' : ''}</td><td><div class="arh"><i style="width:${Math.min(100, ((p.mast || 0) / need) * 100)}%"></i></div>${p.mast || 0}/${need}</td><td>${'⛺'.repeat(p.cp || 0) || '–'}</td><td>${p.answeredN}</td><td class="${p.answeredN >= 4 && p.correct / p.answeredN < 0.5 ? 'warn' : ''}">${p.answeredN ? Math.round((p.correct / p.answeredN) * 100) + '%' : '–'}</td><td><b>${p.score}</b></td></tr>`).join('')}</table>`;
+      const h = `<table class="tbl"><tr><th>#</th><th>Học sinh</th><th>Độ cao</th><th>Trạm</th><th>Đã làm</th><th>Sai</th><th>Làm lại</th><th>Đúng lần đầu</th><th>Tinh thông</th><th>Điểm</th></tr>${players.slice(0, 60).map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}${p.done ? ' 🚩' : ''}</td><td><div class="arh"><i style="width:${Math.min(100, ((p.mast || 0) / need) * 100)}%"></i></div>${p.mast || 0}/${need}</td><td>${'⛺'.repeat(p.cp || 0) || '–'}</td><td>${p.answeredN}</td><td>${p.wrongN || 0}</td><td>${p.retryN || 0}</td><td class="${p.firstN >= 4 && p.firstOk / p.firstN < 0.5 ? 'warn' : ''}">${p.firstN ? Math.round((p.firstOk / p.firstN) * 100) + '%' : '–'}</td><td>${tot ? Math.round(((p.mast || 0) / tot) * 100) + '%' : '–'}</td><td><b>${p.score}</b></td></tr>`).join('')}</table>`;
       const t = $('#arMtTbl'); if (t && t.dataset.k !== h) { t.dataset.k = h; t.innerHTML = h; }
     } else if (pl) { MT = null; pl.innerHTML = tbl; }
     const r = $('#arRank'); if (r) r.innerHTML = ST.teams ? ST.teams.map((t) => `<li><span class="nm" style="color:${t.color}">● ${esc(t.name)}</span><b>${t.avg}</b></li>`).join('') : players.slice(0, 10).map((p) => `<li><span class="pav">${portrait(p.look, 30)}</span><span class="nm">${esc(p.name)}</span><b>${ST.mode === 'mastery' ? p.mast + '/' + tot : p.score}</b></li>`).join('');
@@ -189,7 +189,7 @@ function renderSetup() {
         <label class="ar-self" hidden>Thời gian chơi<select class="field" id="arDur">${[3, 5, 7, 10, 15].map((n) => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n} phút</option>`).join('')}</select></label>
         <label class="ar-mast" hidden>Ngọn núi<select class="field" id="arMap"><option value="snow">🏔️ Đỉnh Tuyết – Himalaya</option><option value="volcano">🌋 Núi Lửa – Đảo Lửa</option><option value="jungle">⛰️ Fansipan – Hoàng Liên Sơn</option></select></label>
         <label class="ar-mast" hidden>Số câu leo núi<select class="field" id="arNq">${[10, 15, 20, 30, 0].map((n) => `<option value="${n}" ${n === 15 ? 'selected' : ''}>${n ? n + ' câu' : 'Cả đề'}</option>`).join('')}</select></label>
-        <label class="ar-mast" hidden>Lên đỉnh khi nắm vững<select class="field" id="arGoal"><option value="1">100% số câu</option><option value="0.8">80% số câu</option><option value="0.6">60% số câu</option></select></label>
+        <label class="ar-mast" hidden>Lên đỉnh khi nắm vững<select class="field" id="arGoal"><option value="1">100% số câu</option><option value="0.9">90% số câu</option><option value="0.8">80% số câu</option><option value="0.6">60% số câu</option></select></label><label class="ar-mast" hidden><input type="checkbox" id="arHint"> Cho phép vật phẩm Gợi ý (bớt 1 phương án sai)</label>
         <label class="ar-team" hidden>Số đội<select class="field" id="arTeams">${[2, 3, 4].map((n) => `<option>${n}</option>`).join('')}</select></label>
         <label class="ar-cls">Thời gian mỗi câu<select class="field" id="arTime">${[10, 15, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} giây</option>`).join('')}</select></label>
         <label class="chk"><input type="checkbox" id="arSimple"> Chỉ dùng câu chọn đáp án trong đề (hợp thi đấu nhanh)</label>
@@ -209,7 +209,7 @@ function renderSetup() {
       if (simple) { const p2 = pool.filter((q) => q.t === 'one' || q.t === 'multi' || q.t === 'yesno' || q.t === 'drop'); if (p2.length >= 3) pool = p2; }
       if (!pool.length) return toast('Nguồn này chưa có câu hỏi.');
       const qs = shuffle(pool).map((q) => { const x = { ...q }; delete x._set; delete x._base; delete x.okm; delete x.nom; return x; });
-      try { ST = await T.arena('create', { title: $('#arTitle').value, qs, time: +$('#arTime').value, mode, dur: +$('#arDur').value, teams: +$('#arTeams').value, nq: +$('#arNq').value, goal: +$('#arGoal').value, map: $('#arMap').value }); render(); }
+      try { ST = await T.arena('create', { title: $('#arTitle').value, qs, time: +$('#arTime').value, mode, dur: +$('#arDur').value, teams: +$('#arTeams').value, nq: +$('#arNq').value, goal: +$('#arGoal').value, hint: !!($('#arHint') && $('#arHint').checked), map: $('#arMap').value }); render(); }
       catch (e) { toast('Không tạo được phòng: ' + e.message); }
     };
   });

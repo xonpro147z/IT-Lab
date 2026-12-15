@@ -1,11 +1,14 @@
 // IT Island – Đấu trường phía học sinh: nhập mã, sảnh chờ (thấy nhân vật các bạn), trả lời câu hỏi, xếp hạng, bục vinh quang
 import { renderQ, qText, isAnswered, answerText, TYPE_LABEL, setToast } from '../qrender.js';
 import { createTug3D } from './tug3d.js';
-import { repair } from './hack.js';
+import { PW } from './hack.js';
+import { fixGame } from './hack-fix.js';
+import { mtGame } from './mt-games.js';
 import { confetti } from '../arena-fx.js';
 import { createMountain, hueOf } from './mountain.js';
 import { createCafe } from './cafe.js';
-const pinBox = (w) => `<span class="pin">${String(w).replace(/[^\d-]/g, '').split('').map((d) => `<i>${d}</i>`).join('')}</span>`; // chỉ chữ số: không cần esc (esc nằm trong createArena)
+const HK_LOCK = { guard: '🛡️ vừa bị hack', same: '⛔ đã hack 2 lần liền', empty: 'chưa có ₿' };
+const pwIc = (w) => (PW.find((x) => x[0] === w) || ['', '🔑'])[1];
 
 const $ = (s, r = document) => r.querySelector(s);
 const SKEY = 'thl.ic3.arena';
@@ -237,7 +240,7 @@ export function createArena(C) {
           <button class="btn red" id="arOut" style="width:100%;margin-top:12px">Rời đấu trường</button></div>`;
         $('#arOut').onclick = () => leave(); return;
       }
-      M.innerHTML = `<div class="ar-end"><h3>🏆 Kết thúc trận đấu!</h3><p style="margin:0 0 6px">Em xếp hạng <b>${S.me.rank}/${S.n}</b> · ${S.me.correct}/${S.self ? S.me.answered : S.qi + 1} câu đúng · <b>${S.me.score}</b> ${UNIT[S.mode] || 'điểm'}<br><span class="muted">+${S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50)} XP cho nhân vật</span></p>${S.teams ? `<div class="sp-teams">${S.teams.map((t, i) => `<span style="border-color:${t.color}">${['🥇', '🥈', '🥉'][i] || i + 1} ${esc(t.name)} · ${t.avg}</span>`).join('')}</div>` : ''}
+      M.innerHTML = `<div class="ar-end"><h3>🏆 Kết thúc trận đấu!</h3><p style="margin:0 0 6px">Em xếp hạng <b>${S.me.rank}/${S.n}</b> · ${S.me.correct}/${S.self ? S.me.answered : S.qi + 1} câu đúng · <b>${S.me.score}</b> ${UNIT[S.mode] || 'điểm'}<br>${S.mode === 'hacker' ? hkEnd(S.me) : S.mode === 'mastery' ? mtEnd(S.me) : ''}<span class="muted">+${S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50)} XP cho nhân vật</span></p>${S.teams ? `<div class="sp-teams">${S.teams.map((t, i) => `<span style="border-color:${t.color}">${['🥇', '🥈', '🥉'][i] || i + 1} ${esc(t.name)} · ${t.avg}</span>`).join('')}</div>` : ''}
         <ol style="list-style:none;padding:0;margin:0">${S.players.slice(0, 20).map((p) => `<li style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #f2f2f2;${p.me ? 'background:#fff8e1;border-radius:8px' : ''}"><b style="width:26px;text-align:center">${['🥇', '🥈', '🥉'][p.rank - 1] || p.rank}</b>${C.portrait(p.look, 26)}<span style="flex:1">${esc(p.name)}</span><b>${S.mode === 'mastery' ? (p.mast || 0) + '/' + S.total + (p.done ? ' 🚩' : '') : p.score + ' ' + (UNIT[S.mode] || '')}</b></li>`).join('')}</ol>
         <button class="btn red" id="arOut" style="width:100%;margin-top:12px">Rời đấu trường</button></div>`;
       $('#arOut').onclick = () => leave();
@@ -261,8 +264,8 @@ export function createArena(C) {
     }
     if (S.mode === 'mastery' && !M.querySelector('.mt-view')) { // cảnh leo núi Canvas 2D (tự dọn khi rời màn hình)
       const v = document.createElement('div'); v.className = 'mt-view'; v.innerHTML = '<canvas></canvas><div class="mt-hud" id="mtHud"></div><div class="mt-lb" id="mtLb"></div><button class="mt-go" id="mtGo">Tiếp tục leo ›</button>';
-      v.querySelector('#mtGo').onclick = () => { v.classList.remove('show'); clearTimeout(SP.mtT); };
-      M.querySelector('.sp-body').prepend(v); SP.mt = createMountain(v.querySelector('canvas'), { map: S.map, lite: !!globalThis.THL_TINY, padRight: () => v.querySelector('.mt-lb').offsetWidth }); SP.mtCp = me.cp || 0; SP.mtDone = !!me.done;
+      const hide = () => { v.classList.remove('show'); clearTimeout(SP.mtT); SP.mt && SP.mt.refit(); }; SP.mtHide = hide; v.querySelector('#mtGo').onclick = hide;
+      M.querySelector('.sp-body').prepend(v); SP.mt = createMountain(v.querySelector('canvas'), { map: S.map, lite: !!globalThis.THL_TINY, padRight: () => (v.classList.contains('show') ? v.querySelector('.mt-lb').offsetWidth : 0), padLeft: () => (v.classList.contains('show') ? 0 : Math.min(860, (M.querySelector('.sp-q') || v).offsetWidth * 0.62)) }); /* nền: đẩy núi sang phải, chừa chỗ bảng câu hỏi */ SP.mtCp = me.cp || 0; SP.mtDone = !!me.done;
     }
     if (S.mode === 'tug' && !M.querySelector('.tg-view')) { // sân kéo co 3D cả lớp + đồng hồ dây ở trên, câu hỏi bên dưới
       const v = document.createElement('div'); v.className = 'tg-view'; v.innerHTML = '<div class="ar-tug3"></div><div class="tg-hud" id="tgHud"></div><div class="tg-mini" id="tgMini" title="Ngôi sao mỗi đội"></div>';
@@ -271,7 +274,7 @@ export function createArena(C) {
     if (S.mode === 'tug') tugHud();
     // dòng trên: thông tin riêng từng chế độ
     const top = $('#spTop');
-    if (S.mode === 'hacker') top.innerHTML = `<span>&gt; MÃ PIN CỦA EM: ${pinBox(me.pw || '---')} <small>(giữ bí mật!)</small></span>${me.shield ? '<span class="hk-tag">🛡️ KHIÊN</span>' : ''}${me.cd ? `<span class="hk-tag red">⏳ KHOÁ HACK ${Math.ceil(me.cd / 1000)}s</span>` : ''}<span>₿ <b>${me.score}</b> · hạng ${me.rank}/${S.n} · hack thành công ${me.hacks || 0}</span>`;
+    if (S.mode === 'hacker') top.innerHTML = `<span>&gt; MẬT KHẨU: <b class="hk-pwme">${me.pw ? pwIc(me.pw) + ' ' + esc(me.pw) : '---'}</b> <small>(giữ bí mật!)</small></span>${me.lock ? '<span class="hk-tag red">⚠️ BỊ HACK</span>' : ''}${me.hint ? `<span class="hk-tag">🔎 BỘ GIẢI MÃ ×${me.hint}</span>` : ''}${me.shield ? '<span class="hk-tag">🛡️ KHIÊN</span>' : ''}${me.cd ? `<span class="hk-tag red">⏳ KHOÁ HACK ${Math.ceil(me.cd / 1000)}s</span>` : ''}<span>₿ <b>${me.score}</b> · hạng ${me.rank}/${S.n} · hack thành công ${me.hacks || 0}</span>`;
     if (S.mode === 'cafe') {
       const st = me.stats || {}; top.innerHTML = `<span>☕ <b>${me.score} 💰</b></span><span>Doanh thu ${st.revenue || 0}</span><span>Khách đã phục vụ <b>${st.served || 0}</b></span><span>Hài lòng <b>${st.happy ?? 100}%</b></span><span>hạng ${me.rank}/${S.n}</span>`;
       if (SP.cf) SP.cf.update(me);
@@ -281,11 +284,11 @@ export function createArena(C) {
     if (S.mode === 'tug') top.innerHTML = `<span class="tg-badge" style="--c:${me.team === 1 ? '#0a84ff' : '#ff3b30'}">${me.team === 1 ? '🔵 ĐỘI XANH' : '🔴 ĐỘI ĐỎ'}</span><span>Đúng <b>${me.correct}</b>/${me.answered} câu</span><span>${me.streak >= 2 ? `🔥 chuỗi ${me.streak}` : ''}</span><span>⭐ <b>${me.score}</b> điểm</span>`;
     if (S.mode === 'mastery') {
       const need = me.need || S.need || me.total, pct = Math.min(100, (me.mast / need) * 100);
-      top.innerHTML = `<span>🏔️ <b>${me.mast}/${need}</b> câu nắm vững</span><div class="mt-bar"><i style="width:${pct}%"></i>${[25, 50, 75].map((c, k) => `<em class="${me.cp > k ? 'on' : ''}" style="left:${c}%">⛺</em>`).join('')}<em class="${me.done ? 'on' : ''}" style="left:100%">🚩</em></div>${me.rope ? '<span class="mt-item" title="Sai 1 câu không mất chuỗi">🪢 Dây bảo hiểm</span>' : ''}${me.retries ? `<span class="mt-item re">🔁 ${me.retries} câu cần làm lại</span>` : ''}<span>${me.score} điểm · hạng ${me.rank}/${S.n}</span>`;
+      top.innerHTML = `<span>🏔️ <b>${me.mast}/${need}</b> câu nắm vững</span><div class="mt-bar"><i style="width:${pct}%"></i>${[20, 40, 60, 80].map((c, k) => `<em class="${me.cp > k ? 'on' : ''}" style="left:${c}%">⛺</em>`).join('')}<em class="${me.done ? 'on' : ''}" style="left:100%">🚩</em></div>${me.rope ? '<span class="mt-item" title="Sai 1 câu không mất chuỗi">🪢 Dây leo</span>' : ''}${me.shield ? '<span class="mt-item" title="Sai 1 câu không bị trừ điểm">🛡️ Khiên</span>' : ''}${me.boost ? `<span class="mt-item">🧭 ×2 điểm · ${me.boost} câu</span>` : ''}${me.hintN ? `<span class="mt-item">💡 Gợi ý ×${me.hintN}</span>` : ''}${me.retries ? `<span class="mt-item re">🔁 ${me.retries} câu cần làm lại</span>` : ''}<span>${me.score} điểm · hạng ${me.rank}/${S.n}</span>`;
       const others = (S.top || []).filter((p) => !p.me).map((p) => ({ pid: p.pid, name: p.name, t: (p.mast || 0) / need, done: p.done, hue: hueOf(p.pid) }));
       if (SP.mt) SP.mt.update({ climbers: [...others, { pid: me.pid, name: 'Em', t: me.mast / need, me: true, done: me.done, hue: hueOf(me.pid) }] });
       // bản đồ núi chỉ hiện sau mỗi 3 câu (và khi tới trạm/lên đỉnh) để em biết mình đang ở đâu
-      const mv = $('.mt-view'), showMap = (ms) => { if (!mv) return; mv.classList.add('show'); clearTimeout(SP.mtT); SP.mtT = setTimeout(() => mv.classList.remove('show'), ms); };
+      const mv = $('.mt-view'), showMap = (ms) => { if (!mv) return; mv.classList.add('show'); SP.mt && SP.mt.refit(); clearTimeout(SP.mtT); SP.mtT = setTimeout(() => SP.mtHide && SP.mtHide(), ms); };
       if (me.answered !== SP.mtAns) { const first = SP.mtAns === undefined; SP.mtAns = me.answered; if (!first && me.answered % 3 === 0) setTimeout(() => showMap(3500), 900); }
       if (SP.mt && (me.cp || 0) > SP.mtCp) showMap(4000);
       if (SP.mt && me.done && !SP.mtDone) showMap(6000);
@@ -300,22 +303,22 @@ export function createArena(C) {
       }
     }
     if (me.reward && me.reward.n !== SP.rewardN && me.reward.all && SP.rewardN >= -1) { // lật 3 ổ dữ liệu: ổ em chọn + 2 ổ còn lại
-      const lab = (o) => (o.t === 'add' ? `+${o.v} ₿` : o.t === 'mul' ? `×${o.v} ₿` : o.t === 'hack' ? 'HACK' : o.t === 'lose' ? '💥 Virus' : '🕳️ Trống');
-      $('#spQ').innerHTML = `<div class="hk-dark"><div class="hk-h"><h2>${esc(me.reward.txt)}</h2></div><div class="hk-drives rev">${me.reward.all.map((o, i) => `<button class="${i === me.reward.pick ? 'pick' : 'dim'} t-${o.t}" disabled><span style="font-size:40px">${o.t === 'hack' ? '💻' : o.t === 'none' ? '🕳️' : o.t === 'mul' ? '✖️' : '₿'}</span><b>${lab(o)}</b></button>`).join('')}</div></div>`;
+      const lab = (o) => (o.t === 'add' ? `+${o.v} ₿` : o.t === 'mul' ? `×${o.v} ₿` : o.t === 'hack' ? 'HACK' : o.t === 'shield' ? 'Khiên' : o.t === 'hint' ? 'Bộ giải mã' : '🕳️ Trống');
+      $('#spQ').innerHTML = `<div class="hk-dark"><div class="hk-h"><h2>${esc(me.reward.txt)}</h2></div><div class="hk-drives rev">${me.reward.all.map((o, i) => `<button class="${i === me.reward.pick ? 'pick' : 'dim'} t-${o.t}" disabled><span style="font-size:40px">${{ hack: '💻', none: '🕳️', mul: '✖️', shield: '🛡️', hint: '🔎' }[o.t] || '₿'}</span><b>${lab(o)}</b></button>`).join('')}</div></div>`;
       SP.fbUntil = now + 1600; SP.pendKey = ''; SP.qn = -1;
     }
     if (me.reward && me.reward.n !== SP.rewardN && (me.reward.granted || me.reward.denied) && SP.rewardN >= 0) accessFx(!!me.reward.granted);
     if (me.reward && me.reward.n !== SP.rewardN) { if (S.mode === 'hacker') hkLog(me.reward.txt); if (SP.rewardN >= 0 || me.reward.n === 1) { C.toast(me.reward.txt, 2600); me.reward.good ? C.tone([660, 880, 1175], 0.08, 'triangle', 0.07) : C.tone([300, 200], 0.15, 'sawtooth', 0.1, 0.05); } SP.rewardN = me.reward.n; }
-    if (me.alert && me.alert !== SP.alert) { SP.alert = me.alert; C.tone([220, 180, 140], 0.15, 'square', 0.1, 0.05); hackedView(me.alert); }
+    if (me.alert && me.alert !== SP.alert) { SP.alert = me.alert; if (S.mode === 'hacker') { C.tone([220, 180, 140], 0.15, 'square', 0.1, 0.05); hackedView(me.alert); } else { C.toast(me.alert, 3500); C.tone([660, 880], 0.08, 'triangle', 0.06); } }
     const Q = $('#spQ');
     // phản hồi câu vừa trả lời
     if (me.last && me.last.qn !== SP.lastQn) {
       const first = SP.lastQn === -1 && SP.qn === -1; SP.lastQn = me.last.qn;
       if (!first) {
         SP.fbUntil = now + (me.last.ok ? 900 : 2200);
-        const mt = S.mode === 'mastery' ? (me.last.saved ? '<div>🪢 Dây bảo hiểm đã giữ chuỗi đúng cho em!</div>' : '') + (me.last.retry ? '<div class="muted">🔁 Câu này sẽ quay lại sau 2 câu – đọc kỹ đáp án để làm lại nhé.</div>' : '') + (me.last.item === 'rope' ? '<div>🪢 Nhận <b>Dây bảo hiểm</b>: lần sai tới không mất chuỗi.</div>' : '') : '';
+        const mt = S.mode === 'mastery' ? (me.last.saved ? '<div>🪢 Dây bảo hiểm đã giữ chuỗi đúng cho em!</div>' : '') + (me.last.retry ? '<div class="muted">🔁 Câu này sẽ quay lại sau 2 câu – đọc kỹ đáp án để làm lại nhé.</div>' : '') + (me.last.shield ? '<div>🛡️ Khiên đã giữ điểm cho em.</div>' : '') : '';
         const extra = mt + (me.last.ok && me.last.food ? `<div style="font-size:18px">📦 Nhập hàng: +${me.last.food.g} mỗi món đang bán</div>` : '');
-        Q.innerHTML = `<div class="sp-fb ${me.last.ok ? 'ok' : 'no'}"><div class="big">${me.last.ok ? (S.mode === 'tug' ? '💪 Chính xác! Đội em kéo dây!' : '🎉 Chính xác!') : '😢 Chưa đúng'}</div>${extra}${me.last.ok ? '' : `<div class="ans">Đáp án: <b>${esc(answerText(me.last.q))}</b></div>${S.mode === 'mastery' ? '<div class="muted">Câu này sẽ quay lại để em làm lại nhé!</div>' : ''}`}</div>`;
+        Q.innerHTML = `<div class="sp-fb ${me.last.ok ? 'ok' : 'no'}"><div class="big">${me.last.ok ? (S.mode === 'tug' ? '💪 Chính xác! Đội em kéo dây!' : S.mode === 'mastery' ? '🧗 Chính xác! Leo lên 1 bậc' : '🎉 Chính xác!') : '😢 Chưa đúng'}</div>${extra}${me.last.ok ? '' : `${S.mode === 'mastery' && !me.last.shield ? '<div class="muted">−40 điểm (độ cao không giảm)</div>' : ''}<div class="ans">Đáp án: <b>${esc(answerText(me.last.q))}</b></div>${S.mode === 'mastery' ? '<div class="muted">Câu này sẽ quay lại để em làm lại nhé!</div>' : ''}`}</div>`;
         me.last.ok ? C.tone([523, 784], 0.08, 'triangle', 0.07) : C.tone([300, 220], 0.15, 'sawtooth', 0.1, 0.05);
         if (S.mode === 'tug' && me.last.ok) { const v = $('.tg-view'); if (v) { v.classList.remove('pulse'); void v.offsetWidth; v.classList.add('pulse'); const f = document.createElement('b'); f.className = 'tg-plus'; f.textContent = '+1 🪢'; v.appendChild(f); setTimeout(() => f.remove(), 1300); } if (T3) { T3.pull(me.team === 1 ? 0 : 1); T3.focusMe(1600); } }
         if (S.mode === 'hacker') hkLog(me.last.ok ? 'giải mã khối dữ liệu … OK → mở ổ ₿' : 'lỗi xác thực câu trả lời … thử lại');
@@ -323,15 +326,34 @@ export function createArena(C) {
       }
     }
     if (S.mode === 'hacker' && me.pwOpts) { // chọn mật khẩu bí mật trước khi chơi
-      if (SP.pendKey !== 'pw') { SP.pendKey = 'pw'; SP.qn = -1; Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>BƯỚC 1</small><h2>Chọn mật khẩu bí mật của em</h2><p>Bạn khác phải đoán đúng mật khẩu này mới hack được em!</p></div><div class="hk-pws">${me.pwOpts.map((w) => `<button data-sw="${esc(w)}"><i>${pwIc(w)}</i><b>${esc(w)}</b></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-sw]').forEach((x) => (x.disabled = true)); b.classList.add('pick'); act({ k: 'setpw', w: b.dataset.sw }); })); }
+      if (SP.pendKey !== 'pw') { SP.pendKey = 'pw'; SP.qn = -1; Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>BƯỚC 1 · CÒN <b id="hkPwT">${Math.ceil(me.pwLeft / 1000)}</b> GIÂY (hết giờ sẽ tự chọn)</small><h2>Chọn mật khẩu bí mật của em</h2><p>Mật khẩu giả lập trong trò chơi – không phải mật khẩu tài khoản. Bạn khác phải đoán đúng mới hack được em.</p></div>
+<ol class="hk-rules"><li>Trả lời đúng → chọn 1 trong 3 <b>gói dữ liệu</b>: ₿, nhân đôi, khiên, bộ giải mã hoặc lượt <b>HACK</b>.</li><li>HACK: chọn 1 bạn, đoán 1 trong 3 mật khẩu. Đúng lấy 20% ₿ của bạn, sai mất lượt.</li><li>Bị hack: làm 1 thử thách ngắn để khôi phục hệ thống. Nhiều ₿ nhất khi hết giờ là thắng.</li></ol><div class="hk-pws">${me.pwOpts.map((w) => `<button data-sw="${esc(w)}"><i>${pwIc(w)}</i><b>${esc(w)}</b></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-sw]').forEach((x) => (x.disabled = true)); b.classList.add('pick'); act({ k: 'setpw', w: b.dataset.sw }); })); }
+      else { const t = $('#hkPwT'); if (t) t.textContent = Math.ceil(me.pwLeft / 1000); }
+    } else if (S.mode === 'hacker' && me.lock) {
+      const k = 'lock' + JSON.stringify(me.lock);
+      if (SP.pendKey !== k) { SP.pendKey = k; SP.qn = -1; if (SP.fixStop) SP.fixStop(); Q.innerHTML = `<div class="hk-dark hk-fixw"><div class="hk-alert"><i>⚠️</i><div><b>HỆ THỐNG BỊ XÂM NHẬP</b><span>Hoàn thành thử thách để khôi phục${me.lock.n ? ` · lần thử ${me.lock.n + 1}/3` : ''}</span></div></div><div class="hk-task"></div></div>`; SP.fixStop = fixGame(Q.querySelector('.hk-task'), me.lock, (v) => act({ k: 'fix', v }), () => C.tone([520], 0.06, 'triangle', 0, 0.05)); }
+    } else if (S.mode === 'mastery' && !SP.guideDone && !me.answered) { // hướng dẫn ngắn + đếm ngược trước khi leo
+      if (!SP.guideAt) { SP.guideAt = now + 9000; Q.innerHTML = `<div class="mt-guide"><h2>Đỉnh cao tinh thông</h2><div class="mt-stages">${['Chân núi', 'Khu rừng', 'Vách đá', 'Vùng tuyết', 'Đỉnh núi'].map((n, i) => `<span class="st${i}"><b>${i + 1}</b>${n}</span>`).join('<i></i>')}</div><ol><li>Mỗi câu <b>đúng</b> = leo lên 1 bậc. Độ cao chỉ tăng khi em nắm vững kiến thức.</li><li>Câu <b>sai</b> sẽ quay lại sau 2 câu để em làm lại – không bị tụt độ cao, chỉ −40 điểm.</li><li>5 chặng: chân núi → rừng → vách đá → tuyết → đỉnh. Mỗi trạm nghỉ chọn 1 trong 3 vật phẩm bí ẩn.</li><li>Lên đỉnh khi nắm vững <b>${Math.round(((me.need || 1) / (me.total || 1)) * 100)}%</b> số câu. Không cần vội – chậm mà chắc vẫn lên đỉnh!</li></ol><div class="mt-cnt">Bắt đầu sau <b id="mtCnt">9</b> giây</div><button class="btn red" id="mtStart">Bắt đầu leo ›</button></div>`; $('#mtStart').onclick = () => (SP.guideAt = now); }
+      const left = Math.ceil((SP.guideAt - now) / 1000), c = $('#mtCnt'); if (c) c.textContent = Math.max(0, left);
+      if (left <= 0) { SP.guideDone = true; SP.qn = -1; }
+      else { clearTimeout(SP.guideT); SP.guideT = setTimeout(() => S && render(), 500); }
+    } else if (S.mode === 'mastery' && me.pend && now >= SP.fbUntil) {
+      const k = 'mt' + JSON.stringify(me.pend);
+      if (SP.pendKey !== k) {
+        SP.pendKey = k; SP.qn = -1; if (SP.mgStop) SP.mgStop();
+        if (me.pend.t === 'rest') { Q.innerHTML = `<div class="mt-rest"><div class="mt-camp" aria-hidden="true"><i class="tent"></i><i class="fire"></i><i class="tent t2"></i></div><small>⛺ TRẠM NGHỈ ${me.cp}/4</small><h2>Chọn 1 trong 3 ba lô bí ẩn</h2><p>Vật phẩm giúp em ghi điểm hoặc hỗ trợ bạn – độ cao chỉ tăng khi trả lời đúng.</p><div class="mt-bags">${[0, 1, 2].map((i) => `<button data-c="${i}"><span class="bag"></span><b>Ba lô ${'ABC'[i]}</b></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-c]').forEach((x) => (x.disabled = true)); b.classList.add('open'); act({ k: 'rest', c: +b.dataset.c }); })); }
+        if (me.pend.t === 'game') { Q.innerHTML = '<div class="mt-mg"></div>'; SP.mgStop = mtGame(Q.querySelector('.mt-mg'), me.pend.g, (r) => { SP.mgStop = null; act({ k: 'game', r }); }, () => C.tone([660], 0.05, 'triangle', 0, 0.04)); }
+      }
     } else if (now >= SP.fbUntil) {
+      if (SP.fixStop) { SP.fixStop(); SP.fixStop = null; }
       if (me.pend) {
-        const k = JSON.stringify(me.pend);
+        const k = me.pend.t === 'hack' ? 'hack' : JSON.stringify(me.pend); // điểm/thứ hạng đổi liên tục: giữ nguyên nút, chỉ cập nhật số và trạng thái
+        if (k === 'hack' && SP.pendKey === 'hack') me.pend.list.forEach((x) => { const e = Q.querySelector(`[data-p="${x.pid}"]`); if (!e) return; e.querySelector('span').textContent = x.score + ' ₿'; e.disabled = !!x.lock; const sm = e.querySelector('small'); if (sm) sm.textContent = x.lock ? HK_LOCK[x.lock] : ''; });
         if (k !== SP.pendKey) {
           SP.pendKey = k; SP.qn = -1;
-          if (me.pend.t === 'chest') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><h2>Chọn 1 ổ dữ liệu</h2><p>Có thể là ₿, bộ nhân ₿, ổ trống… hoặc một lượt <b>HACK</b>!</p></div><div class="hk-drives">${[0, 1, 2].map((i) => `<button data-c="${i}"><div class="hk-card"><div class="f"><i>💾</i><b>Ổ ${'ABC'[i]}</b><span class="led"></span></div></div></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-c]').forEach((x) => (x.disabled = true)); b.classList.add('open'); act({ k: 'chest', c: +b.dataset.c }); })); }
-          if (me.pend.t === 'hack') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>LƯỢT HACK</small><h2>Chọn máy muốn xâm nhập</h2></div><div class="hk-tg">${me.pend.list.map((x) => `<button data-p="${x.pid}" ${x.lock ? 'disabled title="Vừa bị hack – đang được bảo vệ 30 giây"' : ''}><b>${esc(x.name)}</b><span>${x.lock ? '🛡️ đang bảo vệ' : x.score + ' ₿'}</span></button>`).join('') || '<p>Chưa có bạn nào để hack.</p>'}</div><button class="hk-skip" data-p="">Bỏ qua ›</button></div>`; Q.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => act({ k: 'hack', p: b.dataset.p }))); }
-          if (me.pend.t === 'pw') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>XÂM NHẬP MÁY CỦA</small><h2>${esc(me.pend.tname)}</h2><p>&gt; Đã quét được ${me.pend.opts.length} mã PIN khả nghi. Chỉ 1 mã đúng – chọn sai sẽ bị khoá 12 giây.</p></div><div class="hk-pws g pinpick">${me.pend.opts.map((w) => `<button data-w="${esc(w)}">${pinBox(w)}</button>`).join('')}</div></div>`; Q.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => act({ k: 'pw', w: b.dataset.w }))); }
+          if (me.pend.t === 'chest') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><h2>Chọn 1 ổ dữ liệu</h2><p>+100 / +250 / +500 ₿, nhân đôi, khiên, bộ giải mã… hoặc một lượt <b>HACK</b>!</p></div><div class="hk-drives">${[0, 1, 2].map((i) => `<button data-c="${i}"><div class="hk-card"><div class="f"><i>💾</i><b>Ổ ${'ABC'[i]}</b><span class="led"></span></div></div></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { Q.querySelectorAll('[data-c]').forEach((x) => (x.disabled = true)); b.classList.add('open'); act({ k: 'chest', c: +b.dataset.c }); })); }
+          if (me.pend.t === 'hack') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>LƯỢT HACK</small><h2>Chọn máy muốn xâm nhập</h2></div><div class="hk-tg">${me.pend.list.map((x) => `<button data-p="${x.pid}" ${x.lock ? 'disabled' : ''}><i class="hk-av" style="background:hsl(${hueOf(x.pid)},70%,45%)">${esc((x.name || '?').trim().split(/\s+/).pop()[0] || '?')}</i><b>${esc(x.name)}</b><span>${x.score} ₿</span><small>${x.lock ? HK_LOCK[x.lock] : ''}</small></button>`).join('') || '<p>Chưa có bạn nào để hack.</p>'}</div><button class="hk-skip" data-p="">Bỏ qua ›</button></div>`; Q.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => act({ k: 'hack', p: b.dataset.p }))); }
+          if (me.pend.t === 'pw') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>XÂM NHẬP MÁY CỦA</small><h2>${esc(me.pend.tname)}</h2><p>&gt; Quét được ${me.pend.opts.length} mật khẩu khả nghi. Chỉ 1 cái đúng – chọn sai sẽ mất lượt.</p>${me.pend.tried && me.pend.tried.length ? `<p class="hk-tried">&gt; Đã thử sai: ${me.pend.tried.map((w) => `<s>${esc(w)}</s>`).join(' ')}</p>` : ''}</div><div class="hk-pws g">${me.pend.opts.map((w) => `<button data-w="${esc(w)}"><i>${pwIc(w)}</i><b>${esc(w)}</b></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => act({ k: 'pw', w: b.dataset.w }))); }
         }
       } else if (me.done) { if (SP.qn !== -2) { SP.qn = -2; Q.innerHTML = '<div class="sp-fb ok"><div class="big">🏔️🚩 Em đã lên tới ĐỈNH!</div><div>Em đã trả lời đúng tất cả các câu. Chờ các bạn khác nhé!</div></div>'; C.tone([523, 659, 784, 1046, 1318], 0.12, 'triangle', 0.09); } }
       else if (me.q && me.qn !== SP.qn) {
@@ -340,6 +362,7 @@ export function createArena(C) {
         const cur = me.cur, go = () => { if (st.sent) return; st.sent = true; st.locked = true; act({ k: 'a', i: cur, a: st.ans }); };
         const box = renderQ(q, st, () => { if (kahoot) go(); else $('#spOk').disabled = !isAnswered(q, st); });
         box.querySelector('.qtype') && box.querySelector('.qtype').remove(); $('#spQB').appendChild(box); if (!kahoot) $('#spOk').onclick = go;
+        (q.hide || []).forEach((i) => { const b = box.querySelector(`.opt[data-oi="${i}"]`); if (b) { b.disabled = true; b.classList.add('hid'); b.title = 'Gợi ý: phương án này sai'; } });
       }
     }
     // cột phải
@@ -408,12 +431,21 @@ export function createArena(C) {
     host.appendChild(o); setTimeout(() => o.remove(), 1500);
   }
   // nhật ký dòng lệnh bên phải (chữ hiện dần)
+  function mtEnd(m) {
+    const fa = m.firstN ? Math.round((m.firstOk / m.firstN) * 100) : 0, ms = Math.round((m.mast / (m.total || 1)) * 100);
+    return `<span class="hk-endst mt-endst">${m.done ? '🚩 Đã chinh phục đỉnh!' : `⛺ Dừng ở trạm ${m.cp || 0}/4`} · Tinh thông <b>${ms}%</b> (${m.mast}/${m.total} câu)<br>🎯 Đúng ngay lần đầu ${fa}% · 🔁 Làm lại ${m.retryN || 0} câu · ❌ Sai ${m.wrongN || 0} lần · 🎮 Mini game ${m.games || 0}</span><br>`;
+  }
+  function hkEnd(m) {
+    const acc = m.answered ? Math.round((m.correct / m.answered) * 100) : 0;
+    const badge = m.hacks >= 3 ? '🕶️ Hacker bậc thầy' : m.rank === 1 ? '👑 Vua Crypto' : !m.fixes ? '🧱 Bức tường thép (chưa bị hack lần nào)' : acc >= 80 ? '🎯 Xạ thủ kiến thức' : '💪 Chiến binh bền bỉ';
+    return `<span class="hk-endst">🎯 Chính xác ${acc}% · 💻 Giải mã thành công ${m.hacks || 0}/${(m.hacks || 0) + (m.hackFail || 0)} · 🛠️ Khôi phục hệ thống ${m.fixes || 0} lần<br>Thành tích: <b>${badge}</b></span><br>`;
+  }
   function hkLog(txt) { SP.log = [...(SP.log || []), { txt, at: Date.now() }].slice(-7); }
   // bị hack: che màn chơi bằng một nhiệm vụ sửa máy (như Crypto Hack)
   function hackedView(txt) {
     const host = document.querySelector('.ar-self'); if (!host) return C.toast(txt, 4500);
-    const o = document.createElement('div'); o.className = 'hk-rec ar-rec'; o.innerHTML = `<div class="hk-alert"><i>⚠️</i><div><b>MÁY EM BỊ HACK!</b><span>${esc(txt.replace(/^⚠️\s*/, ''))} – sửa máy để chơi tiếp</span></div></div><div class="hk-task"></div>`;
-    host.appendChild(o); repair(o.querySelector('.hk-task'), () => C.tone([520], 0.06, 'triangle', 0, 0.05), () => { C.tone([523, 784, 1046], 0.08, 'triangle', 0.06); o.remove(); });
+    const o = document.createElement('div'); o.className = 'hk-rec ar-rec'; o.innerHTML = `<div class="hk-alert"><i>⚠️</i><div><b>MÁY EM BỊ HACK!</b><span>${esc(txt.replace(/^⚠️\s*/, ''))} – khôi phục hệ thống để chơi tiếp</span></div></div><div class="hk-task"></div>`;
+    o.querySelector('.hk-task').remove(); host.appendChild(o); setTimeout(() => o.remove(), 2200);
   }
   async function send() {
     if (sending || !S || !qSt || qSt.sent) return;
