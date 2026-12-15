@@ -92,7 +92,21 @@ GRASS.onBeforeCompile = (sh) => { sh.uniforms.uWind = uWind; sh.vertexShader = '
 let TK = null;
 const treeKinds = (rnd) => TK || (TK = { teal: emberTree('teal', rnd), teal2: emberTree('teal', rnd), olive: emberTree('olive', rnd), green: emberTree('green', rnd), green2: emberTree('green', rnd), autumn: emberTree('autumn', rnd), fir: conifer('deep', rnd), fir2: conifer('teal', rnd), round: fromNature('round', rnd), cherry: fromNature('cherry', rnd), palm: fromNature('palm', rnd) });
 const LEAFM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), BARKM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-function addInstances(dyn, KINDS, inst) { for (const k in KINDS) { const list = inst[k]; if (!list || !list.length) continue; const [bg, lg] = KINDS[k]; for (const [g, m] of [[bg, BARKM], [lg, LEAFM]]) { const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((mm, i) => im.setMatrixAt(i, mm)); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); dyn.add(im); } } }
+// Cắt một loại cây/đá/cỏ thành từng ô 64 m, mỗi ô một InstancedMesh có khối bao riêng: Three.js bỏ qua ô ngoài tầm nhìn
+// và ngoài vùng đổ bóng. Trước đây mỗi loại là 1 khối phủ cả đảo nên luôn bị vẽ hết – kể cả trong lượt tính bóng mỗi khung hình.
+// Hình ảnh y hệt (cùng hình, cùng vị trí, cùng màu), chỉ bớt việc thừa.
+const CELL = 64;
+export function chunked(parent, g, m, list, cast, colors) {
+  const cells = new Map(), v = new THREE.Vector3(), out = [];
+  list.forEach((mm, i) => { v.setFromMatrixPosition(mm); const k = Math.floor(v.x / CELL) + ',' + Math.floor(v.z / CELL); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); });
+  for (const idx of cells.values()) {
+    const im = new THREE.InstancedMesh(g, m, idx.length);
+    idx.forEach((i, j) => { im.setMatrixAt(j, list[i]); if (colors) im.setColorAt(j, colors[i % colors.length]); });
+    im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); im.matrixAutoUpdate = false; im.updateMatrix(); parent.add(im); out.push(im);
+  }
+  return out[0];
+}
+function addInstances(dyn, KINDS, inst) { for (const k in KINDS) { const list = inst[k]; if (!list || !list.length) continue; const [bg, lg] = KINDS[k]; for (const [g, m] of [[bg, BARKM], [lg, LEAFM]]) chunked(dyn, g, m, list, true); } }
 // đảo Học đường: phẳng (nhiều công trình) – cây kiểu mới, cỏ dại, hoa; tránh công trình và tầm nhìn ra biển
 export function plantIsland2(W, { dyn, rnd, circles, freeSpot, col }) {
   const KINDS = treeKinds(rnd), inst = Object.fromEntries(Object.keys(KINDS).map((k) => [k, []])), inUnion = (x, z, m = 0) => circles.some((c) => Math.hypot(x - c.x, z - c.z) < c.r - m);
@@ -147,7 +161,7 @@ export function plantWorld(W, { root, dyn, scene, mesh, mat, col, R, roadR, keep
   for (let a = Math.PI * 0.8; a < Math.PI * 1.2; a += 0.035) { const rr = R - 25 + rnd() * 4, x = Math.cos(a) * rr, z = Math.sin(a) * rr; if (!W.colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1.5) && rnd() < 0.45) addTree('palm', x, z, 0.95, true); }
   for (const k in KINDS) {
     const list = inst[k]; if (!list.length) continue; const [bg, lg] = KINDS[k];
-    for (const [g, m] of [[bg, BARK], [lg, LEAF]]) { const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((mm, i) => im.setMatrixAt(i, mm)); im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); dyn.add(im); }
+    for (const [g, m] of [[bg, BARK], [lg, LEAF]]) chunked(dyn, g, m, list, true);
   }
 
   // ----- đá: cụm quanh vách dốc, bờ suối, bìa rừng -----
@@ -161,7 +175,7 @@ export function plantWorld(W, { root, dyn, scene, mesh, mat, col, R, roadR, keep
     const n = fbm(x * 0.07 + 5, z * 0.07 - 2); if (rnd() > ss(0.22, 0.6, n) * ss(0.45, 2.2, d) + 0.2) continue; // mọc thành đám dày/thưa tự nhiên
     if (rnd() < 0.08) { const s = 0.7 + rnd() * 0.7; flowers.push(new THREE.Matrix4().compose(V3(x, h(x, z), z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), rnd() * 6), V3(s, s, s))); continue; }
     const s = 0.7 + rnd() * 0.75; tufts.push(new THREE.Matrix4().compose(V3(x, h(x, z) - 0.04, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), rnd() * 6), V3(s, s * (0.8 + rnd() * 0.5), s))); }
-  const add = (g, m, list, cast, colors) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((mm, i) => { im.setMatrixAt(i, mm); if (colors) im.setColorAt(i, colors[i % colors.length]); }); im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); dyn.add(im); return im; };
+  const add = (g, m, list, cast, colors) => (list.length ? chunked(dyn, g, m, list, cast, colors) : undefined);
   rocks.forEach((l, i) => add(rockG[i], ROCKM, l, true));
   add(tallG, GRASS, tufts, false); add(fg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), flowers, false, fcols);
   { const bushes = [], bg = (() => { const b = makeBush(rnd); return b.geometry; })(); for (let i = 0; i < 1500 && bushes.length < 260; i++) { const x = (rnd() - 0.5) * 2 * R, z = (rnd() - 0.5) * 2 * R, d = occ(x, z); if (d > 2.5 && d < 7 && freeSpot(x, z, 0.8)) bushes.push(MX(x, h(x, z) - 0.1, z, rnd() * 6, 0.8 + rnd() * 0.5)); } add(bg, LEAF, bushes, true); }

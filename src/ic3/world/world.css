@@ -936,3 +936,4 @@ body.lowfx { --gl-blur: blur(10px); }
 .ar-self, .ar-end { max-height: calc(100vh - 20px); }
 @media (max-height: 640px) { .dlg { padding: 16px 18px; } .dlg .big { font-size: 40px; } .ar-self:not(.m-tug) { top: 62px; } }
 .md-hb { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+#perfBox { position: fixed; left: 10px; bottom: 100px; z-index: 9999; margin: 0; padding: 8px 10px; background: rgba(0,0,0,.72); color: #9effa6; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; border-radius: 8px; pointer-events: none; white-space: pre; }

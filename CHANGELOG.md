@@ -1,4 +1,9 @@
 # CHANGELOG
+- 1.85.0 (đồ hoạ đảo nhẹ hơn, hình không đổi):
+  - Cây, đá, bụi, cỏ dại, hoa chia theo ô 64 m: ô ngoài tầm nhìn và ngoài vùng đổ bóng không còn bị vẽ. Đo tại quảng trường: số tam giác mỗi khung hình 582k → 361k (−38%); lượt tính bóng chỉ còn cây/đá gần nhân vật (trước đây vẽ cây cả đảo mỗi khung hình).
+  - Bóng đổ tính lại 30 lần/giây thay vì mỗi khung hình (bớt ~nửa lượt vẽ bóng; mắt không phân biệt).
+  - Không vẽ đảo khi bị che kín (Ôn luyện, Office, lập trình mở trong đảo); hộp thoại mờ phủ lên thì vẽ đảo ~12 khung/giây.
+  - F3 trên đảo: bảng đo hiệu năng (khung/giây, thời gian vẽ, số lần vẽ, tam giác, số ảnh/shader, bộ nhớ) để thử trên máy yếu.
 - 1.84.0:
   - Màn hình nhỏ (cả bản Học sinh và Giáo viên): cửa sổ mở vừa vùng màn hình (màn nhỏ thì mở to hết cỡ), cho thu nhỏ tới 800×520 (trước đây tối thiểu 1100×680 nên tràn khỏi màn hình). Cửa sổ nhỏ hơn 1280×740 thì cả trang tự thu nhỏ đều (như bấm Ctrl −, thấp nhất 60%) để mọi phần vẫn nằm gọn; kéo to lại thì trở về 100%.
   - Mọi hộp thoại (cài đặt đề, thêm ảnh, xem thử, hộp thoại trên đảo, bảng tổng kết…) không vượt quá khung cửa sổ, dài thì cuộn bên trong.

@@ -1261,6 +1261,18 @@ function liteOf(m) {
   return l;
 }
 function liteMats(root) { root.traverse((o) => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map(liteOf) : liteOf(o.material); }); }
+// F3: bảng đo hiệu năng (khung/giây, thời gian vẽ, số lần vẽ, tam giác, bộ nhớ đồ hoạ) – để biết máy yếu nặng ở đâu
+const PF = { n: 0, t0: 0, ms: 0, fps: 0, rms: 0, el: null };
+function perfTick(now, rms) {
+  PF.n++; PF.rms += rms; if (now - PF.t0 < 1000) return;
+  const i = renderer.info; PF.fps = Math.round((PF.n * 1000) / (now - PF.t0)); PF.ms = +(PF.rms / PF.n).toFixed(1);
+  PF.last = { fps: PF.fps, renderMs: PF.ms, calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, prog: (i.programs || []).length, pr: +renderer.getPixelRatio().toFixed(2), shadow: renderer.shadowMap.enabled, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
+  PF.n = 0; PF.rms = 0; PF.t0 = now;
+  if (PF.el) { const L = PF.last; PF.el.textContent = `${L.fps} khung/s · vẽ ${L.renderMs} ms\n${L.calls} lần vẽ · ${(L.tris / 1000).toFixed(0)}k tam giác\n${L.geo} hình · ${L.tex} ảnh · ${L.prog} shader\nđộ nét ${L.pr} · bóng ${L.shadow ? 'bật' : 'tắt'}${L.heapMB ? ' · ' + L.heapMB + ' MB' : ''}`; }
+}
+globalThis.__perf = () => PF.last;
+addEventListener('keydown', (e) => { if (e.code !== 'F3') return; e.preventDefault(); if (PF.el) { PF.el.remove(); PF.el = null; return; } PF.el = document.createElement('pre'); PF.el.id = 'perfBox'; document.body.appendChild(PF.el); });
+const OVS = { study: $('#ovStudy'), frame: $('#ovFrame'), modal: $('#ovModal'), map: $('#ovMap'), login: $('#ovLogin') }; let lastDraw = 0, shadowN = 0; renderer.shadowMap.autoUpdate = false;
 let miniT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
@@ -1289,7 +1301,9 @@ function loop(now) {
   farm.update(dt, T); garden.update(dt, T);
   W.mannequins.forEach((m) => animate(m, dt));
   if (mark && mark.visible) { mark.userData.t += dt; mark.scale.setScalar(1 + (mark.userData.t % 1) * 0.8); mark.material.opacity = Math.max(0, 0.9 - (mark.userData.t % 1)); }
-  renderer.render(scene, camera);
+  // không vẽ đảo khi bị che kín (màn Ôn luyện, Office, lập trình…); hộp thoại mờ phủ lên thì chỉ vẽ ~12 khung/giây – nhìn không khác, máy đỡ nóng
+  const cover = !OVS.study.hidden || !OVS.frame.hidden, dim = !cover && (!OVS.modal.hidden || !OVS.map.hidden || !OVS.login.hidden);
+  if (!cover && (!dim || now - lastDraw > 80)) { lastDraw = now; shadowN++; renderer.shadowMap.needsUpdate = shadowN % 2 === 0 || dim; /* bóng tính 30 lần/giây (mắt không phân biệt): đỡ nửa lượt vẽ bóng */ const r0 = performance.now(); renderer.render(scene, camera); perfTick(now, performance.now() - r0); }
   if (garageView) garageView.tick(dt);
   if (closet) {
     closet.av.rotation.y = closet.rot; if (closet.spin) closet.rot += dt * 0.6; animate(closet.av, dt);
