@@ -1,4 +1,5 @@
 # CHANGELOG
+- 2.0.2 (đóng gói): bản macOS dùng máy Intel của GitHub; GitHub thiếu máy Mac thì Windows và Linux vẫn phát hành được. Tính năng giống 2.0.1.
 - 2.0.1 (Kho đề theo tài khoản giáo viên):
   - Sửa lỗi: soạn đề ở nhà, đăng nhập tài khoản đó ở máy trường thì kho đề trống. Trước đây đề chỉ được đưa lên mạng cho học sinh, không có chiều tải về cho giáo viên; bản nháp không lên mạng.
   - Đăng nhập là kho đề, bài giảng (cả bản nháp, ảnh) tự về máy. Sửa ở đâu, máy kia cũng có bản mới; sửa cả hai máy thì giữ cả hai bản; xoá thì máy kia cũng xoá.
