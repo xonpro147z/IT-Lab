@@ -76,8 +76,11 @@ class Fb {
     if (store) try { const o = JSON.parse(fs.readFileSync(store, 'utf8')); if (o.k === cfg.apiKey && o.u === cfg.databaseURL) { this.refresh = o.r; this.uid = o.id; } } catch {}
   }
   save() { if (!this.store || !this.refresh) return; try { fs.mkdirSync(path.dirname(this.store), { recursive: true }); fs.writeFileSync(this.store, JSON.stringify({ k: this.cfg.apiKey, u: this.cfg.databaseURL, r: this.refresh, id: this.uid })); } catch {} }
-  async signIn() {
-    if (this.tok && Date.now() < this.exp - 60000) return this.uid;
+  signIn() { // nhiều lệnh cùng lúc dùng chung một lần xin phiên
+    if (this.tok && Date.now() < this.exp - 60000) return Promise.resolve(this.uid);
+    return this._si || (this._si = this._signIn().finally(() => { this._si = null; }));
+  }
+  async _signIn() {
     const k = encodeURIComponent(this.cfg.apiKey);
     let r, j;
     if (this.refresh) {

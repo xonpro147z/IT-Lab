@@ -1004,7 +1004,7 @@ function closeOverlays() {
 }
 
 // ======================= ĐĂNG NHẬP =======================
-function viewLogin(q = '?go=island') { showHUD(false); location.replace('../../login.html' + q); } // màn đăng nhập chung: src/login.html
+function viewLogin(q = '?go=island', why = '') { showHUD(false); if (why) try { sessionStorage.setItem('thl.outmsg', why); } catch {} location.replace('../../login.html' + q); } // màn đăng nhập chung: src/login.html
 // đưa tiến độ lên mạng (nếu thầy cô bật Internet) để về nhà chơi tiếp; 60 giây/lần
 const pushProf = () => push(); // src/ui/bag.js: gồm cả dữ liệu các phòng học
 setInterval(pushProf, 60000);
@@ -1280,12 +1280,18 @@ setTimeout(() => $('#loading').classList.add('done'), 300);
 loadMe();
 // mọi đường vào Đảo đi qua một cổng: có mạng thật (LAN/Online) + tài khoản đã xác thực trong lần chạy này
 (async () => {
-  if (!me) return viewLogin();
-  const n = api && api.net ? await api.net().catch(() => ({ mode: 'offline' })) : { mode: 'offline' };
+  if (!me) return viewLogin('?go=island', meKey ? 'Máy này chưa đọc được hồ sơ của em nên chưa vào đảo được. Em đăng nhập lại nhé. (mã Đ1)' : '');
+  const ask = () => (api && api.net ? api.net().catch((e) => ({ mode: 'offline', why: e.message })) : Promise.resolve({ mode: 'offline', why: 'không mở bằng ứng dụng' }));
+  let n = await ask(); // mạng chậm hay chập chờn: thử lại trong 25 giây, không đẩy em ra ngay
+  if (n.mode === 'offline' && api && api.net) {
+    const ov = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'net-ov', innerHTML: '<div class="pane"><div class="spin"></div><h3>Đang kết nối vào đảo…</h3><p>Mạng hơi chậm, em chờ một chút nhé.</p></div>' }));
+    for (const t0 = Date.now(); n.mode === 'offline' && Date.now() - t0 < 25000;) { await new Promise((r) => setTimeout(r, 1600)); n = await ask(); }
+    ov.remove();
+  }
   const w = api && api.accWho ? await api.accWho().catch(() => ({})) : {};
   if (n.mode !== 'offline' && w.u && w.u === meKey) return enter(!looks()[meKey]);
-  if (n.mode === 'offline') { sessionStorage.setItem('thl.offmsg', 'Đảo cần kết nối mạng. Các phòng học vẫn dùng được khi không có mạng.'); location.replace('../../index.html'); return; }
-  viewLogin('?go=island&u=' + encodeURIComponent(meKey)); // phiên cũ chưa xác thực lại: nhập lại mật khẩu
+  if (n.mode === 'offline') { sessionStorage.setItem('thl.offmsg', 'Chưa vào đảo được vì máy không nối được mạng' + (n.why ? ' (' + n.why + ')' : '') + '. Các phòng học vẫn dùng được.'); location.replace('../../index.html'); return; }
+  viewLogin('?go=island&u=' + encodeURIComponent(meKey), `Phiên đăng nhập ${w.u ? 'đang là của tài khoản ' + w.u : 'đã hết'}. Em nhập lại mật khẩu để vào đảo. (mã Đ2)`); // phiên cũ chưa xác thực lại: nhập lại mật khẩu
 })();
 window.__openGarage = () => openGarage();
 window.__world = { _W: W, garden, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };

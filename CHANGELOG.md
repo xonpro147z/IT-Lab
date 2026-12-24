@@ -1,4 +1,9 @@
 # CHANGELOG
+- 2.0.3 (Vào đảo khi mạng chậm):
+  - Sửa lỗi: vừa vào đảo đã bị đẩy ra dù máy có mạng. Trước đây chỉ hỏi mạng một lần, chậm là đẩy ra ngay; giờ thử lại trong 25 giây.
+  - Dùng lại một phiên Firebase thay vì xin mới ở mỗi lệnh: đăng nhập nhanh hơn khi mạng chậm.
+  - Nếu vẫn phải rời đảo, màn hình ghi rõ lý do (mã Đ1, Đ2 hoặc lỗi mạng).
+  - Trang chủ hết thanh cuộn ngang trên Windows và Linux.
 - 2.0.2 (đóng gói): bản macOS dùng máy Intel của GitHub; GitHub thiếu máy Mac thì Windows và Linux vẫn phát hành được. Tính năng giống 2.0.1.
 - 2.0.1 (Kho đề theo tài khoản giáo viên):
   - Sửa lỗi: soạn đề ở nhà, đăng nhập tài khoản đó ở máy trường thì kho đề trống. Trước đây đề chỉ được đưa lên mạng cho học sinh, không có chiều tải về cho giáo viên; bản nháp không lên mạng.

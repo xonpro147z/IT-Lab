@@ -117,3 +117,4 @@ body.leaving { opacity: 0; transition: opacity var(--t-mid); }
 @media (max-width: 760px) { .rg, .offs { grid-template-columns: 1fr 1fr; } .home .ds-search, .net span, .ban { display: none; } .isle { position: relative; right: auto; top: auto; width: 100%; margin: 60px 0 -40px; } .hello { padding-top: 0; } .tag small { display: none; } }
 .ds-lite .sky *, .ds-lite .den svg { animation: none; filter: none; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .sky * { animation: none !important; } .room .art img, .zones img { transition: none; } }
+html { overflow-x: clip; } /* Windows/Linux: thanh cuộn dọc chiếm chỗ làm phần tử rộng 100vw tràn ngang */

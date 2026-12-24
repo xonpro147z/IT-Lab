@@ -95,7 +95,7 @@ class Accounts {
     this.publish(out, removed).catch(() => {});
     return { ok: true, n: out.length };
   }
-  fbc() { const c = this.cloudConf.get(); if (!c) return null; if (!this.fb || this.fb.cfg !== c) this.fb = new this.Fb(c, path.join(this.dir, 'cloud-auth.json')); return this.fb; }
+  fbc() { const c = this.cloudConf.get(); if (!c) return null; const k = c.apiKey + c.databaseURL; if (!this.fb || this._k !== k) { this.fb = new this.Fb(c, path.join(this.dir, 'cloud-auth.json')); this._k = k; } return this.fb; } // get() trả đối tượng mới mỗi lần: so nội dung, không thì mỗi lệnh lại xin phiên mới
   async publish(list, removed = []) { // đưa mã băm lên mây để học sinh đăng nhập được tại nhà
     const fb = this.fbc(); if (!fb) return { ok: false }; const uid = await fb.signIn();
     const fail = [], ok = new Set();

@@ -71,7 +71,8 @@ async function login() {
   if (Q.has('out') && me) {
     steps('Hẹn gặp lại em!', [['Đang lưu dữ liệu của em lên mạng', 'on']]); await wait(push(), 8000, false).catch(() => {});
   }
-  for (const k of ['thl.ic3.me', 'thl.ic3.h', 'thl.pulled', 'thl.guest']) sessionStorage.removeItem(k);
+  const why = sessionStorage.getItem('thl.outmsg') || ''; // đảo đưa em về đây: nói rõ vì sao
+  for (const k of ['thl.ic3.me', 'thl.ic3.h', 'thl.pulled', 'thl.guest', 'thl.outmsg']) sessionStorage.removeItem(k);
   if (api && api.accOut) api.accOut().catch(() => {});
-  form(Q.get('u') || '');
+  form(Q.get('u') || '', why);
 })();
