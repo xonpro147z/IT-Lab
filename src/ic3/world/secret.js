@@ -29,11 +29,12 @@ export function createSecret({ scene, W, P, store, toast, audio, modal, esc, isN
   const SPOTS = (() => { const d = data(); let pool = Array.isArray(d.pool) ? d.pool.filter((id) => ALL.some((s) => s.id === id)) : [];
     if (pool.length < 5) { const rest = ALL.map((s) => s.id).filter((id) => !pool.includes(id) && !d.found.includes(id)).sort(() => Math.random() - 0.5); pool = [...new Set([...d.found.filter((id) => ALL.some((s) => s.id === id)), ...pool, ...rest])].slice(0, 5); store.set(KEY, { ...d, pool }); }
     return pool.map((id) => ALL.find((s) => s.id === id)); })();
+  const glowMap = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const starGeo = new THREE.OctahedronGeometry(0.42, 0), stars = [];
   for (const sp of SPOTS) {
     const m = new THREE.Mesh(starGeo, new THREE.MeshStandardMaterial({ color: '#ffd54f', emissive: '#ffb300', emissiveIntensity: 1.3, metalness: 0.3, roughness: 0.3 }));
     m.position.set(sp.x, sp.y, sp.z); m.userData.sp = sp; scene.add(m);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#ffe082', transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(1.8); m.add(glow);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color: '#ffe082', transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(1.8); m.add(glow);
     stars.push(m);
   }
   const refresh = () => { const d = data(); stars.forEach((m) => (m.visible = !d.found.includes(m.userData.sp.id))); hud(); };

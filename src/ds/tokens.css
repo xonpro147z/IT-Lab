@@ -1,0 +1,74 @@
+/* IT Island Design System – "Explorer"
+   Một bộ biến duy nhất cho cả ứng dụng. Màu giữ bản sắc biểu tượng cũ: trời xanh → chàm, mặt trời vàng, cát, lá dừa, san hô (bản Giáo viên).
+   Chế độ tối: cùng tên biến, đổi giá trị dưới [data-theme="dark"] – các component không cần sửa. Light hoàn thiện trước. */
+@font-face { font-family: 'Inter DS'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('../fonts/inter-vietnamese-wght-normal.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Inter DS'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('../fonts/inter-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Inter DS'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+:root {
+  /* ---- bảng màu gốc (không dùng trực tiếp trong component) ---- */
+  --island-50: #eef2ff; --island-100: #dfe6ff; --island-200: #c2ceff; --island-400: #6f86ff; --island-500: #4a63f5; --island-600: #3a4fe0; --island-700: #2f3fb8; --island-900: #18205e;
+  --sky-300: #7cc8ff; --sky-500: #2f9bf0;
+  --sun-100: #fff3d1; --sun-400: #ffc53d; --sun-500: #ffad14; --sun-700: #b86e00;
+  --sand-50: #fffaf1; --sand-100: #fdf0d9; --sand-300: #f3cf92;
+  --palm-100: #dcf7e8; --palm-500: #1fa463; --palm-700: #0f7a45;
+  --lagoon-100: #d6f6f2; --lagoon-500: #13b3a4; --lagoon-700: #0b7d73;
+  --coral-100: #ffe3df; --coral-500: #ff6a55; --coral-700: #c9412f;
+  --berry-500: #a855f7; --ink-900: #0f1a3a; --ink-700: #2a3556; --ink-500: #5a6480; --ink-400: #7d869f; --ink-300: #a9b0c3; --ink-200: #dde1ea; --ink-100: #eceff5; --ink-50: #f6f7fb;
+
+  /* ---- vai trò (component chỉ dùng nhóm này) ---- */
+  --bg: #f6f7fb;              /* nền trang */
+  --bg-warm: var(--sand-50);  /* nền khu Khám phá */
+  --surface: #ffffff;         /* thẻ, hộp thoại */
+  --surface-2: var(--ink-50); /* ô nhập, thanh phụ */
+  --surface-sunk: var(--ink-100);
+  --border: var(--ink-200); --border-strong: #c7cddb;
+  --text: var(--ink-900); --text-2: var(--ink-500); --text-3: var(--ink-400); --text-inv: #ffffff;
+  --primary: var(--island-500); --primary-hover: var(--island-600); --primary-press: var(--island-700); --primary-soft: var(--island-50); --on-primary: #fff;
+  --accent: var(--sun-500); --accent-soft: var(--sun-100); --on-accent: #3a2400;   /* XP, phần thưởng */
+  --ok: var(--palm-500); --ok-soft: var(--palm-100); --ok-text: var(--palm-700);
+  --warn: #e8760a; --warn-soft: #ffeedd; --warn-text: #a35100;
+  --danger: #e5484d; --danger-soft: #ffe5e6; --danger-text: #b4232a;
+  --info: var(--sky-500); --info-soft: #e1f1ff;
+  --focus: 0 0 0 3px color-mix(in srgb, var(--primary) 35%, transparent);
+  --scrim: rgba(15, 26, 58, .45);
+  /* màu nhận diện từng khu (chỉ cho ảnh bìa, biểu tượng khu) */
+  --zone-island: #2f9bf0; --zone-ic3: #4a63f5; --zone-arena: #ff6a55; --zone-office: #2b6fd6; --zone-code: #7c4dff; --zone-scratch: #ff8f1f; --zone-typing: #13b3a4; --zone-hardware: #f2711c; --zone-network: #0ea5c6; --zone-safety: #1fa463; --zone-keys: #64748b; --zone-wiki: #e0437a; --zone-career: #b7791f;
+
+  /* ---- chữ: Inter, thang 7 bậc ---- */
+  --font: 'Inter DS', 'Segoe UI', 'SF Pro Text', 'Noto Sans', Ubuntu, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 20px; --fs-xl: 24px; --fs-2xl: 32px; --fs-3xl: 44px;
+  --lh-tight: 1.15; --lh: 1.5;
+  --fw-r: 450; --fw-m: 560; --fw-sb: 650; --fw-b: 760; --fw-x: 820;
+
+  /* ---- khoảng cách bước 4, bo góc, độ nổi ---- */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+  --r-sm: 8px; --r-md: 14px; --r-lg: 24px; --r-pill: 999px;
+  --e1: 0 1px 2px rgba(15, 26, 58, .06), 0 1px 1px rgba(15, 26, 58, .04);
+  --e2: 0 6px 16px -4px rgba(15, 26, 58, .12), 0 2px 4px rgba(15, 26, 58, .05);
+  --e3: 0 24px 48px -12px rgba(15, 26, 58, .28), 0 4px 10px rgba(15, 26, 58, .08);
+
+  /* ---- chuyển động: 3 tốc độ ---- */
+  --t-fast: 120ms; --t-mid: 200ms; --t-slow: 320ms; --ease: cubic-bezier(.2, .8, .2, 1); --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --content-max: 1240px;
+  color-scheme: light;
+}
+/* bản Giáo viên: điểm nhấn san hô như biểu tượng ứng dụng cũ, phần còn lại giữ nguyên */
+:root[data-app="teacher"] { --accent: var(--coral-500); --accent-soft: var(--coral-100); --on-accent: #fff; }
+
+/* Dark mode: khung sẵn, hoàn thiện ở giai đoạn sau (bật bằng data-theme="dark") */
+:root[data-theme="dark"] {
+  --bg: #0b1020; --bg-warm: #0f1426; --surface: #141b30; --surface-2: #1b2340; --surface-sunk: #0f1528;
+  --border: #263055; --border-strong: #34406b;
+  --text: #e9ecf5; --text-2: #a7b0c8; --text-3: #7f89a6;
+  --primary: var(--island-400); --primary-hover: #8a9cff; --primary-press: #a7b5ff; --primary-soft: rgba(111, 134, 255, .16);
+  --accent-soft: rgba(255, 173, 20, .16); --ok-soft: rgba(31, 164, 99, .18); --warn-soft: rgba(232, 118, 10, .18); --danger-soft: rgba(229, 72, 77, .18); --info-soft: rgba(47, 155, 240, .18);
+  --ok-text: #5fd69a; --warn-text: #ffb066; --danger-text: #ff8a8e;
+  --scrim: rgba(0, 0, 0, .6);
+  --e1: 0 1px 2px rgba(0, 0, 0, .4); --e2: 0 6px 18px -4px rgba(0, 0, 0, .5); --e3: 0 24px 48px -12px rgba(0, 0, 0, .7);
+  color-scheme: dark;
+}
+/* giảm chuyển động: theo hệ điều hành, hoặc ứng dụng gắn class máy yếu */
+@media (prefers-reduced-motion: reduce) { :root { --t-fast: 0ms; --t-mid: 0ms; --t-slow: 0ms; } }
+:root.ds-lite { --t-fast: 0ms; --t-mid: 0ms; --t-slow: 0ms; --e2: var(--e1); --e3: 0 8px 20px rgba(15, 26, 58, .2); }

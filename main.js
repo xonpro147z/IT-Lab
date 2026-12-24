@@ -111,6 +111,8 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
+let flushed = false;
+app.on('before-quit', (e) => { const p = TEACHER && !flushed && require('./ic3main').flush(); if (!p) return; e.preventDefault(); p.finally(() => { flushed = true; app.quit(); }); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
 // ===== Lưu / mở tệp bài làm =====

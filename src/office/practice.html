@@ -63,6 +63,8 @@
   .cert-act { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
   @media print { body * { visibility: hidden !important; } .cert, .cert * { visibility: visible !important; } .cert { position: fixed; left: 0; top: 0; width: 100vw; border-width: 10px; } .cert-wrap { background: none; } }
   @media (max-width: 760px) { .path { grid-template-columns: 1fr; } }
+  .spdrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #fff8e6; border: 1px solid #f3d58a; }
+  .spdrow .stars i { font-style: normal; color: #d0d0d0; font-size: 18px; } .spdrow .stars i.on { color: #f5b301; } .spdrow small { flex: 1; color: #6b5a2a; } .spdrow .pill { text-decoration: none; }
 </style>
 </head>
 <body class="apple">
@@ -117,8 +119,9 @@
     const S = OfficeX.status(cur, A.raw); OfficeX.reward(cur, S.tier);
     const best = OfficeX.mosBest(cur), mine = OfficeX.mosList(cur);
     document.getElementById('path').innerHTML = `<div class="pcard"><h3>🎯 Lộ trình ${A.name}</h3>
-      <div class="medals">${OfficeX.TIERS.map(([, n, ic], i) => `<div class="medal ${S.tier > i ? 'on' : ''}"><i>${ic}</i><b>${n}</b><small>${i === 0 ? `${S.need[0]} dự án` : i === 1 ? `${S.need[1]} dự án + ⭐⭐ tốc độ` : `${S.need[2]} dự án + MOS ≥ ${OfficeX.PASS}`}</small></div>`).join('')}</div>
+      <div class="medals">${OfficeX.TIERS.map(([, n, ic], i) => `<div class="medal ${S.tier > i ? 'on' : ''}"><i>${ic}</i><b>${n}</b><small>${i === 0 ? `${S.need[0]} dự án` : i === 1 ? `${S.need[1]} dự án + ⭐⭐ bài ⚡ Tốc độ` : `${S.need[2]} dự án + MOS ≥ ${OfficeX.PASS}`}</small></div>`).join('')}</div>
       <p class="pnext">Đã xong trọn vẹn <b>${S.done}/${S.n}</b> dự án. ${S.tier < 3 ? 'Tiếp theo – ' + S.next : '🥇 Em đã đạt cấp cao nhất!'}</p>
+      ${A.raw.filter((e) => e.speed).map((e) => { const st = OfficeX.stars(e.id), bt = OfficeX.bestTime(e.id); return `<div class="spdrow"><b>⚡ ${escapeHtml(e.title.replace(/^⚡\s*/, ''))}</b><span class="stars">${[1, 2, 3].map((i) => `<i class="${i <= st ? 'on' : ''}">★</i>`).join('')}</span><small>${bt ? `kỉ lục ${bt} giây` : 'chưa làm'} · chuẩn ${e.speed.par} giây · ⭐ đúng hết, ⭐ dùng đủ phím tắt, ⭐ kịp giờ</small><a class="pill" href="${A.page}?ex=${e.id}">${st >= 2 ? 'Phá kỉ lục' : 'Làm ngay'} ›</a></div>`; }).join('')}
       <div class="pbtns"><button class="pill dark" id="cert" ${S.tier ? '' : 'disabled title="Đạt huy hiệu Đồng để in giấy chứng nhận"'}>🎓 In giấy chứng nhận</button><span class="muted" style="font-size:12.5px;align-self:center">Huy hiệu Bạc mở <b>áo in logo ${A.name}</b>, Vàng mở <b>áo huy chương MOS</b> trên đảo.</span></div></div>
       <div class="pcard"><h3>🏆 Thi thử MOS</h3><p class="pnext" style="margin-bottom:6px">4 dự án ngẫu nhiên · 50 phút · không gợi ý · chấm khi nộp · đạt từ ${OfficeX.PASS}/1000</p>
       <div class="mosbest">${best || '—'}<small> điểm cao nhất · ${mine.length} lần thi</small></div>

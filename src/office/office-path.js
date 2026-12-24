@@ -15,6 +15,8 @@ const OfficeX = (() => {
   const API = {
     APPS, TIERS, PASS, who, esc, regular,
     stars: (id) => get('thl.office.stars', {})[id] || 0,
+    bestTime: (id) => get('thl.office.time', {})[id] || 0,
+    setTime(id, s) { const T = get('thl.office.time', {}); if (!T[id] || s < T[id]) { const old = T[id] || 0; T[id] = s; set('thl.office.time', T); return old || -1; } return 0; }, // >0: nhanh hơn kỉ lục cũ; -1: lần đầu
     setStars(id, n) { const S = get('thl.office.stars', {}); if (n > (S[id] || 0)) { S[id] = n; set('thl.office.stars', S); return true; } return false; },
     mosList: (app) => get('thl.office.mos', []).filter((x) => !app || x.app === app),
     addMos(r) { const L = get('thl.office.mos', []); L.push(r); set('thl.office.mos', L.slice(-200)); },

@@ -2,6 +2,7 @@
 // Thung lũng làng (mọi khu chơi, đường, vật thể có sẵn) luôn phẳng ở y = 0 để giữ nguyên lối chơi;
 // đồi chỉ mọc ở vùng trống, cao dần theo khoảng cách tới công trình gần nhất.
 import * as THREE from 'three';
+import { groundMat } from './isle.js';
 
 const S = 1; // ô lưới 1 m
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -99,8 +100,8 @@ export function buildTerrain(W, { root, scene, R, lanes, roadR, keep, beach }) {
 
   // 3) lưới + màu đỉnh: cỏ nhiều sắc, đá trên dốc, đất trên đường, cát bờ biển, bóng ở chỗ trũng (AO)
   const geo = new THREE.PlaneGeometry((N - 1) * S, (N - 1) * S, N - 1, N - 1).rotateX(-Math.PI / 2);
-  const P = geo.attributes.position, C = new Float32Array(P.count * 3), col = new THREE.Color(), tmp = new THREE.Color();
-  const G1 = new THREE.Color('#79ad4c'), G2 = new THREE.Color('#a3c45a'), G3 = new THREE.Color('#5c9046'), DRY = new THREE.Color('#c9b862'), ROCK = new THREE.Color('#a39db0'), ROCK2 = new THREE.Color('#857f93'), DIRT = new THREE.Color('#c9a576'), DIRT2 = new THREE.Color('#a9845a'), SAND = new THREE.Color('#ecd4a0'), WET = new THREE.Color('#8b7a5c'), ROAD = new THREE.Color('#bfa07a'), MOSS = new THREE.Color('#7f9a52');
+  const P = geo.attributes.position, C = new Float32Array(P.count * 3), RD = new Float32Array(P.count), col = new THREE.Color(), tmp = new THREE.Color();
+  const G1 = new THREE.Color('#7fb043'), G2 = new THREE.Color('#a9cc58'), G3 = new THREE.Color('#5f9a3c'), DRY = new THREE.Color('#bcc45c'), ROCK = new THREE.Color('#b3a78c'), ROCK2 = new THREE.Color('#8f8268'), DIRT = new THREE.Color('#c9a576'), DIRT2 = new THREE.Color('#a9845a'), SAND = new THREE.Color('#ecd4a0'), WET = new THREE.Color('#8b7a5c'), MOSS = new THREE.Color('#7f9a52');
   for (let k = 0; k < P.count; k++) {
     const x = P.getX(k), z = P.getZ(k), i = ci(x), j = ci(z), id = idx(i, j), h = H[id];
     P.setY(k, h);
@@ -110,7 +111,7 @@ export function buildTerrain(W, { root, scene, R, lanes, roadR, keep, beach }) {
     col.lerp(ROCK, ss(0.85, 1.35, slope)); if (slope > 1.1) col.lerp(ROCK2, ss(0.3, 0.7, n2) * 0.5);
     // đường: vòng chính lát đá đất, nhánh đất nén, đường mòn đất nhạt
     let ld = Math.abs(Math.hypot(x, z) - roadR) - 2.6; for (const L of lanes) ld = Math.min(ld, segD(x, z, L[0], L[1], L[2], L[3]) - L[4] / 2);
-    if (ld < 1.2) { tmp.copy(ld < 0 && Math.abs(Math.hypot(x, z) - roadR) < 2.7 ? ROAD : DIRT).lerp(DIRT2, ss(0.4, 0.8, n2) * 0.5); col.lerp(tmp, ss(1.2, -0.4, ld)); }
+    RD[k] = beach(x, z) ? 9 : Math.min(9, ld);
     const td = trailD(x, z); if (td < 1.6) col.lerp(DIRT, ss(1.6, 0.3, td) * 0.85);
     if (beach(x, z)) { const r = Math.hypot(x, z); col.lerp(SAND, ss(R - 30, R - 24, r)); col.lerp(WET, ss(R - 2.5, R + 0.5, r) * 0.5); }
     if (bank[id] > 0) col.lerp(new THREE.Color('#9c9a7a'), bank[id] * 0.55);
@@ -119,12 +120,12 @@ export function buildTerrain(W, { root, scene, R, lanes, roadR, keep, beach }) {
     col.multiplyScalar(Math.max(0.78, Math.min(1.06, 1 - lap * 0.28)));
     C[k * 3] = col.r; C[k * 3 + 1] = col.g; C[k * 3 + 2] = col.b;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.setAttribute('aRoad', new THREE.BufferAttribute(RD, 1));
   // chỉ giữ phần trong đảo (viền răng cưa được nắp đảo bên dưới che)
   const keepTri = (a) => { for (let k = 0; k < 3; k++) if (Math.hypot(P.getX(a[k]), P.getZ(a[k])) > R + 1.6) return false; return true; };
   const ix = geo.index.array, keepIx = []; for (let t = 0; t < ix.length; t += 3) if (keepTri([ix[t], ix[t + 1], ix[t + 2]])) keepIx.push(ix[t], ix[t + 1], ix[t + 2]);
   geo.setIndex(keepIx); geo.computeVertexNormals();
-  const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const terrain = new THREE.Mesh(geo, groundMat());
   terrain.receiveShadow = true; terrain.name = 'ground'; scene.add(terrain);
 
   // 4) nước suối + hồ (dải mặt nước theo đường suối, có hoạ tiết chảy)

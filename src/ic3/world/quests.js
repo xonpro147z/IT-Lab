@@ -2,6 +2,8 @@
 // "Ấn tri thức" – câu đố IC3 giấu ở các điểm khám phá; giải đủ 5 ấn mở Kho báu Học giả.
 // Phần thưởng là XP (nhận một lần, lưu trong hồ sơ học sinh: me.quests).
 
+import { platesOf, PLATES } from './turtle.js';
+
 // [id, nhóm, biểu tượng, tên, mô tả, hàm tiến độ (p) => [hiện tại, cần], XP]
 const pct = (p) => (p.st.answered >= 50 ? Math.round((p.st.correct / p.st.answered) * 100) : 0);
 export const QUESTS = [
@@ -17,7 +19,10 @@ export const QUESTS = [
   ['fix20', 'learn', '🔧', 'Sửa sai', 'Làm lại đúng 20 câu từng sai', (p) => [p.st.fixed || 0, 20], 100],
   ['day3', 'learn', '🔥', 'Giữ lửa', 'Học 3 ngày liên tiếp', (p) => [p.streak, 3], 60],
   ['day7', 'learn', '☄️', 'Một tuần bền bỉ', 'Học 7 ngày liên tiếp', (p) => [p.streak, 7], 200],
+  ['tur6', 'learn', '🐢', 'Rùa Đồng trở mình', 'Thắp sáng 6 tấm mai Rùa Đồng (câu ôn luyện làm đúng)', (p) => [platesOf(p.st.correct), 6], 60],
+  ['tur16', 'learn', '🌗', 'Rùa Đồng hé mắt', 'Thắp sáng 16 tấm mai Rùa Đồng', (p) => [platesOf(p.st.correct), 16], 180],
   // nhiệm vụ khó
+  ['tur36', 'hard', '🌟', 'Rùa Đồng thức giấc', 'Thắp sáng cả 36 tấm mai', (p) => [platesOf(p.st.correct), PLATES], 700],
   ['combo15', 'hard', '⚡', 'Chuỗi sấm sét', 'Đúng liên tiếp 15 câu', (p) => [p.st.maxCombo, 15], 150],
   ['combo40', 'hard', '🌩️', 'Bất bại', 'Đúng liên tiếp 40 câu', (p) => [p.st.maxCombo, 40], 400],
   ['perfect3', 'hard', '💯', 'Điểm tuyệt đối', 'Đạt 100% ở 3 bài kiểm tra', (p) => [p.st.perfect, 3], 300],

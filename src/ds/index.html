@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi" data-app="student">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Island – Trang mẫu giao diện</title>
+<link rel="stylesheet" href="components.css">
+<style>
+  .tile-sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); }
+  .sw { border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); background: var(--surface); font-size: var(--fs-xs); }
+  .sw i { display: block; height: 64px; }
+  .sw div { padding: 8px 10px; } .sw b { display: block; font-size: var(--fs-sm); }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: var(--s2); }
+  .icons span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: var(--r-sm); font-size: 12px; color: var(--text-2); }
+  .icons span:hover { background: var(--surface); color: var(--text); }
+  .icons .ds-ic { width: 24px; height: 24px; color: var(--text); }
+  .hero { position: relative; border-radius: 28px; overflow: hidden; min-height: 320px; display: grid; grid-template-columns: 1.05fr 1fr; background: linear-gradient(120deg, #18205e 0%, #2f3fb8 55%, #4a63f5 100%); color: #fff; box-shadow: var(--e3); }
+  .hero .txt { padding: 48px 44px; display: flex; flex-direction: column; gap: 16px; justify-content: center; z-index: 1; }
+  .hero .txt p { margin: 0; color: #d6dcff; font-size: var(--fs-md); max-width: 440px; }
+  .hero .art { position: relative; } .hero .art svg { position: absolute; inset: 0; width: 100%; height: 100%; } .hero .art::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 38%; z-index: 1; background: linear-gradient(90deg, #3346c4, rgba(51,70,196,0)); pointer-events: none; }
+  .hero .ds-eyebrow { color: var(--sun-400); }
+  .hero .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .hero .xp { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 12px 14px; border-radius: var(--r-md); background: rgba(255,255,255,.1); max-width: 360px; }
+  .hero .xp .ds-progress { flex: 1; background: rgba(255,255,255,.18); }
+  .type-row { display: grid; grid-template-columns: 120px 1fr; align-items: baseline; gap: var(--s4); padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }
+  @media (max-width: 1100px) { .two { grid-template-columns: 1fr; } .hero { grid-template-columns: 1fr; } .hero .art { min-height: 220px; } }
+</style>
+</head>
+<body class="ds">
+<header class="ds-topbar">
+  <a class="ds-brand" href="#" id="brand"></a>
+  <nav class="ds-nav" aria-label="Điều hướng chính"><a href="#" aria-current="page"><i data-ic="compass"></i>Khám phá</a><a href="#"><i data-ic="island"></i>Đảo 3D</a><a href="#"><i data-ic="game"></i>Trò chơi</a><a href="#"><i data-ic="book"></i>Học tập</a></nav>
+  <div style="flex:1"></div>
+  <label class="ds-search" style="width:260px"><i data-ic="search"></i><input class="ds-input" placeholder="Tìm bài học, trò chơi…" aria-label="Tìm kiếm"></label>
+  <button class="ds-btn ghost icon" aria-label="Thông báo"><i data-ic="bell"></i></button>
+  <span class="ds-avatar" style="--sz:36px">NV</span>
+</header>
+
+<main class="ds-container">
+  <section style="margin:28px 0 8px">
+    <div class="ds-hero ds-carousel" id="hero"><div class="ds-track">
+      <article class="ds-slide" style="--c:#1d4f91"><div class="txt"><h2>Đảo IT Island</h2><p>Một hòn đảo 3D để đi dạo, làm nhiệm vụ mỗi ngày, ghé nông trại, sân bóng và gặp bạn cùng lớp.</p><div class="who"><i data-ic="users" data-size="16"></i>Cả lớp cùng ở trên đảo</div><div class="act"><button class="ds-btn light"><i data-ic="island" data-size="16"></i>Vào đảo</button><button class="ds-btn tint">Xem nhiệm vụ hôm nay</button></div></div><div class="pic"><div class="poster">IT ISLAND<small>thế giới tin học 3D</small></div><img src="shots/island.jpg" alt="Toàn cảnh đảo IT Island 3D"></div></article>
+      <article class="ds-slide" style="--c:#7a2620"><div class="txt"><h2>Đấu trường</h2><p>Thầy cô mở phòng, cả lớp vào thi: kéo co hai đội, hacker giải mã, leo núi tinh thông, chặn zombie.</p><div class="who"><i data-ic="trophy" data-size="16"></i>Thi đấu theo thời gian thực qua mạng LAN</div><div class="act"><button class="ds-btn light"><i data-ic="play" data-size="16"></i>Vào phòng thi</button><button class="ds-btn tint">Luật chơi</button></div></div><div class="pic"><div class="poster">ĐẤU TRƯỜNG<small>học mà chơi · chơi mà học</small></div><img src="shots/arena.jpg" alt="Đấu trường trên đảo IT Island"></div></article>
+      <article class="ds-slide" style="--c:#23273a"><div class="txt"><h2>Giải phẫu máy tính</h2><p>Tháo từng linh kiện trong một bộ máy 3D thật: bo mạch, CPU, RAM, card đồ hoạ, nguồn – rồi tự lắp lại.</p><div class="who"><i data-ic="cpu" data-size="16"></i>Khám phá · Luyện tập · Thử thách 3D</div><div class="act"><button class="ds-btn light"><i data-ic="cpu" data-size="16"></i>Mở phòng lắp ráp</button><button class="ds-btn tint">Khám phá linh kiện</button></div></div><div class="pic"><div class="poster">LẮP RÁP 3D<small>từng con ốc, từng khe cắm</small></div><img src="shots/teardown.jpg" alt="Bộ máy tính 3D trong phòng lắp ráp"></div></article>
+    </div></div>
+  </section>
+
+  <section class="ds-section">
+    <div class="ds-section-head"><div><div class="ds-eyebrow">Ảnh bìa minh hoạ</div><h2 class="ds-h2">Mỗi khu một cá tính, chung một phong cách</h2></div><div class="ds-tabs" role="tablist"><button role="tab" aria-selected="true">Tất cả</button><button role="tab" aria-selected="false">Học tập</button><button role="tab" aria-selected="false">Trò chơi</button></div></div>
+    <div class="ds-carousel" id="car"><div class="ds-track" id="covers" style="--card:300px"></div></div>
+  </section>
+
+  <section class="ds-section two">
+    <div class="ds-card">
+      <h3 class="ds-h3">Nút và điều khiển</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0"><button class="ds-btn primary">Bắt đầu</button><button class="ds-btn accent"><i data-ic="gift"></i>Nhận thưởng</button><button class="ds-btn secondary">Để sau</button><button class="ds-btn ghost">Huỷ</button><button class="ds-btn danger"><i data-ic="trash"></i>Xoá</button><button class="ds-btn primary" disabled>Đang khoá</button></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"><button class="ds-btn primary sm">Nhỏ</button><button class="ds-btn secondary sm">Nhỏ</button><button class="ds-btn primary lg">Lớn</button><button class="ds-btn secondary icon ds-tip" data-tip="Cài đặt" aria-label="Cài đặt"><i data-ic="settings"></i></button></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><label class="ds-field"><span>Tên đăng nhập</span><input class="ds-input" value="viet.nguyen"></label><label class="ds-field"><span>Lớp</span><select class="ds-select"><option>7A1</option><option>7A2</option></select></label></div>
+      <div style="display:flex;gap:16px;align-items:center;margin-top:16px;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center" class="ds-small"><input type="checkbox" class="ds-toggle" checked> Âm thanh</label><button class="ds-chip" aria-pressed="true">Khối 7</button><button class="ds-chip" aria-pressed="false">Khối 8</button><span class="ds-badge ok"><span class="dot"></span>Đang kết nối LAN</span><span class="ds-badge warn">Chờ duyệt</span><span class="ds-badge danger">Lỗi</span><span class="ds-badge new">Mới</span></div>
+    </div>
+    <div class="ds-card">
+      <h3 class="ds-h3">Tiến độ và thành tích</h3>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0"><div class="ds-stat"><b>12</b><span>ngày liên tiếp</span><span class="trend">+3 tuần này</span></div><div class="ds-stat"><b>86%</b><span>chính xác IC3</span><span class="trend">+6%</span></div><div class="ds-stat"><b>4/7</b><span>nhiệm vụ hôm nay</span></div></div>
+      <div style="display:flex;gap:16px;align-items:center"><div class="ds-ring" style="--v:72" data-label="72%"></div><div style="flex:1"><div class="ds-small" style="display:flex;justify-content:space-between"><b>Lộ trình Word</b><span class="ds-muted">10/14 dự án</span></div><div class="ds-progress" style="margin:8px 0 14px"><i style="--v:71%"></i></div><div class="ds-small" style="display:flex;justify-content:space-between"><b>Thử thách tốc độ</b><span class="ds-muted">2/3 sao</span></div><div class="ds-progress accent" style="margin-top:8px"><i style="--v:66%"></i></div></div></div>
+      <div style="display:flex;gap:8px;margin-top:20px"><button class="ds-btn secondary" id="tOk"><i data-ic="check"></i>Thử thông báo</button><button class="ds-btn secondary" id="dlg"><i data-ic="info"></i>Thử hộp thoại</button><button class="ds-btn ghost" id="theme"><i data-ic="moon"></i>Xem trước nền tối</button></div>
+    </div>
+  </section>
+
+  <section class="ds-section">
+    <div class="ds-section-head"><div><div class="ds-eyebrow">Chế độ Studio · giáo viên</div><h2 class="ds-h2">Bảng dữ liệu dễ đọc, trạng thái rõ ràng</h2></div><button class="ds-btn secondary"><i data-ic="download"></i>Xuất Excel</button></div>
+    <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Học sinh</th><th>Lớp</th><th>Bài thi</th><th class="num">Điểm</th><th class="num">Đúng</th><th class="num">Thời gian</th><th>Tình trạng</th></tr></thead><tbody>
+      <tr><td><div style="display:flex;gap:10px;align-items:center"><span class="ds-avatar" style="--sz:32px">NA</span><span class="strong">Nguyễn An</span></div></td><td>7A1</td><td>IC3 chủ đề 1</td><td class="num strong">820</td><td class="num">8/10</td><td class="num">5:00</td><td><span class="ds-badge ok">Tốt</span></td></tr>
+      <tr><td><div style="display:flex;gap:10px;align-items:center"><span class="ds-avatar" style="--sz:32px;background:var(--coral-100);color:var(--coral-700)">TB</span><span class="strong">Trần Bình</span></div></td><td>7A1</td><td>Word: Đơn xin nghỉ học</td><td class="num strong">571</td><td class="num">4/7</td><td class="num">8:20</td><td><span class="ds-badge warn">Cần ôn</span></td></tr>
+      <tr><td><div style="display:flex;gap:10px;align-items:center"><span class="ds-avatar" style="--sz:32px;background:var(--palm-100);color:var(--palm-700)">LC</span><span class="strong">Lê Chi</span></div></td><td>7A1</td><td>IC3 chủ đề 2</td><td class="num strong">380</td><td class="num">4/10</td><td class="num">5:00</td><td><span class="ds-badge danger">Chưa đạt</span></td></tr>
+    </tbody></table></div>
+    <p class="ds-caption" style="margin-top:8px">Dữ liệu trong bảng là ví dụ minh hoạ cho trang mẫu; các màn thật dùng dữ liệu của lớp.</p>
+  </section>
+
+  <section class="ds-section two">
+    <div class="ds-card"><h3 class="ds-h3">Chữ – thang 7 bậc, Inter</h3>
+      <div class="type-row"><span class="ds-caption">44 · Display</span><span class="ds-display" style="font-size:44px">Khám phá</span></div>
+      <div class="type-row"><span class="ds-caption">32 · H1</span><span class="ds-h1">Tin học quanh em</span></div>
+      <div class="type-row"><span class="ds-caption">24 · H2</span><span class="ds-h2">Lộ trình Office</span></div>
+      <div class="type-row"><span class="ds-caption">20 · H3</span><span class="ds-h3">Nhiệm vụ hôm nay</span></div>
+      <div class="type-row"><span class="ds-caption">16 · Thân bài</span><span>Trả lời đúng để leo lên đỉnh núi tri thức.</span></div>
+      <div class="type-row"><span class="ds-caption">14 · Nhỏ</span><span class="ds-small">Còn 3 câu nữa là xong chặng này.</span></div>
+      <div class="type-row" style="border:0"><span class="ds-caption">12 · Chú thích</span><span class="ds-caption">Cập nhật 2 phút trước</span></div>
+    </div>
+    <div class="ds-card"><h3 class="ds-h3">Trạng thái trống</h3><div class="ds-empty" id="empty"><h3>Chưa có đề nào cho lớp này</h3><p>Khi thầy cô giao đề, đề sẽ hiện ở đây. Trong lúc chờ, em có thể ôn luyện ngân hàng IC3.</p><button class="ds-btn primary"><i data-ic="book"></i>Ôn luyện IC3</button></div>
+      <div class="ds-skel" style="height:14px;width:70%;margin:8px auto"></div><div class="ds-skel" style="height:14px;width:50%;margin:8px auto"></div>
+    </div>
+  </section>
+
+  <section class="ds-section">
+    <div class="ds-section-head"><div><div class="ds-eyebrow">Hệ màu</div><h2 class="ds-h2">Trời, biển, cát, mặt trời – từ chính biểu tượng IT Island</h2></div></div>
+    <div class="tile-sw" id="sw"></div>
+  </section>
+
+  <section class="ds-section">
+    <div class="ds-section-head"><div><div class="ds-eyebrow">Bộ icon</div><h2 class="ds-h2"><span id="icN"></span> icon nét đều thay cho emoji</h2></div></div>
+    <div class="icons" id="icons"></div>
+  </section>
+</main>
+<script src="ds.js"></script>
+<script src="art.js"></script>
+<script>
+  document.getElementById('brand').innerHTML = DS.logo(34) + '<span>IT Island<small>Học Tin học – khám phá thế giới số</small></span>';
+  const NAMES = { island: ['Đảo IT Island', 'Thế giới 3D: đi dạo, làm nhiệm vụ, gặp bạn bè.', 'Trải nghiệm'], ic3: ['Ôn luyện IC3', 'Ngân hàng câu hỏi theo chủ đề, có giải thích.', 'Học tập'], arena: ['Đấu trường', 'Thi đấu cả lớp: kéo co, hacker, leo núi…', 'Trò chơi'], office: ['Phòng Office', 'Word, Excel, PowerPoint như thật, chấm từng bước.', 'Học tập'], code: ['Khu lập trình', 'Python, Web, C++ chạy ngay trong máy.', 'Học tập'], hardware: ['Lắp ráp máy tính', 'Tháo lắp linh kiện 3D, hiểu từng bộ phận.', 'Khám phá'] };
+  document.getElementById('covers').innerHTML = DS.covers.map((k) => `<a class="ds-cover" href="#"><span class="ds-cover-tag ds-badge" style="background:rgba(255,255,255,.92);color:var(--text)">${NAMES[k][2]}</span><div class="ds-cover-art">${DS.cover(k)}</div><div class="ds-cover-body"><h3>${NAMES[k][0]}</h3><p>${NAMES[k][1]}</p><div class="ds-cover-meta"><i data-ic="arrowR" data-size="14"></i>Mở</div></div></a>`).join('');
+    document.getElementById('empty').insertAdjacentHTML('afterbegin', DS.emptyArt());
+  const SW = [['Island 500', '#4a63f5', 'Màu chính · nút, liên kết'], ['Island 900', '#18205e', 'Nền hero, chữ đậm'], ['Sky 500', '#2f9bf0', 'Thông tin, trời'], ['Sun 500', '#ffad14', 'XP, phần thưởng'], ['Sand 100', '#fdf0d9', 'Nền ấm khu Khám phá'], ['Palm 500', '#1fa463', 'Đúng, hoàn thành'], ['Coral 500', '#ff6a55', 'Bản Giáo viên, mới'], ['Ink 900', '#0f1a3a', 'Chữ chính'], ['Ink 500', '#5a6480', 'Chữ phụ'], ['Danger', '#e5484d', 'Lỗi, xoá']];
+  document.getElementById('sw').innerHTML = SW.map(([n, c, d]) => `<div class="sw"><i style="background:${c}"></i><div><b>${n}</b>${c} · ${d}</div></div>`).join('');
+  const ic = Object.keys(DS.icons); document.getElementById('icN').textContent = ic.length;
+  document.getElementById('icons').innerHTML = ic.map((k) => `<span><i data-ic="${k}"></i>${k}</span>`).join('');
+  DS.hydrate(); DS.carousel(document.getElementById('car')); DS.hero(document.getElementById('hero')); document.querySelector('#hero .ds-slide:nth-child(2)') && document.getElementById('hero').querySelector('.ds-track').scrollTo({left: 0});
+  document.getElementById('tOk').onclick = () => DS.toast('Đã lưu tiến độ của em', 'ok');
+  document.getElementById('dlg').onclick = () => DS.dialog({ title: 'Nộp bài?', body: '<p class="ds-muted">Em còn 2 câu chưa trả lời. Nộp bài bây giờ thì 2 câu đó tính là sai.</p>', actions: [['Làm tiếp', false, 'secondary'], ['Nộp bài', true, 'primary']] }).then((v) => v && DS.toast('Đã nộp bài', 'ok'));
+  document.getElementById('theme').onclick = () => DS.theme(DS.theme() === 'dark' ? 'light' : 'dark');
+</script>
+</body>
+</html>

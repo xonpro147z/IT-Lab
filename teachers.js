@@ -10,6 +10,7 @@ const path = require('path');
 const { Fb, niceErr } = require('./cloud');
 const { googleLogin } = require('./google');
 const { cid } = require('./accounts');
+const { isOfficial } = require('./grade');
 /* đề kiểm tra chính thức (isOfficial trong grade.js) không đưa lên Firebase: chưa có máy chủ chấm để giấu đáp án, chỉ làm qua LAN */
 const DENY_ADMIN = 'Firebase từ chối: chỉ chủ hệ thống (máy có UID ghi trong nút owner) mới cấp/sửa/xoá quyền quản trị; không ai sửa được tài khoản quản trị chính.';
 const { parseCls } = require('./classkey');
@@ -20,6 +21,10 @@ const okMail = (g) => !g || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g);
 const H = (u, pw) => crypto.createHash('sha256').update('thl-tch:' + u + ':' + pw).digest('hex');
 const LH = (u, pw) => crypto.createHash('sha256').update('thl-tch-local:' + u + ':' + pw).digest('hex'); // bản lưu trên máy, khác bản trên mây
 const MEDIA_RE = /[a-f0-9]{16}\.(?:png|jpg|gif|webp)/g;
+const MEDIA_ANY = /[a-f0-9]{16}\.(?:png|jpg|gif|webp|mp4|webm)/g;
+const keyOf = (id) => String(id).replace(/[.#$\[\]/]/g, '_');
+const hasBody = (x) => !!((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length) || (x.kind === 'office' && ((x.office || []).length || (x.officeCustom || []).length)) || (x.kind === 'notice' && x.notice));
+const isLive = (x) => !!x.published && !(x.exam && !x.practice) && hasBody(x); // học sinh được nhận qua Internet
 const okU = (u) => /^[a-z0-9._]{3,40}$/.test(u);
 const isNet = (e) => !e.status || e.status >= 500 || /fetch failed|timeout|ENOTFOUND|ECONN/i.test(e.message || '');
 const isDenied = (e) => e.status === 401 || e.status === 403 || /Permission denied/i.test(e.message || '');
@@ -49,7 +54,7 @@ class Teachers {
       await fb.put(`tses/${fb.uid}`, { u, k: H(u, pw), t: { '.sv': 'timestamp' } });
       const p = await fb.get(`tch/${u}`); if (!p) { await fb.del(`tses/${fb.uid}`).catch(() => {}); return { ok: false, msg: 'Tài khoản đã bị xoá.' }; }
       if (p.lk) { await fb.del(`tses/${fb.uid}`).catch(() => {}); return { ok: false, msg: 'Tài khoản đã bị quản trị viên khoá.' }; }
-      this.me = { u, n: p.n, r: p.r === 'admin' ? 'admin' : 'teacher', cls: clsList(p.cls) }; this.remember(u, pw, this.me);
+      this.me = { u, n: p.n, r: p.r === 'admin' ? 'admin' : 'teacher', cls: clsList(p.cls) }; this.remember(u, pw, this.me); await this.loadAll();
       return { ok: true, me: this.me };
     } catch (e) {
       if (isDenied(e)) return { ok: false, msg: 'Sai tên đăng nhập hoặc mật khẩu.' };
@@ -91,11 +96,11 @@ class Teachers {
       await fb.put(`tses/${fb.uid}`, { u, g: g.email, t: { '.sv': 'timestamp' } });
       this._fb = fb; this._k = c.apiKey + c.databaseURL;
       if (all[u].lk) { await fb.del(`tses/${fb.uid}`).catch(() => {}); return { ok: false, msg: 'Tài khoản đã bị quản trị viên khoá.' }; }
-      this.me = { u, n: all[u].n || g.name, r: all[u].r === 'admin' ? 'admin' : 'teacher', g: g.email, cls: clsList(all[u].cls) };
+      this.me = { u, n: all[u].n || g.name, r: all[u].r === 'admin' ? 'admin' : 'teacher', g: g.email, cls: clsList(all[u].cls) }; await this.loadAll();
       return { ok: true, me: this.me };
     } catch (e) { return { ok: false, msg: isDenied(e) ? 'Firebase chưa có quy tắc mới cho đăng nhập Google – vào Quản trị › Kết nối Internet, sao chép lại Quy tắc và dán vào Firebase.' : niceErr(e) }; }
   }
-  logout() { const fb = this.fb(); if (fb && this.me && !this.me.local) fb.del(`tses/${fb.uid}`).catch(() => {}); this.me = null; this._k = ''; /* lần sau dùng lại tài khoản ẩn danh của máy */ }
+  logout() { this._at = this._n = this._other = 0; this._errs = this._big = null; this.res = {}; const fb = this.fb(); if (fb && this.me && !this.me.local) fb.del(`tses/${fb.uid}`).catch(() => {}); this.me = null; this._k = ''; /* lần sau dùng lại tài khoản ẩn danh của máy */ }
   admin() { if (!this.me || this.me.r !== 'admin') throw new Error('Chỉ tài khoản quản trị (admin) làm được việc này.'); return this.fb(); }
 
   async list() {
@@ -147,7 +152,7 @@ class Teachers {
     const world = Object.fromEntries(await Promise.all(rooms.map(async (r) => [r, await fb.get(`world/${r}`, 15000).catch(() => null)])));
     for (const room of Object.values(world || {})) for (const isl of Object.values(room || {})) for (const p of Object.values((isl && isl.p) || {})) if (p && now - (+p.t || 0) < 120000) online++; // có mặt trên đảo trong 2 phút
     const cls = new Set(S.map((x) => x.k).filter(Boolean));
-    return { teachers: T.filter((x) => x.r !== 'admin').length, admins: T.filter((x) => x.r === 'admin').length, tLocked: T.filter((x) => x.lk).length, students: S.length, sLocked: S.filter((x) => x.lk).length, classes: cls.size, sets: Object.keys(setsBy || {}).length, assigned: Object.values(asg || {}).reduce((n, c) => n + Object.keys(c || {}).length, 0), reqs: Object.keys(treq || {}).length, online };
+    return { teachers: T.filter((x) => x.r !== 'admin').length, admins: T.filter((x) => x.r === 'admin').length, tLocked: T.filter((x) => x.lk).length, students: S.length, sLocked: S.filter((x) => x.lk).length, classes: cls.size, sets: Object.keys(setsBy || {}).filter((k) => !k.startsWith('idx_')).length, assigned: Object.values(asg || {}).reduce((n, c) => n + Object.keys(c || {}).length, 0), reqs: Object.keys(treq || {}).length, online };
   }
   async lock(u, on) { // khoá/mở tài khoản giáo viên: luật coi GV bị khoá như không có quyền
     const fb = this.admin(); if (u === this.me.u) return { ok: false, msg: 'Không tự khoá tài khoản đang dùng được.' };
@@ -211,23 +216,121 @@ class Teachers {
   }
   myCls() { return [...new Set(((this.me && this.me.cls) || []).map(cid).filter(Boolean))]; }
   asgCls(set) { const mine = this.myCls(), want = Array.isArray(set.cls) && set.cls.length ? set.cls.map(cid) : mine; return [...new Set(want)].filter((c) => c && (this.me.r === 'admin' || mine.includes(c))); } // lớp GV chọn trong đề (đề không chọn lớp = mọi lớp mình phụ trách, giống mạng LAN), chỉ lớp đang phụ trách
+  // quản trị viên không có "lớp phụ trách": lấy mọi lớp trong trường để chọn khi giao đề (chỉ giao lớp được tích, không tự giao cả trường)
+  async loadAll() {
+    if (this.me.r !== 'admin') return;
+    const fb = this.fb(), [t, a] = await Promise.all(['tch', 'sacc/main'].map((k) => fb.get(k, 6000).catch(() => null))), m = new Map();
+    for (const c of [...Object.values(t || {}).flatMap((x) => clsList(x.cls)), ...Object.values(a || {}).map((x) => (x.c ? (x.s ? x.s + '/' : '') + x.c : ''))]) if (cid(c) && !m.has(cid(c))) m.set(cid(c), c);
+    this.me.all = [...m.values()].sort((x, y) => x.localeCompare(y, 'vi', { numeric: true }));
+  }
+  // Mọi đề có nội dung đều được cất ở sets/{id} (chỉ chủ đề và quản trị viên đọc được). Học sinh chỉ đọc được đề có tên trong asg/ của lớp mình,
+  // nên bản nháp và bài kiểm tra chỉ làm ở lớp nằm trên mạng mà không lộ.
   async publish(set, mediaDir) {
-    const fb = this.fb(); if (!fb) return { ok: false, msg: 'Máy này chưa cài kết nối Internet (Cài đặt › Thi đấu qua Internet).' };
+    const fb = this.fb(); if (!fb) return { ok: false, msg: 'Máy này chưa cài kết nối Internet (Quản trị › Kết nối Internet).' };
     if (!this.me || this.me.local || this.me.offline) return { ok: false, msg: 'Thầy cô đang đăng nhập không có Internet – đăng nhập lại khi có mạng, đề sẽ tự lên.' };
     if (!set || !set.id) return { ok: false };
-    const key = String(set.id).replace(/[.#$\[\]/]/g, '_');
-    if (!set.published || set.exam && !set.practice || !((set.qs && set.qs.length) || (set.kind === 'lesson' && set.slides && set.slides.length || (set.kind === 'office' && ((set.office || []).length || (set.officeCustom || []).length)) || (set.kind === 'notice' && !!set.notice)))) { for (const c of this.myCls()) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); await fb.del(`sets/${key}`).then(() => fb.del(`setsBy/${key}`)).catch(() => {}); return { ok: false, msg: set.published && set.exam && !set.practice ? 'Bài kiểm tra chỉ làm ở lớp – muốn học sinh làm ở nhà thì bật thêm “Ôn luyện”.' : '' }; } // đề hoặc bài giảng
+    const key = keyOf(set.id), u = this.me.u, own = await fb.get(`setsBy/${key}`);
+    if (own && own !== u && this.me.r !== 'admin') return { ok: false, msg: `Đề này thuộc tài khoản “${own}”. Thầy cô nhân bản đề rồi giao bản sao.` };
+    const body = JSON.stringify({ ...set, by: own || u, byName: own && own !== u ? set.byName || '' : this.me.n });
+    if (body.length >= 400000) throw new Error('đề quá lớn, hãy tách thành hai đề');
+    const live = isLive(set), cls = live ? this.asgCls(set) : [], old = this.syncOf(u).s[key];
+    // thu hồi khỏi lớp không còn được giao TRƯỚC khi ghi nội dung mới
+    if (own) for (const c of new Set(old ? old.c.split(',') : [...this.myCls(), ...(this.me.all || []).map(cid)])) if (c && !cls.includes(c)) await fb.del(`asg/main/${c}/${key}`).catch((e) => { if (isNet(e) || isOfficial(set)) throw e; });
     const up = (this.T.cfg.smediaUp = this.T.cfg.smediaUp || {});
-    for (const f of new Set(JSON.stringify(set).match(MEDIA_RE) || [])) {
+    for (const f of new Set(body.match(MEDIA_RE) || [])) {
       if (up[f]) continue; const p = path.join(mediaDir, f); if (!fs.existsSync(p) || fs.statSync(p).size > 600 * 1024) continue;
-      await fb.put(`smedia/${f.replace('.', '_')}`, fs.readFileSync(p).toString('base64'), 60000); up[f] = 1;
+      await fb.put(`smedia/${f.replace('.', '_')}`, fs.readFileSync(p).toString('base64'), 60000); up[f] = 1; this.T.saveCfg();
     }
-    this.T.saveCfg();
-    await fb.put(`setsBy/${key}`, this.me.u);
-    await fb.put(`sets/${key}`, JSON.stringify({ ...set, by: this.me.u, byName: this.me.n }), 60000);
-    await (set.shared ? fb.put(`setsPub/${key}`, true) : fb.del(`setsPub/${key}`)).catch(() => {}); // kho chung hoặc riêng tư
-    const cls = this.asgCls(set); for (const c of cls) await fb.put(`asg/main/${c}/${key}`, true); for (const c of this.myCls()) if (!this.asgCls(set).includes(c)) await fb.del(`asg/main/${c}/${key}`).catch(() => {}); // bỏ chọn lớp = thu hồi await this.log('giao bài', `${set.title || key} → ${this.asgCls(set).join(', ')}`); // shortcut: giao cho mọi lớp GV phụ trách (set.cls nếu có); chưa có UI chọn lớp
-    return cls.length ? { ok: true, cls } : { ok: false, msg: 'Thầy cô chưa được giao lớp nào trên mạng – nhờ quản trị viên ghi “Lớp phụ trách”, rồi đăng nhập lại.' };
+    if (!own) await fb.put(`setsBy/${key}`, u);
+    await fb.put(`sets/${key}`, body, 60000);
+    await (live && set.shared ? fb.put(`setsPub/${key}`, true) : fb.del(`setsPub/${key}`)).catch(() => {}); // kho chung hoặc riêng tư
+    for (const c of cls) await fb.put(`asg/main/${c}/${key}`, true);
+    if (cls.length) return { ok: true, cls };
+    return { ok: false, cls, msg: !set.published ? '' : isOfficial(set) ? 'Bài kiểm tra chỉ làm ở lớp – muốn học sinh làm ở nhà thì bật thêm “Ôn luyện”.' : this.me.r === 'admin' ? 'Chưa chọn lớp nào. Mở Cài đặt đề, tích lớp ở mục “Giao cho lớp” để học sinh ở nhà thấy đề.' : 'Thầy cô chưa được giao lớp nào trên mạng – nhờ quản trị viên ghi “Lớp phụ trách”, rồi đăng nhập lại.' };
+  }
+  // ---- Kho đề theo tài khoản: soạn ở máy nào, đăng nhập máy khác cũng thấy (cả bản nháp và bài giảng) ----
+  // setsBy/{id} = chủ đề; sets/idx_{u} = { id: lúc sửa cuối, số âm = đã xoá } để lần sau chỉ tải đề có thay đổi (gói miễn phí tính lượng tải về).
+  // Trên máy: cfg.libSync[u] = { s: { id: { t: bản đã khớp với mạng, c: lớp đã giao } }, d: { id: lúc xoá, chờ báo lên mạng } }
+  syncOf(u) { const L = (this.T.cfg.libSync = this.T.cfg.libSync || {}); return (L[u] = L[u] || { s: {}, d: {} }); }
+  libOff() { return !this.fb() ? 'nocloud' : !this.me || this.me.local ? 'local' : this.me.offline ? 'offline' : ''; }
+  libState() { return { off: this.libOff(), busy: !!this._p, at: this._at || 0, n: this._n || 0, err: this._errs || [], big: this._big || [], other: this._other || 0 }; }
+  dropSet(id) { // giáo viên xoá đề trên máy này → báo cho các máy khác (_sync hỏi lại setsBy, chỉ xoá trên mạng đề của chính mình)
+    if (!this.me || this.me.local) return; const x = this.T.lib.sets.find((y) => y.id === id), S = this.syncOf(this.me.u), k = keyOf(id);
+    if (S.s[k] || (x && (!x.by || x.by === this.me.u))) { S.d[k] = Date.now(); this.T.saveCfg(); }
+  }
+  sync(full) { // mỗi lúc chỉ một lượt chạy; đang chạy mà có thay đổi thì chạy thêm lượt nữa
+    if (full) this._full = true;
+    if (this._p) { this._again = true; return this._p; }
+    if (this.libOff()) return Promise.resolve(this.libState());
+    const run = async () => {
+      do {
+        this._again = false; const f = this._full; this._full = false;
+        try { await this._sync(f); } catch (e) { this._errs = [niceErr(e)]; this._full = this._full || f; if (!this._again) break; }
+        for (let i = 0; this._again && !this._now && i < 30; i++) await new Promise((r) => setTimeout(r, 100)); // gõ liên tục: 3 giây lên mạng một lần
+      } while (this._again && !this.libOff());
+    };
+    this._p = run().finally(() => { this._p = null; this.onLib(this._got || []); this._got = []; });
+    this.onLib([]); return this._p.then(() => this.libState());
+  }
+  onLib() {} // ic3main gắn: báo giao diện vẽ lại (danh sách id vừa đổi từ mạng)
+  async _sync(full) {
+    const fb = this.fb(), T = this.T, me = this.me, u = me.u, idx = 'idx_' + keyOf(u), { s: S, d: D } = this.syncOf(u), errs = [], big = new Set(), alive = () => this.me === me;
+    const from = (T.cfg.libFrom = T.cfg.libFrom || {}), local = () => new Map(T.lib.sets.map((x) => [keyOf(x.id), x]));
+    let owners = null, I = {}, idxOk = await fb.get(`setsBy/${idx}`);
+    if (idxOk) { try { I = JSON.parse(await fb.get(`sets/${idx}`, 20000)) || {}; } catch (e) { if (e.status || !(e instanceof SyntaxError)) throw e; } }
+    if (full) { owners = (await fb.get('setsBy', 20000)) || {}; for (const k of Object.keys(I)) if (owners[k] !== u) delete I[k]; for (const k of Object.keys(owners)) if (owners[k] === u && !k.startsWith('idx_') && I[k] === undefined) I[k] = null; }
+    if (!alive()) return;
+    // ---- tải về ----
+    if (full) {
+      const need = []; let L = local();
+      for (const [k, t] of Object.entries(I)) {
+        const x = L.get(k), s = S[k]; if (D[k]) continue;
+        if (t !== null && t < 0) { if (x && (x.updated || 0) <= -t && (s || x.by === u)) { T.delSet(x.id); delete S[k]; (this._got = this._got || []).push(x.id); } continue; } // đã xoá ở máy khác
+        if (t !== null && x && ((s && s.t === t) || (!s && (x.updated || 0) === t))) { if (!s) S[k] = { t, c: isLive(x) ? this.asgCls(x).join(',') : '' }; continue; }
+        need.push(k);
+      }
+      for (let i = 0; i < need.length; i += 6) { // từng nhóm 6 đề: mạng trường chậm vẫn không nghẽn
+        const got = await Promise.all(need.slice(i, i + 6).map((k) => fb.get(`sets/${k}`, 60000).then((v) => { try { return [k, v && JSON.parse(v)]; } catch { return [k, null]; } }).catch((e) => { if (isNet(e)) throw e; errs.push('Không tải được một đề: ' + niceErr(e)); return [k, null]; })));
+        for (const [k, x] of got) {
+          if (!x || !x.id || keyOf(x.id) !== k) continue;
+          if (x.del) { I[k] = -x.del; const y = local().get(k); if (y && (y.updated || 0) <= x.del && S[k]) { T.delSet(y.id); delete S[k]; } continue; }
+          const miss = [];
+          for (const f of new Set(JSON.stringify(x).match(MEDIA_ANY) || [])) { const p = path.join(T.mediaDir, f); if (fs.existsSync(p)) continue; const b = /\.(mp4|webm)$/.test(f) ? null : await fb.get(`smedia/${f.replace('.', '_')}`, 60000).catch(() => null); if (b) { fs.mkdirSync(T.mediaDir, { recursive: true }); fs.writeFileSync(p, Buffer.from(b, 'base64')); } else miss.push(f); }
+          if (miss.length) big.add(x.title || k);
+          if (!alive()) return;
+          if (!Array.isArray(x.qs)) x.qs = []; if (x.by === u) delete x.byName;
+          const y = local().get(k), s = S[k], t = x.updated || 0; I[k] = t; // đọc lại sau khi chờ mạng: có thể vừa bị sửa trên máy này
+          if (y && (y.updated || 0) > t && !(s && s.t !== t)) continue; // bản trên máy mới hơn → đưa lên ở dưới
+          if (y && s && s.t !== t && s.t !== (y.updated || 0)) T.lib.sets.unshift({ ...y, id: 's' + crypto.randomBytes(5).toString('hex'), title: (y.title || 'Đề') + ' (bản trên máy này)', published: false, updated: Date.now() }); // sửa ở cả hai máy: giữ cả hai
+          const n = T.lib.sets.findIndex((z) => keyOf(z.id) === k); if (n >= 0) T.lib.sets[n] = x; else { T.lib.sets.unshift(x); from[k] = u; }
+          S[k] = { t, c: isLive(x) ? this.asgCls(x).join(',') : '' }; (this._got = this._got || []).push(x.id); this._n = (this._n || 0) + 1;
+        }
+        T.saveLib(); T.saveCfg();
+      }
+    }
+    // ---- đưa lên ----
+    const solo = Object.keys(this.cache()).length <= 1, sent = {}; let other = 0, dirty = !idxOk && Object.keys(I).length > 0;
+    for (const [k, x] of local()) {
+      if (!alive()) return;
+      if ((from[k] && from[k] !== u) || (x.by && x.by !== u) || (owners && owners[k] && owners[k] !== u)) { if (owners && owners[k] && !from[k]) other++; continue; } // của tài khoản khác dùng chung máy
+      const t = x.updated || 0, c = isLive(x) ? this.asgCls(x).join(',') : '', s = S[k];
+      if (!s && !hasBody(x)) continue; // bản nháp trống
+      if (!s && !x.by && !x.published && !solo) continue; // nháp cũ trên máy nhiều giáo viên dùng: chưa biết của ai, chờ chủ mở ra sửa
+      if (s && s.t === t && s.c === c && I[k] !== undefined) continue;
+      if (!full && s && I[k] !== undefined && Math.abs(I[k]) > s.t) { this._full = this._again = true; continue; } // máy khác vừa sửa đề này → tải về trước
+      try { this.res = this.res || {}; const r = await this.publish(x, T.mediaDir); if (!r.cls) { errs.push(`“${x.title}”: ${r.msg}`); continue; } this.res[k] = { t, r }; sent[k] = S[k] = { t, c: r.cls.join(',') }; I[k] = t; dirty = true; for (const f of JSON.stringify(x).match(MEDIA_ANY) || []) if (!T.cfg.smediaUp[f]) big.add(x.title || k); }
+      catch (e) { if (isNet(e) && !/đề quá lớn/.test(e.message)) throw e; errs.push(`“${x.title}”: ${niceErr(e)}`); }
+    }
+    for (const [k, at] of Object.entries(D)) {
+      if ((await fb.get(`setsBy/${k}`)) === u) {
+        for (const c of new Set([...((S[k] && S[k].c) || '').split(','), ...this.myCls()])) if (c) await fb.del(`asg/main/${c}/${k}`).catch((e) => { if (isNet(e)) throw e; });
+        await fb.del(`setsPub/${k}`).catch(() => {}); await fb.put(`sets/${k}`, JSON.stringify({ id: k, del: at })); I[k] = -at; dirty = true;
+      }
+      delete D[k]; delete S[k];
+    }
+    if (dirty) { for (const k of Object.keys(I)) if (I[k] === null) delete I[k]; try { if (!idxOk) await fb.put(`setsBy/${idx}`, u); await fb.put(`sets/${idx}`, JSON.stringify(I), 20000); } catch (e) { for (const k of Object.keys(sent)) if (S[k] === sent[k]) delete S[k]; throw e; } } // mục lục chưa ghi được → lần sau đưa lại
+    T.saveCfg(); this._errs = errs; if (full) { this._big = [...big]; this._other = other; } else if (big.size) this._big = [...new Set([...(this._big || []), ...big])];
+    this._at = Date.now();
   }
   // cài đặt chung cả trường (chủ đề theo mùa…): ai cũng đọc, admin mới ghi
   async getCfg() { const fb = this.fb(); if (!fb) return null; try { return await fb.get('cfg'); } catch { return null; } }
@@ -253,6 +356,7 @@ const TC = (c) => `${IS_T} && $sid === 'main' && root.child('tcls/' + ${WHO} + '
 const KOF = (node) => `${node}.child('k').isString()`;
 const MYSTU = (node) => `(${IS_A}) || (${KOF(node)} && ${TC(node + ".child('k').val()")})`; // HS (node sacc) thuộc lớp mình phụ trách
 const SACC = "root.child('sacc/' + $sid + '/' + $u)";
+const MYREC = `root.child('sacc/' + ${SS} + '/' + ${SN})`; // hồ sơ của HS đang đăng nhập (chỉ dùng sau khi đã kiểm SU)
 const TEACHER_RULES = {
   owner: { '.read': 'auth != null', '.write': false },
   tch: { '.read': 'auth != null', $u: { '.write': `(${BOOT}) || ((${IS_A}) && $u !== ${MAINU} && ((!data.exists() || data.child('r').val() !== 'admin') && (!newData.exists() || newData.child('r').val() !== 'admin') || ${OWNER}))` } }, // chỉ chủ hệ thống cấp/sửa/xoá ADMIN; không ai đụng ADMIN chính
@@ -271,7 +375,10 @@ const TEACHER_RULES = {
   sacc: { $sid: { '.read': IS_A, $u: { '.read': `(${SELF}) || ${MYSTU('data')}`, '.write': `(${IS_A}) || ((!data.exists() || (${KOF('data')} && ${TC("data.child('k').val()")})) && (!newData.exists() || (${KOF('newData')} && ${TC("newData.child('k').val()")})))` } } },
   // res/{sid}/{u}/{id}: bài HS làm ở NHÀ (không gặp máy GV qua LAN) – chỉ thêm, không sửa/xoá; GV lớp mình đọc rồi chấm lại trên máy GV
   res: { $sid: { $u: { '.read': `(${SELF}) || ${MYSTU(SACC)}`, '.indexOn': ['at'], $id: { '.write': `((${SELF}) && !data.exists()) || (${MYSTU(SACC)} && !newData.exists() && data.child('at').val() < now - 31536000000)`, '.validate': "newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 1000 && newData.child('at').val() === now && newData.child('j').isString() && newData.child('j').val().length < 40000 && $id.length <= 64" } } } },
-  prog: { $sid: { $u: { '.read': `(${SELF}) || ${MYSTU(SACC)}`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000)" } } }, // tiến độ TỰ LUYỆN do máy HS ghi – không phải điểm chính thức
+  prog: { $sid: { $u: { '.read': `(${SELF}) || ${MYSTU(SACC)}`, '.write': SELF, '.validate': "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 70000 && (!newData.child('d').exists() || (newData.child('d').isString() && newData.child('d').val().length < 200000)))" } } }, // tiến độ TỰ LUYỆN do máy HS ghi – không phải điểm chính thức
+  // rank/{sid}/{u}: bảng xếp hạng. HS chỉ ghi dòng của mình với đúng tên, lớp, trường trong hồ sơ; chỉ đọc được các dòng CÙNG TRƯỜNG (bắt buộc truy vấn theo s = trường của mình)
+  rank: { $sid: { '.indexOn': ['s'], '.read': `(${IS_A}) || (${SU} && ${SS} === $sid && !${MYREC}.child('lk').exists() && ${MYREC}.child('s').isString() && ${MYREC}.child('s').val().length > 0 && query.orderByChild === 's' && query.equalTo === ${MYREC}.child('s').val())`,
+    $u: { '.read': SELF, '.write': `((${SELF}) && newData.exists()) || (${IS_A} && !newData.exists()) || (${MYSTU(SACC)} && !newData.exists())`, '.validate': `!newData.exists() || (${SACC}.child('s').val().length > 0 && newData.child('n').val() === ${SACC}.child('n').val() && newData.child('c').val() === ${SACC}.child('c').val() && newData.child('s').val() === ${SACC}.child('s').val() && newData.child('x').isNumber() && newData.child('x').val() <= 10000000 && newData.child('b').isNumber() && newData.child('b').val() >= 0 && newData.child('b').val() <= newData.child('x').val() && newData.child('wk').isString() && newData.child('wk').val().length <= 10 && newData.child('t').val() === now)` } } },
   // đề: riêng tư mặc định; setsPub/{id} = chia sẻ cho mọi GV (kho chung); setsBy/{id} = chủ đề
   setsBy: { '.read': 'auth != null', $id: { '.write': `(${IS_A}) || (${IS_T} && (!data.exists() || data.val() === ${WHO}) && (!newData.exists() || newData.val() === ${WHO}))` } },
   setsPub: { '.read': 'auth != null', $id: { '.write': `(${IS_A}) || (${IS_T} && root.child('setsBy/' + $id).val() === ${WHO})` } },

@@ -1,0 +1,15 @@
+/* Màn đăng nhập học sinh: cùng bầu trời với trang chủ (home.css), thẻ giấy bên trái */
+.login .sky { min-height: 100vh; align-items: center; }
+.login #box { position: relative; width: min(430px, 100%); padding: 30px 32px; margin: 24px 0 60px; display: flex; flex-direction: column; gap: 16px; }
+.login h1 { font-size: 32px; line-height: 1.2; } .login .brand { display: flex; align-items: center; gap: 10px; font: 700 20px var(--story); }
+.login .ds-field { font-size: 15px; } .login .ds-input { height: 50px; font-size: 17px; border-radius: 14px; } .login textarea.ds-input { height: 74px; padding: 10px 12px; font-size: 14px; }
+.login .pw { position: relative; } .login .pw .ds-input { padding-right: 76px; } .login .pw button { position: absolute; right: 6px; top: 6px; height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--ink2); font: 600 14px var(--font); cursor: pointer; } .login .pw button:hover { background: #eef1fb; color: var(--ink); }
+.login .go { width: 100%; justify-content: center; } .login .go:disabled { opacity: .7; }
+.login .rec { display: flex; flex-wrap: wrap; gap: 8px; } .login .rec button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 0; border-radius: 16px; background: #eef2ff; color: var(--ink); font: 600 14px/1.2 var(--font); text-align: left; cursor: pointer; } .login .rec button:hover { background: #ffe9a8; } .login .rec small { display: block; font-weight: 400; font-size: 12px; color: var(--ink2); } .login .rec p { width: 100%; font-size: 14px; }
+.login .fine { font-size: 14px; } .login .link { border: 0; background: none; padding: 0; color: #3345c9; font: 600 14px var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.login .steps { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 14px; } .login .steps li { display: flex; align-items: center; gap: 12px; font-size: 17px; color: var(--ink2); } .login .steps i { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 3px solid #d5dcf3; }
+.login .steps .on { color: var(--ink); font-weight: 600; } .login .steps .on i { border-color: #ffc53d #ffc53d #ffc53d transparent; animation: spin 1s linear infinite; } .login .steps .ok { color: var(--ink); } .login .steps .ok i { border: 0; background: #2fa866; color: #fff; } .login .steps .no i { border: 0; background: #ffe2a8; color: #7a4a00; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 900px) { .login .isle { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .login .steps .on i { animation-duration: 3s !important; } }
+.login .ds-container { position: relative; z-index: 1; }

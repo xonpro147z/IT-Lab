@@ -1,6 +1,6 @@
 {
   "name": "tinhoclab",
-  "version": "1.89.3",
+  "version": "2.0.1",
   "description": "Phần mềm thực hành Tin học: lắp ráp máy tính 3D, giả lập Word, Excel, PowerPoint",
   "main": "main.js",
   "scripts": {
@@ -42,6 +42,7 @@
       "lan.js",
       "grade.js",
       "classkey.js",
+      "rank.js",
       "peer.js",
       "accounts.js",
       "teachers.js",

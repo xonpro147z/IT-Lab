@@ -1,185 +1,84 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-app="student">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:">
-<title>IT Island</title>
-<link rel="stylesheet" href="common.css">
-<link rel="stylesheet" href="ui/mono.css">
-<link rel="stylesheet" href="ui/lab.css">
+<title>IT Island – Khám phá</title>
+<script>{ const h = new Date().getHours() + new Date().getMinutes() / 60; document.documentElement.dataset.sky = h >= 5 && h < 16 ? 'sang' : h >= 16 && h < 18.5 ? 'chieu' : 'toi'; }
+try { if (window.desktop && !sessionStorage.getItem('thl.ic3.me') && !sessionStorage.getItem('thl.guest')) location.replace('login.html'); } catch {}</script>
+<link rel="stylesheet" href="ds/components.css">
 <link rel="stylesheet" href="ui/home.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
-<body class="lab home">
-<header class="hd">
-  <span class="badge">TH-01</span>
-  <span class="ttl">IT ISLAND <em>//</em> PHÒNG THỰC HÀNH TIN HỌC</span>
+<body class="ds home">
+<a class="ds-sr skip" href="#main">Tới nội dung chính</a>
+<header class="ds-topbar">
+  <a class="ds-brand" id="brand" href="#top" aria-label="IT Island – trang Khám phá"></a>
+  <nav class="ds-nav" aria-label="Điều hướng chính">
+    <a href="#top" aria-current="page"><i data-ic="compass"></i>Khám phá</a>
+    <a data-nav="ic3/world/world.html" href="ic3/world/world.html"><i data-ic="island"></i>Đảo 3D</a>
+    <a href="#hoc"><i data-ic="book"></i>Phòng học</a>
+    <a data-nav="career/career.html#me" href="career/career.html#me"><i data-ic="medal"></i>Thành tích</a>
+  </nav>
   <span class="grow"></span>
-  <span class="rev" id="ver">REV —</span>
-  <button class="hbtn" id="btnUpdate" title="Kiểm tra phiên bản mới và kiến thức mới"><span id="updDot"></span>⟳ CẬP NHẬT</button>
-  <input class="hin" id="studentName" placeholder="Họ tên học sinh">
+  <label class="ds-search"><i data-ic="search"></i><input class="ds-input" id="find" type="search" placeholder="Tìm phòng học…" aria-label="Tìm phòng học"></label>
+  <span class="net wait" id="netPill" role="status" aria-live="polite"><i></i><span>Đang kiểm tra kết nối…</span></span>
+  <button class="ds-btn ghost icon" id="btnUpdate" aria-label="Kiểm tra cập nhật" title="Kiểm tra phiên bản mới và kiến thức mới"><i data-ic="download"></i><b id="updDot"></b></button>
+  <button class="ds-btn ghost icon" id="btnOut" aria-label="Đăng xuất" title="Đăng xuất để bạn khác dùng máy"><i data-ic="logout"></i></button>
+  <span id="who"><input class="ds-input" id="studentName" placeholder="Họ tên học sinh" aria-label="Họ tên học sinh"></span>
 </header>
-<nav class="tabs">
-  <a class="on" href="#s0">00 · TỔNG QUAN</a>
-  <a href="#s1">01 · PHẦN CỨNG &amp; MẠNG</a>
-  <a href="#s2">02 · LẬP TRÌNH</a>
-  <a href="#s3">03 · KỸ NĂNG</a>
-  <a href="#s4">04 · KIẾN THỨC &amp; AN TOÀN</a>
-  <a href="#s5">05 · VĂN PHÒNG</a>
-  <a href="#s6">06 · HƯỚNG NGHIỆP</a>
-</nav>
 
-<main class="wrap">
-  <section id="s0">
-    <div class="dash">
-      <div class="pane0 me" id="meBox"><span class="lb">HỒ SƠ · HÔM NAY</span><p class="hello">Đang tải…</p></div>
-      <a class="pxband big" data-nav="ic3/world/world.html"><span class="qsum" id="qSum">🎯 Nhiệm vụ hôm nay – vào đảo để xem</span><span class="row"><span class="pxt"><b>IT ISLAND</b>ÔN LUYỆN · NHIỆM VỤ · ĐẤU TRƯỜNG CÙNG LỚP</span><span class="pxgo">VÀO ĐẢO ›</span></span></a>
-      <div class="pane0 todo" id="todoBox"><span class="lb">VIỆC CỦA EM</span><p class="empty">Đang tải…</p></div>
-    </div>
-    <div id="noticeBox"></div>
-    <div class="dash2">
-      <div class="pane0 plan" id="planBox"><span class="lb">HÔM NAY EM NÊN LÀM</span><p class="empty">Đang tính…</p></div>
-      <div class="pane0 week" id="weekBox"><span class="lb">CHUỖI 7 NGÀY</span></div>
-      <div class="pane0 offp" id="offBox"><span class="lb">LỘ TRÌNH OFFICE</span></div>
-    </div>
-    <div class="hero2">
-      <div><h2 class="sh"><span class="no">00</span><span class="tx">BẢN ĐỒ KỸ NĂNG</span><span class="rt">BẤM ĐỂ VÀO PHÒNG</span></h2>
-        <div class="skills" id="skills"></div></div>
-      <div class="h3wrap"><span class="lb3"><span>MÔ HÌNH LẮP RÁP TRỰC TIẾP · <b>KÉO ĐỂ XOAY</b></span><a data-nav="pcbuild/pcbuild.html">LẮP RÁP NGAY ›</a></span>
-      <div id="hero3d">
-        <canvas></canvas>
-        <div class="tags"></div>
-        <div class="hud tl">MẪU: PC-ATX-01 · SOCKET AM5<br>GỐC: SOCKET CPU (0,0,0)<br><span data-hud="yaw">YAW +40° · PITCH +22°</span></div>
-        <div class="hud br"><span data-hud="now">ĐANG LẮP: …</span><br><span data-hud="to"></span></div>
-        <div class="ctl">
-          <button data-act="spin">TỰ XOAY</button>
-          <button data-act="explode">TÁCH RỜI</button>
-          <button data-act="wire">KHUNG DÂY</button>
-          <button data-act="reset" class="plain">ĐẶT LẠI</button>
-        </div>
-      </div></div>
-    </div>
+<main id="main">
+  <span id="top"></span>
+  <section class="sky" id="sky" aria-label="Hòn đảo trên lưng Rùa Đồng">
+    <i class="stars"></i>
+    <img class="may m1" data-img="may1" alt=""><img class="may m2" data-img="may3" alt=""><img class="may m3" data-img="may2" alt="">
+    <div class="isle" id="isle"><img data-img="dao" alt=""><nav id="play" aria-label="Nơi muốn đến trên đảo"></nav><img class="ban rong" data-img="dragon" alt=""><img class="ban cuu" data-img="cloud" alt=""></div>
+    <div class="bank" aria-hidden="true"><img data-img="may2" alt=""><img data-img="may1" alt=""><img data-img="may3" alt=""><img data-img="may1" alt=""><img data-img="may2" alt=""></div>
+    <div class="ds-container hello"><div id="noticeBox"></div><div id="hello"></div><div id="planBox"></div></div>
+  </section>
+  <script>document.querySelectorAll('[data-img]').forEach((e) => (e.src = `ui/sky/${e.dataset.img}-${document.documentElement.dataset.sky}.webp`));</script>
+
+  <section class="ds-container today" aria-label="Hôm nay của em">
+    <div class="week" id="weekBox"></div>
+    <div class="paper me" id="meBox"></div>
+    <div class="paper todo" id="todoBox"></div>
   </section>
 
-  <section id="s1" style="--sc:var(--yellow)">
-    <h2 class="sh"><span class="no">01</span><span class="tx">PHẦN CỨNG &amp; MẠNG</span><span class="rt">MẠCH A · B</span></h2>
-    <div class="cards">
-      <a class="card" data-nav="pcbuild/pcbuild.html"><span class="lb">PHÒNG 01 · LẮP RÁP</span><h3>Lắp ráp máy tính</h3><p>Khám phá từng linh kiện, rồi tự lắp cả bộ máy theo đúng thứ tự.</p><span class="ft"><span class="bar"><i id="bPc"></i></span><b id="mPc"></b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="pcbuild/pcbuild.html#teardown"><span class="lb">PHÒNG 02 · THÁO LẮP 3D</span><h3>Tháo lắp 3D</h3><p>Kéo từng linh kiện ra khỏi khe, lắp lại đúng chỗ. Có X-quang, mặt cắt, bung rời.</p><span class="ft"><b>tự do</b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="explore/explore.html"><span class="lb">PHÒNG 03 · KHÁM PHÁ</span><h3>Khám phá &amp; Thực hành</h3><p>Cổng kết nối, thế hệ phần cứng, mô hình 3D và đố vui.</p><span class="ft"><span class="bar"><i id="bQ"></i></span><b id="mQ"></b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="network/network.html"><span class="lb">PHÒNG 04 · MẠNG</span><h3>Phòng Mạng</h3><p>Nối máy tính, switch, router, Wi-Fi, Internet. Xem từng gói tin chạy như Packet Tracer.</p><span class="ft"><span class="bar"><i id="bNet"></i></span><b id="mNet"></b><span class="go">MỞ ›</span></span></a>
-    </div>
+  <section class="ds-container ds-section" id="xephang" hidden>
+    <div class="ds-section-head"><div><h2>Bảng xếp hạng</h2><p id="rkSub"></p></div>
+      <div class="rkt"><div class="seg" role="group" aria-label="Phạm vi"><button data-rk="cls" aria-pressed="true">Lớp em</button><button data-rk="school" aria-pressed="false">Cả trường</button></div><div class="seg" role="group" aria-label="Thời gian"><button data-rk="week" aria-pressed="true">Tuần này</button><button data-rk="all" aria-pressed="false">Tất cả</button></div></div></div>
+    <div class="paper rank" id="rkBox" aria-live="polite"></div>
   </section>
 
-  <section id="s2" style="--sc:var(--blue)">
-    <h2 class="sh"><span class="no">02</span><span class="tx">LẬP TRÌNH</span><span class="rt">TỰ CHẤM TRÊN MÁY</span></h2>
-    <div class="cards">
-      <a class="card" data-nav="space/space.html"><span class="lb">PHÒNG 05 · SPACE</span><h3>Space – code như VS Code</h3><p>Python, HTML/CSS/JS và C++ với thử thách chia cấp độ.</p><span class="ft"><span class="bar"><i id="bSpace"></i></span><b id="mSpace"></b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="scratch/scratch.html"><span class="lb">PHÒNG 06 · SCRATCH</span><h3>Scratch 3</h3><p>Lập trình kéo thả. Bấm Kiểm tra, máy tự chạy và chấm bài.</p><span class="ft"><span class="bar"><i id="bScratch"></i></span><b id="mScratch"></b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="space/space.html#/play/python"><span class="lb">SÂN CHƠI · PYTHON</span><h3>Sân chơi Python</h3><p>Viết code tự do, vẽ bằng turtle, không chấm điểm.</p><span class="ft"><b>tự do</b><span class="go">MỞ ›</span></span></a>
-    </div>
+  <section class="ds-container ds-section" id="hoc">
+    <div class="ds-section-head"><div><h2>Em muốn ghé hòn đảo nào?</h2><p>19 phòng học, dùng được cả khi không có mạng.</p></div><button class="ds-btn secondary" id="allZones" data-z="all" aria-pressed="true">Xem tất cả phòng</button></div>
+    <div class="zones" id="zones" role="group" aria-label="Lọc theo khu"></div>
+    <div id="rooms"></div>
+    <div class="ds-empty" id="none" hidden><h3>Không tìm thấy phòng nào</h3><p>Thử từ khác, ví dụ “word”, “python”, “mật khẩu”.</p><button class="ds-btn secondary" id="clearFind">Xem tất cả phòng</button></div>
   </section>
 
-  <section id="s3" style="--sc:var(--green)">
-    <h2 class="sh"><span class="no">03</span><span class="tx">KỸ NĂNG</span><span class="rt">BÀN PHÍM</span></h2>
-    <div class="cards">
-      <a class="card" data-nav="keys/keys.html"><span class="lb">PHÒNG 07 · PHÍM TẮT</span><h3>Phím tắt</h3><p>119 tổ hợp phím: tra cứu, luyện tập và kiểm tra.</p><span class="ft"><b>Ctrl + C</b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="typing/typing.html"><span class="lb">PHÒNG 08 · LUYỆN GÕ</span><h3>Luyện gõ</h3><p>Telex, VNI, đo tốc độ WPM và độ chính xác.</p><span class="ft"><b>wpm</b><span class="go">MỞ ›</span></span></a>
+  <div class="dusk"><i class="stars"></i>
+  <section class="ds-container ds-section" id="mohinh">
+    <div class="ds-section-head"><div><h2>Một bộ máy lắp như thế nào?</h2><p>Mô hình 3D tự lắp từng linh kiện. Kéo để xoay, bấm Tách rời để xem bên trong.</p></div><a class="ds-btn secondary" data-nav="pcbuild/pcbuild.html" href="pcbuild/pcbuild.html">Tự tay lắp<i data-ic="arrowR" data-size="16"></i></a></div>
+    <div id="hero3d">
+      <button class="load" id="load3d"><span class="ds-btn light"><i data-ic="play" data-size="16"></i>Xem mô hình 3D</span></button>
+      <canvas hidden></canvas>
+      <div class="tags"></div>
+      <div class="hud tl"><span data-hud="yaw"></span></div>
+      <div class="hud br"><span data-hud="now"></span><br><span data-hud="to"></span></div>
+      <div class="ctl" hidden><button data-act="spin">Tự xoay</button><button data-act="explode">Tách rời</button><button data-act="wire">Khung dây</button><button data-act="reset">Đặt lại</button></div>
     </div>
   </section>
-
-  <section id="s4" style="--sc:var(--pink)">
-    <h2 class="sh"><span class="no">04</span><span class="tx">KIẾN THỨC &amp; AN TOÀN SỐ</span><span class="rt">MẠCH C · D</span></h2>
-    <div class="cards">
-      <a class="card" data-nav="wiki/wiki.html"><span class="lb">PHÒNG 09 · BÁCH KHOA</span><h3>Bách khoa Tin học</h3><p>Bài viết dễ hiểu theo cấp lớp, kèm câu hỏi kiểm tra.</p><span class="ft"><b>wiki</b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="ic3/world/world.html"><span class="lb">PHÒNG 10 · IC3</span><h3>IT Island</h3><p>Điều khiển nhân vật, ôn luyện IC3 Level 1–2, thay đồ và thi đấu cùng lớp.</p><span class="ft"><b>ic3</b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="safety/safety.html"><span class="lb">PHÒNG 11 · AN TOÀN SỐ</span><h3>An toàn số</h3><p>Nhận diện thư lừa đảo, mật khẩu mạnh, quyền riêng tư, ứng xử và pháp luật trên mạng.</p><span class="ft"><span class="bar"><i id="bSafe"></i></span><b id="mSafe"></b><span class="go">MỞ ›</span></span></a>
-    </div>
-  </section>
-
-  <section id="s5" style="--sc:var(--orange)">
-    <h2 class="sh"><span class="no">05</span><span class="tx">TIN HỌC VĂN PHÒNG</span><span class="rt">WORD · EXCEL · POWERPOINT</span></h2>
-    <div class="cards">
-      <a class="card" data-nav="office/index.html"><span class="lb">PHÒNG 12 · OFFICE</span><h3>Office tự do</h3><p>Dùng Word, Excel, PowerPoint mô phỏng như Microsoft 365.</p><span class="ft"><b>tự do</b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="office/practice.html#word"><span class="lb">PHÒNG 13 · WORD</span><h3>Luyện tập Word</h3><p>Dự án có tệp sẵn, chấm từng nhiệm vụ như thi MOS.</p><span class="ft"><span class="bar"><i id="bW"></i></span><b id="mW"></b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="office/practice.html#excel"><span class="lb">PHÒNG 14 · EXCEL</span><h3>Luyện tập Excel</h3><p>Hàm, định dạng, biểu đồ – chấm từng bước.</p><span class="ft"><span class="bar"><i id="bX"></i></span><b id="mX"></b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="office/practice.html#powerpoint"><span class="lb">PHÒNG 15 · POWERPOINT</span><h3>Luyện tập PowerPoint</h3><p>Trang chiếu, hiệu ứng, bố cục – chấm từng bước.</p><span class="ft"><span class="bar"><i id="bP"></i></span><b id="mP"></b><span class="go">MỞ ›</span></span></a>
-    </div>
-  </section>
-
-  <section id="s6" style="--sc:var(--green)">
-    <h2 class="sh"><span class="no">06</span><span class="tx">HƯỚNG NGHIỆP</span><span class="rt">MẠCH G</span></h2>
-    <div class="cards">
-      <a class="card" data-nav="career/career.html#map"><span class="lb">PHÒNG 16 · NGHỀ NGHIỆP</span><h3>Bản đồ nghề IT</h3><p>14 nghề trong ngành Tin học: một ngày làm việc, kỹ năng, ngành học.</p><span class="ft"><b>14 nghề</b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="career/career.html#quiz"><span class="lb">PHÒNG 17 · TRẮC NGHIỆM</span><h3>Em hợp với nghề nào?</h3><p>12 câu hỏi sở thích – gợi ý 3 nghề phù hợp với em.</p><span class="ft"><b>12 câu</b><span class="go">MỞ ›</span></span></a>
-      <a class="card" data-nav="career/career.html#me"><span class="lb">PHÒNG 18 · HỒ SƠ</span><h3>Hồ sơ năng lực</h3><p>Tổng hợp kết quả từ mọi phòng, huy hiệu và gợi ý luyện tiếp.</p><span class="ft"><b>huy hiệu</b><span class="go">MỞ ›</span></span></a>
-    </div>
-  </section>
-
-  <footer class="ft2"><span>TH-01 · <b id="ver2">REV —</b></span><span class="grow"></span><a id="btnUpdate2">KIỂM TRA CẬP NHẬT</a><a id="reset">XOÁ KẾT QUẢ TRÊN MÁY NÀY</a></footer>
+  <footer class="ds-container foot"><span>IT Island <b id="ver"></b></span><span class="grow"></span><button class="ds-btn ghost sm" id="btnUpdate2">Kiểm tra cập nhật</button><button class="ds-btn ghost sm" id="reset">Xoá kết quả trên máy này</button></footer>
+  </div>
 </main>
 
 <script src="common.js"></script>
 <script src="ui/motion.js"></script>
-<script src="ui/pixelbg.js"></script>
-<style>
-  .netpill { position: fixed; right: 14px; bottom: 14px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; font: 700 13px system-ui, sans-serif; background: #fff; color: #333; box-shadow: 0 4px 16px rgba(0,0,0,.15); }
-  .netpill i { width: 10px; height: 10px; border-radius: 50%; background: #9aa0a6; }
-  .netpill.online i { background: #22c55e; } .netpill.lan i { background: #3b82f6; } .netpill.offline i { background: #f59e0b; } .netpill.wait i { background: #facc15; }
-  [data-nav="ic3/world/world.html"].netlock { filter: grayscale(.85); opacity: .75; cursor: not-allowed; position: relative; }
-  [data-nav="ic3/world/world.html"].netlock::after { content: '🔒'; position: absolute; right: 12px; top: 10px; font-size: 22px; }
-</style>
-<div class="netpill wait" id="netPill" role="status" aria-live="polite"><i></i><span>Đang kiểm tra kết nối…</span></div>
-<script>
-  // Trạng thái mạng thật (đã chạm máy GV / Firebase). Mất mạng chỉ khoá IT Island, mọi phòng thực hành vẫn dùng được
-  (() => {
-    const api = window.desktop && window.desktop.ic3, pill = document.getElementById('netPill');
-    const OFF = 'IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.';
-    const L = { online: 'Online · Internet', lan: 'LAN · nối máy giáo viên', offline: 'Offline · Đảo tạm khoá' };
-    let mode = 'wait';
-    const msg = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;top:20px;transform:translateX(-50%);background:#fff4d6;border:2px solid #f5b800;color:#5b4300;padding:12px 18px;border-radius:14px;font:600 14px system-ui;z-index:60;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.2)'; document.body.appendChild(d); setTimeout(() => d.remove(), 6000); };
-    const off = sessionStorage.getItem('thl.offmsg'); if (off) { sessionStorage.removeItem('thl.offmsg'); setTimeout(() => msg('⚠️ Đã rời Đảo vì mất kết nối quá 30 giây. ' + off), 400); }
-    const apply = () => { pill.className = 'netpill ' + mode; pill.lastElementChild.textContent = L[mode] || 'Đang kiểm tra kết nối…'; document.querySelectorAll('[data-nav="ic3/world/world.html"]').forEach((a) => { a.classList.toggle('netlock', mode === 'offline'); a.title = mode === 'offline' ? OFF : ''; }); };
-    // chặn trước motion.js (capture) để không chuyển trang khi Đảo đang khoá
-    document.addEventListener('click', (e) => { const a = e.target.closest('[data-nav="ic3/world/world.html"]'); if (a && mode === 'offline') { e.preventDefault(); e.stopImmediatePropagation(); msg('🔒 ' + OFF); } }, true);
-    if (!api || !api.net) { pill.hidden = true; return; }
-    const tick = async () => { const n = await api.net().catch((e) => ({ mode: 'offline', why: e.message })); mode = n.mode; apply(); pill.title = n.why ? 'Lý do: ' + n.why : ''; setTimeout(tick, mode === 'offline' ? 6000 : 20000); };
-    tick();
-  })();
-</script>
-<script>
-  const $ = (id) => document.getElementById(id);
-  PixelBG.mount(document.querySelector('.pxband'));
-  window.HOMEP = {}; // tiến độ từng phòng → bản đồ kỹ năng (home.js)
-  const nameInput = $('studentName');
-  nameInput.value = Progress.student();
-  nameInput.addEventListener('input', () => Progress.setStudent(nameInput.value));
-  const setP = (id, done, total) => { HOMEP[id] = [done, total]; const m = $('m' + id), b = $('b' + id); if (m) m.textContent = done + '/' + total; if (b) b.style.width = Math.min(100, done / total * 100) + '%'; };
-  const ls = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
-  setP('Pc', Progress.doneCount('pc'), 4);
-  setP('Space', Object.keys(ls('thl.space').done || {}).length, 31);
-  setP('Scratch', Object.keys(ls('thl.scratch').done || {}).length, 9);
-  setP('Net', Object.keys(ls('thl.net').done || {}).length, 9);
-  { const sf = ls('thl.safe'); const v = Object.keys((sf.pass || {}).done || {}).length + ((sf.priv || {}).done ? 1 : 0) + Object.keys((sf.mail || {}).ans || {}).length + Object.keys((sf.cases || {}).ans || {}).length; setP('Safe', v, 22); }
-  setP('W', Progress.doneCount('word'), 17); setP('X', Progress.doneCount('excel'), 13); setP('P', Progress.doneCount('ppt'), 11);
-  const qz = Progress.get('explore', 'quiz'); if (qz) setP('Q', qz.score, qz.max); else { $('mQ').textContent = 'đố vui'; }
-  if (window.desktop) window.desktop.version().then((v) => { $('ver').textContent = 'REV ' + v; $('ver2').textContent = 'REV ' + v; });
-  // thanh tab: đánh dấu mục đang xem
-  const tabs = [...document.querySelectorAll('.tabs a')];
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) tabs.forEach((t) => t.classList.toggle('on', t.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
-  document.querySelectorAll('main section').forEach((s) => io.observe(s));
-  // Nút cập nhật: kiểm tra phiên bản phần mềm mới + kiến thức mới cho Bách khoa
-  (() => {
-    const b = document.getElementById('btnUpdate'), b2 = document.getElementById('btnUpdate2'), dot = document.getElementById('updDot');
-    if (!window.desktop || !window.desktop.update) { b.style.display = 'none'; b2.style.display = 'none'; return; }
-    const go = () => { b.classList.add('busy'); window.desktop.update.check().finally(() => b.classList.remove('busy')); };
-    b.onclick = go; b2.onclick = go;
-    const mark = (s) => { const on = ['downloading', 'ready', 'manual'].includes(s.phase); dot.className = on ? 'on' : ''; b.title = on ? 'Có phiên bản mới ' + (s.version || '') : 'Kiểm tra phiên bản mới và kiến thức mới'; };
-    window.desktop.update.state().then(mark); window.desktop.update.onState(mark);
-  })();
-  $('reset').onclick = () => { if (confirm('Xoá toàn bộ kết quả bài tập đã lưu?')) { Progress.reset(); try { localStorage.removeItem('thl.space'); localStorage.removeItem('thl.scratch'); } catch {} location.reload(); } };
-</script>
-<script type="module" src="ui/hero3d.js"></script>
+<script src="ds/ds.js"></script>
+<script src="ds/art.js"></script>
 <script type="module" src="ui/home.js"></script>
 </body>
 </html>

@@ -137,7 +137,7 @@ function frame(now) {
   else if (s.active === -2 || (mode !== 'auto' && manual < 0.5)) { hudNow.textContent = 'ĐÃ LẮP XONG: 5/5 LINH KIỆN'; hudTo.textContent = '→ SẴN SÀNG BẬT NGUỒN'; }
   else { hudNow.textContent = 'CHẾ ĐỘ TÁCH RỜI'; hudTo.textContent = '→ QUAN SÁT TỪNG LINH KIỆN'; }
   const yd = ((yaw * 180 / Math.PI) % 360 + 360) % 360;
-  hudYaw.textContent = `YAW ${yd > 180 ? '−' + Math.round(360 - yd) : '+' + Math.round(yd)}° · PITCH +${Math.round(pitch * 180 / Math.PI)}°`;
+  hudYaw.textContent = `Góc nhìn ${Math.round(yd)}°`;
   camera.position.set(center.x + Math.sin(yaw) * Math.cos(pitch) * dist, center.y + Math.sin(pitch) * dist, center.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   camera.lookAt(center);
   board.traverse((o) => { if (o.name === 'rotor') o.rotation.z += dt * 6; });
@@ -161,7 +161,7 @@ const sync = () => {
   btn('wire').classList.toggle('on', wire);
   const ex = mode !== 'auto' && target1 === 1;
   btn('explode').classList.toggle('on', ex);
-  btn('explode').textContent = ex ? 'LẮP LẠI' : 'TÁCH RỜI';
+  btn('explode').textContent = ex ? 'Lắp lại' : 'Tách rời';
 };
 btn('spin').onclick = () => { autoSpin = !autoSpin; sync(); };
 btn('wire').onclick = () => { setWire(!wire); sync(); };

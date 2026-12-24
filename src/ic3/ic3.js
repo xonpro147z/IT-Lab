@@ -180,7 +180,7 @@ function drawMe() {
   const b = $('#me'); b.hidden = false;
   const L = levelInfo(me.xp);
   b.innerHTML = `<span class="av" style="background:${color(me.name)}">${esc(initials(me.name))}</span>${esc(me.name)} · ${esc(me.class)} · Cấp ${L.lv}`;
-  b.onclick = async () => { if (await sure('Đăng xuất?', 'Đăng xuất để bạn khác đăng nhập trên máy này.', 'Đăng xuất')) { sessionStorage.removeItem('thl.ic3.me'); me = null; if (new URLSearchParams(location.search).has('embed') && window.parent !== window) { parent.postMessage('ic3-logout', '*'); return; } viewLogin(); } };
+  b.onclick = async () => { if (await sure('Đăng xuất?', 'Đăng xuất để bạn khác đăng nhập trên máy này.', 'Đăng xuất')) { if (new URLSearchParams(location.search).has('embed') && window.parent !== window) { parent.postMessage('ic3-logout', '*'); return; } location.href = '../login.html?out'; } };
 }
 
 // ================= TRANG CHÍNH =================

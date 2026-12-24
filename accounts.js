@@ -13,6 +13,8 @@ const crypto = require('crypto');
 const sesKey = (u, pw) => crypto.createHash('sha256').update('thl-sacc:' + String(u).toLowerCase() + ':' + String(pw)).digest('hex');
 const SID = 'main'; // shortcut: một trường / dự án Firebase; GĐ1b đưa mã trường vào mã kết nối
 // mã lớp làm khoá Firebase (classId): cùng quy tắc ở teachers.js khi giao đề
+const { nextRow, boards } = require('./rank');
+const { weekKey } = require('./lan');
 const { cid, classKey } = require('./classkey'); // lớp = trường + lớp (GV dạy nhiều trường)
 const accHash = (u, pw) => crypto.createHash('sha256').update('thl-acc:' + String(u).toLowerCase() + ':' + String(pw)).digest('hex');
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -101,7 +103,7 @@ class Accounts {
       try { await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, k: classKey(a.school, a.cls), s: a.school, at: Date.now() }); await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); ok.add(a.u); } catch { fail.push(a.u); }
     }
     if (ok.size) { for (const x of this.data.list) if (ok.has(x.u)) x.pub = sigOf(x); writeJSON(this.file, this.data); }
-    for (const u of removed) { await fb.del(`spw/${SID}/${u}`).catch(() => {}); await fb.del(`sacc/${SID}/${u}`).catch(() => {}); }
+    for (const u of removed) { await fb.del(`rank/${SID}/${u}`).catch(() => {}); await fb.del(`spw/${SID}/${u}`).catch(() => {}); await fb.del(`sacc/${SID}/${u}`).catch(() => {}); }
     return { ok: true, sent: list.length - fail.length, fail }; // fail: HS lớp không thuộc GV này (hoặc luật cũ)
   }
   // ---------- học sinh đăng nhập ----------
@@ -132,11 +134,43 @@ class Accounts {
     try { const g = await googleLogin(c, this.dir); return { ok: true, acc: { u: 'g_' + g.uid, name: g.name, email: g.email, cls: '', school: '' }, h: 'google', via: 'google' }; }
     catch (e) { return { ok: false, msg: e.message }; }
   }
+  // ---------- bảng xếp hạng trong trường / lớp ----------
+  // Trường, lớp lấy từ hồ sơ thầy cô đưa lên mạng (sacc); luật Firebase chỉ cho đọc các dòng cùng trường. Không có mạng thì hỏi máy GV qua LAN.
+  async rankSync(u, d) {
+    const lanOn = this.student && this.student.status().connected;
+    if (!u || (this.sess !== u && !(this.student && this.student.cred && this.student.cred.u === u))) return { ok: false, why: 'login' };
+    const lan = lanOn ? this.student.rankSync(d).catch(() => null) : null; let why = 'net'; // luôn gửi máy GV khi có nối: hôm sau mất Internet bảng vẫn đủ
+    if (this.sessP) await Promise.race([this.sessP, new Promise((ok) => setTimeout(ok, 6000))]);
+    const fb = this.fbc();
+    if (fb && this.sess === u) {
+      try {
+        const wk = weekKey(Date.now()); let C = this.rk && this.rk.u === u && Date.now() - this.rk.at < 180000 ? this.rk : null; // 3 phút tải lại cả bảng một lần (giữ trong hạn mức miễn phí)
+        if (!C) {
+          const a = (await fb.get(`sacc/${SID}/${u}`)) || {}; if (!a.s) return { ok: false, why: 'school' };
+          const own = await fb.get(`rank/${SID}/${u}`);
+          C = { u, a, at: Date.now(), rows: null, own };
+        }
+        const row = nextRow(C.own, d, wk);
+        if (!C.own || ['x', 'b', 'wk'].some((k) => C.own[k] !== row[k]) || ['n', 'c', 's'].some((k) => C.own[k] !== C.a[k])) { C.own = { n: C.a.n, c: C.a.c, s: C.a.s, ...row }; await fb.put(`rank/${SID}/${u}`, { ...C.own, t: { '.sv': 'timestamp' } }); }
+        if (!C.rows) C.rows = (await fb.get(`rank/${SID}?orderBy="s"&equalTo=${encodeURIComponent(JSON.stringify(C.a.s))}`, 15000)) || {};
+        C.rows[u] = C.own; this.rk = C;
+        return { ok: true, via: 'cloud', name: C.a.s, ...boards(Object.entries(C.rows).map(([k, r]) => ({ ...r, u: k })), u, wk) };
+      } catch (e) { why = e.status === 401 || e.status === 403 ? 'rules' : 'net'; }
+    }
+    const r = lan && (await lan); return r && (r.ok || r.why) ? { via: 'lan', ...r } : { ok: false, why };
+  }
   gfb(u) { const c = this.cloudConf.get(); if (!c || !/^g_\w+$/.test(u)) return null; const fb = googleFb(c, this.dir, u.slice(2)); return fb.refresh ? fb : null; } // chưa có phiên thì thôi, không tạo tài khoản ẩn danh
-  async profPull(u) { const g = this.gfb(u); if (g) { try { const r = await g.get(`gprof/${u.slice(2)}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } } if (u.startsWith('g_')) return null; const fb = this.fbc(); if (!fb) return null; try { await fb.signIn(); const r = this.sess === u && await fb.get(`prog/${SID}/${u}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } }
+  async profPull(u) { const g = this.gfb(u); if (g) { try { const r = await g.get(`gprof/${u.slice(2)}`, 6000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, t: r.t } : null; } catch { return null; } } if (u.startsWith('g_')) return null; const fb = this.fbc(); if (!fb) return { off: true };
+    if (this.sessP) await Promise.race([this.sessP, new Promise((ok) => setTimeout(ok, 8000))]); // đăng nhập qua máy GV: chờ phiên trên mạng mở xong mới đọc được
+    if (this.sess !== u) return { off: true };
+    try { await fb.signIn(); const r = await fb.get(`prog/${SID}/${u}`, 10000); return r && r.p ? { prof: JSON.parse(r.p), look: r.l ? JSON.parse(r.l) : null, bag: r.d ? JSON.parse(r.d) : null, t: r.t } : null; } catch { return { off: true }; } }
+  // dữ liệu các phòng học của từng em trên máy dùng chung (src/ui/bag.js)
+  bagFile(u) { return path.join(this.dir, 'bags', String(u).toLowerCase().replace(/[^\w.-]/g, '_') + '.json'); }
+  bagSave(u, bag) { try { fs.mkdirSync(path.join(this.dir, 'bags'), { recursive: true }); const f = this.bagFile(u); fs.writeFileSync(f + '.tmp', JSON.stringify(bag)); fs.renameSync(f + '.tmp', f); return true; } catch { return false; } }
+  bagLoad(u) { return readJSON(this.bagFile(u), {}); }
   // bài làm ở nhà: không gửi được về máy GV qua LAN → lưu lên mạng để GV lớp mình thấy (máy GV vẫn chấm lại khi nhận)
   async resPush(u, rec) { if (!u || u.startsWith('g_') || this.sess !== u) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); const j = JSON.stringify(rec); if (j.length >= 40000) return false; await fb.put(`res/${SID}/${u}/${Date.now().toString(36)}_${String(rec.id).replace(/[^\w-]/g, '').slice(0, 40)}`, { s: Math.max(0, Math.min(1000, Math.round(+rec.score || 0))), at: { '.sv': 'timestamp' }, j }, 8000); return true; } catch { return false; } } // at = giờ máy chủ: máy HS sai đồng hồ vẫn không lọt bài khi GV kéo theo mốc 'at'
-  async profPush(u, h, prof, look) { const g = this.gfb(u); if (g) { try { await g.put(`gprof/${u.slice(2)}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } } if (u.startsWith('g_')) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); if (this.sess !== u) return false; await fb.put(`prog/${SID}/${u}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } }
+  async profPush(u, h, prof, look, bag) { const g = this.gfb(u); if (g) { try { await g.put(`gprof/${u.slice(2)}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } } if (u.startsWith('g_')) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); if (this.sess !== u) return false; await fb.patch(`prog/${SID}/${u}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now(), ...(bag ? { d: JSON.stringify(bag) } : {}) }, 10000); return true; } catch { return false; } }
 }
 
 module.exports = { cid, classKey, Accounts, readXlsx, xlsxRows, sheetRows, accHash, sesKey };

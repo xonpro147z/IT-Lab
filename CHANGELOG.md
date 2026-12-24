@@ -1,4 +1,74 @@
 # CHANGELOG
+- 2.0.1 (Kho đề theo tài khoản giáo viên):
+  - Sửa lỗi: soạn đề ở nhà, đăng nhập tài khoản đó ở máy trường thì kho đề trống. Trước đây đề chỉ được đưa lên mạng cho học sinh, không có chiều tải về cho giáo viên; bản nháp không lên mạng.
+  - Đăng nhập là kho đề, bài giảng (cả bản nháp, ảnh) tự về máy. Sửa ở đâu, máy kia cũng có bản mới; sửa cả hai máy thì giữ cả hai bản; xoá thì máy kia cũng xoá.
+  - Đầu trang Đề ôn luyện và Bài giảng có dòng báo kho đề đã lên mạng chưa. Thoát hoặc đăng xuất khi đang lưu thì ứng dụng chờ đưa lên xong (tối đa 10 giây).
+  - Quản trị viên chọn được lớp để giao đề (trước đây không có lớp nào để tích nên học sinh ở nhà không nhận được).
+  - Hai giáo viên dùng chung máy: đề tải về của ai chỉ người đó thấy. Học sinh không đọc được bản nháp và bài kiểm tra chỉ làm ở lớp.
+  - Không phải dán lại Quy tắc Firebase cho phần này.
+- 2.0.0 (Đăng nhập trước, dữ liệu theo tài khoản, giao diện Giáo viên mới):
+  - Học sinh: mở ứng dụng là đăng nhập, rồi tải dữ liệu của em từ mạng về máy (hồ sơ, XP, kết quả các phòng, tủ đồ) trước khi vào trang chủ. Đăng xuất thì lưu lên mạng trước.
+  - Máy dùng chung: mỗi em một kho dữ liệu riêng, em sau không thấy và không ghi đè kết quả của em trước. Trước đây kết quả phòng luyện của mọi em trên một máy bị chung nhau.
+  - Mất mạng: tài khoản đã dùng trên máy vẫn vào được bằng dữ liệu tại máy; có lối học không cần tài khoản.
+  - Giáo viên: trang Hôm nay (máy chủ lớp, bài vừa nộp, việc cần làm, 7 ngày qua, đề mới sửa), thanh trái chia nhóm, đăng nhập mới, bảng và bộ lọc thống nhất, Quản trị có mục lục riêng, biểu tượng nét thay emoji, phông Be Vietnam Pro.
+  - Bốn bộ màu: Rùa Đồng (mặc định mới), Chàm, Tím, Hồng. Lựa chọn giờ được nhớ sau khi mở lại.
+  - Tính năng, dữ liệu, mã phòng, cách chấm điểm của giáo viên giữ nguyên.
+- 1.98.0 (Bảng xếp hạng trường, lớp ở trang chủ):
+  - Xem theo Lớp em / Cả trường, Tuần này / Tất cả. Ba bạn đầu đứng trên mây; em ngoài 10 bạn đầu vẫn thấy hạng của mình.
+  - Mỗi em chỉ thấy các bạn cùng trường. Trường và lớp lấy từ tài khoản thầy cô cấp, máy học sinh không tự khai được; hai trường cùng có lớp 7A không lẫn nhau.
+  - Chạy qua Internet (Firebase) hoặc máy thầy cô trong mạng LAN. CẦN dán lại Quy tắc Firebase (app Giáo viên, Quản trị, Kết nối Internet) để bật bản Internet.
+  - Bảng vàng lớp trên đảo và ở Ôn luyện qua LAN cũng lọc theo trường khi học sinh đăng nhập bằng tài khoản.
+- 1.97.0 (Trang chủ học sinh "Rùa Đồng cõng đảo qua biển mây"):
+  - Mở đầu là bầu trời có chú rùa cõng cả hòn đảo. Trời đổi theo giờ thật: sáng, hoàng hôn, đêm sao (rùa ngủ, đèn trên đảo sáng). Bấm thẳng vào Rùa Đồng, Đấu trường, Nông trại, Nhà của em trên đảo để đi tới đó.
+  - Chuỗi 7 ngày là dây 7 đèn lồng, ngày nào có học thì đèn sáng.
+  - Sáu khu phòng học là sáu hòn đảo nhỏ, bấm để lọc.
+  - Chữ tiêu đề Grandstander (đủ dấu tiếng Việt, đóng sẵn trong app). Ảnh mới tổng cộng khoảng 0,6 MB, mỗi lần mở chỉ tải một buổi.
+  - Giữ nguyên: thông báo, bài giao, "Hôm nay em nên làm", nhiệm vụ, học tiếp, tìm phòng, lộ trình Office, mô hình 3D, cập nhật, khoá đảo khi mất mạng. Bỏ băng giới thiệu trượt; các mục trong đó vẫn có ở đảo và phòng học.
+- 1.96.0 (Đồ hoạ đợt 4: thú cưng tưởng tượng + rau Nông trại):
+  - Nặn lại 6 thú cưng: Rồng con, Kỳ lân, Slime thạch, Cừu mây, Robot mini, Ma nhỏ hiền (đội nón lá). Tên, cấp mở khoá, độ thân thiết đã lưu giữ nguyên.
+  - Kỳ lân giờ có sừng và bờm cầu vồng (bản cũ hai phần này không hiện ra).
+  - Nông trại: 6 loại rau dựng lại theo từng giai đoạn: đất gieo, mầm, cây non, chín.
+  - Sửa màu lông con vật trong chuồng: lưng sáng, bụng tối (trước bị ngược).
+- 1.95.1 (sửa động tác nhân vật mới):
+  - Kéo co: hai bàn tay nắm đúng sợi dây ở mọi mức gắng sức; chân trụ chạm đất, không lún.
+  - Đi xe đạp, xe trượt scooter: tay nắm tay lái. Đứng và đi: chân không còn hở khỏi mặt đất.
+- 1.95.0 (Đồ hoạ đợt 2 và 3, dựng bằng Blender):
+  - Sân khấu vỏ mai rùa, Bảng vàng mái ngói, Trạm xe mái pin mặt trời, sân chơi (tháp cầu trượt, xích đu, bập bênh, hộp cát), ao sen, ghế đá, khung thành có lưới.
+  - Khu chuồng: 5 kiểu nhà riêng (chuồng gà sàn gỗ, nhà kho bò, chuồng heo và cừu mái rơm, hang thỏ), hàng rào, máng ăn; 6 con vật nặn mềm, có nhiều màu lông, biết thở, gà biết mổ thóc.
+  - Đảo Học đường: mái ngói cong, mái pin cho nhà thi đấu, dây leo, sân và lối đi lát đá thật, cầu đá lan can, đèn đồng.
+  - Đảo Nhà: nhà của mỗi em dựng lại (tường vữa, khung gỗ, cửa vòm, cửa sổ có bồn hoa), giữ nguyên màu và kiểu nhà đã có.
+  - Sân kéo co: hàng cây, núi đá vôi, hai tháp và khán đài mới.
+  - Giữ nguyên vị trí, va chạm, chỗ ngồi, trò chơi, dữ liệu. Bỏ buildings.js (không còn dùng).
+- 1.94.0 (Nhân vật mới + ánh sáng điện ảnh):
+  - Nhân vật dựng lại toàn bộ: đầu và thân bo tròn, tay chân thon, 27 kiểu tóc tạo lọn, 12 khuôn mặt vẽ nét cao, biết chớp mắt. Cánh lông vũ thật, áo choàng xếp nếp, váy xoè, mũ và kính ôm theo đầu.
+  - Giữ nguyên mọi món đồ, điều kiện mở khoá và bộ đồ học sinh đã lưu.
+  - Tủ đồ, bảng xếp hạng, trang giáo viên: ảnh chân dung và biểu tượng món đồ là ảnh 3D thật của nhân vật.
+  - Đảo có hậu kỳ: bóng khe kẽ, quầng sáng đèn, xoá phông ở xa, màu theo ngày / hoàng hôn / đêm, bóng nắng nét gấp đôi (post.js).
+  - Cài đặt "Cao" luôn bật đủ hiệu ứng. "Tự động" tắt hậu kỳ khi máy không kịp, "Thấp" vẽ như cũ.
+  - Sửa lỗi cũ: lúc mới vào đảo, camera có thể văng ra xa vài giây.
+- 1.93.0 (Trang chủ học sinh mới – "Khám phá"):
+  - Trang mở đầu làm lại: băng giới thiệu lớn, "Hôm nay em nên làm", việc thầy cô giao, chuỗi 7 ngày, 4 lối chơi, 19 phòng học có ảnh chụp thật.
+  - Tìm phòng không cần gõ dấu ("mat khau" ra An toàn số), lọc theo 6 khu.
+  - Bấm Rùa Đồng, Đấu trường, Nông trại, Nhà của em là vào đảo và nhân vật tự đi tới đó (world.html?go=…).
+  - Mô hình 3D lắp máy chỉ nạp khi bấm xem.
+  - Giữ nguyên: thông báo, bài giao, học tiếp, lộ trình Office, kiểm tra cập nhật, xoá kết quả, khoá đảo khi mất mạng.
+- 1.92.0 (IT Island – Rùa Đồng thức giấc + cảnh quan):
+  - 36 tấm mai quanh đảo sáng dần theo số câu ôn luyện em làm đúng (tấm 1: 10 câu, đủ 36 tấm: 990 câu). Mỗi em có mai rùa riêng, ban đêm sáng rực.
+  - Rùa ngoái đầu nhìn vào đảo; 5 giai đoạn từ ngủ say, hé mắt đến thức giấc; biết thở, chớp mắt, nhìn theo em. Tới hàng rào phía đông (gần kho Nông trại) để trò chuyện và xem còn bao nhiêu câu thì sáng tấm tiếp theo.
+  - 3 nhiệm vụ mới trong Sổ nhiệm vụ: 6, 16 và 36 tấm mai.
+  - Cảnh quan: vịnh đá vôi quanh đảo (có đình trên đỉnh, đảo ruộng bậc thang), thảm hoa theo màu ở cả hai đảo, mây mềm thay mây khối. Cảnh mới nằm ngoài biển nên không vướng lối đi.
+- 1.91.0 (IT Island – đồ hoạ mới "Đảo Rùa Đồng", đợt 1):
+  - IT Island nằm trên lưng rùa đồng: vành mai khắc hoa văn trống đồng + mạch điện, đầu rùa phía đông, 4 chèo. Mô hình dựng bằng Blender (models/isle/kit.glb, 5–6 MB).
+  - Làm mới: toàn bộ cây (cả đảo Học đường và đảo Nhà), Khu ôn luyện, Đấu trường, Tủ đồ, kho + cối xay Nông trại, cối xay trên đồi, đèn đường, quảng trường, đường lát đá, mặt cỏ, màu biển; thêm tháp xanh và cây đa cổ thụ.
+  - Giữ nguyên: vị trí các khu, va chạm, đường đi, nhiệm vụ, trò chơi, LAN, dữ liệu.
+  - Số tam giác giảm khoảng 20–35% so với 1.90.0; máy yếu tự bỏ ảnh gồ ghề, phản chiếu và hiệu ứng đáy biển.
+  - Sửa lỗi cũ: vệt sáng của ngôi sao bí mật hiện thành ô vuông.
+  - Đàn cá heo ở phía bắc đổi chỗ để không bơi xuyên qua rùa.
+- 1.90.0 (Office – tốc độ + sửa gợi ý PowerPoint):
+  - Mọi dự án làm đúng hết đều hiện "Thời gian của em", "Kỉ lục của em" và nhanh/chậm hơn kỉ lục bao nhiêu giây (lưu trên máy em). Không áp dụng khi thi thử MOS.
+  - Trang Lộ trình có thêm dòng "⚡ Thử thách tốc độ": số sao đang có, kỉ lục, thời gian chuẩn, cách được 3 sao và nút "Làm ngay/Phá kỉ lục". Huy hiệu Bạc ghi rõ "⭐⭐ bài ⚡ Tốc độ".
+  - Sửa gợi ý 👉 trỏ vào lệnh ở thẻ ngữ cảnh đang ẩn (Picture Format, Video Format, Playback, Table…): trước đây bong bóng "Bấm vào đây" nhảy lên góc trái màn hình; nay nhắc "bấm chọn ảnh/video/bảng trước để hiện thẻ", và khi đã chọn thì trỏ đúng nút. Trùng tên lệnh thì ưu tiên thẻ đang hiện.
+  - Kiểm thử tự động: bấm 267 nút ribbon (Word 101, Excel 66, PowerPoint 100 gồm Picture Format) – 0 lỗi; mở + chấm 231 nhiệm vụ của 41 dự án – 0 lỗi; làm thật bài Pictures & Video qua thẻ Picture Format – chấm đúng 6/6 nhiệm vụ ảnh.
 - 1.89.3 (đóng gói): 2 bản macOS (Học sinh + Giáo viên) đóng gói chung 1 máy Mac của GitHub, tránh lỗi "job was not acquired by Runner" khi GitHub thiếu máy Mac (đã gặp ở v1.84.0 và v1.89.2). Không đổi tính năng.
 - 1.89.2 (Meme trong trò chơi): Đấu trường (mọi chế độ) và Chặn Zombie giờ hiện meme đúng/sai như phần ôn luyện, dùng meme của bộ đề GV chọn (kể cả "meme ngẫu nhiên") và meme chung. Chế độ cổ điển/đồng đội: meme lớn lúc công bố đáp án (3,5 giây). Chế độ tự chơi (kéo co, hacker, quán cà phê, leo núi) và Chặn Zombie: meme nhỏ góc phải, tự tắt sau ~2 giây để không cản trò chơi. GV tạo trận sẽ gửi kèm mã bộ đề; máy HS tự lấy meme trên máy mình, không truyền ảnh qua mạng LAN.
 - 1.89.1 (Office – Tự khám phá phủ toàn bộ): thêm bảng mẹo cho người mới (hàm SUM/AVERAGE/MAX/MIN/IF/SUMIF/COUNTIF/XLOOKUP/IFERROR, phép nhân/chia, địa chỉ $, chọn vùng + nút điền, định dạng tiền/%, thập phân, biểu đồ, lỗi #N/A, lưu/xuất PDF, phím tắt, xoá sheet, chữ tiếng Việt in đậm/căn giữa…, bố cục trang, trộn thư, slide mới, ảnh, hình, chuyển trang, hiệu ứng, trình chiếu, ghi chú, đổi thứ tự slide). Dò lệnh cả theo chữ trên nút. Kiểm tra tự động trên 41 dự án / 231 nhiệm vụ: nhiệm vụ nào cũng có gợi ý; 167 nhiệm vụ có nút 👉 chỉ đúng chỗ trên ribbon.

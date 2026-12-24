@@ -1,6 +1,7 @@
 // IT Island – bầu trời & thời tiết: sáng / trưa / chiều / hoàng hôn / tối theo giờ thật trên máy,
 // nắng, nhiều mây, mưa, sương mù, giông; mặt biển có sóng, bọt sóng vỗ bờ cát, lấp lánh nắng; tia nắng ở bãi biển.
 import * as THREE from 'three';
+import { KARST } from './isle.js';
 
 const KEYS = [ // giờ, trời phía trên, chân trời, ánh sáng trời, nắng, màu nắng
   [0, '#0b1026', '#1c2a4a', 0.35, 0.0, '#8fa8ff'],
@@ -35,7 +36,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
   const save = () => store.set('thl.ic3.sky', cfg);
   const U = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uSunVis: { value: 1 }, uMoon: { value: new THREE.Vector3() }, uMoonVis: { value: 0 } };
   // ---------- vòm trời ----------
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), new THREE.ShaderMaterial({
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), new THREE.ShaderMaterial({ name: 'SkyLinear',
     uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uMoon; uniform float uSunVis, uMoonVis; varying vec3 vD;
@@ -66,11 +67,12 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
   starG.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); stars.frustumCulled = false; scene.add(stars);
   // ---------- mây ----------
-  const cloudM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, transparent: true, opacity: 0.95 });
+  const puff = document.createElement('canvas'); puff.width = puff.height = 128; { const g = puff.getContext('2d'); for (let k = 0; k < 26; k++) { const a = k * 2.4, q = Math.sqrt(k / 26) * 34, x = 64 + Math.cos(a) * q, y = 66 + Math.sin(a) * q * 0.7, r = 26 - q * 0.3, gr = g.createRadialGradient(x, y - 4, 0, x, y, r); gr.addColorStop(0, `rgba(255,255,255,0.32)`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } }
+  const cloudM = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(puff), transparent: true, depthWrite: false, opacity: 0.95 }); // mây mềm: thẻ ảnh luôn quay về camera
   const clouds = [];
   for (let i = 0; i < 16; i++) {
     const g = new THREE.Group(); const n = 3 + Math.floor(Math.random() * 4);
-    for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(4 + Math.random() * 4, 0), cloudM); m.position.set(k * 5 - n * 2.5, Math.random() * 2, (Math.random() - 0.5) * 6); m.scale.y = 0.6; g.add(m); }
+    for (let k = 0; k < n; k++) { const m = new THREE.Sprite(cloudM), s = 15 + Math.random() * 12; m.position.set(k * 6 - n * 3, Math.random() * 2, (Math.random() - 0.5) * 6); m.scale.set(s, s * 0.62, 1); g.add(m); }
     const a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 120; g.position.set(Math.cos(a) * r, 92 + Math.random() * 22, Math.sin(a) * r); /* cao hơn tầm camera isometric */ g.userData.v = 0.6 + Math.random() * 0.8; scene.add(g); clouds.push(g);
   }
   // ---------- mặt biển có sóng ----------
@@ -85,7 +87,9 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
       void main(){
-        float r = min(length(vW.xz), min(length(vW.xz - vec2(140.0,-140.0)), length(vW.xz - vec2(146.0,-226.0))) + uR - 72.0);
+        float rm = length(vW.xz); { float ba = abs(atan(vW.z, -vW.x)); rm -= 7.6*smoothstep(0.60, 0.66, ba); } // mép nước nằm ngoài vành mai rùa, trừ bãi biển
+        float r = min(rm, min(length(vW.xz - vec2(140.0,-140.0)), length(vW.xz - vec2(146.0,-226.0))) + uR - 72.0);${globalThis.THL_LOW ? '' : KARST.map(([, x, z, , , kr]) => `
+        r = min(r, length(vW.xz - vec2(${x.toFixed(1)},${z.toFixed(1)}))*1.6 + uR - ${(kr * 1.6).toFixed(1)});`).join('')}
         // pháp tuyến gợn sóng nhỏ
         vec2 q = vW.xz*0.35; float e = 0.5;
         float n0 = noise(q + uTime*0.35) + noise(q*2.3 - uTime*0.5)*0.5;
@@ -93,10 +97,12 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
         float nz = noise(q + vec2(0.0,e) + uTime*0.35) + noise((q+vec2(0.0,e))*2.3 - uTime*0.5)*0.5;
         vec3 N = normalize(vec3((n0-nx)*1.4, 1.0, (n0-nz)*1.4));
         vec3 V = normalize(cameraPosition - vW);
-        float shallow = smoothstep(uR+22.0, uR+1.0, r);
-        vec3 deep = mix(vec3(0.05,0.32,0.55), vec3(0.02,0.07,0.16), uNight);
-        vec3 shal = mix(vec3(0.25,0.82,0.86), vec3(0.05,0.18,0.25), uNight);
+        float shallow = smoothstep(uR+34.0, uR+1.0, r + (noise(vW.xz*0.06)-0.5)*16.0);
+        vec3 deep = mix(vec3(0.02,0.27,0.50), vec3(0.02,0.07,0.16), uNight);
+        vec3 shal = mix(vec3(0.16,0.74,0.76), vec3(0.05,0.18,0.25), uNight);
         vec3 col = mix(deep, shal, shallow);
+        ${globalThis.THL_LOW ? '' : `{ vec2 cp = vW.xz*0.30 + N.xz*1.5, ci = floor(cp), cf = fract(cp); float c1 = 8.0, c2 = 8.0; for (int j=-1;j<=1;j++) for (int k=-1;k<=1;k++) { vec2 g = vec2(float(j),float(k)), o = vec2(hash(ci+g), hash(ci+g+57.0)); o = 0.5 + 0.4*sin(uTime*0.8 + 6.28*o); float cd = length(g+o-cf); if (cd<c1) { c2=c1; c1=cd; } else if (cd<c2) c2=cd; }
+          col += vec3(0.5,0.8,0.68)*pow(1.0-smoothstep(0.0,0.34,c2-c1),2.0)*0.30*shallow*uDay; }`}
         float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
         col = mix(col, uSky, fres*0.55);
         // nắng lấp lánh
@@ -242,7 +248,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
     st.flash = Math.max(0, st.flash - dt * 4);
     // đèn & đom đóm
     const lampOn = THREE.MathUtils.clamp(st.night * 1.3 + st.rain * 0.4 + st.fog * 0.4, 0, 1);
-    lampM.emissiveIntensity = 0.3 + lampOn * 2.2; lampGlowM.opacity = lampOn * 0.55; haloM.opacity = lampOn * 0.8;
+    lampM.emissiveIntensity = 0.3 + lampOn * 2.2; const gk = globalThis.THL_LOW ? 1 : 0.32; /* đã có quầng sáng hậu kỳ thì vẽ quầng giả nhạt đi */ lampGlowM.opacity = lampOn * 0.55 * gk; haloM.opacity = lampOn * 0.8 * gk;
     FFU.uAmt.value = st.night * (1 - st.rain);
     return st;
   }

@@ -4,7 +4,7 @@ import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { ref, get, set, remove, serverTimestamp } from 'firebase/database';
+import { ref, get, set, remove, serverTimestamp, query, orderByChild, equalTo } from 'firebase/database';
 const require = createRequire(import.meta.url);
 const { sesKey } = require('../../accounts.js');
 const { H } = require('../../teachers.js');
@@ -85,6 +85,9 @@ test('HS chỉ đọc/ghi hồ sơ và tiến độ của chính mình (A2)', as
   await assertFails(get(R(d, 'sacc/s2/hs3')));        // trường khác
   await assertFails(set(R(d, 'sacc/main/hs1'), { n: 'tự đổi tên' }));
   await assertSucceeds(set(R(d, 'prog/main/hs1'), { p: '{"xp":1}', t: 2 }));
+  await assertSucceeds(set(R(d, 'prog/main/hs1'), { p: '{"xp":1}', d: '{"a":1}', t: 3 })); // túi dữ liệu theo tài khoản
+  await assertFails(set(R(d, 'prog/main/hs1'), { p: '{}', d: 'x'.repeat(200001), t: 4 }));
+  await assertFails(set(R(d, 'prog/main/hs1'), { p: '{}', d: 5, t: 4 }));
   await assertFails(set(R(d, 'prog/main/hs2'), { p: '{"xp":999}', t: 2 }));
   await assertFails(get(R(d, 'prog/main/hs2')));
   await assertFails(remove(R(d, 'prog/main/hs2')));
@@ -244,4 +247,23 @@ test('danh bạ trường: GV thêm trường mới, không sửa/xoá trường
   await assertSucceeds(set(R(db('ua'), 'schools/THCS_A'), { n: 'THCS A', q: 'Quận 1', a: '1 Lê Lợi, P. Bến Thành' })); await assertFails(set(R(db('ua'), 'schools/THCS_B'), { n: 'THCS B', a: 'x'.repeat(201) })); // địa chỉ ≤ 200 ký tự
   await studentSession('s1', 'hs1', '123456'); await assertFails(set(R(db('s1'), 'schools/HS'), { n: 'Trường HS' })); await assertSucceeds(get(R(db('s1'), 'schools')));
   await teacherSession('ad', 'adm', 'admpass'); await assertSucceeds(set(R(db('ad'), 'schools/THCS_LE_LOI'), { n: 'THCS Lê Lợi', q: 'Quận 1' })); await assertSucceeds(remove(R(db('ad'), 'schools/THCS_LE_LOI')));
+});
+
+test('bảng xếp hạng: chỉ đọc được trường mình, chỉ ghi dòng của mình với đúng tên/lớp/trường', async () => {
+  const row = (n, c, s, x = 100, b = 40) => ({ n, c, s, x, b, wk: '2026-12-20', t: serverTimestamp() });
+  await env.withSecurityRulesDisabled(async (c) => { const d = c.database();
+    await set(R(d, 'sacc/main'), { hs1: { n: 'Em Một', c: '7A', k: 'A_7A', s: 'THCS A' }, hs2: { n: 'Em Hai', c: '7A', k: 'B_7A', s: 'THCS B' }, hs4: { n: 'Em Bốn', c: '7A', k: '7A', s: '' } });
+    await set(R(d, 'spw/main/hs4'), sesKey('hs4', '444444')); await set(R(d, 'rank/main/hs2'), { n: 'Em Hai', c: '7A', s: 'THCS B', x: 5, b: 0, wk: 'w', t: 1 }); });
+  await assertSucceeds(studentSession('u1', 'hs1', '123456')); await assertSucceeds(studentSession('u4', 'hs4', '444444')); const d = db('u1');
+  const of = (x, s) => query(R(x, 'rank/main'), orderByChild('s'), equalTo(s));
+  await assertSucceeds(set(R(d, 'rank/main/hs1'), row('Em Một', '7A', 'THCS A')));
+  await assertSucceeds(get(of(d, 'THCS A')));
+  await assertFails(get(of(d, 'THCS B'))); await assertFails(get(R(d, 'rank/main'))); await assertFails(get(R(d, 'rank/main/hs2'))); await assertFails(get(query(R(d, 'rank/main'), orderByChild('x'))));
+  await assertFails(set(R(d, 'rank/main/hs2'), row('Em Hai', '7A', 'THCS B', 1))); // ghi hộ bạn
+  await assertFails(set(R(d, 'rank/main/hs1'), row('Em Một', '7A', 'THCS B'))); // tự nhảy sang trường khác
+  await assertFails(set(R(d, 'rank/main/hs1'), row('Tên Khác', '7A', 'THCS A'))); await assertFails(set(R(d, 'rank/main/hs1'), row('Em Một', '9C', 'THCS A')));
+  await assertFails(set(R(d, 'rank/main/hs1'), row('Em Một', '7A', 'THCS A', 1e9))); await assertFails(remove(R(d, 'rank/main/hs1')));
+  const e = db('u4'); await assertFails(get(of(e, ''))); await assertFails(get(R(e, 'rank/main'))); await assertFails(set(R(e, 'rank/main/hs4'), row('Em Bốn', '7A', ''))); // chưa được chỉ định trường
+  await env.withSecurityRulesDisabled((c) => set(R(c.database(), 'sacc/main/hs1/lk'), true)); await assertFails(get(of(d, 'THCS A'))); // bị khoá
+  await assertFails(get(R(db(null), 'rank/main')));
 });

@@ -1,14 +1,18 @@
 // IT Island – thế giới 3D cho học sinh: đi lại (đi bộ, xe), Khu ôn luyện, Tủ đồ, Đấu trường, Bảng vàng,
 // Nông trại, Chuồng thú, Trạm xe, Sân khấu… và gặp các bạn cùng lớp.
 import * as THREE from 'three';
-import { LV, LV_TITLE, levelInfo, track, keepXP, mergeProf } from '../levels.js';
+import { LV, LV_TITLE, levelInfo, track, keepXP } from '../levels.js';
+import { push } from '../../ui/bag.js';
 import { HOMEI, HOME_BRIDGE } from './homeisland.js';
 import { buildWorld, ZONES, ISLAND_R, ROAD_R, drawBoard, PENS, ISLANDS, ISLAND2, ISLAND2B, WINGS, BRIDGE, LAB, HALL, COURTS, STADIUM, SCHOOL } from './map.js';
 import { fbm } from './terrain.js';
+import { setIsleEnv, isleNight } from './isle.js';
 import { createNPCs } from './npc.js';
 import { createSea } from './sea.js';
 import { createSecret } from './secret.js';
+import { createTurtle } from './turtle.js';
 import { screenTex } from './school.js';
+import { createPost } from './post.js';
 import { WINGS as FLY_BACKS, WING_PRO, makeAvatar, animate, CATALOG, DEFAULT, sanitize, unlocked, itemNeed, needText, disposeAvatar, randomLook, setRiding, RIDE_SPEED, auraClock, makeRide, setRideEnv, setRideDay } from './avatar.js';
 import { RoomEnvironment } from '../../vendor/three/RoomEnvironment.js';
 import { createQuests } from './quests.js';
@@ -35,14 +39,12 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const api = window.desktop && window.desktop.ic3;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-const keyOf = (name, cls) => name.trim().toLowerCase() + '|' + cls.trim().toUpperCase();
 function toast(msg, ms = 2600) { const d = document.createElement('div'); d.textContent = msg; $('#toast').appendChild(d); setTimeout(() => d.remove(), ms); }
 
 // ---------- cấp độ (giống phần ôn luyện) ----------
 
 // ---------- hồ sơ học sinh (dùng chung với phần ôn luyện) ----------
 let profiles = {}, meKey = null, me = null;
-const newProfile = (name, cls, school) => ({ name, class: cls, school, xp: 0, streak: 0, lastDay: '', best: {}, wrong: {}, badges: {}, st: { answered: 0, correct: 0, tests: 0, perfect: 0, passes: 0, maxCombo: 0, hotOk: 0, chBest: 0, fixed: 0 }, created: Date.now() });
 function loadMe() { profiles = store.get('thl.ic3.profiles', {}); meKey = sessionStorage.getItem('thl.ic3.me'); me = meKey && profiles[meKey] ? track(profiles[meKey]) : null; }
 function saveMe() { if (!me) return; profiles = store.get('thl.ic3.profiles', {}); profiles[meKey] = keepXP(me, profiles[meKey]); store.set('thl.ic3.profiles', profiles); } // cộng phần XP mới, không đè XP khung Ôn luyện vừa ghi
 const looks = () => store.get('thl.ic3.looks', {});
@@ -65,26 +67,27 @@ addEventListener('thl-xp', () => { if (me) drawMe(); });
 // ======================= KHỞI TẠO 3D =======================
 const canvas = $('#cv');
 // máy yếu (≤4 GB RAM hoặc ≤4 nhân CPU, hoặc em chọn "Thấp"): tắt khử răng cưa, bóng đổ nhẹ, cỏ thưa hơn
-const LOW = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || (store.get('thl.ic3.prefs', {}).quality === 'low');
+const QPREF = store.get('thl.ic3.prefs', {}).quality;
+const LOW = QPREF === 'low' || (QPREF !== 'high' && ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4)); // chọn "Cao" thì luôn dùng đồ hoạ đầy đủ
 // máy rất yếu (2 GB RAM / 2 nhân): thêm 30 khung/giây, tô màu đơn giản, sương gần, độ phân giải thấp hơn
 const TINY = LOW && store.get('thl.ic3.prefs', {}).quality !== 'high' && ((navigator.deviceMemory || 8) <= 2 || (navigator.hardwareConcurrency || 8) <= 2 || store.get('thl.ic3.prefs', {}).quality === 'low');
 globalThis.THL_TINY = TINY;
 globalThis.THL_LOW = LOW; /* scenery.js đọc để giảm mật độ cỏ */ document.body.classList.toggle("lowfx", LOW);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, TINY ? 0.7 : LOW ? 0.85 : 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, TINY ? 0.7 : LOW ? 0.85 : 2));
 // chất lượng đồ hoạ tự động: máy yếu thì giảm độ phân giải để nhân vật đi mượt hơn
-const Q = { pr: Math.min(devicePixelRatio, TINY ? 0.7 : LOW ? 0.85 : 1.5), acc: 0, n: 0, cool: 3, drops: 0 };
+const Q = { pr: Math.min(devicePixelRatio, TINY ? 0.7 : LOW ? 0.85 : 2), acc: 0, n: 0, cool: 3, drops: 0 };
 renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 // ảnh phản chiếu studio cho sơn xe, crôm, kính (chỉ gán vào vật liệu xe, không ảnh hưởng cảnh)
-const RIDE_ENV = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; setRideEnv(RIDE_ENV);
+const RIDE_ENV = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; setRideEnv(RIDE_ENV); setIsleEnv(RIDE_ENV);
 scene.background = new THREE.Color('#a9dcff'); scene.fog = new THREE.Fog('#a9dcff', 80, 190);
 const audio = createAudio(store);
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 600);
 const hemi = new THREE.HemisphereLight('#ffffff', '#88b36a', 1.35); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff6e0', 1.9); sun.castShadow = true;
-sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 130 }); sun.shadow.bias = -0.0006;
+sun.shadow.mapSize.setScalar(LOW ? 1024 : 4096); sun.shadow.normalBias = LOW ? 0 : 0.03; Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 130 }); sun.shadow.bias = -0.0006;
 scene.add(sun, sun.target);
 const W = buildWorld(scene);
 const nav = createNav(W, ISLAND_R);
@@ -96,6 +99,8 @@ const navHere = () => { const i = P.ground > 1.5 ? wingAt() : -1; return i >= 0 
 const farm = createFarm({ scene, W, store, toast, tone, audio });
 const garden = createGarden({ scene, W, store, toast: (...a) => toast(...a), modal: (...a) => modal(...a), audio, emote: (...a) => emote(...a), addXP: (x) => gainXP('island', x, 'Hoa nở'), onWater: () => markDaily('water'), low: LOW, tiny: TINY });
 const sky = createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat: W.mat, store });
+const post = LOW ? null : createPost(renderer, scene, camera); let postOn = true; const SKY = { night: 0, warm: 0 };
+function drawScene(dof = 1) { if (post && postOn) post.render(SKY, camera.position.distanceTo(cam.look), dof); else renderer.render(scene, camera); }
 sky.onThunder = () => audio.sfx('thunder');
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -352,7 +357,7 @@ const social = createSocial({
   getState: () => { const r = (v) => Math.round(v * 100) / 100; return { x: r(P.pos.x), z: r(P.pos.z), y: r(P.y + (P.baseY || 0)), f: r(P.face), p: player ? player.userData.pose : 'idle', r: riding ? player.userData.L.ride : '', fl: player && player.userData.fly ? 1 : 0, ch: P.chat, g: r(P.ground), nt: P.notes.length ? P.notes : undefined, fw: secret && secret.last() ? secret.last() : undefined , rm: modes ? modes.hostState() : undefined}; },
   myPos: () => P.pos, bubble, onEvent: onSocialEvent, audio, onFireworks: (x, z) => secret && secret.show(x, z, true),
 });
-let season = null, quests = null, secret = null, sea = null, fwView = null, pets = null, petsReady = false, modes = null; // fwView: camera ngẩng lên xem pháo hoa
+let season = null, quests = null, turtle = null, secret = null, sea = null, fwView = null, pets = null, petsReady = false, modes = null; // fwView: camera ngẩng lên xem pháo hoa
 
 // ---------- hoạt động: ngồi, xích đu, cầu trượt, câu cá, vỏ sò, đá bóng, piano ----------
 const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -799,7 +804,7 @@ async function netWatch() {
   if (!netLost) netLost = Date.now();
   const left = Math.max(0, NET_GRACE - Math.round((Date.now() - netLost) / 1000)); P.lock = true;
   ov.hidden = false; ov.innerHTML = `<div class="pane"><div class="spin"></div><h3>Đang kết nối lại…</h3><p>Mất kết nối tới máy giáo viên / Internet. Còn <b>${left}</b> giây.</p><p class="muted">Tiến độ đã lưu trên máy em; phần thưởng chỉ được cộng khi máy chủ xác nhận.</p></div>`;
-  if (!left) { try { sessionStorage.setItem('thl.offmsg', 'IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.'); } catch {} location.href = '../../index.html'; }
+  if (!left) { try { sessionStorage.setItem('thl.offmsg', 'Đã rời đảo vì mất kết nối quá 30 giây. IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.'); } catch {} location.href = '../../index.html'; }
 }
 async function drawNet() {
   const el = $('#hudNet'); if (!api) { el.innerHTML = '<i></i>Một máy'; return; }
@@ -880,7 +885,7 @@ function shootSelfie() {
     if (n > 0) { cd.textContent = n; cd.classList.remove('pop'); void cd.offsetWidth; cd.classList.add('pop'); audio.sfx('click'); n--; setTimeout(tickN, 700); return; }
     cd.remove(); ui.style.visibility = 'hidden';
     requestAnimationFrame(() => {
-      selfieCam(); camera.updateMatrixWorld(); renderer.render(scene, camera);
+      selfieCam(); camera.updateMatrixWorld(); drawScene();
       const raw = renderer.domElement.toDataURL('image/png');
       const fl = document.createElement('div'); fl.className = 'sn-flash'; document.body.appendChild(fl); setTimeout(() => fl.remove(), 500); audio.sfx('shutter');
       ui.style.visibility = ''; ui.classList.remove('count'); snap.busy = false;
@@ -999,73 +1004,9 @@ function closeOverlays() {
 }
 
 // ======================= ĐĂNG NHẬP =======================
-function viewLogin() {
-  showHUD(false);
-  const recent = Object.entries(profiles).filter(([k, p]) => p.u === k).sort((a, b) => (b[1].lastLogin || 0) - (a[1].lastLogin || 0)).slice(0, 6);
-  const L = looks();
-  const o = $('#ovLogin'); o.hidden = false;
-  o.innerHTML = `<div class="pane login2 login3"><div class="lg-logo">🏝️</div><h1>IT Island</h1><p class="muted" style="margin:0 0 6px">Đăng nhập bằng tài khoản thầy cô đã cấp cho em.</p>
-    <label>Tên đăng nhập</label><input class="field" id="lgUser" placeholder="Ví dụ: 26alnvhung" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label>Mật khẩu</label><div class="lg-pw"><input class="field" id="lgPass" type="password" placeholder="••••••" maxlength="40"><button id="lgEye" title="Hiện mật khẩu">👁️</button></div>
-    <div class="lg-err" id="lgErr" hidden></div>
-    <button class="btn red" id="lgGo" style="width:100%;margin-top:16px">Vào đảo ›</button>
-    ${recent.length ? `<label>Tài khoản đã dùng trên máy này</label><div class="recent">${recent.map(([k, p]) => `<button data-u="${esc(k)}"><span class="pav">${portrait(sanitize(L[k] || DEFAULT), 28)}</span><span><b>${esc(p.name)}</b><small>${k.startsWith('g_') ? 'Google' : esc(k)} · ${esc(p.class)}</small></span></button>`).join('')}</div>` : ''}
-    <p class="muted lg-help">Quên mật khẩu? Nhờ thầy cô đặt lại trong phần mềm <b>IT Island Giáo viên</b>.</p></div>`;
-  const err = (m) => { const e = $('#lgErr'); e.textContent = m; e.hidden = !m; };
-  const go = async () => {
-    const u = $('#lgUser').value.trim().toLowerCase(), pw = $('#lgPass').value; if (!u) return err('Hãy nhập tên đăng nhập'); if (!pw) return err('Hãy nhập mật khẩu');
-    if (!api || !api.accLogin) return err('Cần mở bằng ứng dụng IT Island');
-    const b = $('#lgGo'); b.disabled = true; b.textContent = 'Đang kiểm tra…'; err('');
-    const r = await api.accLogin(u, pw).catch((e) => ({ ok: false, msg: e.message }));
-    if (r.ok && api.net) { const n = await api.net().catch(() => ({ mode: 'offline' })); if (n.mode === 'offline') { b.disabled = false; b.textContent = 'Vào đảo ›'; err('🔒 IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.'); fixNet(); return; } } // Đảo là thế giới trực tuyến: phải chạm được máy GV hoặc Firebase
-    b.disabled = false; b.textContent = 'Vào đảo ›'; if (!r.ok) { err('❌ ' + (r.msg || 'Đăng nhập không được')); if (/Chưa kết nối/.test(r.msg || '')) fixNet(); return; }
-    enterAs(r);
-  };
-  // máy học sinh chưa biết máy giáo viên / Internet của trường: cho dán mã kết nối hoặc nhập địa chỉ máy giáo viên
-  const fixNet = () => {
-    if ($('#lgFix')) return;
-    $('#lgErr').insertAdjacentHTML('afterend', `<div class="lg-fix" id="lgFix"><b>Cách khắc phục (chỉ cần làm 1 lần trên máy này):</b>
-      <label>① Mã kết nối của trường <small class="muted">(bắt đầu bằng THL1. – thầy cô lấy ở Quản trị › Kết nối Internet; dùng được cả ở nhà)</small></label><textarea class="field" id="lgCode" rows="2" placeholder="THL1.…"></textarea>
-      <label>② Hoặc địa chỉ máy giáo viên <small class="muted">(cùng mạng ở trường – xem ở mục Máy chủ lớp trên máy thầy cô)</small></label><input class="field" id="lgHost" placeholder="Ví dụ: 192.168.1.10">
-      <button class="btn" id="lgSave" style="width:100%;margin-top:10px">Lưu và đăng nhập lại</button></div>`);
-    $('#lgSave').onclick = async () => {
-      const code = $('#lgCode').value.trim(), host = $('#lgHost').value.trim(); if (!code && !host) return err('Hãy dán mã kết nối hoặc nhập địa chỉ máy giáo viên');
-      if (code) { const r = await api.cloudSet(code).catch((e) => ({ ok: false, msg: e.message })); if (r && r.ok === false) return err('❌ Mã kết nối không đúng: ' + (r.msg || '')); }
-      if (host) await api.setHost(host).catch(() => {});
-      $('#lgFix').remove(); go();
-    };
-  };
-  // chung cho tài khoản thầy cô cấp và tài khoản Google
-  const enterAs = async (r) => {
-    const a = r.acc; profiles = store.get('thl.ic3.profiles', {});
-    // tiến độ cũ (đăng nhập bằng họ tên + lớp trước đây) chuyển sang tài khoản mới
-    if (profiles[a.u] && profiles[keyOf(a.name, a.cls)]) mergeProf(profiles[a.u], profiles[keyOf(a.name, a.cls)]); // từng ôn luyện bằng họ tên + lớp → gộp, không mất XP
-    if (!profiles[a.u]) { const old = profiles[keyOf(a.name, a.cls)]; profiles[a.u] = old ? { ...old } : newProfile(a.name, a.cls, a.school); const lk = looks(); if (old && lk[keyOf(a.name, a.cls)] && !lk[a.u]) { lk[a.u] = lk[keyOf(a.name, a.cls)]; store.set('thl.ic3.looks', lk); } }
-    meKey = a.u; me = track(profiles[a.u]);
-    const remote = await api.accPull(a.u).catch(() => null); // chơi ở máy khác (ở nhà / ở trường) thì lấy tiến độ mới hơn
-    if (remote && remote.prof && (remote.prof.xp || 0) > (me.xp || 0)) { me = track(remote.prof); if (remote.look) { const lk = looks(); lk[a.u] = remote.look; store.set('thl.ic3.looks', lk); } }
-    if (!a.cls) a.cls = me.class || ''; // tài khoản Google: lớp em tự nhập một lần
-    if (!a.cls) { a.cls = await askClass(o, a.name); if (!a.cls) return; me.class = a.cls; }
-    Object.assign(me, { u: a.u, name: a.name, class: a.cls, school: a.school || me.school, lastLogin: Date.now() }); saveMe();
-    sessionStorage.setItem('thl.ic3.me', meKey); sessionStorage.setItem('thl.ic3.h', r.h);
-    o.hidden = true; enter(!looks()[meKey]); pushProf();
-  };
-  $('#lgGo').onclick = go; $('#lgEye').onclick = () => { const f = $('#lgPass'); f.type = f.type === 'password' ? 'text' : 'password'; };
-  o.querySelectorAll('.recent button').forEach((b) => (b.onclick = () => { if (b.dataset.u.startsWith('g_')) return err('Tài khoản Google cũ không còn dùng để vào Đảo – hãy đăng nhập bằng tài khoản thầy cô cấp.'); $('#lgUser').value = b.dataset.u; $('#lgPass').focus(); }));
-  o.querySelectorAll('.field').forEach((f) => f.addEventListener('keydown', (e) => e.key === 'Enter' && go()));
-  setTimeout(() => $('#lgUser').focus(), 50);
-}
-// tài khoản Google chưa có lớp: hỏi một lần
-function askClass(o, name) {
-  return new Promise((res) => {
-    o.querySelector('.pane').innerHTML = `<div class="lg-logo">👋</div><h1>Chào ${esc(name)}!</h1><p class="muted">Em học lớp nào? (để vào đúng lớp, gặp các bạn và nhận đề của thầy cô)</p>
-      <label>Lớp</label><input class="field" id="lgCls" placeholder="Ví dụ: 7A" maxlength="12"><button class="btn red" id="lgClsGo" style="width:100%;margin-top:16px">Vào đảo ›</button>`;
-    const ok = () => { const v = $('#lgCls').value.trim(); if (!v) return $('#lgCls').focus(); res(v); };
-    $('#lgClsGo').onclick = ok; $('#lgCls').onkeydown = (e) => { if (e.key === 'Enter') ok(); }; setTimeout(() => $('#lgCls').focus(), 50);
-  });
-}
+function viewLogin(q = '?go=island') { showHUD(false); location.replace('../../login.html' + q); } // màn đăng nhập chung: src/login.html
 // đưa tiến độ lên mạng (nếu thầy cô bật Internet) để về nhà chơi tiếp; 60 giây/lần
-async function pushProf() { const h = sessionStorage.getItem('thl.ic3.h'); if (!api || !api.accPush || !me || !me.u || !h) return; api.accPush({ u: me.u, h, prof: me, look: looks()[meKey] || null }).catch(() => {}); }
+const pushProf = () => push(); // src/ui/bag.js: gồm cả dữ liệu các phòng học
 setInterval(pushProf, 60000);
 // nhớ vị trí nhân vật (5 giây/lần và khi đóng app) để lần sau vào lại đứng đúng chỗ cũ
 function savePos() { if (!me || !player || !P.pos) return; me.pos = { x: Math.round(P.pos.x * 100) / 100, z: Math.round(P.pos.z * 100) / 100, y: Math.round(Math.max(P.ground || 0, 0) * 100) / 100, f: Math.round(P.face * 100) / 100 }; saveMe(); }
@@ -1079,6 +1020,8 @@ function enter(firstTime) {
   if (firstTime) { saveLook(DEFAULT); setTimeout(() => openCloset(true), 400); }
   else if (!store.get('thl.ic3.helped4', false)) { store.set('thl.ic3.helped4', true); help(); }
   arena.resume();
+  const go = new URLSearchParams(location.search).get('go'); // trang Khám phá mở thẳng một nơi: ?go=arena
+  if (go && !firstTime && !arena.active()) setTimeout(() => goTo(go), 900);
 }
 
 // ======================= KHU ÔN LUYỆN =======================
@@ -1096,7 +1039,7 @@ function closeStudy() { loadMe(); setTimeout(() => drawQuest(), 0);
   if (todayExam() >= GAME_PASS && !store.get('thl.ic3.unlockSeen', {})[todayKey() + meKey]) { const x = store.get('thl.ic3.unlockSeen', {}); x[todayKey() + meKey] = 1; store.set('thl.ic3.unlockSeen', x); setTimeout(() => { toast(`🎮 Tuyệt vời! Em đạt ${todayExam()} điểm – đã mở khoá trò chơi ở Phòng tin học hôm nay!`, 5000); audio.sfx('gameUnlock'); }, 800); }
   P.pos.add(new THREE.Vector3(Math.sin(P.face), 0, Math.cos(P.face)).multiplyScalar(-2.5)); collide(P.pos, 0.55);
 }
-addEventListener('message', (e) => { if (e.data === 'ic3-close') closeStudy(); if (e.data === 'ic3-logout') { $('#ovStudy').hidden = true; sessionStorage.removeItem('thl.ic3.me'); loadMe(); viewLogin(); } });
+addEventListener('message', (e) => { if (e.data === 'ic3-close') closeStudy(); if (e.data === 'ic3-logout') { viewLogin('?out'); } });
 
 // ======================= BẢNG VÀNG =======================
 let boardRows = [];
@@ -1238,14 +1181,16 @@ function updateAudio(dt, st) {
 }
 function applyQuality(force) {
   const want = prefs.quality === 'high' ? Math.min(devicePixelRatio, 2) : prefs.quality === 'low' ? Math.min(devicePixelRatio, 0.85) : Q.pr;
+  if (prefs.quality === 'high') postOn = true; else if (prefs.quality === 'low') postOn = false; else if (force) postOn = true;
   if (force || Math.abs(renderer.getPixelRatio() - want) > 0.01) { renderer.setPixelRatio(want); renderer.setSize(innerWidth, innerHeight, false); }
   renderer.shadowMap.enabled = prefs.quality !== 'low' && want >= 0.9;
 }
 function tuneQuality(rawDt) {
   if (prefs.quality !== 'auto') return; Q.acc += rawDt; Q.n++; Q.cool -= rawDt;
   if (Q.acc < 2 || Q.cool > 0) return; const ms = (Q.acc / Q.n) * 1000; Q.acc = 0; Q.n = 0;
-  const max = Math.min(devicePixelRatio, LOW ? 1 : 1.5);
-  if (ms > 24 && Q.pr > 0.75) { Q.pr = Math.max(0.75, Q.pr - 0.25); applyQuality(); Q.cool = 3; Q.drops++; }
+  const max = Math.min(devicePixelRatio, LOW ? 1 : 2);
+  if (ms > 24 && post && postOn && Q.pr <= 1) { postOn = false; Q.cool = 3; Q.drops++; } // giữ hình nét trước, bỏ hậu kỳ sau
+  else if (ms > 24 && Q.pr > 0.75) { Q.pr = Math.max(0.75, Q.pr - 0.25); applyQuality(); Q.cool = 3; Q.drops++; }
   else if (ms > 24 && (Q.det ?? 1) > 0.25) { Q.det = Math.max(0.25, (Q.det ?? 1) - 0.25); garden.detail(Q.det); Q.cool = 3; } // độ phân giải đã thấp nhất mà vẫn giật → vẽ bớt cỏ/hoa/cánh hoa
   else if (ms < 13 && Q.pr < max && Q.drops < 2) { /* đã phải hạ 2 lần thì giữ nguyên, khỏi lên xuống liên tục gây giật */ Q.pr = Math.min(max, Q.pr + 0.25); applyQuality(); Q.cool = 6; }
 }
@@ -1279,8 +1224,10 @@ function loop(now) {
   if (TINY && now - last < 30) return; /* giới hạn ~30 khung/giây: máy yếu đỡ nóng, đều hơn */
   if (TINY && now - liteAt > 2000) { liteAt = now; liteMats(scene); }
   tuneQuality(Math.min(0.25, (now - last) / 1000));
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt; auraClock.value = T; /* máy yếu (<20 khung/giây) vẫn đi đúng tốc độ, không bị "chậm như quay chậm" */
-  const skySt = sky.update(dt, T, cam.look); W.fireLight = skySt.night;
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); /* khung đầu: rAF có thể trả giờ cũ hơn 'last' → âm, camera văng xa */ last = now; T += dt; auraClock.value = T; /* máy yếu (<20 khung/giây) vẫn đi đúng tốc độ, không bị "chậm như quay chậm" */
+  const skySt = sky.update(dt, T, cam.look); W.fireLight = skySt.night; isleNight(skySt.night);
+  SKY.night = skySt.night; SKY.warm = Math.max(0, 1 - Math.abs(skySt.hour - 17.8) / 1.9, 1 - Math.abs(skySt.hour - 6.2) / 1.5) * (1 - skySt.cloud * 0.6);
+  if (post && postOn) { hemi.intensity *= 0.84; sun.intensity *= 1.3 + SKY.warm * 0.9; } // có bóng khe kẽ rồi thì bớt sáng đều, tăng nắng cho rõ khối
   const nightUI = skySt.night > 0.45; if (nightUI !== document.body.classList.contains('night')) document.body.classList.toggle('night', nightUI);
   if (me && player) {
     step(dt); acts.update(dt, T); if (acts.busy()) { player.position.set(P.pos.x, P.y, P.pos.z); player.rotation.y = P.face; } animate(player, dt); updateNear();
@@ -1298,12 +1245,13 @@ function loop(now) {
     netT += dt; if (netT > 3) { netT = 0; drawNet(); netWatch(); } skyT -= dt; if (skyT <= 0) { skyT = 1; drawSky(); }
   } else { camera.position.set(Math.sin(T * 0.1) * 80, 45, Math.cos(T * 0.1) * 80); camera.lookAt(0, 0, 0); }
   for (const f of W.updaters) f(T);
+  if (turtle) turtle.update(dt, T, arena.active() || [...document.querySelectorAll('[id^=ov]')].some((o) => !o.hidden));
   farm.update(dt, T); garden.update(dt, T);
   W.mannequins.forEach((m) => animate(m, dt));
   if (mark && mark.visible) { mark.userData.t += dt; mark.scale.setScalar(1 + (mark.userData.t % 1) * 0.8); mark.material.opacity = Math.max(0, 0.9 - (mark.userData.t % 1)); }
   // không vẽ đảo khi bị che kín (màn Ôn luyện, Office, lập trình…); hộp thoại mờ phủ lên thì chỉ vẽ ~12 khung/giây – nhìn không khác, máy đỡ nóng
   const cover = !OVS.study.hidden || !OVS.frame.hidden, dim = !cover && (!OVS.modal.hidden || !OVS.map.hidden || !OVS.login.hidden);
-  if (!cover && (!dim || now - lastDraw > 80)) { lastDraw = now; shadowN++; renderer.shadowMap.needsUpdate = shadowN % 2 === 0 || dim; /* bóng tính 30 lần/giây (mắt không phân biệt): đỡ nửa lượt vẽ bóng */ const r0 = performance.now(); renderer.render(scene, camera); perfTick(now, performance.now() - r0); }
+  if (!cover && (!dim || now - lastDraw > 80)) { lastDraw = now; shadowN++; renderer.shadowMap.needsUpdate = shadowN % 2 === 0 || dim; /* bóng tính 30 lần/giây (mắt không phân biệt): đỡ nửa lượt vẽ bóng */ const r0 = performance.now(); drawScene(cam.focus ? 0.5 : 1); perfTick(now, performance.now() - r0); }
   if (garageView) garageView.tick(dt);
   if (closet) {
     closet.av.rotation.y = closet.rot; if (closet.spin) closet.rot += dt * 0.6; animate(closet.av, dt);
@@ -1319,6 +1267,7 @@ function loop(now) {
 applyQuality(true);
 sea = createSea({ scene, audio, P });
 secret = createSecret({ scene, W, P, store, toast, audio, modal, esc, isNight: () => (W.fireLight || 0) > 0.3, onUnlock: () => drawActs(), onShow: (x, z) => { if (riding) toggleRide(false); P.path = null; P.vel.set(0, 0, 0); P.lock = true; fwView = { t: 0, x, z, save: fwView ? fwView.save : { dist: cam.dist, pitch: cam.pitch, yaw: cam.yaw } }; } });
+turtle = createTurtle({ W, P, getMe: () => me, saveMe, toast, modal, audio, onStudy: () => openStudy() });
 quests = createQuests({ W, P, getMe: () => me, saveMe, addXP: (x) => { me.xp += x; saveMe(); drawMe(); drawQuest(); }, toast, modal, esc, audio, isNight: () => (W.fireLight || 0) > 0.3 });
 // trang trí theo mùa (Giáng sinh, 20/11…): chế độ do admin chọn, mặc định tự động theo ngày
 (async () => { const mode = api && api.season ? await api.season().catch(() => 'auto') : 'auto'; season = createSeason(seasonOf(new URLSearchParams(location.search).get('season') || mode), { scene, W, audio, toast, modal, esc, getMe: () => me, addXP: (x) => { me.xp += x; saveMe(); drawMe(); }, say: (t) => player && bubble(player, t) }); if (season) window.__world.season = () => season; })();
@@ -1335,8 +1284,8 @@ loadMe();
   const n = api && api.net ? await api.net().catch(() => ({ mode: 'offline' })) : { mode: 'offline' };
   const w = api && api.accWho ? await api.accWho().catch(() => ({})) : {};
   if (n.mode !== 'offline' && w.u && w.u === meKey) return enter(!looks()[meKey]);
-  viewLogin(); if (n.mode === 'offline') { const e = $('#lgErr'); if (e) { e.textContent = '🔒 IT Island yêu cầu kết nối mạng. Bạn vẫn có thể sử dụng các phòng thực hành và nội dung học tập ngoại tuyến.'; e.hidden = false; } }
-  else if ($('#lgUser')) { $('#lgUser').value = meKey.startsWith('g_') ? '' : meKey; $('#lgPass') && $('#lgPass').focus(); } // phiên cũ chưa xác thực lại: nhập lại mật khẩu
+  if (n.mode === 'offline') { sessionStorage.setItem('thl.offmsg', 'Đảo cần kết nối mạng. Các phòng học vẫn dùng được khi không có mạng.'); location.replace('../../index.html'); return; }
+  viewLogin('?go=island&u=' + encodeURIComponent(meKey)); // phiên cũ chưa xác thực lại: nhập lại mật khẩu
 })();
 window.__openGarage = () => openGarage();
 window.__world = { _W: W, garden, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };

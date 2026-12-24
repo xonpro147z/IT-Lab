@@ -1,3 +1,4 @@
+import { ico } from '../ui/icons.js';
 // Khu vực giáo viên – BÀI GIẢNG: tải sách / giáo án / phân phối chương trình lên → tự tách thành bài và trang chiếu;
 // AI (Gemini) soạn hoặc chỉnh nội dung; thầy cô sửa tay; xuất bản → hiện ở mục Bài giảng của học sinh.
 // Bài giảng lưu chung kho với đề (kind: 'lesson', qs: []) nên đi cùng đường LAN / Internet / ảnh như đề.
@@ -23,6 +24,12 @@ export async function paneLessons(ctx) {
   if (view === 'edit' && cur()) return drawEdit();
   view = 'list'; drawList();
 }
+export async function lessonsChanged(ids) { // như libChanged ở kho đề
+  if (!C || !document.querySelector('#lsUp, #lsSave')) return;
+  if (view === 'edit' && !ids.includes(curId)) return;
+  if (view === 'edit') { clearTimeout(saveTm); C.toast('Bài giảng này vừa được cập nhật từ máy khác'); }
+  lib = await C.T.lib(); if (view === 'edit' && cur()) return drawEdit(); view = 'list'; drawList();
+}
 function save(now) {
   const st = C.$('#lsSave'); if (st) { st.textContent = 'Đang lưu…'; st.className = 'savest'; }
   clearTimeout(saveTm);
@@ -35,15 +42,15 @@ function drawList() {
   const L = lessons(), sj = LF.subject === 'other' ? OTHER : SUBJECTS.find((x) => x.id === LF.subject);
   const shown = L.filter((s) => LF.subject === '*' || subjOf(s).id === LF.subject).sort((a, b) => (a.subject || '').localeCompare(b.subject || '') || (a.topic || '').localeCompare(b.topic || '') || (a.order ?? 0) - (b.order ?? 0) || (b.updated || 0) - (a.updated || 0));
   pane().innerHTML = `<div class="lib"><aside class="lib-side"><h2>Bài giảng</h2>
-      <button data-sj="*" class="${LF.subject === '*' ? 'on' : ''}"><i class="sjb" style="--c:#1d1d1f">★</i>Tất cả<em>${L.length}</em></button>
+      <button data-sj="*" class="${LF.subject === '*' ? 'on' : ''}"><i>${ico('slides', 18)}</i>Tất cả<em>${L.length}</em></button>
       ${GROUPS.map((g) => `<div class="lib-grp">${g.n}</div>` + g.subs.map((x) => `<button data-sj="${x.id}" class="${LF.subject === x.id ? 'on' : ''}">${cover(x, "sm")}<span class="sjn">${x.n}<small>${x.k}</small></span><em>${L.filter((s) => subjOf(s).id === x.id).length || ''}</em></button>`).join('')).join('')}
       ${L.some((s) => subjOf(s) === OTHER) ? `<button data-sj="other" class="${LF.subject === 'other' ? 'on' : ''}"><i class="sjb" style="--c:#8e8e93">?</i>Chưa xếp môn<em>${L.filter((s) => subjOf(s) === OTHER).length}</em></button>` : ''}</aside>
-    <section class="lib-main"><div class="lib-top"><h1 style="margin:0;flex:1">${sj ? sj.n + (sj.k ? ` <small class="muted">${sj.k}</small>` : '') : 'Tất cả bài giảng'}</h1><button class="btn ghost" id="lsNew">＋ Bài giảng trống</button><button class="btn qzb" id="lsUp">⤒ Tải bài trình chiếu</button></div>
-      <div class="ls-drop" id="lsDrop"><b>Kéo thả bài trình chiếu PowerPoint (.pptx) hoặc PDF vào đây</b><span class="muted">Giữ nguyên bố cục, màu sắc, <b>hiệu ứng xuất hiện</b> và <b>chuyển trang</b> của thầy cô · trình chiếu khung ngang 16:9</span><span id="lsProg" class="muted"></span></div>
+    <section class="lib-main"><div class="lib-top"><h1 style="margin:0;flex:1">${sj ? sj.n + (sj.k ? ` <small class="muted">${sj.k}</small>` : '') : 'Tất cả bài giảng'}</h1><button class="btn ghost" id="lsNew">Bài giảng trống</button><button class="btn qzb" id="lsUp">Tải bài trình chiếu</button></div>
+      ${C.syncBar()}<div class="ls-drop" id="lsDrop"><b>Kéo thả bài trình chiếu PowerPoint (.pptx) hoặc PDF vào đây</b><span class="muted">Giữ nguyên bố cục, màu sắc, <b>hiệu ứng xuất hiện</b> và <b>chuyển trang</b> của thầy cô · trình chiếu khung ngang 16:9</span><span id="lsProg" class="muted"></span></div>
       <div class="card lib-tbl">${shown.map((s) => { const x = subjOf(s), tp = topicOf(s); return `<div class="lib-row" data-id="${s.id}">${cover(x, "row")}
-        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">ĐÃ XUẤT BẢN</em>' : '<em class="drafttag">NHÁP</em>'}<small>🖼 ${s.slides.length} trang · ${x.n}${tp ? ' · ' + C.esc(tp.n) : ''}</small></div>
-        <span class="lib-at"></span><span class="lib-act"><button class="btn sm ghost" data-show title="Trình chiếu">▶ Trình chiếu</button><button class="btn sm ghost" data-x title="Xoá">🗑</button></span></div>`; }).join('') || `<div class="lib-empty"><div style="font-size:44px">🎞️</div><h3>Chưa có bài giảng${sj ? ' cho ' + C.esc(sj.n) : ''}</h3><p class="muted">Tải sách giáo khoa, giáo án hoặc file phân phối chương trình lên, hoặc tạo bài giảng trống.</p></div>`}</div></section></div>`;
-  const P = pane();
+        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">Đã xuất bản</em>' : '<em class="drafttag">Nháp</em>'}<small>${s.slides.length} trang · ${x.n}${tp ? ' · ' + C.esc(tp.n) : ''}</small></div>
+        <span class="lib-at"></span><span class="lib-act"><button class="btn sm ghost" data-show title="Trình chiếu">${ico('play', 15)} Trình chiếu</button><button class="btn sm ghost" data-x title="Xoá" aria-label="Xoá">${ico('trash', 16)}</button></span></div>`; }).join('') || `<div class="lib-empty"><div class="emp">${ico('slides', 30)}</div><h3>Chưa có bài giảng${sj ? ' cho ' + C.esc(sj.n) : ''}</h3><p class="muted">Tải sách giáo khoa, giáo án hoặc file phân phối chương trình lên, hoặc tạo bài giảng trống.</p></div>`}</div></section></div>`;
+  const P = pane(); C.syncBind(P);
   P.querySelectorAll('[data-sj]').forEach((b) => (b.onclick = () => { LF.subject = b.dataset.sj; drawList(); }));
   C.$('#lsNew').onclick = async () => { const s = newLesson(); lib.sets.unshift(s); await C.T.putSet(s); curId = s.id; view = 'edit'; drawEdit(); };
   const pick = () => { const i = h('<input type="file" accept=".pptx,.pdf">'); i.onchange = () => i.files[0] && importFile(i.files[0]); i.click(); };

@@ -141,14 +141,18 @@ function init({ teacher: teacherApp } = {}) {
     netC = { at: Date.now(), v, why: v === 'offline' ? netC.why : '' }; return { mode: v, why: netC.why };
   });
   let curCls = ''; // lớp HS đang đăng nhập: chọn đề được giao + tách cache khi đổi tài khoản
+  ipcMain.handle('ic3:acc:out', () => { accounts.sess = accounts.sessP = null; student.tok = student.cred = null; curCls = ''; }); // đăng xuất: máy không giữ quyền của em vừa rời
   ipcMain.handle('ic3:acc:login', async (_e, { u, pw }) => { curCls = ''; const r = await accounts.login(u, pw); if (r && r.ok && r.acc) curCls = classKey(r.acc.school, r.acc.cls || ''); /* khoá lớp gồm cả trường */ return r; });
   ipcMain.handle('ic3:acc:google', () => accounts.google());
   ipcMain.handle('ic3:acc:pull', (_e, u) => accounts.profPull(String(u || '').toLowerCase()));
-  ipcMain.handle('ic3:acc:push', (_e, { u, h, prof, look }) => accounts.profPush(String(u || '').toLowerCase(), h, prof, look));
+  ipcMain.handle('ic3:acc:push', (_e, { u, h, prof, look, bag }) => accounts.profPush(String(u || '').toLowerCase(), h, prof, look, bag));
+  ipcMain.handle('ic3:bag:save', (_e, { u, bag }) => accounts.bagSave(u, bag));
+  ipcMain.handle('ic3:bag:load', (_e, u) => accounts.bagLoad(u));
   // nộp bài: gửi máy GV qua LAN; không gặp máy GV (ở nhà, mất mạng LAN) thì lưu thêm lên mạng để GV vẫn thấy điểm – bản LAN gửi sau trùng id sẽ bị bỏ
   ipcMain.handle('ic3:submit', async (_e, r) => { const x = await student.submit(r); if (!x.sent && accounts.sess) x.cloud = await accounts.resPush(accounts.sess, { ...r, u: accounts.sess }); return x; });
   ipcMain.handle('ic3:hello', (_e, p) => student.hello(p));
   ipcMain.handle('ic3:leaderboard', async (_e, { cls, period, kind }) => { try { return { ok: true, rows: await student.leaderboard(cls, period, kind) }; } catch (e) { return { ok: false, error: String(e.message) }; } });
+  ipcMain.handle('ic3:rank', (_e, { u, x, w }) => accounts.rankSync(String(u || '').toLowerCase(), { x, w }).catch(() => ({ ok: false, why: 'net' })));
   ipcMain.handle('ic3:sets', async () => {
     const r = await student.fetchSets();
     const sets = r.sets.map((x) => ({ ...x, base: fileURL(r.dir) }));
@@ -240,22 +244,23 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:t:dataPath', () => path.join(dir, 'teacher.json'));
   // ----- soạn đề -----
   const guard = () => { if (!authed) throw new Error('Chưa đăng nhập giáo viên'); };
-  ipcMain.handle('ic3:t:lib', () => { guard(); return { ...teacher.lib, base: fileURL(teacher.mediaDir) }; });
-  ipcMain.handle('ic3:t:putSet', (_e, set) => { guard(); const r = teacher.putSet(set); tch.publish(r, teacher.mediaDir).catch((e) => console.error('publish', e.message)); return r; });
-  ipcMain.handle('ic3:t:cloudPub', async (_e, id) => { guard(); const s = teacher.publicLib().sets.find((x) => x.id === id) || teacher.lib.sets.find((x) => x.id === id); try { return (await tch.publish(s || { id, published: false }, teacher.mediaDir)) || { ok: false }; } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
-  ipcMain.handle('ic3:t:delSet', (_e, id) => { guard(); tch.publish({ id, published: false }).catch(() => {}); return teacher.delSet(id); });
+  ipcMain.handle('ic3:t:lib', () => { guard(); const F = teacher.cfg.libFrom || {}; return { ...teacher.lib, sets: teacher.lib.sets.filter((x) => !F[x.id] || (me && F[x.id] === me.u)), base: fileURL(teacher.mediaDir) }; }); // đề tải về của tài khoản nào chỉ tài khoản đó thấy
+  tch.onLib = (ids) => broadcast('ic3:teacher', { type: 'lib', data: { ids, ...tch.libState() } });
+  const syncLib = (full) => { if (full && tch.me && !tch.me.local) { teacher.cfg.libUser = tch.me.u; teacher.saveCfg(); } return tch.sync(full); };
+  ipcMain.handle('ic3:t:libSync', (_e, go) => { guard(); return go ? syncLib(true) : tch.libState(); });
+  ipcMain.handle('ic3:t:putSet', (_e, set) => { guard(); if (set && !set.by && me && !me.local) set.by = me.u; const r = teacher.putSet(set); syncLib(); return r; });
+  ipcMain.handle('ic3:t:cloudPub', async (_e, id) => { guard(); const s = teacher.lib.sets.find((x) => x.id === id); if (!s) return { ok: false };
+    try { if (tch._p) { tch._now = true; try { await tch._p; } finally { tch._now = false; } } const d = (tch.res || {})[id]; return d && d.t === s.updated ? d.r : await tch.publish(s, teacher.mediaDir); } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
+  ipcMain.handle('ic3:t:delSet', (_e, id) => { guard(); tch.dropSet(id); const r = teacher.delSet(id); syncLib(); return r; });
   // ----- tài khoản giáo viên / quản trị -----
   const asAdmin = (fn) => async (_e, a) => { guard(); try { return await fn(a); } catch (e) { return { ok: false, msg: e.message }; } };
   ipcMain.handle('ic3:t:acct:status', async () => ({ ...(teacherApp ? await tch.status() : { cloud: false }), has: !!teacher.cfg.pass, rec: !!teacher.cfg.rec, me }));
-  // đăng nhập có Internet: đưa mọi đề / bài giảng đã xuất bản lên mạng (đề xuất bản lúc offline hoặc trước khi cài Internet trước đây bị sót)
-  const syncCloud = async () => {
-    const done = (teacher.cfg.cloudUp = teacher.cfg.cloudUp || {});
-    for (const x of teacher.publicLib().sets) { const k = String(JSON.stringify(x).length) + ':' + (x.updated || x.at || '') + ':' + tch.asgCls(x).join(','); /* lớp phụ trách đổi (vd. quản trị viên vừa giao lớp) → giao lại đề */ if (done[x.id] === k) continue; try { await tch.publish(x, teacher.mediaDir); done[x.id] = k; teacher.saveCfg(); } catch (e) { console.error('sync', e.message); } }
-  };
-  ipcMain.handle('ic3:t:acct:login', async (_e, { u, pw }) => { if (!teacherApp) return { ok: false }; const r = await tch.login(u, pw); if (r.ok) { me = r.me; authed = true; if (!r.me.offline) syncCloud(); } return r; });
-  ipcMain.handle('ic3:t:acct:google', async () => { if (!teacherApp) return { ok: false }; const r = await tch.loginGoogle(dir); if (r.ok) { me = r.me; authed = true; syncCloud(); } return r; });
+  // đăng nhập có Internet: tải kho đề của tài khoản về máy này rồi đưa lên những gì máy này có mà mạng chưa có
+  ipcMain.handle('ic3:t:acct:login', async (_e, { u, pw }) => { if (!teacherApp) return { ok: false }; const r = await tch.login(u, pw); if (r.ok) { me = r.me; authed = true; syncLib(true); } return r; });
+  ipcMain.handle('ic3:t:acct:google', async () => { if (!teacherApp) return { ok: false }; const r = await tch.loginGoogle(dir); if (r.ok) { me = r.me; authed = true; syncLib(true); } return r; });
   ipcMain.handle('ic3:t:acct:boot', async (_e, d) => { if (!teacherApp) return { ok: false }; const r = await tch.bootstrap(d); if (r.ok) { me = r.me; authed = true; } return r; });
-  ipcMain.handle('ic3:t:acct:logout', () => { tch.logout(); me = null; authed = false; return true; });
+  setInterval(() => { if (tch._full && !tch._p) syncLib(true); }, 120000); // lượt trước rớt mạng giữa chừng: tự thử lại
+  ipcMain.handle('ic3:t:acct:logout', async () => { await flush(); tch._now = false; tch.logout(); me = null; authed = false; return true; });
   ipcMain.handle('ic3:t:acct:list', asAdmin(() => tch.list()));
   ipcMain.handle('ic3:t:acct:add', asAdmin((d) => tch.add(d)));
   ipcMain.handle('ic3:t:acct:update', asAdmin((d) => tch.update(d.u, d)));
@@ -431,4 +436,6 @@ function init({ teacher: teacherApp } = {}) {
 }
 // Cho các phần khác (Thư viện linh kiện) biết giáo viên đã đăng nhập chưa – không thay đổi cách đăng nhập hiện có
 const isTeacher = () => authed;
-module.exports = { init, readDocx, readPptx, isTeacher };
+// thoát ứng dụng khi đề vừa sửa chưa lên mạng xong: chờ tối đa 10 giây
+const flush = () => { if (!tch || !tch._p) return null; tch._now = true; return Promise.race([tch._p, new Promise((r) => setTimeout(r, 10000))]).catch(() => {}); };
+module.exports = { init, flush, readDocx, readPptx, isTeacher };

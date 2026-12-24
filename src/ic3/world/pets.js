@@ -3,6 +3,7 @@
 // hoặc dựng riêng (slime, mây, robot, ma, rồng). Lưu: me.pets = [{ sp, name, love, t }], me.petOn = [chỉ số đang dắt theo].
 import * as THREE from 'three';
 import { load, instance } from './assets.js';
+import { kit } from './isle.js';
 import { isBad, clean } from './clean.js';
 
 // src: q = Quaternius, v = Vuena, p = tự dựng · h = chiều cao (m) · voice = tiếng kêu
@@ -23,7 +24,7 @@ export const PETS = [
   { id: 'cloud', name: 'Cừu mây', icon: '☁️', lv: 6, src: 'p', voice: 'chime', food: '💧', fan: 1, d: 'Lông là mây thật, lơ lửng trên không.' },
   { id: 'robot', name: 'Robot mini', icon: '🤖', lv: 7, src: 'p', voice: 'beep', food: '🔋', fan: 1, d: 'Chạy bằng bánh xe, đèn ăng-ten nhấp nháy.' },
   { id: 'ghost', name: 'Ma nhỏ hiền', icon: '👻', lv: 8, src: 'p', voice: 'whoo', food: '🍭', fan: 1, d: 'Phát sáng mờ mờ, chỉ thích doạ cho vui.' },
-  { id: 'unicorn', name: 'Kỳ lân', icon: '🦄', lv: 10, file: 'Horse_White', src: 'q', h: 1.72, voice: 'neigh', food: '🌈', fan: 'unicorn', d: 'Sừng vàng lấp lánh, bờm cầu vồng.' },
+  { id: 'unicorn', name: 'Kỳ lân', icon: '🦄', lv: 10, src: 'p', voice: 'neigh', food: '🌈', fan: 1, d: 'Sừng vàng lấp lánh, bờm cầu vồng.' },
   { id: 'spirit', name: 'Hươu ánh trăng', icon: '🌙', lv: 11, file: 'Stag', src: 'q', h: 1.65, voice: 'chime', food: '🌸', fan: 'spirit', d: 'Toả ánh bạc dịu, gạc lấp lánh như sao.' },
   { id: 'dragon', name: 'Rồng con', icon: '🐉', lv: 12, src: 'p', voice: 'growl', food: '🔥', fan: 1, d: 'Bay vỗ cánh, thỉnh thoảng phun lửa nhỏ.' },
   { id: 'shadow', name: 'Sói bóng đêm', icon: '🌑', lv: 13, file: 'Wolf', src: 'q', h: 1.27, voice: 'howl', food: '🌑', fan: 'shadow', d: 'Bộ lông tím than, mắt rực như sao băng.' },
@@ -42,14 +43,6 @@ const SIZE = new Map(); // chiều cao gốc mỗi tệp (đo một lần)
 const LOOP_ONCE = new Set(['jump', 'hit']);
 function tintMats(o, fn) { o.traverse((m) => { if (!m.isMesh) return; m.material = Array.isArray(m.material) ? m.material.map((x) => fn(x.clone(), m)) : fn(m.material.clone(), m); }); }
 function decorate(g, U, P, model) {
-  const bone = (n) => { let b = null; model.traverse((o) => { if (!b && o.isBone && o.name.replace(/[._]/g, '') === n) b = o; }); return b; };
-  if (P.fan === 'unicorn') {
-    const head = bone('Head'), hs = 1 / g.scale.x; // gắn vào xương đầu: sừng xoắn vàng + bờm cầu vồng
-    if (head) { const k = hs * 0.9, horn = new THREE.Mesh(new THREE.ConeGeometry(0.045 * k, 0.32 * k, 12), new THREE.MeshStandardMaterial({ color: '#ffd54f', metalness: 0.7, roughness: 0.25, emissive: '#ffb300', emissiveIntensity: 0.4 }));
-      horn.position.set(0, 0.16 * k, 0.12 * k); horn.rotation.x = 0.5; head.add(horn);
-      ['#ff5252', '#ffb74d', '#fff176', '#81c784', '#64b5f6', '#ba68c8'].forEach((c, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.05 * k, 8, 6), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25 })); m.scale.set(0.7, 1, 1.4); m.position.set(0, (0.1 - i * 0.05) * k, (-0.05 - i * 0.07) * k); head.add(m); }); }
-    tintMats(model, (m) => { if (/Hair/.test(m.name)) { m.color.set('#ffb3e6'); m.emissive = new THREE.Color('#ff80d5'); m.emissiveIntensity = 0.2; } return m; });
-  }
   if (P.fan === 'crystal') tintMats(model, (m) => { m.color.lerp(new THREE.Color('#9fd8ff'), 0.75); m.emissive = new THREE.Color('#3aa0ff'); m.emissiveIntensity = 0.45; m.roughness = 0.25; m.metalness = 0.3; return m; });
   if (P.fan === 'spirit') tintMats(model, (m) => { m.color.lerp(new THREE.Color('#eef4ff'), 0.7); m.emissive = new THREE.Color('#9fc8ff'); m.emissiveIntensity = 0.35; return m; });
   if (P.fan === 'shadow') tintMats(model, (m) => { if (/Eye/i.test(m.name)) { m.color.set('#b388ff'); m.emissive = new THREE.Color('#d500f9'); m.emissiveIntensity = 2; } else { m.color.lerp(new THREE.Color('#2a1f45'), 0.75); m.emissive = new THREE.Color('#4a2c8a'); m.emissiveIntensity = 0.18; } return m; });
@@ -103,85 +96,34 @@ export function animPet(g, dt, v, act, actT = 0) {
 }
 export const petHeight = (g) => { const U = g.userData.pet; return (U.h || 0.6) + (U.air || 0); };
 
-const MC = new Map();
-const M = (c, o = {}) => { const k = c + JSON.stringify(o); if (!MC.has(k)) MC.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o })); return MC.get(k); };
-function bx(p, w, h, d, c, x, y, z, o) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? M(c, o) : c); m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; }
-function sp(p, r, c, x, y, z, o, sx = 1, sy = 1, sz = 1) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), typeof c === 'string' ? M(c, o) : c); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; p.add(m); return m; }
-function cone(p, r, h, c, x, y, z, rx = 0, rz = 0, o) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), M(c, o)); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; p.add(m); return m; }
-// khớp quay (chân, đuôi, cánh): nhóm đặt ở điểm gốc để xoay quanh đó
+// một mảnh trong life.glb (nặn bằng Blender, tools/blender-isle/pets_sdf.py + life.py)
+function part(name, p, x = 0, y = 0, z = 0, sx = 1, mt) { const [[q, m]] = kit(name), o = new THREE.Mesh(q, mt || m); o.position.set(x, y, z); o.scale.x = sx; o.castShadow = true; p.add(o); return o; }
+// khớp quay (đầu, chân, đuôi, cánh): nhóm đặt ở điểm gốc để xoay quanh đó
 function joint(p, x, y, z) { const j = new THREE.Group(); j.position.set(x, y, z); p.add(j); return j; }
-function eyes(head, w, y, z, s = 0.06, col = '#1d1d1f') { for (const sx of [-1, 1]) { sp(head, s, col, sx * w, y, z); sp(head, s * 0.38, '#ffffff', sx * w + s * 0.3, y + s * 0.35, z + s * 0.6, { emissive: '#ffffff', emissiveIntensity: 0.4 }); } }
-function blush(head, w, y, z) { for (const sx of [-1, 1]) bx(head, 0.07, 0.035, 0.01, '#ff8fa3', sx * w, y, z); }
-function legs4(g, U, c, w, d, h, r = 0.055) { for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const j = joint(g, sx * w, h, sz * d); bx(j, r * 2, h, r * 2, c, 0, -h / 2, 0); U.legs.push(j); } }
+const MM = {};
+const special = {
+  slime: () => { const m = kit('pet_slime')[0][1]; return new THREE.MeshPhysicalMaterial({ color: m.color, vertexColors: true, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, opacity: 0.9, emissive: '#2fc86e', emissiveIntensity: 0.3 }); },
+  ghost: () => { const m = kit('pet_ghost')[0][1].clone(); m.emissive.set('#a9b8ff'); m.emissiveIntensity = 0.28; return m; },
+  lamp: () => new THREE.MeshStandardMaterial({ color: '#ff5a4a', emissive: '#ff2a1a', emissiveIntensity: 1 }),
+};
+const sm = (k) => (MM[k] ??= special[k]());
 
 function makeProc(id) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const U = { id, body, legs: [], wings: [], tails: [], head: null, mode: 'walk', baseY: 0, t: Math.random() * 10, glow: null };
-  const head = (y, z) => { const h = joint(body, 0, y, z); U.head = h; return h; };
+  const head = (y, z, ...names) => { U.head = joint(body, 0, y, z); names.forEach((n) => part(n, U.head)); };
+  const pair = (list, name, x, y, z, mt, rz = 0) => { for (const s of [-1, 1]) { const j = joint(body, s * x, y, z); part(name, j, 0, 0, 0, s, mt).rotation.z = s * rz; list.push(j); } };
+  part(`pet_${id}`, body, 0, 0, 0, 1, special[id] && sm(id));
   switch (id) {
-    case 'dog': { legs4(body, U, '#e08a3c', 0.13, 0.17, 0.16); bx(body, 0.34, 0.24, 0.5, '#e8913f', 0, 0.28, 0); bx(body, 0.3, 0.12, 0.46, '#fff4e6', 0, 0.2, 0.01);
-      const h = head(0.46, 0.27); bx(h, 0.3, 0.26, 0.26, '#e8913f', 0, 0.04, 0); bx(h, 0.16, 0.12, 0.12, '#fff4e6', 0, -0.03, 0.16); sp(h, 0.03, '#222', 0, 0.01, 0.23); eyes(h, 0.07, 0.08, 0.13, 0.035); for (const s of [-1, 1]) cone(h, 0.06, 0.16, '#d97a2c', s * 0.1, 0.22, 0, 0, s * -0.25);
-      const t = joint(body, 0, 0.36, -0.25); bx(t, 0.07, 0.07, 0.16, '#e8913f', 0, 0.04, -0.07); U.tails.push(t); break; }
-    case 'cat': { legs4(body, U, '#9e9e9e', 0.1, 0.15, 0.16, 0.045); bx(body, 0.26, 0.22, 0.46, '#a8a8a8', 0, 0.27, 0); for (let i = 0; i < 3; i++) bx(body, 0.27, 0.03, 0.05, '#6d6d6d', 0, 0.36, -0.12 + i * 0.12);
-      const h = head(0.45, 0.24); bx(h, 0.28, 0.24, 0.24, '#a8a8a8', 0, 0.03, 0); for (const s of [-1, 1]) cone(h, 0.065, 0.12, '#8a8a8a', s * 0.09, 0.2, 0, 0, s * -0.2); eyes(h, 0.065, 0.06, 0.12, 0.038, '#2e7d32'); sp(h, 0.022, '#ff8fa3', 0, -0.01, 0.125); blush(h, 0.1, -0.02, 0.121);
-      const t = joint(body, 0, 0.32, -0.23); bx(t, 0.05, 0.05, 0.36, '#8a8a8a', 0, 0.1, -0.14).rotation.x = -0.7; U.tails.push(t); break; }
-    case 'bunny': { U.mode = 'hop'; sp(body, 0.2, '#ffffff', 0, 0.22, 0, null, 1, 0.9, 1.15); sp(body, 0.07, '#ffffff', 0, 0.24, -0.23);
-      for (const s of [-1, 1]) bx(body, 0.08, 0.08, 0.16, '#f5f5f5', s * 0.1, 0.05, 0.12);
-      const h = head(0.4, 0.16); sp(h, 0.14, '#ffffff', 0, 0, 0); for (const s of [-1, 1]) { const e = joint(h, s * 0.06, 0.1, 0); bx(e, 0.06, 0.26, 0.04, '#ffffff', 0, 0.13, 0); bx(e, 0.035, 0.2, 0.01, '#ffb3c1', 0, 0.13, 0.021); e.rotation.z = s * -0.15; U.tails.push(e); } eyes(h, 0.06, 0.03, 0.12, 0.03); sp(h, 0.02, '#ff8fa3', 0, -0.02, 0.135); break; }
-    case 'hamster': { U.mode = 'scurry'; sp(body, 0.17, '#f0b36a', 0, 0.16, 0, null, 1, 0.85, 1.15); sp(body, 0.13, '#fff3e0', 0, 0.12, 0.05, null, 1, 0.8, 1.1);
-      const h = head(0.24, 0.14); sp(h, 0.12, '#f0b36a', 0, 0, 0); for (const s of [-1, 1]) { sp(h, 0.04, '#e09a4f', s * 0.08, 0.1, 0); sp(h, 0.06, '#fff3e0', s * 0.07, -0.03, 0.06); } eyes(h, 0.05, 0.03, 0.1, 0.025); sp(h, 0.015, '#ff8fa3', 0, 0, 0.12); break; }
-    case 'duck': { U.mode = 'waddle'; for (const s of [-1, 1]) { const j = joint(body, s * 0.07, 0.1, 0); bx(j, 0.04, 0.1, 0.04, '#ff9800', 0, -0.05, 0); bx(j, 0.1, 0.02, 0.12, '#ff9800', 0, -0.1, 0.04); U.legs.push(j); }
-      sp(body, 0.17, '#ffd54f', 0, 0.24, 0, null, 1, 0.85, 1.25); for (const s of [-1, 1]) { const w = joint(body, s * 0.16, 0.28, 0); sp(w, 0.07, '#ffca28', 0, 0, -0.03, null, 0.4, 0.8, 1.4); U.wings.push(w); }
-      const h = head(0.44, 0.12); sp(h, 0.12, '#ffd54f', 0, 0, 0); bx(h, 0.1, 0.04, 0.1, '#ff9800', 0, -0.02, 0.13); eyes(h, 0.06, 0.04, 0.09, 0.025); break; }
-    case 'penguin': { U.mode = 'waddle'; for (const s of [-1, 1]) { const j = joint(body, s * 0.08, 0.06, 0.02); bx(j, 0.09, 0.04, 0.14, '#ff9800', 0, -0.03, 0.04); U.legs.push(j); }
-      sp(body, 0.2, '#263238', 0, 0.3, 0, null, 1, 1.35, 1); sp(body, 0.16, '#ffffff', 0, 0.27, 0.07, null, 1, 1.25, 0.8); for (const s of [-1, 1]) { const w = joint(body, s * 0.19, 0.38, 0); bx(w, 0.04, 0.24, 0.12, '#263238', 0, -0.12, 0); U.wings.push(w); }
-      const h = head(0.6, 0.02); sp(h, 0.13, '#263238', 0, 0, 0); sp(h, 0.1, '#ffffff', 0, -0.02, 0.05, null, 1, 0.9, 0.8); cone(h, 0.035, 0.09, '#ff9800', 0, -0.01, 0.15, Math.PI / 2); eyes(h, 0.045, 0.03, 0.115, 0.022); blush(h, 0.075, -0.02, 0.11); break; }
-    case 'fox': { legs4(body, U, '#3e2723', 0.1, 0.16, 0.16, 0.045); bx(body, 0.26, 0.22, 0.48, '#ef6c00', 0, 0.28, 0); bx(body, 0.2, 0.1, 0.3, '#fff3e0', 0, 0.2, 0.08);
-      const h = head(0.46, 0.27); bx(h, 0.28, 0.24, 0.24, '#ef6c00', 0, 0.03, 0); bx(h, 0.12, 0.1, 0.14, '#fff3e0', 0, -0.03, 0.15); sp(h, 0.025, '#222', 0, 0.01, 0.23); for (const s of [-1, 1]) cone(h, 0.07, 0.16, '#ef6c00', s * 0.09, 0.22, 0, 0, s * -0.15); eyes(h, 0.07, 0.07, 0.12, 0.032);
-      const t = joint(body, 0, 0.32, -0.24); sp(t, 0.12, '#ef6c00', 0, 0.05, -0.18, null, 0.8, 0.8, 1.5); sp(t, 0.07, '#ffffff', 0, 0.08, -0.36); U.tails.push(t); break; }
-    case 'panda': { legs4(body, U, '#1d1d1f', 0.13, 0.13, 0.14, 0.07); sp(body, 0.24, '#ffffff', 0, 0.3, 0, null, 1, 0.9, 1.15); bx(body, 0.44, 0.14, 0.18, '#1d1d1f', 0, 0.35, 0.08);
-      const h = head(0.52, 0.22); sp(h, 0.18, '#ffffff', 0, 0, 0); for (const s of [-1, 1]) { sp(h, 0.065, '#1d1d1f', s * 0.13, 0.14, -0.02); sp(h, 0.05, '#1d1d1f', s * 0.065, 0.02, 0.14, null, 1, 1.3, 0.6); } eyes(h, 0.065, 0.025, 0.17, 0.022, '#ffffff'); sp(h, 0.025, '#1d1d1f', 0, -0.05, 0.175); break; }
-    case 'turtle': { U.mode = 'slow'; legs4(body, U, '#7cb342', 0.15, 0.15, 0.08, 0.05); sp(body, 0.24, '#558b2f', 0, 0.12, 0, null, 1, 0.55, 1.15); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; sp(body, 0.06, '#8bc34a', Math.cos(a) * 0.12, 0.23, Math.sin(a) * 0.14, null, 1, 0.4, 1); }
-      const h = head(0.14, 0.28); sp(h, 0.09, '#7cb342', 0, 0, 0); eyes(h, 0.04, 0.03, 0.07, 0.022); blush(h, 0.06, -0.01, 0.075); break; }
-    case 'parrot': { U.mode = 'fly'; sp(body, 0.13, '#43a047', 0, 0, 0, null, 1, 1.1, 1.3); for (const s of [-1, 1]) { const w = joint(body, s * 0.1, 0.05, 0); bx(w, 0.3, 0.03, 0.18, s > 0 ? '#1e88e5' : '#1e88e5', s * 0.15, 0, 0); bx(w, 0.12, 0.031, 0.14, '#e53935', s * 0.26, 0, -0.01); U.wings.push(w); }
-      const t = joint(body, 0, -0.02, -0.15); bx(t, 0.08, 0.02, 0.28, '#e53935', 0, 0, -0.13); U.tails.push(t);
-      const h = head(0.16, 0.1); sp(h, 0.1, '#66bb6a', 0, 0, 0); sp(h, 0.07, '#ffeb3b', 0, -0.02, 0.05, null, 1, 0.8, 0.8); cone(h, 0.035, 0.08, '#ffcc80', 0, -0.03, 0.12, Math.PI / 2 + 0.4); eyes(h, 0.055, 0.03, 0.07, 0.022); break; }
-    case 'slime': { U.mode = 'squish'; const jelly = new THREE.MeshPhysicalMaterial({ color: '#66e08a', roughness: 0.15, transmission: 0.35, thickness: 0.4, transparent: true, opacity: 0.82, emissive: '#1b8a3c', emissiveIntensity: 0.25 });
-      const b = sp(body, 0.24, jelly, 0, 0.2, 0, null, 1.1, 0.85, 1.1); sp(body, 0.06, '#b9ffd0', 0.05, 0.3, 0.04, { emissive: '#b9ffd0', emissiveIntensity: 0.5 });
-      const h = head(0.24, 0.2); eyes(h, 0.07, 0, 0.02, 0.04); bx(h, 0.08, 0.02, 0.01, '#1d1d1f', 0, -0.07, 0.03); U.squishM = b; break; }
-    case 'cloud': { U.mode = 'float'; for (const [x, y, z, r] of [[0, 0, 0, 0.2], [0.15, 0.04, 0.05, 0.15], [-0.15, 0.04, 0.05, 0.15], [0, 0.12, -0.1, 0.16], [0.08, 0.05, -0.18, 0.13], [-0.08, 0.05, -0.18, 0.13], [0, 0.16, 0.06, 0.13]]) sp(body, r, '#ffffff', x, y, z, { emissive: '#e3f2fd', emissiveIntensity: 0.25 });
-      for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const j = joint(body, sx * 0.1, -0.12, sz * 0.12); bx(j, 0.05, 0.12, 0.05, '#5d4037', 0, -0.06, 0); U.legs.push(j); }
-      const h = head(0.04, 0.2); sp(h, 0.1, '#5d4037', 0, 0, 0, null, 0.9, 1, 0.8); for (const s of [-1, 1]) bx(h, 0.1, 0.04, 0.06, '#5d4037', s * 0.1, 0.02, -0.02); eyes(h, 0.04, 0.02, 0.07, 0.022, '#ffffff'); break; }
-    case 'robot': { U.mode = 'roll'; const metal = M('#b0bec5', { metalness: 0.7, roughness: 0.3 }); bx(body, 0.3, 0.26, 0.26, metal, 0, 0.24, 0); bx(body, 0.16, 0.08, 0.01, '#26c6da', 0, 0.26, 0.131, { emissive: '#00e5ff', emissiveIntensity: 1 });
-      for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 14), M('#37474f')); w.rotation.z = Math.PI / 2; w.position.set(s * 0.17, 0.07, 0); body.add(w); U.legs.push(w); }
-      const h = head(0.46, 0); bx(h, 0.26, 0.18, 0.22, metal, 0, 0, 0); bx(h, 0.2, 0.1, 0.01, '#102027', 0, 0, 0.111); for (const s of [-1, 1]) bx(h, 0.05, 0.035, 0.012, '#00e5ff', s * 0.05, 0.01, 0.116, { emissive: '#00e5ff', emissiveIntensity: 1.3 });
-      bx(h, 0.015, 0.14, 0.015, '#90a4ae', 0, 0.16, 0); U.glow = sp(h, 0.035, '#ff5252', 0, 0.24, 0, { emissive: '#ff1744', emissiveIntensity: 1.5 }); break; }
-    case 'ghost': { U.mode = 'float'; const gm = new THREE.MeshStandardMaterial({ color: '#f3f6ff', emissive: '#c5d3ff', emissiveIntensity: 0.55, transparent: true, opacity: 0.78, roughness: 0.4 });
-      sp(body, 0.22, gm, 0, 0.12, 0, null, 1, 1.05, 1); const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.24, 12, 1, true), gm); skirt.position.y = -0.04; body.add(skirt); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; sp(body, 0.06, gm, Math.cos(a) * 0.22, -0.17, Math.sin(a) * 0.22); }
-      for (const s of [-1, 1]) { const w = joint(body, s * 0.22, 0.05, 0); sp(w, 0.06, gm, s * 0.04, -0.03, 0, null, 0.8, 1.3, 0.8); U.wings.push(w); }
-      const h = head(0.16, 0.18); eyes(h, 0.07, 0, 0.02, 0.04); sp(h, 0.03, '#37474f', 0, -0.07, 0.03, null, 1, 1.3, 0.5); blush(h, 0.11, -0.04, 0.03); U.glow = skirt; break; }
-    case 'kitsune': { const cr = M('#bbdefb', { emissive: '#64b5f6', emissiveIntensity: 0.6, metalness: 0.2, roughness: 0.25 }); legs4(body, U, '#e3f2fd', 0.1, 0.16, 0.16, 0.045); bx(body, 0.26, 0.22, 0.46, '#e3f2fd', 0, 0.28, 0);
-      const h = head(0.46, 0.26); bx(h, 0.28, 0.24, 0.24, '#e3f2fd', 0, 0.03, 0); bx(h, 0.12, 0.1, 0.14, '#ffffff', 0, -0.03, 0.15); for (const s of [-1, 1]) { const e = cone(h, 0.07, 0.17, '#e3f2fd', s * 0.09, 0.22, 0, 0, s * -0.15); cone(h, 0.035, 0.1, '#90caf9', s * 0.09, 0.21, 0.03, 0, s * -0.15, { emissive: '#42a5f5', emissiveIntensity: 0.8 }); } eyes(h, 0.07, 0.07, 0.12, 0.034, '#1565c0'); bx(h, 0.05, 0.05, 0.01, '#42a5f5', 0, 0.12, 0.121, { emissive: '#42a5f5', emissiveIntensity: 1 });
-      for (const a of [-0.5, 0, 0.5]) { const t = joint(body, 0, 0.33, -0.22); t.rotation.y = a; const k = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), cr); k.scale.set(0.8, 0.8, 2.6); k.position.set(0, 0.08, -0.25); k.rotation.x = 0.5; t.add(k); U.tails.push(t); } break; }
-    case 'unicorn': { legs4(body, U, '#ffffff', 0.12, 0.18, 0.26, 0.05); for (const l of U.legs) bx(l, 0.11, 0.05, 0.11, '#ffd54f', 0, -0.25, 0); bx(body, 0.3, 0.26, 0.54, '#ffffff', 0, 0.4, 0);
-      const h = head(0.62, 0.3); h.rotation.x = -0.25; bx(h, 0.22, 0.22, 0.32, '#ffffff', 0, 0.06, 0.06); bx(h, 0.18, 0.14, 0.12, '#fce4ec', 0, -0.0, 0.26); eyes(h, 0.08, 0.1, 0.16, 0.034, '#6a1b9a'); blush(h, 0.11, 0.03, 0.15); for (const s of [-1, 1]) cone(h, 0.045, 0.1, '#ffffff', s * 0.07, 0.22, -0.02);
-      cone(h, 0.035, 0.26, '#ffd54f', 0, 0.3, 0.12, 0.35, 0, { metalness: 0.6, roughness: 0.25, emissive: '#ffb300', emissiveIntensity: 0.4 });
-      ['#ff5252', '#ffb74d', '#fff176', '#81c784', '#64b5f6', '#ba68c8'].forEach((c, i) => { bx(h, 0.06, 0.08, 0.06, c, 0, 0.18 - i * 0.07, -0.13 - i * 0.025); bx(body, 0.06, 0.06, 0.06, c, 0, 0.54, 0.2 - i * 0.06); });
-      const t = joint(body, 0, 0.46, -0.27); ['#ff5252', '#ffb74d', '#fff176', '#64b5f6', '#ba68c8'].forEach((c, i) => bx(t, 0.07, 0.07, 0.07, c, 0, -i * 0.06, -0.05 - i * 0.03)); U.tails.push(t); break; }
-    case 'dragon': { U.mode = 'fly'; const sc = M('#7e57c2'), bel = M('#ffcc80'); sp(body, 0.18, sc, 0, 0, 0, null, 1, 0.95, 1.35); sp(body, 0.13, bel, 0, -0.04, 0.08, null, 1, 0.9, 1.2);
-      for (let i = 0; i < 3; i++) cone(body, 0.04, 0.08, '#ffca28', 0, 0.17, 0.1 - i * 0.12);
-      for (const s of [-1, 1]) { const w = joint(body, s * 0.13, 0.08, -0.02); const wing = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 3), M('#b39ddb', { side: THREE.DoubleSide })); wing.scale.set(1, 1, 0.12); wing.rotation.z = s * -Math.PI / 2; wing.position.x = s * 0.24; w.add(wing); U.wings.push(w); }
-      for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const j = joint(body, sx * 0.1, -0.12, sz * 0.1); bx(j, 0.06, 0.1, 0.06, sc, 0, -0.05, 0); U.legs.push(j); }
-      const t = joint(body, 0, -0.02, -0.22); bx(t, 0.08, 0.08, 0.26, sc, 0, 0, -0.12); cone(t, 0.07, 0.1, '#ffca28', 0, 0, -0.3, -Math.PI / 2); U.tails.push(t);
-      const h = head(0.2, 0.18); sp(h, 0.14, sc, 0, 0, 0, null, 1, 0.95, 1.05); bx(h, 0.14, 0.08, 0.12, sc, 0, -0.04, 0.13); for (const s of [-1, 1]) { cone(h, 0.03, 0.13, '#ffe082', s * 0.07, 0.15, -0.05, -0.4, s * -0.3); sp(h, 0.012, '#1d1d1f', s * 0.03, -0.03, 0.195); } eyes(h, 0.065, 0.05, 0.1, 0.034, '#ff6f00'); U.fire = true; break; }
-    case 'phoenix': { U.mode = 'fly'; const fm = M('#ff7043', { emissive: '#ff3d00', emissiveIntensity: 0.6 }); sp(body, 0.14, fm, 0, 0, 0, null, 1, 1.05, 1.35); sp(body, 0.1, '#ffd54f', 0, -0.03, 0.07, { emissive: '#ffab00', emissiveIntensity: 0.6 }, 1, 1, 1);
-      for (const s of [-1, 1]) { const w = joint(body, s * 0.1, 0.05, 0); for (let k = 0; k < 4; k++) bx(w, 0.16, 0.02, 0.09, ['#ff7043', '#ff9800', '#ffc107', '#ffeb3b'][k], s * (0.08 + k * 0.1), -k * 0.015, -k * 0.035, { emissive: '#ff6d00', emissiveIntensity: 0.6 }); U.wings.push(w); }
-      const t = joint(body, 0, -0.02, -0.15); for (let k = 0; k < 5; k++) { const f = bx(t, 0.05, 0.02, 0.42, ['#ffeb3b', '#ffc107', '#ff9800', '#ff7043', '#f4511e'][k], (k - 2) * 0.05, 0, -0.2, { emissive: '#ff6d00', emissiveIntensity: 0.9 }); f.rotation.y = (k - 2) * 0.18; } U.tails.push(t);
-      const h = head(0.16, 0.1); sp(h, 0.09, fm, 0, 0, 0); cone(h, 0.03, 0.08, '#ffe082', 0, -0.02, 0.11, Math.PI / 2 + 0.4); for (let k = 0; k < 3; k++) cone(h, 0.02, 0.12, '#ffeb3b', (k - 1) * 0.03, 0.12, -0.02, -0.3, (k - 1) * 0.3, { emissive: '#ffab00', emissiveIntensity: 0.8 }); eyes(h, 0.05, 0.02, 0.07, 0.02);
-      const L = new THREE.PointLight('#ff8a3d', 0.8, 4, 2); body.add(L); U.light = L; U.fire = true; break; }
+    case 'slime': U.mode = 'squish'; part('pet_slime_face', body); part('pet_slime_leaf', body, 0, 0.435, -0.05); break;
+    case 'cloud': U.mode = 'float'; for (const z of [0.12, -0.12]) pair(U.legs, 'pet_cloud_leg', 0.1, -0.12, z); head(0.09, 0.24, 'pet_cloud_head', 'pet_cloud_head_face'); break;
+    case 'robot': U.mode = 'roll'; part('pet_robot_glow', body); pair(U.legs, 'pet_robot_leg', 0.16, 0.082, 0); pair(U.wings, 'pet_robot_arm', 0.185, 0.27, 0, null, 0.2); head(0.46, 0, 'pet_robot_head', 'pet_robot_head_glow'); U.glow = part('pet_robot_lamp', U.head, 0, 0, 0, 1, sm('lamp')); break;
+    case 'ghost': { U.mode = 'float'; part('pet_ghost_face', body); const h = part('pet_ghost_hat', body, 0, 0.27, -0.03); h.rotation.set(-0.12, 0, 0.1); pair(U.wings, 'pet_ghost_wing', 0.18, 0.03, 0.03, sm('ghost')); break; }
+    case 'unicorn': for (const z of [0.12, -0.14]) pair(U.legs, 'pet_unicorn_leg', 0.085, -0.08, z); body.children.forEach((o) => (o.position.y += 0.33)); U.tails.push(joint(body, 0, 0.39, -0.2)); part('pet_unicorn_tail', U.tails[0]); head(0.67, 0.22, 'pet_unicorn_head', 'pet_unicorn_head_face', 'pet_unicorn_mane'); part('pet_horn', U.head, 0, 0.14, 0.07).rotation.x = 0.35; break;
+    case 'dragon': U.mode = 'fly'; U.fire = true; pair(U.wings, 'pet_dragon_wing', 0.1, 0.09, -0.05, null, 0.25); pair(U.legs, 'pet_dragon_leg', 0.105, -0.11, 0.1); pair(U.legs, 'pet_dragon_leg', 0.12, -0.12, -0.12); U.tails.push(joint(body, 0, -0.03, -0.17)); part('pet_dragon_tail', U.tails[0]); head(0.24, 0.18, 'pet_dragon_head', 'pet_dragon_head_face'); break;
   }
   if (['fly', 'float'].includes(U.mode)) U.air = U.mode === 'fly' ? 1.5 : 1.0;
-  body.scale.setScalar(1); g.scale.setScalar(1.8); // to hơn chút cho dễ nhìn bên cạnh nhân vật
+  g.scale.setScalar(1.8); // to hơn chút cho dễ nhìn bên cạnh nhân vật
   g.userData.pet = U;
   return g;
 }

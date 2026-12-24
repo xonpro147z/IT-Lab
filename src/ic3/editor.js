@@ -1,3 +1,4 @@
+import { ico } from '../ui/icons.js';
 // Khu vực giáo viên – SOẠN ĐỀ: danh sách đề, trình soạn câu hỏi (6 dạng), ảnh/GIF/video, meme, nhập PDF/Word, xem thử
 import { renderQ, isAnswered, isCorrect, mediaEl, showMeme, pickMeme, TYPE_LABEL, qText, fmt, plain, answerText, QCOL } from './qrender.js';
 import { extractPdf, extractDocx, extractText, extractHtml, csvRows, parseRows, rowsToText, parseQuestions } from './pdfimport.js';
@@ -15,7 +16,7 @@ const pane = () => C.$('#pane');
 
 export async function paneSets(ctx) {
   C = ctx;
-  if (!lib) lib = await C.T.lib();
+  if (!lib || view === 'list') { const L = await C.T.lib(); if (!lib || view === 'list') lib = L; } // mở lại danh sách là đọc lại kho: đổi tài khoản, đề vừa tải về
   if (view === 'edit' && lib.sets.find((s) => s.id === editId)) return drawEdit();
   if (view === 'import') return drawImport();
   if (view === 'memes') return drawMemes();
@@ -179,9 +180,19 @@ const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-
 export function libFilter(o) { Object.assign(LF, { q: '', subject: '*', st: 'all' }, o); view = 'list'; if (lib) drawList(); }
 export function newSetUI() { if (!lib) return setTimeout(newSetUI, 50); createSet(); }
 export function importUI() { if (!lib) return setTimeout(importUI, 50); view = 'import'; importState = null; drawImport(); }
+// kho đề vừa đồng bộ: vẽ lại danh sách; đang mở đúng đề bị đổi thì nạp bản mới, không để bản cũ ghi đè
+export async function libChanged(ids, shown) {
+  if (!lib || !C) return;
+  if (!shown) { if (view === 'edit' && ids.includes(editId)) { clearTimeout(saveTm); lib = await C.T.lib(); } return; }
+  if (view !== 'list' && !(view === 'edit' && ids.includes(editId))) return;
+  if (document.activeElement && document.activeElement.id === 'lq') return; // đang gõ tìm kiếm
+  lib = await C.T.lib(); if (view === 'edit' && cur()) { clearTimeout(saveTm); C.toast('Đề này vừa được cập nhật từ máy khác'); return drawEdit(); }
+  view = 'list'; drawList();
+}
+const asgList = () => [...new Set([...((C.ME && C.ME.cls) || []), ...((C.ME && C.ME.all) || [])])]; // quản trị viên: mọi lớp trong trường
 async function createSet() {
   const s = newSet('Đề mới ' + new Date().toLocaleDateString('vi-VN'), []); s.subject = LF.subject !== '*' && LF.subject !== 'other' ? LF.subject : '';
-  lib.sets.unshift(s); await C.T.putSet(s); view = 'edit'; editId = s.id; drawEdit(); typeDrawer(s);
+  await C.T.putSet(s); if (!lib.sets.some((x) => x.id === s.id)) lib.sets.unshift(s); view = 'edit'; editId = s.id; drawEdit(); typeDrawer(s);
 }
 function drawList() {
   const S = lib.sets.filter((s) => !isLesson(s)), sj = LF.subject === 'other' ? OTHER : SUBJECTS.find((x) => x.id === LF.subject);
@@ -189,21 +200,21 @@ function drawList() {
   const shown = inSj.filter((s) => (LF.st === 'all' || (LF.st === 'pub') === !!s.published) && (!nq || norm(s.title).includes(nq))).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const cnt = (f) => inSj.filter(f).length, empties = S.filter((s) => !s.published && !s.qs.length && s.kind !== 'office' && s.kind !== 'notice' && s.id !== editId);
   pane().innerHTML = `<div class="lib"><aside class="lib-side"><h2>Thư viện</h2>
-      <button data-sj="*" class="${LF.subject === '*' ? 'on' : ''}"><i>📚</i>Tất cả đề<em>${S.length}</em></button>
+      <button data-sj="*" class="${LF.subject === '*' ? 'on' : ''}"><i>${ico('book', 18)}</i>Tất cả đề<em>${S.length}</em></button>
       ${GROUPS.map((g) => `<div class="lib-grp">${g.n}</div>` + g.subs.map((x) => `<button data-sj="${x.id}" class="${LF.subject === x.id ? 'on' : ''}">${cover(x, "sm")}<span class="sjn">${x.n}<small>${x.k}</small></span><em>${S.filter((s) => subjOf(s).id === x.id).length || ''}</em></button>`).join('')).join('')}
       ${S.some((s) => subjOf(s) === OTHER) ? `<button data-sj="other" class="${LF.subject === 'other' ? 'on' : ''}"><i class="sjb" style="--c:#8e8e93">?</i>Chưa xếp môn<em>${S.filter((s) => subjOf(s) === OTHER).length}</em></button>` : ''}
-      <hr><button id="imp"><i>📄</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="offAsg"><i>💼</i>Giao dự án Office</button><button id="notiAdd"><i>📌</i>Ghim thông báo cho học sinh</button><button id="mm"><i>😂</i>Meme chung</button></aside>
-    <section class="lib-main"><div class="lib-top"><div class="lib-search">🔍<input id="lq" placeholder="Tìm kiếm theo tên đề" value="${C.esc(LF.q)}"></div><button class="btn qzb" id="nw">＋ Tạo đề mới</button></div>
-      <h1>${sj ? sj.n + (sj.k ? ` <small class="muted">${sj.k}</small>` : '') : 'Được tạo bởi tôi'}</h1>
-      <div class="lib-tabs">${[['all', 'Tất cả', cnt(() => true)], ['pub', 'Đã xuất bản', cnt((s) => s.published)], ['draft', 'Bản nháp', cnt((s) => !s.published)]].map(([k, n, c]) => `<button data-st="${k}" class="${LF.st === k ? 'on' : ''}">${n} (${c})</button>`).join('')}</div>
-      ${empties.length ? `<div class="lib-clean"><span>🧹 Có <b>${empties.length}</b> bản nháp trống (chưa có câu hỏi)</span><button class="btn sm ghost" id="libClean">Xoá bản nháp trống</button></div>` : ''}
+      <hr><button id="imp"><i>${ico('upload', 18)}</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="offAsg"><i>${ico('brief', 18)}</i>Giao dự án Office</button><button id="notiAdd"><i>${ico('pin', 18)}</i>Ghim thông báo cho học sinh</button><button id="mm"><i>${ico('smile', 18)}</i>Meme chung</button></aside>
+    <section class="lib-main"><div class="lib-top"><div class="lib-search">${ico('search', 18)}<input id="lq" placeholder="Tìm kiếm theo tên đề" value="${C.esc(LF.q)}"></div><button class="btn qzb" id="nw">Tạo đề mới</button></div>
+      <h1>${sj ? sj.n + (sj.k ? ` <small class="muted">${sj.k}</small>` : '') : 'Tất cả đề'}</h1>
+      ${C.syncBar()}<div class="lib-tabs">${[['all', 'Tất cả', cnt(() => true)], ['pub', 'Đã xuất bản', cnt((s) => s.published)], ['draft', 'Bản nháp', cnt((s) => !s.published)]].map(([k, n, c]) => `<button data-st="${k}" class="${LF.st === k ? 'on' : ''}">${n} (${c})</button>`).join('')}</div>
+      ${empties.length ? `<div class="lib-clean"><span>Có <b>${empties.length}</b> bản nháp trống (chưa có câu hỏi)</span><button class="btn sm ghost" id="libClean">Xoá bản nháp trống</button></div>` : ''}
       <div class="card lib-tbl"><div class="lib-hd"><span>Chi tiết đề</span><span>Cập nhật</span><span></span></div>
       ${shown.map((s) => { const x = subjOf(s), bad = s.qs.filter((q) => problems(q).length).length; return `<div class="lib-row" data-id="${s.id}">${cover(x, "row")}
-        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">ĐÃ XUẤT BẢN</em>' : '<em class="drafttag">NHÁP</em>'}<small>${s.kind === 'notice' ? '📌 Thông báo' : s.kind === 'office' ? `💼 ${(s.office || []).length + (s.officeCustom || []).length} dự án Office` : `📝 ${s.qs.length} câu`} · ${x.n}${topicOf(s) ? ' · ' + C.esc(topicOf(s).n) : ''}${s.grade ? ' · ' + C.esc(s.grade) : ''}${s.byName ? ' · ' + C.esc(s.byName) : ''}${bad ? ` · <span class="warnline">⚠ ${bad} câu cần sửa</span>` : ''}</small></div>
+        <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">Đã xuất bản</em>' : '<em class="drafttag">Nháp</em>'}<small>${s.kind === 'notice' ? 'Thông báo' : s.kind === 'office' ? `${(s.office || []).length + (s.officeCustom || []).length} dự án Office` : `${s.qs.length} câu`} · ${x.n}${topicOf(s) ? ' · ' + C.esc(topicOf(s).n) : ''}${s.grade ? ' · ' + C.esc(s.grade) : ''}${s.byName && s.by !== (C.ME && C.ME.u) ? ' · ' + C.esc(s.byName) : ''}${bad ? ` · <span class="warnline">${bad} câu cần sửa</span>` : ''}</small></div>
         <span class="lib-at">${ago(s.updated)}</span>
-        <span class="lib-act"><button class="btn sm ghost" data-play title="Tổ chức trò chơi với đề này">▶ Chơi</button><button class="btn sm ghost" data-pv title="Xem thử">👁</button><button class="btn sm ghost" data-d title="Nhân bản">⧉</button><button class="btn sm ghost" data-x title="Xoá">🗑</button></span></div>`; }).join('') || `<div class="lib-empty"><div style="font-size:44px">${sj ? sj.ic : '📚'}</div><h3>${S.length ? 'Không có đề nào khớp' : 'Chưa có đề nào'}</h3><p class="muted">Tạo đề mới hoặc nhập nhanh từ PDF/Word. Đề <b>xuất bản</b> sẽ hiện trong phần Ôn luyện của học sinh, đúng tab môn.</p><button class="btn qzb" data-nw2>＋ Tạo đề mới</button></div>`}</div>
+        <span class="lib-act"><button class="btn sm ghost" data-play title="Tổ chức trò chơi với đề này">${ico('play', 15)} Chơi</button><button class="btn sm ghost" data-pv title="Xem thử" aria-label="Xem thử">${ico('eye', 16)}</button><button class="btn sm ghost" data-d title="Nhân bản" aria-label="Nhân bản">${ico('copy', 16)}</button><button class="btn sm ghost" data-x title="Xoá" aria-label="Xoá">${ico('trash', 16)}</button></span></div>`; }).join('') || `<div class="lib-empty"><div class="emp">${ico('book', 30)}</div><h3>${S.length ? 'Không có đề nào khớp' : 'Chưa có đề nào'}</h3><p class="muted">Tạo đề mới hoặc nhập nhanh từ PDF/Word. Đề <b>xuất bản</b> sẽ hiện trong phần Ôn luyện của học sinh, đúng tab môn.</p><button class="btn qzb" data-nw2>Tạo đề mới</button></div>`}</div>
       <p class="muted" style="font-size:13px">Mẫu soạn đề để nhập nhanh: <a href="#" data-sample="pdf">tải mẫu PDF</a> · <a href="#" data-sample="docx">tải mẫu Word</a></p></section></div>`;
-  const P = pane();
+  const P = pane(); C.syncBind(P);
   P.querySelectorAll('[data-sj]').forEach((b) => (b.onclick = () => { LF.subject = b.dataset.sj; drawList(); }));
   P.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { LF.st = b.dataset.st; drawList(); }));
   const q = C.$('#lq'); q.oninput = () => { LF.q = q.value; clearTimeout(drawList.t); drawList.t = setTimeout(() => { drawList(); const n = C.$('#lq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
@@ -433,7 +444,7 @@ function settingsModal(s, publish) {
       <label>Chủ đề<select class="field" id="sTp">${topicOptions(s.subject, s.topic)}</select></label></div>
     <label>Lớp <small class="muted">(không bắt buộc)</small><input class="field" id="sG" value="${C.esc(s.grade || '')}" placeholder="vd: 7A"></label>
     <label>Mô tả <small class="muted">(không bắt buộc)</small><input class="field" id="sD" value="${C.esc(s.desc || '')}"></label>
-    <div class="asgbox"><b>Giao cho lớp</b> <small class="muted">(chọn lớp cụ thể – học sinh ở nhà chỉ thấy đề khi đã giao cho lớp em)</small><div>${((C.ME && C.ME.cls) || []).map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="asgc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Thầy cô chưa được phân công lớp nào – nhờ quản trị viên thêm ở Quản trị › Giáo viên › Lớp phụ trách.</span>'}</div>
+    <div class="asgbox"><b>Giao cho lớp</b> <small class="muted">(chọn lớp cụ thể – học sinh ở nhà chỉ thấy đề khi đã giao cho lớp em)</small><div>${asgList().map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="asgc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Thầy cô chưa được phân công lớp nào – nhờ quản trị viên thêm ở Quản trị › Giáo viên › Lớp phụ trách.</span>'}</div>
       <label class="chk"><input type="checkbox" id="oSh" ${s.shared ? 'checked' : ''}> Chia sẻ đề vào <b>kho chung</b> cho giáo viên khác dùng <small class="muted">(mặc định riêng tư)</small></label></div>
     <label class="chk"><input type="checkbox" id="oP" ${s.practice ? 'checked' : ''}> Cho làm <b>Luyện tập</b> (chấm từng câu, có meme)</label>
     <label class="chk"><input type="checkbox" id="oE" ${s.exam ? 'checked' : ''}> Cho làm <b>Kiểm tra</b>, thời gian <input class="field mini" id="oT" type="number" min="0" max="180" value="${s.time || 0}"> phút (0 = không giới hạn)</label>
@@ -752,7 +763,7 @@ async function officeModal(s0) {
   const pick = new Set((s.office || []).map((x) => x.app + ':' + x.id)); let tab = 'word';
   const d = h(`<div class="ic3-modal"><div class="card qz-form wide offm"><h3>💼 ${s0 ? 'Sửa' : 'Giao'} dự án Office</h3>
     <div class="qz-2"><label>Tên bài giao<input class="field" id="ofT" value="${C.esc(s.title)}"></label><label>⏰ Hạn nộp<input class="field" id="ofDue" type="date" value="${s.due || ''}"></label></div>
-    <div class="asgbox"><b>Giao cho lớp</b> <small class="muted">(để trống = mọi lớp thầy cô phụ trách)</small><div>${((C.ME && C.ME.cls) || []).map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="ofc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Chưa được giao lớp nào – học sinh trong mạng LAN vẫn nhận được.</span>'}</div></div>
+    <div class="asgbox"><b>Giao cho lớp</b> <small class="muted">${C.ME && C.ME.r === 'admin' ? '(tích lớp nào thì lớp đó nhận qua Internet)' : '(để trống = mọi lớp thầy cô phụ trách)'}</small><div>${asgList().map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="ofc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Chưa được giao lớp nào – học sinh trong mạng LAN vẫn nhận được.</span>'}</div></div>
     <div class="oftabs">${Object.keys(OFFN).map((a) => `<button data-tab="${a}">${OFFN[a]}</button>`).join('')}<span class="muted" id="ofCnt"></span></div>
     <div class="oflist" id="ofList"></div>
     <details class="ofai" ${s.officeCustom.length ? 'open' : ''}><summary>🤖 AI tạo dự án mới từ mô tả <span class="muted">(${s.officeCustom.length})</span></summary>
@@ -802,7 +813,7 @@ async function noticeModal(s0) {
     <label>Tiêu đề<input class="field" id="nT" value="${C.esc(s.title)}" maxlength="80"></label>
     <label>Nội dung<textarea class="field" id="nB" rows="4" maxlength="600" placeholder="vd: Thứ Sáu kiểm tra Excel – các em ôn lại hàm SUMIF và biểu đồ.">${C.esc(s.notice || '')}</textarea></label>
     <div class="qz-2"><label>Hiện đến hết ngày <small class="muted">(để trống = luôn hiện)</small><input class="field" id="nDue" type="date" value="${s.due || ''}"></label><div></div></div>
-    <div class="asgbox"><b>Gửi cho lớp</b> <small class="muted">(để trống = mọi lớp thầy cô phụ trách)</small><div>${((C.ME && C.ME.cls) || []).map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="nc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Học sinh trong mạng LAN đều nhận được.</span>'}</div></div>
+    <div class="asgbox"><b>Gửi cho lớp</b> <small class="muted">${C.ME && C.ME.r === 'admin' ? '(tích lớp nào thì lớp đó nhận qua Internet)' : '(để trống = mọi lớp thầy cô phụ trách)'}</small><div>${asgList().map((c) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" class="nc" value="${C.esc(c)}" ${(s.cls || []).includes(c) ? 'checked' : ''}> ${C.esc(c)}</label>`).join('') || '<span class="muted">Học sinh trong mạng LAN đều nhận được.</span>'}</div></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${s0 ? '<button class="btn ghost" data-del style="color:#d70015;margin-right:auto">Gỡ thông báo</button>' : ''}<button class="btn ghost" data-c>Huỷ</button><button class="btn qzb" data-ok>📌 Ghim</button></div></div></div>`);
   document.body.appendChild(d);
   const $d = (q) => d.querySelector(q);

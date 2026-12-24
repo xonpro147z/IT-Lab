@@ -32,7 +32,7 @@ export function createTug3D(host, opt = {}) {
   const M = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o });
   const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.receiveShadow = true; sc.add(m); return m; };
   // sân: cỏ, nền đất, hai thảm màu đội, vũng bùn giữa sân, vạch giữa và 2 vạch thắng
-  add(new THREE.PlaneGeometry(120, 80), M('#6aa84f'), 0, 0, 0, -Math.PI / 2);
+  const lawn = add(new THREE.PlaneGeometry(160, 90), M('#79b24a'), 0, 0, 0, -Math.PI / 2);
   const dirt = add(new THREE.PlaneGeometry(26, 6.5), M('#c9a46a'), 0, 0.01, 0, -Math.PI / 2);
   const mats = [add(new THREE.PlaneGeometry(10, 5.6), M('#2f6fd6', { roughness: 1 }), -8.2, 0.02, 0, -Math.PI / 2), add(new THREE.PlaneGeometry(10, 5.6), M('#d63a2f', { roughness: 1 }), 8.2, 0.02, 0, -Math.PI / 2)];
   const mud = add(new THREE.CircleGeometry(1.6, 40), M('#6b4a2b', { roughness: 0.35, metalness: 0.1 }), 0, 0.025, 0, -Math.PI / 2); mud.scale.set(1.3, 1, 1);
@@ -42,14 +42,26 @@ export function createTug3D(host, opt = {}) {
   // khán đài + băng rôn phía sau, cờ hai đội
   const stands = []; for (let r = 0; r < 3; r++) { const s = add(new THREE.BoxGeometry(30, 0.6, 1.4), M(['#e0e0e0', '#cfd8dc', '#b0bec5'][r]), 0, 0.3 + r * 0.6, -8.5 - r * 1.4); s.castShadow = true; stands.push(s); }
   const fans = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.16, 0.3, 3, 8), M('#ffffff'), 54); const tmp = new THREE.Object3D(), FC = ['#0a84ff', '#ff3b30', '#ffcc00', '#34c759', '#af52de', '#ff9500'];
-  const fanPos = (k) => { for (let i = 0; i < 54; i++) { const r = i % 3; tmp.position.set((-13.5 + (i / 3 | 0) * 1.55 + (r % 2) * 0.6) * k, 0.9 + r * 0.6, -8.5 - r * 1.4); tmp.updateMatrix(); fans.setMatrixAt(i, tmp.matrix); fans.setColorAt(i, new THREE.Color(FC[i % 6])); } fans.instanceMatrix.needsUpdate = true; }; fanPos(1);
-  sc.add(fans);
+  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 14, 10), M('#ffffff'), 54);
+  const fanPos = (k) => { for (let i = 0; i < 54; i++) { const r = i % 3; tmp.position.set((-13.5 + (i / 3 | 0) * 1.55 + (r % 2) * 0.6) * k, 0.9 + r * 0.6, -8.5 - r * 1.4); tmp.updateMatrix(); fans.setMatrixAt(i, tmp.matrix); fans.setColorAt(i, new THREE.Color(FC[i % 6])); tmp.position.y += 0.42; tmp.updateMatrix(); heads.setMatrixAt(i, tmp.matrix); heads.setColorAt(i, new THREE.Color(['#2a1c1a', '#5a3524', '#1b1b1f'][i % 3])); } fans.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true; }; fanPos(1);
+  sc.add(fans, heads);
   const ban = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.75), new THREE.MeshBasicMaterial({ map: bannerTex() })); ban.position.set(0, 3.6, -12.8); sc.add(ban);
   const flagG = [], flags = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * 12.6, 0, -2.6); sc.add(g); flagG.push(g); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.2), M('#eeeeee', { metalness: 0.5 })); pole.position.y = 2.1; g.add(pole);
     const f = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1, 8, 1), M(s < 0 ? '#0a84ff' : '#ff3b30', { side: THREE.DoubleSide })); f.position.set(-s * 0.8, 3.6, 0); g.add(f); return f; });
+  // cảnh vật từ bộ mô hình của đảo: tải nền, trận đấu không phải chờ
+  if (!opt.lite) import('./isle.js').then(({ put, kmat, tex }) => {
+    const gt = tex('grass_D.jpg'); gt.repeat.set(26, 15); lawn.material.map = gt; lawn.material.color.set('#c4f08a'); lawn.material.needsUpdate = true;
+    for (const s of stands) { s.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(s.geometry.attributes.position.count * 3).fill(1), 3)); s.material = kmat('cream'); }
+    let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 26; i++) { const x = -39 + i * 3.1 + rnd() * 1.4; put(['tree0', 'tree1', 'tree2'][i % 3], sc, x, 0, -17 - rnd() * 7, rnd() * 6, 1 + rnd() * 0.4, i % 6 === 2 ? '!#ff9cc0' : i % 7 === 3 ? '!#f09a3e' : undefined); }
+    for (const [n, x, z, s] of [['karst0', -30, -48, 1.1], ['karst1', 26, -52, 1.1], ['karst2', 2, -56, 1.3]]) put(n, sc, x, -2, z, x, s);
+    for (const s of [-1, 1]) { put('gtower', sc, s * 8.6, 0, -13.4, 0, 0.62); for (let k = 0; k < 4; k++) { put('hedge', sc, s * (2.3 + k * 4.1), 0, 4.6); } put('palm' + (s < 0 ? 0 : 1), sc, s * 17, 0, -7, s, 1); }
+    put('crest', sc, 0, 5.4, -12.7, 0, 0.62);
+    for (let i = 0; i < 46; i++) { const x = -22 + rnd() * 44, z = rnd() < 0.5 ? -5 - rnd() * 2 : 5.3 + rnd() * 2; put(rnd() < 0.6 ? 'flower' : 'bush0', sc, x, 0, z, rnd() * 6, 0.5 + rnd() * 0.3); }
+  }).catch(() => {}); // thiếu mô hình thì vẫn chơi với sân cũ
   // dây thừng + nơ đỏ ở giữa
   const rope = new THREE.Group(); sc.add(rope);
-  const ropeM = M("#c8a165", { roughness: 0.8 }), RL = 22, HY = 1.15;
+  const ropeM = M("#c8a165", { roughness: 0.8 }), RL = 22, HY = 0.94;
   const line = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, RL, 10), ropeM); line.rotation.z = Math.PI / 2; line.position.y = HY; line.castShadow = true; rope.add(line);
   const knot = new THREE.Group(); knot.position.y = HY; rope.add(knot);
   const bowM = M('#ff1744', { roughness: 0.5 });
@@ -70,7 +82,7 @@ export function createTug3D(host, opt = {}) {
         const av = makeAvatar(p.look || {}, p.name);
         av.scale.setScalar(0.66); av.position.set(x, 0, z); av.rotation.y = -sign * Math.PI / 2; // nhìn vào giữa sân
         if (i < 10 || p.me) av.traverse((o) => { if (o.isMesh) o.castShadow = true; }); // bóng đổ cho 10 bạn đầu: đỡ nặng máy
-        av.userData.pose = 'pull'; av.userData.speed = 0; av.userData.t = Math.random() * 3; teams[s].add(av);
+        av.userData.pose = 'pull'; av.userData.grip = { x: (-sign * z) / 0.66, y: HY / 0.66 }; av.userData.speed = 0; av.userData.t = Math.random() * 3; teams[s].add(av);
         const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.me ? '⭐ Em' : String(p.name || '').trim().split(' ').pop(), p.me ? '#ff9500' : SIDES[s].c), depthTest: false }));
         tag.scale.set(p.me ? 1.3 : 1.05, p.me ? 0.33 : 0.27, 1); tag.position.set(x, p.me ? 2.25 : i % 2 ? 2.25 : 1.95, z); tag.renderOrder = p.me ? 2 : 1; teams[s].add(tag); // so le cao thấp: tên không đè nhau
         const k = { av, tag, p, s };

@@ -1,6 +1,7 @@
 // Cây cối, lửa trại, đài phun nước "gần thật": tán lá nhiều lớp bo tròn có sắc độ, thân cong có cành,
 // dừa có tàu lá rủ, lửa bằng hạt sáng bay lên + tàn lửa + khói, đài phun nước nhiều tầng với tia nước hạt.
 import * as THREE from 'three';
+import { kitTree, put } from './isle.js';
 
 // ---------- tiện ích ----------
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -51,86 +52,8 @@ const SWAY = []; // tán lá đung đưa theo gió
 export function updateNature(t) { for (const s of SWAY) { s.o.rotation.z = Math.sin(t * s.f + s.p) * s.a; s.o.rotation.x = Math.cos(t * s.f * 0.8 + s.p) * s.a * 0.7; } }
 
 // ---------- CÂY ----------
-export function makeTree(kind, s = 1, rnd = Math.random) {
-  const g = new THREE.Group(), bark = [], leaf = [];
-  const crown = new THREE.Group(); g.add(crown);
-  if (kind === 'palm') {
-    // thân dừa cong vút, có các ngấn vòng
-    const H = (5.4 + rnd() * 1.2) * s, lean = 0.9 * s, segs = 12; let top = new THREE.Vector3();
-    for (let i = 0; i < segs; i++) {
-      const t0 = i / segs, t1 = (i + 1) / segs, L = H / segs, x0 = lean * t0 * t0 * 1.6, x1 = lean * t1 * t1 * 1.6, r = (0.26 - 0.08 * t0) * s;
-      const az = -Math.atan2(x1 - x0, L);
-      bark.push([new THREE.CylinderGeometry(r * 0.92, r, L * 1.02, 10), MX((x0 + x1) / 2, (t0 + t1) / 2 * H, 0, 0, 0, az), new THREE.Color(i % 2 ? '#8b6b4a' : '#9c7a55')]);
-      bark.push([new THREE.TorusGeometry(r * 0.98, 0.035 * s, 4, 12), MX(x1, t1 * H, 0, Math.PI / 2, 0, az), new THREE.Color('#6e5238')]);
-      top.set(x1, t1 * H, 0);
-    }
-    crown.position.copy(top);
-    // tàu lá: sống lá cong rủ + hai hàng lá chét
-    const nf = 9;
-    for (let f = 0; f < nf; f++) {
-      const a = (f / nf) * Math.PI * 2 + rnd() * 0.3, len = (2.6 + rnd() * 0.8) * s, droop = 0.35 + rnd() * 0.5, n = 8;
-      const lg = new THREE.Color().setHSL(0.27 + rnd() * 0.04, 0.55, 0.28 + rnd() * 0.08), lg2 = lg.clone().offsetHSL(0, 0, 0.1);
-      let px = 0, py = 0;
-      for (let i = 0; i < n; i++) {
-        const t = i / n, t1 = (i + 1) / n, x0 = t * len, x1 = t1 * len, y0 = 0.45 * s * Math.sin(t * 1.6) - droop * len * t * t, y1 = 0.45 * s * Math.sin(t1 * 1.6) - droop * len * t1 * t1;
-        const ang = Math.atan2(y1 - y0, x1 - x0), m = new THREE.Matrix4().makeRotationY(a).multiply(MX((x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 0, ang));
-        leaf.push([new THREE.BoxGeometry(x1 - x0 + 0.02, 0.035 * s, 0.05 * s), m, new THREE.Color('#5d6b2f')]);
-        const w = (0.75 - Math.abs(t - 0.35) * 0.9) * s;
-        if (i > 0 && w > 0.08) for (const sd of [-1, 1]) {
-          const pl = new THREE.PlaneGeometry(0.11 * s, w).translate(0, w / 2, 0);
-          const lm = new THREE.Matrix4().makeRotationY(a).multiply(MX((x0 + x1) / 2, (y0 + y1) / 2, 0, sd * 1.25, 0, ang + sd * 0.55 - 0.25));
-          leaf.push([pl, lm, (i % 2 ? lg : lg2)]);
-        }
-        px = x1; py = y1;
-      }
-    }
-    for (let i = 0; i < 4; i++) leaf.push([new THREE.SphereGeometry(0.17 * s, 10, 8), MX(Math.cos(i * 1.7) * 0.25 * s, -0.25 * s, Math.sin(i * 1.7) * 0.25 * s), new THREE.Color(i % 2 ? '#5a3d1e' : '#6b7d2a')]);
-    SWAY.push({ o: crown, a: 0.04, f: 1.1 + rnd() * 0.4, p: rnd() * 6 });
-  } else if (kind === 'pine') {
-    const H = (5 + rnd() * 1.5) * s; trunk(bark, H * 0.55, 0.28 * s, 0.12 * s, 0.1, '#5d4330', rnd, 4);
-    const tiers = 6;
-    for (let i = 0; i < tiers; i++) {
-      const t = i / tiers, r = (1.9 - t * 1.5) * s, hgt = (1.5 - t * 0.5) * s;
-      const cone = new THREE.ConeGeometry(r, hgt, 14, 3, true); const p = cone.attributes.position, cols = new Float32Array(p.count * 3), c0 = new THREE.Color('#1f4d2b'), c1 = new THREE.Color('#3f7d43'), tc = new THREE.Color();
-      for (let k = 0; k < p.count; k++) { const y = p.getY(k), x = p.getX(k), z = p.getZ(k), j = 1 + (hash(x, y + i, z) - 0.5) * 0.35; if (y < hgt / 2 - 0.01) p.setXYZ(k, x * j, y - (hash(z, x, i) * 0.18 * s), z * j); tc.copy(c0).lerp(c1, (y / hgt + 0.5) * 0.8 + hash(x, z, i) * 0.2); cols.set([tc.r, tc.g, tc.b], k * 3); }
-      cone.setAttribute('color', new THREE.BufferAttribute(cols, 3)); cone.computeVertexNormals();
-      leaf.push([cone, MX(0, 1.4 * s + i * 0.68 * s + hgt / 2, 0, 0, i * 0.7), null]);
-    }
-    SWAY.push({ o: crown, a: 0.012, f: 0.9 + rnd() * 0.3, p: rnd() * 6 });
-  } else {
-    // cây tán tròn / hoa anh đào / cây ăn quả: thân + 3 cành + nhiều khối lá
-    const cherry = kind === 'cherry', fruit = kind === 'fruit';
-    const H = (2.4 + rnd() * 0.6) * s, top = trunk(bark, H, 0.3 * s, 0.17 * s, 0.6, cherry ? '#5b3a32' : '#6b4a32', rnd);
-    const tips = [top];
-    for (let b = 0; b < 3; b++) {
-      const a = b * 2.1 + rnd(), L = (1.1 + rnd() * 0.4) * s, y0 = H * (0.62 + b * 0.1), ex = Math.cos(a) * L, ez = Math.sin(a) * L, ey = y0 + L * 0.7;
-      const v = new THREE.Vector3(ex, ey - y0, ez), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize());
-      bark.push([new THREE.CylinderGeometry(0.06 * s, 0.12 * s, v.length(), 7), new THREE.Matrix4().compose(new THREE.Vector3(ex / 2, (y0 + ey) / 2, ez / 2), q, new THREE.Vector3(1, 1, 1)), new THREE.Color('#5e4330')]);
-      tips.push(new THREE.Vector3(ex, ey, ez));
-    }
-    const pal = cherry ? [['#ff8fbb', '#ffe3ee'], ['#ff9cc2', '#fff0f6'], ['#ff7eb0', '#ffd3e4']] : fruit ? [['#2f6b2a', '#6fbf4d']] : [['#2c5e25', '#6cae47'], ['#356b2a', '#7cbc52'], ['#2a5a2e', '#5f9f45']];
-    const [cb, cl] = pal[Math.floor(rnd() * pal.length)];
-    for (const tp of tips) for (let k = 0; k < 3; k++) {
-      const r = (0.75 + rnd() * 0.45) * s;
-      leaf.push([blob(r, cb, cl, rnd), MX(tp.x + (rnd() - 0.5) * 0.9 * s, tp.y + 0.3 * s + (rnd() - 0.2) * 0.7 * s, tp.z + (rnd() - 0.5) * 0.9 * s, 0, rnd() * 6, 0, 1, 0.85, 1), null]);
-    }
-    if (cherry) { // chùm hoa nổi lên trên tán + cánh hoa rụng dưới gốc
-      const pk = [new THREE.Color('#ffffff'), new THREE.Color('#ffd6e7'), new THREE.Color('#ff9cc2')];
-      for (let i = 0; i < 30; i++) { const tp = tips[i % tips.length], a = rnd() * 6.28, r = (0.6 + rnd() * 0.9) * s; leaf.push([new THREE.IcosahedronGeometry((0.08 + rnd() * 0.05) * s, 0), MX(tp.x + Math.cos(a) * r, tp.y + 0.2 * s + (rnd() - 0.1) * 1.1 * s, tp.z + Math.sin(a) * r), pk[i % 3]]); }
-      for (let i = 0; i < 24; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 2.3 * s; leaf.push([new THREE.CircleGeometry(0.06 + rnd() * 0.05, 5).rotateX(-Math.PI / 2), MX(Math.cos(a) * r, 0.03 + rnd() * 0.01, Math.sin(a) * r, 0, rnd() * 6), pk[1 + (i % 2)]]); }
-    }
-    if (fruit) for (let i = 0; i < 12; i++) { const tp = tips[i % tips.length]; leaf.push([new THREE.SphereGeometry(0.13 * s, 8, 6), MX(tp.x + (rnd() - 0.5) * 1.8 * s, tp.y - 0.1 + rnd() * 0.9 * s, tp.z + (rnd() - 0.5) * 1.8 * s), new THREE.Color(rnd() > 0.5 ? '#ff7a1a' : '#f4c430')]); }
-    SWAY.push({ o: crown, a: 0.018, f: 1 + rnd() * 0.5, p: rnd() * 6 });
-  }
-  const b = new THREE.Mesh(merge(bark), BARK); b.castShadow = true; b.receiveShadow = true; g.add(b);
-  const l = new THREE.Mesh(merge(leaf.map(([geo, m, c]) => [geo, m, c || new THREE.Color('#ffffff')])), LEAF); l.castShadow = true; l.receiveShadow = true;
-  crown.add(l); return g;
-}
-export function makeBush(rnd = Math.random) {
-  const list = []; const n = 3 + Math.floor(rnd() * 3);
-  for (let i = 0; i < n; i++) { const r = 0.45 + rnd() * 0.3; list.push([blob(r, '#2f6328', '#72b34e', rnd), MX((rnd() - 0.5) * 0.9, r * 0.75, (rnd() - 0.5) * 0.9, 0, rnd() * 6, 0, 1, 0.8, 1), null]); }
-  const m = new THREE.Mesh(merge(list.map(([g, mm]) => [g, mm, new THREE.Color('#fff')])), LEAF); m.castShadow = true; m.receiveShadow = true; return m;
-}
+export const makeTree = (kind, s, rnd) => kitTree(kind, s, rnd);
+export const makeBush = () => put('bush0');
 
 // ---------- LỬA TRẠI ----------
 function glowTex(stops) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }

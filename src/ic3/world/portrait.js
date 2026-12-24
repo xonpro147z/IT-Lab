@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { makeRide, makeAvatar, disposeAvatar } from './avatar.js';
+import { makeRide, makeAvatar, disposeAvatar, sanitize } from './avatar.js';
 import { MODEL_RIDES, rideReady } from './rides3.js';
 function initTR() {
-  if (!TR) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 144; const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.SRGBColorSpace; const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#8a96a3', 2.2)); const d = new THREE.DirectionalLight('#ffffff', 2.2); d.position.set(4, 6, 5); sc.add(d); const d2 = new THREE.DirectionalLight('#cfe3ff', 0.8); d2.position.set(-5, 3, -4); sc.add(d2); TR = { r, sc, cm: new THREE.PerspectiveCamera(28, 4 / 3, 0.1, 100) }; }
+  if (!TR) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 144; const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.SRGBColorSpace; const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#8a96a3', 1.7)); const d = new THREE.DirectionalLight('#fff4e2', 1.9); d.position.set(4, 6, 5); sc.add(d); const d2 = new THREE.DirectionalLight('#cfe3ff', 0.8); d2.position.set(-5, 3, -4); sc.add(d2); TR = { r, sc, cm: new THREE.PerspectiveCamera(28, 4 / 3, 0.1, 100) }; }
 }
 // ảnh 3D thu nhỏ của xe (render một lần, lưu cache)
 const thumbs = new Map(); let TR = null;
@@ -21,25 +21,31 @@ function rideThumb(id, col) {
   } catch (e) { url = ''; }
   thumbs.set(k, url); return url;
 }
-// ảnh 3D thu nhỏ đồ sau lưng / phụ kiện: vẽ chính nhân vật (đúng hình món đồ, không cần vẽ tay biểu tượng)
+// ảnh 3D thu nhỏ của từng món đồ và ảnh chân dung: vẽ chính nhân vật rồi cắt đúng vùng [thấp, cao, nửa rộng, góc quay, lệch ngang]
+const CROP = { head: [1.72, 2.86, 0.62, 0.32], hat: [1.85, 3.45, 0.95, 0.35], acc: [1.5, 2.75, 0.55, 0.3], top: [0.72, 1.98, 0.72, 0.35], print: [0.85, 1.9, 0.5, 0.12], bottom: [0.02, 1.12, 0.62, 0.4], shoes: [0, 0.42, 0.44, 0.7], back: [0.4, 2.7, 1.7, Math.PI + 0.35], hand: [0.42, 1.62, 0.55, -0.55, 0.3] };
+const PRINTS = ['tee', 'hoodie', 'jacket', 'jersey', 'polo', 'sweater'];
 function avThumb(cat, id, L) {
-  const k = cat + id + (L.backColor || '') + (L.hairColor || '') + (L.skin || ''); if (thumbs.has(k)) return thumbs.get(k);
+  const P = { ...L, aura: 'none', ride: 'none', back: 'none', hand: 'none', badge: 'off' }; if (cat !== 'head') { P[cat] = id; if (cat !== 'hat') P.hat = 'none'; } if (cat === 'print' && !PRINTS.includes(P.top)) P.top = 'tee';
+  if (cat === 'bottom' || cat === 'shoes') P.top = 'tee'; if (cat === 'shoes') P.bottom = 'pants';
+  const k = cat + JSON.stringify(P); if (thumbs.has(k)) return thumbs.get(k);
   let url = '';
   try {
-    initTR();
-    const av = makeAvatar({ ...L, [cat]: id, aura: 'none', ride: 'none', hand: cat === 'hand' ? id : 'none', back: cat === 'back' ? id : 'none', hat: cat === 'acc' ? 'none' : L.hat });
-    av.rotation.y = cat === 'back' ? Math.PI + 0.35 : cat === 'hand' ? -0.5 : 0.35; TR.sc.add(av); av.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(av); if (cat === 'acc') { bb.min.y = 1.55; bb.max.y = Math.min(bb.max.y, 2.85); bb.min.x = Math.max(bb.min.x, -0.6); bb.max.x = Math.min(bb.max.x, 0.6); }
-    const ct = bb.getCenter(new THREE.Vector3()), rad = bb.getSize(new THREE.Vector3()).length() / 2, dist = rad / Math.sin(THREE.MathUtils.degToRad(14)) * (cat === 'acc' ? 0.7 : 0.8);
-    TR.cm.position.set(ct.x + dist * 0.1, ct.y + dist * 0.12, ct.z + dist); TR.cm.lookAt(ct);
+    initTR(); const sq = cat === 'head'; TR.r.setSize(sq ? 160 : 192, sq ? 160 : 144, false); TR.cm.aspect = sq ? 1 : 4 / 3; TR.cm.updateProjectionMatrix();
+    const [y0, y1, hw, rot, ox = 0] = CROP[cat], av = makeAvatar(P); av.rotation.y = rot; TR.sc.add(av);
+    const f = Math.tan(THREE.MathUtils.degToRad(14)), dist = Math.max((y1 - y0) / 2 / f, hw / f / TR.cm.aspect) + 0.4, cy = (y0 + y1) / 2;
+    TR.cm.position.set(ox, cy + dist * 0.12, dist); TR.cm.lookAt(ox, cy, 0);
     TR.r.render(TR.sc, TR.cm); url = TR.r.domElement.toDataURL('image/png'); TR.sc.remove(av); disposeAvatar(av);
-  } catch (e) { url = ''; }
+  } catch { url = ''; }
+  if (TR) { TR.r.setSize(192, 144, false); TR.cm.aspect = 4 / 3; TR.cm.updateProjectionMatrix(); }
+  if (thumbs.size > 900) thumbs.delete(thumbs.keys().next().value); // cả trường vào ra nhiều ngày cũng không phình bộ nhớ
   thumbs.set(k, url); return url;
 }
 const img3d = (u) => `<img src="${u}" alt="" style="width:100%;height:100%;object-fit:contain" draggable="false">`;
 // Ảnh đại diện 2D (SVG) vẽ từ bộ đồ của nhân vật – dùng cho danh sách người chơi, trang giáo viên
 const SKIN = '#f6c9a0';
 export function portrait(look = {}, size = 44) {
+  const u = avThumb('head', '', sanitize(look)); if (u) return `<img class="av3d" src="${u}" width="${size}" height="${size}" alt="" draggable="false">`;
+  // không có WebGL: vẽ phẳng
   const s = look.skin || SKIN, h = look.hairColor || '#1b1b1f', top = ['uniform', 'chef', 'doctor'].includes(look.top) ? '#ffffff' : look.top === 'astro' ? '#eceff1' : look.top === 'ninja' ? '#263238' : look.top === 'pirate' ? '#f5f0e6' : (look.topColor || '#1e88e5');
   const hat = look.hat || 'none', hc = look.hatColor || '#e53935', hair = look.hair || 'short';
   const p = [];
@@ -110,80 +116,16 @@ export function portrait(look = {}, size = 44) {
 // Biểu tượng cho từng món đồ trong Tủ đồ (áo, hình in, quần, giày, phụ kiện)
 export function itemIcon(cat, id, L = {}, size = 58) {
   const svg = (inner) => `<svg viewBox="0 0 48 48" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
-  const tc = L.topColor || '#1e88e5', bc = L.bottomColor || '#3c4a6b', sc = L.shoeColor || '#ffffff';
-  const shirt = (fill, extra = '') => `<path d="M14 8l-9 6 4 8 5-3v23h20V19l5 3 4-8-9-6c-2 3-5 4-10 4s-8-1-10-4z" fill="${fill}" stroke="rgba(0,0,0,.25)" stroke-width="1.2"/>${extra}`;
-  if (cat === 'top') {
-    const T = {
-      tee: shirt(tc), uniform: shirt('#ffffff', '<path d="M18 8l6 8 6-8" fill="#e53935"/><path d="M23 15l-2 9 3-2 3 2-2-9z" fill="#e53935"/>'),
-      hoodie: shirt(tc, `<path d="M17 8q7 9 14 0" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2"/><rect x="17" y="30" width="14" height="6" rx="2" fill="rgba(0,0,0,.15)"/>`),
-      jacket: shirt(tc, '<rect x="21" y="10" width="6" height="32" fill="#f4f4f4"/>'),
-      jersey: shirt(tc, '<text x="24" y="33" font-size="11" font-weight="800" text-anchor="middle" fill="rgba(255,255,255,.9)" stroke="rgba(0,0,0,.3)" stroke-width=".4">10</text>'),
-      aodai: `<path d="M16 6l-8 6 3 7 5-3v28h16V16l5 3 3-7-8-6c-2 2-4 3-8 3s-6-1-8-3z" fill="${tc}" stroke="rgba(0,0,0,.25)"/><circle cx="20" cy="24" r="1.6" fill="#ffd400"/><circle cx="26" cy="29" r="1.6" fill="#ffd400"/><circle cx="22" cy="34" r="1.6" fill="#ffd400"/>`,
-      suit: shirt(tc, '<path d="M18 8l6 14 6-14z" fill="#fff"/><path d="M23 10h2l1 10-2 3-2-3z" fill="#c62828"/>'),
-      polo: shirt(tc, `<rect x="19" y="8" width="10" height="4" fill="rgba(0,0,0,.2)"/><circle cx="24" cy="15" r="1" fill="#1d1d1f"/>`),
-      sweater: shirt(tc, '<path d="M14 22l3-3 3 3 3-3 3 3 3-3 3 3 3-3 3 3" stroke="rgba(255,255,255,.7)" stroke-width="2" fill="none"/>'),
-      dress: `<path d="M17 6h14l2 12 9 26H6l9-26z" fill="${tc}" stroke="rgba(0,0,0,.25)"/><circle cx="18" cy="32" r="1.5" fill="#fff"/><circle cx="28" cy="36" r="1.5" fill="#fff"/>`,
-      raincoat: shirt(tc, '<path d="M24 10v32" stroke="rgba(0,0,0,.25)" stroke-width="2"/><path d="M16 8q8-8 16 0" fill="rgba(0,0,0,.15)"/>'),
-      overalls: shirt(tc, `<rect x="15" y="22" width="18" height="20" fill="${bc}"/><rect x="15" y="12" width="3" height="11" fill="${bc}"/><rect x="30" y="12" width="3" height="11" fill="${bc}"/><circle cx="16.5" cy="22" r="1.4" fill="#ffd400"/><circle cx="31.5" cy="22" r="1.4" fill="#ffd400"/>`),
-      chef: shirt('#ffffff', '<g fill="#9e9e9e"><circle cx="20" cy="20" r="1.3"/><circle cx="28" cy="20" r="1.3"/><circle cx="20" cy="28" r="1.3"/><circle cx="28" cy="28" r="1.3"/></g><rect x="18" y="8" width="12" height="3" fill="#e53935"/>'),
-      doctor: shirt('#ffffff', '<path d="M19 8l5 12 5-12z" fill="#8ecbff"/><rect x="29" y="24" width="5" height="1.6" fill="#e53935"/><rect x="30.7" y="22.3" width="1.6" height="5" fill="#e53935"/>'),
-      ninja: shirt('#263238', `<rect x="14" y="30" width="20" height="3" fill="${tc === '#1d1d1f' ? '#e53935' : tc}"/>`),
-      hero: shirt(tc, '<path d="M24 14l8 6-8 10-8-10z" fill="#ffd400"/><rect x="14" y="38" width="20" height="3" fill="#ffd400"/>'),
-      pirate: shirt('#f5f0e6', '<rect x="14" y="14" width="5" height="28" fill="#5d4037"/><rect x="29" y="14" width="5" height="28" fill="#5d4037"/><rect x="14" y="32" width="20" height="4" fill="#e53935"/>'),
-      astro: shirt('#eceff1', '<rect x="18" y="20" width="12" height="8" fill="#1e88e5"/><rect x="19.5" y="22" width="3" height="2" fill="#e53935"/><rect x="24" y="22" width="3" height="2" fill="#ffd400"/>'),
-    };
-    return svg(T[id] || shirt(tc));
-  }
-  if (cat === 'print') {
-    const P = { none: '', ic3: '<text x="24" y="31" font-size="9" font-weight="800" text-anchor="middle" fill="#1d1d1f">IC3</text>', star: '<text x="24" y="33" font-size="13" text-anchor="middle" fill="#ffd400">★</text>', heart: '<text x="24" y="33" font-size="12" text-anchor="middle" fill="#ff3b6b">♥</text>', bolt: '<path d="M26 18l-6 9h4l-2 8 7-11h-4z" fill="#ffd400"/>', stripe: '<g fill="rgba(0,0,0,.22)"><rect x="14" y="21" width="20" height="3"/><rect x="14" y="27" width="20" height="3"/><rect x="14" y="33" width="20" height="3"/></g>', pixel: '<g><rect x="19" y="22" width="4" height="4" fill="#e53935"/><rect x="23" y="22" width="4" height="4" fill="#ffd400"/><rect x="19" y="26" width="4" height="4" fill="#43a047"/><rect x="23" y="26" width="4" height="4" fill="#1e88e5"/></g>', cat: '<text x="24" y="33" font-size="12" text-anchor="middle">🐱</text>', code: '<text x="24" y="31" font-size="8" font-weight="800" text-anchor="middle" fill="#1d1d1f" font-family="monospace">&lt;/&gt;</text>', flower: '<text x="24" y="33" font-size="12" text-anchor="middle">🌸</text>', smile: '<text x="24" y="33" font-size="12" text-anchor="middle">😊</text>', wifi: '<text x="24" y="33" font-size="12" text-anchor="middle">📶</text>', game: '<text x="24" y="33" font-size="12" text-anchor="middle">🎮</text>', rocket: '<text x="24" y="33" font-size="12" text-anchor="middle">🚀</text>', chick: '<text x="24" y="33" font-size="12" text-anchor="middle">🐥</text>' };
-    const base = ['tee', 'hoodie', 'jacket', 'jersey', 'polo', 'sweater'].includes(L.top) ? tc : '#ffffff';
-    return svg(shirt(base, P[id] || ''));
-  }
-  if (cat === 'bottom') {
-    const B = {
-      pants: `<path d="M14 6h20l2 38h-9l-3-26-3 26h-9z" fill="${bc}" stroke="rgba(0,0,0,.25)"/>`,
-      jeans: `<path d="M14 6h20l2 38h-9l-3-26-3 26h-9z" fill="${bc === '#1d1d1f' ? '#2b3550' : bc}" stroke="rgba(0,0,0,.25)"/><path d="M15 10h18" stroke="rgba(255,255,255,.5)" stroke-dasharray="2 2"/>`,
-      shorts: `<path d="M13 10h22l2 20h-10l-3-10-3 10h-10z" fill="${bc}" stroke="rgba(0,0,0,.25)"/>`,
-      skirt: `<path d="M16 10h16l7 24H9z" fill="${bc}" stroke="rgba(0,0,0,.25)"/>`,
-      cargo: `<path d="M14 6h20l2 38h-9l-3-26-3 26h-9z" fill="${bc}" stroke="rgba(0,0,0,.25)"/><rect x="12" y="22" width="5" height="7" fill="rgba(0,0,0,.2)"/><rect x="31" y="22" width="5" height="7" fill="rgba(0,0,0,.2)"/>`,
-      tutu: `<path d="M16 12h16l12 14-6 2-4-3-4 3-4-3-4 3-4-3-4 3-6-2z" fill="${bc}" stroke="rgba(0,0,0,.25)"/>`,
-    };
-    return svg(B[id] || B.pants);
-  }
-  if (cat === 'shoes') {
-    const S = {
-      sneaker: `<path d="M8 30h16l4-6h6l6 8v6H8z" fill="${sc}" stroke="rgba(0,0,0,.3)"/><rect x="8" y="36" width="32" height="3" fill="#333"/>`,
-      boot: `<path d="M12 12h12v18l12 3v6H12z" fill="${sc}" stroke="rgba(0,0,0,.3)"/><rect x="12" y="37" width="24" height="3" fill="#333"/>`,
-      sandal: `<rect x="8" y="34" width="32" height="4" rx="2" fill="#333"/><path d="M14 34l6-8 6 8" fill="none" stroke="${sc}" stroke-width="3"/>`,
-      rain: `<path d="M12 6h14v24l12 3v6H12z" fill="${sc}" stroke="rgba(0,0,0,.3)"/><rect x="12" y="37" width="26" height="3" fill="#333"/>`,
-      roller: `<path d="M8 22h16l4-6h6l6 8v6H8z" fill="${sc}" stroke="rgba(0,0,0,.3)"/><circle cx="13" cy="37" r="4" fill="#ffd400"/><circle cx="24" cy="37" r="4" fill="#ffd400"/><circle cx="35" cy="37" r="4" fill="#ffd400"/>`,
-    };
-    return svg(S[id] || S.sneaker);
-  }
-  if (cat === 'acc') {
-    const A = { none: '✖️', glasses: '👓', shades: '🕶️', scarf: '🧣', bowtie: '🎀', necklace: '📿', mask: '😷', mustache: '🥸', heartglass: '😍', starglass: '🤩', medal: '🏅', halo: '😇' };
-    if (!A[id]) { const u = avThumb('acc', id, L); if (u) return img3d(u); }
-    return svg(`<text x="24" y="33" font-size="24" text-anchor="middle">${A[id] || '❔'}</text>`);
-  }
-  if (cat === 'back') {
-    const wc = L.backColor || '#ffffff';
-    const wing = (c, extra = '') => `<path d="M24 26C14 6 2 6 4 16s10 12 20 10zM24 26C34 6 46 6 44 16s-10 12-20 10z" fill="${c}" stroke="rgba(0,0,0,.3)"/>${extra}`;
-    const B = { none: '<text x="24" y="33" font-size="24" text-anchor="middle">✖️</text>', bag: '<text x="24" y="33" font-size="24" text-anchor="middle">🎒</text>', basket: '<text x="24" y="33" font-size="24" text-anchor="middle">🧺</text>', guitar: '<text x="24" y="33" font-size="24" text-anchor="middle">🎸</text>', cape: `<path d="M14 8h20l6 34H8z" fill="${wc === '#ffffff' ? '#c62828' : wc}" stroke="rgba(0,0,0,.3)"/>`, jetpack: '<text x="24" y="33" font-size="24" text-anchor="middle">🚀</text>',
-      butterfly: wing(wc, '<circle cx="12" cy="14" r="3" fill="#fff"/><circle cx="36" cy="14" r="3" fill="#fff"/>'), fairy: wing(wc + '99'), angel: wing(wc, '<path d="M8 14q8 4 14 8M40 14q-8 4-14 8" stroke="rgba(0,0,0,.15)" fill="none"/>'),
-      bat: `<path d="M24 24L10 10l-6 8 4 2-2 6 8-2 2 6zM24 24l14-14 6 8-4 2 2 6-8-2-2 6z" fill="${wc === '#ffffff' ? '#3a2a4a' : wc}"/>`, dragon: `<path d="M24 24L6 4l-2 14 6 0-2 8 8-2 2 8zM24 24L42 4l2 14-6 0 2 8-8-2-2 8z" fill="${wc === '#ffffff' ? '#43a047' : wc}" stroke="rgba(0,0,0,.3)"/>`,
-      rainbow: wing('url(#rb)', '<defs><linearGradient id="rb" x2="0" y2="1"><stop offset="0" stop-color="#ff5252"/><stop offset=".33" stop-color="#ffd400"/><stop offset=".66" stop-color="#69f0ae"/><stop offset="1" stop-color="#7c4dff"/></linearGradient></defs>') };
-    if (!B[id]) { const u = avThumb('back', id, L); if (u) return img3d(u); }
-    return svg(B[id] || B.none);
-  }
+  if (id === 'none' && ['acc', 'back', 'hand', 'print'].includes(cat)) return svg('<path d="M15 15l18 18M33 15L15 33" stroke="#9aa3b5" stroke-width="4" stroke-linecap="round"/>');
+  if (['hat', 'top', 'print', 'bottom', 'shoes', 'acc', 'back', 'hand'].includes(cat)) { const u = avThumb(cat, id, L); return u ? img3d(u) : svg(''); }
   if (cat === 'aura') {
     const ac = L.auraColor || '#ffe066';
     const AU = { none: ['', '✖️'], glow: [ac, '✨'], sparkle: ['#ffffff', '✨'], hearts: ['#ff7eb6', '💗'], leaves: ['#7cb342', '🍃'], bubbles: ['#80d8ff', '🫧'], stars: ['#ffd400', '⭐'], ice: ['#81d4fa', '❄️'], fire: ['#ff6d00', '🔥'], electric: ['#40c4ff', '⚡'], rainbow: ['url(#ar)', '🌈'], galaxy: ['#7c4dff', '🌌'], divine: ['#ffd54f', '🌟'] };
     const [c, e] = AU[id] || AU.none;
     return svg(`${id === 'rainbow' ? '<defs><linearGradient id="ar"><stop offset="0" stop-color="#ff5252"/><stop offset=".5" stop-color="#ffd400"/><stop offset="1" stop-color="#7c4dff"/></linearGradient></defs>' : ''}${c ? `<ellipse cx="24" cy="36" rx="19" ry="7" fill="none" stroke="${c}" stroke-width="4"/>` : ''}<text x="24" y="${c ? 26 : 33}" font-size="${c ? 18 : 24}" text-anchor="middle">${e}</text>`);
   }
-  if (cat === 'hand' || cat === 'badge') {
-    const E = { none: '✖️', book: '📘', pencil: '✏️', ruler: '📏', flag: '🚩', balloon: '🎈', icecream: '🍦', magnifier: '🔍', tablet: '📱', racket: '🏸', mic: '🎤', laptop: '💻', torch: '🔥', wand: '🪄', trophy: '🏆', on: '🪪', off: '🚫' };
-    if (!E[id] && cat === 'hand') { const u = avThumb('hand', id, L); if (u) return img3d(u); }
+  if (cat === 'badge') {
+    const E = { on: '🪪', off: '🚫' };
     return svg(`<text x="24" y="34" font-size="28" text-anchor="middle">${E[id] || '❔'}</text>`);
   }
   if (cat === 'ride') {

@@ -1,4 +1,5 @@
 // Khu giáo viên – thẻ "Đấu trường": tạo phòng có mã, sảnh chờ, điều khiển từng câu, bảng xếp hạng, bục vinh quang.
+import { ico } from '../ui/icons.js';
 import { qText, answerText, TYPE_LABEL } from './qrender.js';
 import { createTug3D } from './world/tug3d.js';
 import { portrait } from './world/portrait.js';
@@ -11,14 +12,14 @@ let ST = null, timer = 0, lastPhaseKey = '', ctx = null;
 import { createMountain } from './world/mountain.js';
 let MT = null; // cảnh núi trên bảng giáo viên (giữ qua các lần cập nhật)
 export const MODES = [
-  ['classic', '⚡', 'Cổ điển', 'Cả lớp cùng trả lời từng câu. Đúng và nhanh được nhiều điểm.'],
-  ['team', '🤝', 'Đấu đội', 'Chia 2–4 đội ngẫu nhiên. Điểm đội = điểm trung bình các thành viên.'],
-  ['tug', '🪢', 'Kéo co đội', 'Cả lớp chia 2 đội Xanh – Đỏ, mỗi em tự trả lời liên tục (không chờ chuyển câu). Mỗi câu đúng kéo dây về đội mình; kéo qua vạch hoặc hết giờ thì đội đang thắng thế thắng.'],
-  ['hacker', '💻', 'Hacker', 'Tự trả lời theo tốc độ riêng. Đúng được mở rương ₿, có thể HACK đoán mật khẩu để lấy ₿ của bạn.'],
-  ['cafe', '☕', 'Quán cà phê', 'Trả lời đúng để có món, phục vụ khách lấy tiền, nâng cấp quán.'],
-  ['mastery', '🏔️', 'Đỉnh cao tinh thông', 'Leo núi: phải trả lời ĐÚNG mọi câu mới lên đỉnh, câu sai sẽ quay lại hỏi tiếp.'],
+  ['classic', 'spark', 'Cổ điển', 'Cả lớp cùng trả lời từng câu. Đúng và nhanh được nhiều điểm.'],
+  ['team', 'people', 'Đấu đội', 'Chia 2–4 đội ngẫu nhiên. Điểm đội = điểm trung bình các thành viên.'],
+  ['tug', 'hand', 'Kéo co đội', 'Cả lớp chia 2 đội Xanh – Đỏ, mỗi em tự trả lời liên tục (không chờ chuyển câu). Mỗi câu đúng kéo dây về đội mình; kéo qua vạch hoặc hết giờ thì đội đang thắng thế thắng.'],
+  ['hacker', 'lock', 'Hacker', 'Tự trả lời theo tốc độ riêng. Đúng được mở rương ₿, có thể HACK đoán mật khẩu để lấy ₿ của bạn.'],
+  ['cafe', 'bag', 'Quán cà phê', 'Trả lời đúng để có món, phục vụ khách lấy tiền, nâng cấp quán.'],
+  ['mastery', 'map', 'Đỉnh cao tinh thông', 'Leo núi: phải trả lời ĐÚNG mọi câu mới lên đỉnh, câu sai sẽ quay lại hỏi tiếp.'],
 ];
-const MODE_LBL = Object.fromEntries(MODES.map((m) => [m[0], m[1] + ' ' + m[2]]));
+const MODE_LBL = Object.fromEntries(MODES.map((m) => [m[0], m[2]]));
 const UNIT = { hacker: '₿', cafe: '💰', mastery: 'điểm', classic: 'điểm', team: 'điểm', tug: 'điểm' };
 
 export function paneArena(c) {
@@ -82,15 +83,15 @@ async function render(soft) {
   const B = $('#arBtns');
   const btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = t; b.onclick = fn; B.appendChild(b); return b; };
   const act = async (op, arg) => { ST = await T.arena(op, arg); render(); };
-  if (ST.phase === 'lobby') { const b = btn('▶ Bắt đầu', 'red', () => act('next')); b.id = 'arStart'; b.disabled = !players.length; }
-  if (ST.phase === 'play') btn('⏹ Kết thúc trận', 'ghost', () => act('next'));
-  if (ST.phase === 'question') btn('⏭ Kết thúc câu này', 'ghost', () => act('next'));
-  if (ST.phase === 'reveal') btn(ST.qi + 1 >= ST.total ? '🏆 Xem kết quả' : '▶ Câu tiếp theo', 'red', () => act('next'));
+  if (ST.phase === 'lobby') { const b = btn('Bắt đầu', 'red', () => act('next')); b.id = 'arStart'; b.disabled = !players.length; }
+  if (ST.phase === 'play') btn('Kết thúc trận', 'ghost', () => act('next'));
+  if (ST.phase === 'question') btn('Kết thúc câu này', 'ghost', () => act('next'));
+  if (ST.phase === 'reveal') btn(ST.qi + 1 >= ST.total ? 'Xem kết quả' : 'Câu tiếp theo', 'red', () => act('next'));
   if (ST.phase !== 'end' && ST.phase !== 'lobby') btn('Dừng trận', 'ghost', async () => { if (await sure('Dừng trận đấu?', 'Kết quả đến câu hiện tại sẽ được lưu.', 'Dừng')) act('end'); });
-  if (ST.phase !== 'end') { const bb = btn('🤖 +10 học sinh ảo', 'ghost', () => act('bots', { n: 10, acc: 0.7 })); bb.title = 'Thêm 10 bạn ảo tự trả lời (đúng khoảng 70%) để thầy cô thử trò chơi một mình. Bạn ảo không được lưu vào kết quả.'; }
-  if (ST.phase === 'end') btn('＋ Trận mới', 'red', async () => { await T.arena('close'); ST = null; resetRanks(); onState(null); render(); });
-  const mb = btn(isMuted() ? '🔇' : '🔊', 'ghost', () => { setMuted(!isMuted()); mb.textContent = isMuted() ? '🔇' : '🔊'; onState(ST); }); mb.title = 'Bật/tắt nhạc';
-  btn(document.fullscreenElement ? '🗗 Thu nhỏ' : '⛶ Trình chiếu', 'ghost', () => { if (document.fullscreenElement) { document.exitFullscreen(); document.body.classList.remove('arproj'); } else { document.documentElement.requestFullscreen().catch(() => {}); document.body.classList.add('arproj'); } setTimeout(render, 300); });
+  if (ST.phase !== 'end') { const bb = btn('+10 học sinh ảo', 'ghost', () => act('bots', { n: 10, acc: 0.7 })); bb.title = 'Thêm 10 bạn ảo tự trả lời (đúng khoảng 70%) để thầy cô thử trò chơi một mình. Bạn ảo không được lưu vào kết quả.'; }
+  if (ST.phase === 'end') btn('Trận mới', 'red', async () => { await T.arena('close'); ST = null; resetRanks(); onState(null); render(); });
+  const mb = btn(isMuted() ? 'Bật nhạc' : 'Tắt nhạc', 'ghost', () => { setMuted(!isMuted()); mb.textContent = isMuted() ? 'Bật nhạc' : 'Tắt nhạc'; onState(ST); }); mb.title = 'Bật/tắt nhạc';
+  btn(document.fullscreenElement ? 'Thu nhỏ' : 'Trình chiếu', 'ghost', () => { if (document.fullscreenElement) { document.exitFullscreen(); document.body.classList.remove('arproj'); } else { document.documentElement.requestFullscreen().catch(() => {}); document.body.classList.add('arproj'); } setTimeout(render, 300); });
   btn('Đóng phòng', 'ghost', async () => { if (ST.phase === 'end' || await sure('Đóng phòng?', 'Học sinh trong phòng sẽ bị thoát ra.', 'Đóng phòng', true)) { await T.arena('close'); ST = null; resetRanks(); onState(null); document.body.classList.remove('arproj'); render(); } });
   P.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); ST = await T.arena('kick', b.dataset.kick); toast('Đã mời học sinh ra khỏi phòng'); render(); }));
   updateLive();
@@ -182,7 +183,7 @@ function renderSetup() {
   T.lib().then((lib) => {
     const sets = (lib.sets || []).filter((s) => s.qs && s.qs.length);
     $('#pane').innerHTML = `<div id="arenaPane"><div class="card arsetup"><div class="arsico">⚔️</div><div style="flex:1"><h3>Tạo phòng thi đấu</h3><p class="muted">Học sinh vào <b>Đấu trường</b> trên IT Island, nhập mã phòng để vào sảnh chờ. Chọn chế độ chơi; khi đủ người thầy cô bấm <b>Bắt đầu</b>.</p>
-      <div class="armodes" id="arModes">${MODES.map(([id, ic, n, d], i) => `<button data-m="${id}" class="${i ? '' : 'on'}"><i>${ic}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+      <div class="armodes" id="arModes">${MODES.map(([id, ic, n, d], i) => `<button data-m="${id}" class="${i ? '' : 'on'}"><i>${ico(ic, 24)}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
       <div class="arform">
         <label>Tên trận<input class="field" id="arTitle" value="Đấu trường IC3"></label>
         <label>Chọn đề đã soạn<select class="field" id="arSrc">${sets.length ? GROUPS.map((g) => g.subs.map((sj) => { const L = sets.filter((x) => subjOf(x).id === sj.id); return L.length ? `<optgroup label="${esc(sj.n)} · ${sj.k}">${L.map((x) => `<option value="S:${esc(x.id)}">${esc(x.title)} (${x.qs.length} câu)</option>`).join('')}</optgroup>` : ''; }).join('')).join('') + (sets.some((x) => subjOf(x) === OTHER) ? `<optgroup label="Chưa xếp môn">${sets.filter((x) => subjOf(x) === OTHER).map((x) => `<option value="S:${esc(x.id)}">${esc(x.title)} (${x.qs.length} câu)</option>`).join('')}</optgroup>` : '') : '<option value="">— Chưa có đề nào: hãy soạn đề ở mục Ôn luyện · Đề —</option>'}</select></label>
@@ -194,7 +195,7 @@ function renderSetup() {
         <label class="ar-cls">Thời gian mỗi câu<select class="field" id="arTime">${[10, 15, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} giây</option>`).join('')}</select></label>
         <label class="chk"><input type="checkbox" id="arSimple"> Chỉ dùng câu chọn đáp án trong đề (hợp thi đấu nhanh)</label>
       </div>
-      <button class="btn red" id="arCreate" style="margin-top:14px">⚔️ Tạo phòng</button></div></div>
+      <button class="btn red" id="arCreate" style="margin-top:14px">Tạo phòng</button></div></div>
       <div class="card arcloud" id="arCloud"></div></div>`;
     cloudCard();
     const syncTitle = () => { const x = sets.find((y) => 'S:' + y.id === $('#arSrc').value); if (x) $('#arTitle').value = x.title; }; $('#arSrc').onchange = syncTitle; syncTitle();
@@ -222,13 +223,13 @@ async function cloudCard() {
   const { $, esc, toast } = ctx, box = $('#arCloud'); if (!box || !IC()) return;
   const info = await IC().cloudInfo();
   if (info.on) {
-    box.innerHTML = `<div class="arcl-h"><span class="arcl-ico">🌐</span><div><h3>Thi qua Internet: <span class="okc">đã bật</span></h3>
+    box.innerHTML = `<div class="arcl-h"><span class="arcl-ico">${ico('globe', 26)}</span><div><h3>Thi qua Internet: <span class="okc">đã bật</span></h3>
       <p class="muted">Mỗi phòng thầy cô tạo sẽ mở cả trong mạng LAN lẫn qua Internet (Firebase: <code>${esc(info.host)}</code>). Học sinh ở nhà nhập cùng mã phòng là vào được.</p></div></div>
       ${info.src === 'user' ? `<div class="arcl-share"><b>Mã kết nối cho máy học sinh</b> <small class="muted">(mỗi máy học sinh chỉ cần dán một lần: IT Island → Đấu trường → "🌐 Cài kết nối Internet")</small>
       <div class="arcl-code"><input class="field" readonly value="${esc(info.share)}" id="arShare"><button class="btn" id="arCopy">Sao chép</button></div></div>` : '<p class="muted">Kết nối đã được cài sẵn trong bản cài IT Island này – máy học sinh không cần làm gì thêm.</p>'}
       ${info.src === 'user' ? `<label class="arcl-w"><input type="checkbox" id="arWorld" ${info.world ? 'checked' : ''}> Cho học sinh ở nhà <b>gặp nhau trên IT Island</b> qua Internet <small class="muted">(mỗi đảo tối đa 12 bạn; tắt nếu muốn tiết kiệm dung lượng miễn phí – sau khi đổi, gửi lại mã kết nối mới cho học sinh)</small></label>` : ''}
       <div class="arcl-btns"><button class="btn ghost" id="arTest">Kiểm tra kết nối</button>${info.src === 'user' ? '<button class="btn ghost" id="arOff">Tắt thi qua Internet</button>' : ''}</div>
-      <details class="arcl-guide" open><summary><b>🔐 Luật bảo mật Firebase</b> – dán lại mỗi khi cập nhật phần mềm</summary><p class="muted">Firebase Console › Realtime Database › thẻ <b>Rules</b> › xoá hết › dán đoạn dưới › <b>Publish</b>.</p><div class="arcl-code"><textarea class="field" readonly id="arRules2" rows="3"></textarea><button class="btn" id="arCopyRules2">Sao chép luật</button></div></details>
+      <details class="arcl-guide" open><summary><b>Luật bảo mật Firebase</b> – dán lại mỗi khi cập nhật phần mềm</summary><p class="muted">Firebase Console › Realtime Database › thẻ <b>Rules</b> › xoá hết › dán đoạn dưới › <b>Publish</b>.</p><div class="arcl-code"><textarea class="field" readonly id="arRules2" rows="3"></textarea><button class="btn" id="arCopyRules2">Sao chép luật</button></div></details>
       ${info.src === 'user' ? `<div class="arcl-g"><h3><span class="gbadge">G</span> Đăng nhập bằng Google <span class="${info.google ? 'okc' : 'muted'}" style="font-weight:600">${info.google ? '– đã bật' : '– chưa bật'}</span></h3>
         <p class="muted">Cho giáo viên và học sinh đăng nhập bằng tài khoản Google. Học sinh dùng Google sẽ được lưu tiến độ để <b>học và làm bài ở nhà</b>; tài khoản thầy cô cấp vẫn dùng bình thường.</p>
         <details class="arcl-guide"><summary>Hướng dẫn 4 bước (khoảng 10 phút)</summary><ol>
@@ -240,14 +241,14 @@ async function cloudCard() {
         <div class="arcl-code"><input class="field" id="gId" placeholder="Client ID: …apps.googleusercontent.com" value="${esc(info.googleId || '')}"><input class="field" id="gSec" type="password" placeholder="Client secret: GOCSPX-…"><button class="btn" id="gSave">Lưu</button></div>
         <p class="muted" style="font-size:12.5px">Giáo viên đăng nhập bằng Google: quản trị viên gắn <b>email Google</b> cho từng tài khoản ở Quản trị › Giáo viên.</p></div>` : ''}`;
     $('#arCopy') && ($('#arCopy').onclick = () => { navigator.clipboard.writeText(info.share); toast('Đã sao chép mã kết nối'); });
-    $('#arTest').onclick = async () => { $('#arTest').disabled = true; const r = await IC().cloudTest(); $('#arTest').disabled = false; toast(r.ok ? '✅ Kết nối Firebase tốt' : '⚠️ ' + r.msg); };
+    $('#arTest').onclick = async () => { $('#arTest').disabled = true; const r = await IC().cloudTest(); $('#arTest').disabled = false; toast(r.ok ? 'Kết nối Firebase tốt' : r.msg); };
     if ($('#arRules2')) { IC().cloudRules().then((r) => { const t = $('#arRules2'); if (t) t.value = r; }); $('#arCopyRules2').onclick = () => { navigator.clipboard.writeText($('#arRules2').value); toast('Đã sao chép luật – dán vào Firebase › Rules › Publish'); }; }
     $('#arOff') && ($('#arOff').onclick = async () => { await IC().cloudClear(); cloudCard(); });
-    $('#gSave') && ($('#gSave').onclick = async () => { const r = await IC().cloudGoogle($('#gId').value, $('#gSec').value); if (!r.ok) return toast('⚠️ ' + r.msg, 4000); toast(r.google ? '✅ Đã bật đăng nhập Google – nhớ phát lại mã kết nối mới cho học sinh' : 'Đã tắt đăng nhập Google', 4500); cloudCard(); });
+    $('#gSave') && ($('#gSave').onclick = async () => { const r = await IC().cloudGoogle($('#gId').value, $('#gSec').value); if (!r.ok) return toast(r.msg, 4000); toast(r.google ? '✅ Đã bật đăng nhập Google – nhớ phát lại mã kết nối mới cho học sinh' : 'Đã tắt đăng nhập Google', 4500); cloudCard(); });
     $('#arWorld') && ($('#arWorld').onchange = async (e) => { await IC().cloudWorld(e.target.checked); cloudCard(); toast(e.target.checked ? 'Đã bật gặp nhau qua Internet' : 'Đã tắt gặp nhau qua Internet'); });
     return;
   }
-  box.innerHTML = `<div class="arcl-h"><span class="arcl-ico">🌐</span><div><h3>Thi qua Internet <span class="muted" style="font-weight:600">– miễn phí, không bắt buộc</span></h3>
+  box.innerHTML = `<div class="arcl-h"><span class="arcl-ico">${ico('globe', 26)}</span><div><h3>Thi qua Internet <span class="muted" style="font-weight:600">– miễn phí, không bắt buộc</span></h3>
     <p class="muted">Hiện Đấu trường chỉ chạy trong mạng LAN của phòng máy. Muốn học sinh ở nhà cũng vào thi được, thầy cô tạo một dự án <b>Firebase</b> (gói Spark miễn phí, không cần thẻ) rồi dán đoạn cấu hình vào đây.</p></div></div>
     <details class="arcl-guide"><summary>Hướng dẫn 5 bước (khoảng 10 phút)</summary><ol>
       <li>Vào <b>console.firebase.google.com</b> bằng tài khoản Google → <b>Tạo dự án</b> (có thể tắt Google Analytics).</li>
@@ -264,7 +265,7 @@ async function cloudCard() {
     const b = $('#arSave'); b.disabled = true; b.textContent = 'Đang kiểm tra…'; $('#arCfgErr').textContent = '';
     const r = await IC().cloudSet($('#arCfg').value);
     b.disabled = false; b.textContent = 'Lưu và kiểm tra';
-    if (!r.ok) { $('#arCfgErr').textContent = '⚠️ ' + r.msg; return; }
+    if (!r.ok) { $('#arCfgErr').textContent = r.msg; return; }
     toast('✅ Đã bật thi qua Internet'); cloudCard();
   };
 }

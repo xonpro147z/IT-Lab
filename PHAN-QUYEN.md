@@ -14,6 +14,7 @@ Ba loại tài khoản. Quyền được kiểm ở **luật Firebase** (`teache
 - **Đề**: riêng tư mặc định; tick "Chia sẻ vào kho chung" → `setsPub/{id}` cho GV khác đọc. Giao bài: tick lớp cụ thể trong đề.
 - **LAN**: đăng nhập trên máy GV → máy GV cấp mã phiên 12 giờ (`x-thl-tok`); kết quả/Đấu trường/Đảo/đề lấy tên, lớp từ phiên. Máy GV có danh sách tài khoản thì không có phiên bị từ chối (401).
 - **GV đăng ký bằng Google** → yêu cầu nằm ở `treq/` → ADMIN duyệt mới thành GV.
+- **Bảng xếp hạng** `rank/main/{u}`: HS chỉ ghi dòng của mình với đúng tên, lớp, trường trong `sacc`; chỉ đọc được các dòng cùng trường (luật bắt truy vấn theo trường của mình). Chưa ghi trường thì không vào bảng.
 - **Khoá**: `tch/{u}/lk` (GV mất mọi quyền ngay ở luật), `sacc/main/{u}/lk` (HS không tạo được phiên đăng nhập).
 - **Nhật ký** `log/`: chỉ thêm, không sửa/xoá, chỉ ADMIN đọc; ghi duyệt/khoá/sửa/xoá TK, giao bài, đưa TK HS lên mạng.
 - **Đề kiểm tra chính thức** (chỉ bật Kiểm tra): chỉ làm qua LAN, máy GV chấm, máy HS không nhận đáp án.

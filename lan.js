@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { regrade, isOfficial, hideAnswers } = require('./grade');
+const { nextRow, boards } = require('./rank');
 
 const HTTP_PORT = 47123, UDP_PORT = 47124, MAGIC = 'TINHOCLAB-IC3';
 
@@ -167,7 +168,7 @@ class TeacherServer {
   }
   delSet(id) { this.lib.sets = this.lib.sets.filter((x) => x.id !== id); this.saveLib(); this.gcMedia(); return true; }
   setMemes(m) { this.lib.memes = { ok: Array.isArray(m?.ok) ? m.ok : [], no: Array.isArray(m?.no) ? m.no : [] }; this.saveLib(); this.gcMedia(); return this.lib.memes; }
-  publicLib() { return { sets: this.lib.sets.filter((x) => x.published && ((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length || (x.kind === 'office' && ((x.office || []).length || (x.officeCustom || []).length)) || (x.kind === 'notice' && !!x.notice)))), memes: this.lib.memes }; }
+  publicLib() { const F = this.cfg.libFrom || {}; return { sets: this.lib.sets.filter((x) => (!F[x.id] || F[x.id] === this.cfg.libUser) && x.published && /* đề tải về của giáo viên khác dùng chung máy: không phát cho lớp này */ ((x.qs && x.qs.length) || (x.kind === 'lesson' && x.slides && x.slides.length || (x.kind === 'office' && ((x.office || []).length || (x.officeCustom || []).length)) || (x.kind === 'notice' && !!x.notice)))), memes: this.lib.memes }; }
   saveMedia(buf) {
     buf = Buffer.from(buf);
     if (buf.length > 80 * 1024 * 1024) throw new Error('Tệp quá lớn (tối đa 80 MB)');
@@ -196,7 +197,7 @@ class TeacherServer {
     this.onEvent('arena', this.arenaTeacherState());
     return this.arenaTeacherState();
   }
-  issueTok(u, a) { this.toks = this.toks || new Map(); const tok = crypto.randomBytes(18).toString('base64url'); this.toks.set(tok, { u, name: normName(a.name), cls: normName(a.cls).toUpperCase(), k: classKey(a.school, a.cls), exp: Date.now() + 12 * 3600e3 }); if (this.toks.size > 2000) this.toks.delete(this.toks.keys().next().value); return tok; }
+  issueTok(u, a) { this.toks = this.toks || new Map(); const tok = crypto.randomBytes(18).toString('base64url'); this.toks.set(tok, { u, name: normName(a.name), cls: normName(a.cls).toUpperCase(), k: classKey(a.school, a.cls), s: normName(a.school), exp: Date.now() + 12 * 3600e3 }); if (this.toks.size > 2000) this.toks.delete(this.toks.keys().next().value); return tok; }
   sesOf(req) { const t = req.headers && req.headers['x-thl-tok']; const s = t && this.toks && this.toks.get(String(t)); if (!s) return null; if (s.exp < Date.now()) { this.toks.delete(String(t)); return null; } if (this.acc && this.acc.find && !this.acc.find(s.u)) { this.toks.delete(String(t)); return null; } return s; } // tài khoản bị xoá: phiên mất hiệu lực
   arenaJoin(d, ip) {
     const A = this.arena; const name = normName(d.name), cls = normName(d.class).toUpperCase();
@@ -502,18 +503,27 @@ class TeacherServer {
     this.onEvent('result', rec);
     return rec;
   }
-  leaderboard(cls, period, kind) {
+  // xếp hạng trường/lớp qua LAN: em gửi XP của mình, nhận bảng của các bạn CÙNG TRƯỜNG trong danh sách tài khoản máy GV
+  rankSync(ses, d) {
+    if (!cidOf(ses.s)) return { ok: false, why: 'school' };
+    const f = path.join(this.dir, 'rank.json'), wk = weekKey(Date.now()); this.rank = this.rank || readJSON(f, {});
+    this.rank[ses.u] = nextRow(this.rank[ses.u], d, wk);
+    if (!this._kt) this._kt = setTimeout(() => { this._kt = null; try { writeJSON(f, this.rank); } catch {} }, 1500);
+    const rows = this.acc.list().list.filter((a) => cidOf(a.school) === cidOf(ses.s) && this.rank[a.u]).map((a) => ({ u: a.u, n: a.name, c: a.cls, ...this.rank[a.u] }));
+    return { ok: true, name: ses.s, ...boards(rows, ses.u, wk) };
+  }
+  leaderboard(cls, period, kind, school) {
     const wk = weekKey(Date.now());
-    const map = new Map();
+    const map = new Map(), results = school ? this.results.filter((r) => !r.school || cidOf(r.school) === cidOf(school)) : this.results; // hai trường cùng có lớp 7A thì không trộn
     if (kind === 'typing') { // xếp hạng gõ phím: tốc độ tốt nhất (từ/phút), cùng độ chính xác
-      for (const r of this.results) { if (r.mode !== 'typing' || (cls && r.class !== cls) || (period === 'week' && weekKey(r.at) !== wk)) continue; const k = r.name.toLowerCase() + '|' + r.class, e = map.get(k); if (!e || r.score > e.wpm || (r.score === e.wpm && r.correct > e.acc)) map.set(k, { name: r.name, class: r.class, wpm: r.score, acc: r.correct, at: r.at }); }
+      for (const r of results) { if (r.mode !== 'typing' || (cls && r.class !== cls) || (period === 'week' && weekKey(r.at) !== wk)) continue; const k = r.name.toLowerCase() + '|' + r.class, e = map.get(k); if (!e || r.score > e.wpm || (r.score === e.wpm && r.correct > e.acc)) map.set(k, { name: r.name, class: r.class, wpm: r.score, acc: r.correct, at: r.at }); }
       return [...map.values()].sort((a, b) => b.wpm - a.wpm || b.acc - a.acc).slice(0, 50);
     }
     if (String(kind || '').startsWith('mos-')) { // thi thử MOS Office: điểm cao nhất mỗi em
-      for (const r of this.results) { if (r.mode !== 'office' || r.testId !== kind || (cls && r.class !== cls) || (period === 'week' && weekKey(r.at) !== wk)) continue; const k = r.name.toLowerCase() + '|' + r.class, e = map.get(k); if (!e || r.score > e.best) map.set(k, { name: r.name, class: r.class, best: r.score }); }
+      for (const r of results) { if (r.mode !== 'office' || r.testId !== kind || (cls && r.class !== cls) || (period === 'week' && weekKey(r.at) !== wk)) continue; const k = r.name.toLowerCase() + '|' + r.class, e = map.get(k); if (!e || r.score > e.best) map.set(k, { name: r.name, class: r.class, best: r.score }); }
       return [...map.values()].sort((a, b) => b.best - a.best).slice(0, 50);
     }
-    for (const r of this.results) {
+    for (const r of results) {
       if (r.mode === 'typing') continue; // kết quả gõ phím có bảng riêng
       if (cls && r.class !== cls) continue;
       if (period === 'week' && weekKey(r.at) !== wk) continue;
@@ -556,7 +566,7 @@ class TeacherServer {
     if (req.method === 'GET' && u.pathname === '/api/ping') return json(200, { ok: true, magic: MAGIC, room: this.cfg.room, teacher: this.cfg.teacher });
     // phiên LAN: máy GV cấp mã phiên sau khi kiểm tài khoản; có tài khoản HS trên máy GV thì mọi API ghi/đọc đề đều phải có phiên
     const ses = this.sesOf(req), needAuth = !ses && this.acc && this.acc.list().list.length > 0;
-    const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world'];
+    const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world', '/api/rank'];
     if (needAuth && PROTECT.includes(u.pathname)) return json(401, { ok: false, auth: true, msg: 'Phiên đăng nhập LAN không hợp lệ – hãy đăng nhập lại.' });
     if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(), my = ses && ses.k; return json(200, { ok: true, ...L, sets: L.sets.filter((x) => !my || !Array.isArray(x.cls) || !x.cls.length || x.cls.map(cidOf).includes(my)).map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); } // chỉ đề giao cho lớp em (đề không chọn lớp: cả phòng)
     if (req.method === 'GET' && u.pathname === '/api/cfg') return json(200, { ok: true, season: this.cfg.season || 'auto' });
@@ -580,13 +590,20 @@ class TeacherServer {
       req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } if (ses && d) d.c = ses.cls; json(200, this.worldSync(d)); }); // chỉ vào đảo của lớp mình
       return;
     }
-    if (req.method === 'GET' && u.pathname === '/api/leaderboard') return json(200, { ok: true, rows: this.leaderboard((u.searchParams.get('class') || '').toUpperCase(), u.searchParams.get('period'), u.searchParams.get('kind')) });
+    if (req.method === 'POST' && u.pathname === '/api/rank') {
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 2000) req.destroy(); });
+      req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } json(200, ses && d ? this.rankSync(ses, d) : { ok: false }); });
+      return;
+    }
+    // có phiên: chỉ xem được bảng của đúng lớp, đúng trường mình
+    if (req.method === 'GET' && u.pathname === '/api/leaderboard') return json(200, { ok: true, rows: this.leaderboard(ses ? ses.cls : (u.searchParams.get('class') || '').toUpperCase(), u.searchParams.get('period'), u.searchParams.get('kind'), ses ? ses.s : '') });
     if (req.method === 'POST' && (u.pathname === '/api/result' || u.pathname === '/api/hello')) {
       let body = '';
       req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
       req.on('end', () => {
         let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); }
-        if (ses && d) Object.assign(d, { name: ses.name, class: ses.cls, u: ses.u }); // không tin tên/lớp máy HS khai
+        if (ses && d) Object.assign(d, { name: ses.name, class: ses.cls, u: ses.u, school: ses.s || d.school }); // không tin tên/lớp máy HS khai
         const name = normName(d.name), cls = normName(d.class).toUpperCase();
         if (name && cls) { this.online.set(name.toLowerCase() + '|' + cls, { name, class: cls, ip, activity: String(d.activity || '').slice(0, 120), at: Date.now() }); this.onEvent('online', this.info().online); }
         if (u.pathname === '/api/hello') return json(200, { ok: true });
@@ -701,6 +718,7 @@ class StudentClient {
   async arenaState(code, pid) { try { return { ...(await this.request('GET', `/api/arena/state?code=${encodeURIComponent(code)}&pid=${encodeURIComponent(pid)}`, null, 3000)), base: this.arenaBase() }; } catch { return { ok: false, net: true, msg: 'Mất kết nối máy giáo viên…' }; } }
   async arenaAnswer(d) { try { return await this.request('POST', '/api/arena/answer', d, 4000); } catch { return { ok: false, net: true, msg: 'Mất kết nối, đang thử lại…' }; } }
   async worldSync(d) { try { return await this.request('POST', '/api/world', d, 2500); } catch { return { ok: false, via: 'off' }; } }
+  rankSync(d) { return this.request('POST', '/api/rank', d); }
   async hello(p) { try { await this.request('POST', '/api/hello', p, 2500); } catch {} }
   async leaderboard(cls, period, kind) { const r = await this.request('GET', `/api/leaderboard?class=${encodeURIComponent(cls || '')}&period=${period || 'all'}&kind=${kind || 'xp'}`); return r.rows || []; }
 }

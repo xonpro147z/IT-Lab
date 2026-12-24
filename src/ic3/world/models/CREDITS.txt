@@ -18,3 +18,7 @@ Xe / Cars & motorbikes (models/cars, models/moto) — các thương hiệu xe l�
 - moto/aerox.glb — "Yamaha Aerox Modified 155" by Pojan (sketchfab.com/fauzanahnaf13), CC BY 4.0.
 - moto/r12.glb — "BMW R 12 · interaktivní 3D manuál", Lukáš Eršil (lukasersil.com), CC BY 4.0.
 All car/moto models were simplified (fewer triangles), textures resized to 1024 px WebP, and recoloured at runtime.
+
+Đảo Rùa Đồng / Bronze Turtle Isle (models/isle)
+- kit.glb, plaza.jpg — tự dựng cho IT-Lab bằng Blender (mã nguồn: tools/blender-isle).
+- Ảnh vật liệu gốc (cỏ, đá lát, tường, đá, gỗ) — Poly Haven (polyhaven.com), CC0 1.0, đã đổi màu.

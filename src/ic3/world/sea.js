@@ -39,7 +39,7 @@ function whale() {
 export function createSea({ scene, audio, P }) {
   const SEA = -0.85, pods = [], whales = [];
   // 3 đàn cá heo: bãi biển phía tây, ngoài cầu, quanh Đảo Học đường
-  for (const [cx, cz, r] of [[-122, -10, 14], [40, 30, 0], [228, -160, 10]]) {
+  for (const [cx, cz, r] of [[-122, -10, 14], [-62, 128, 12], [228, -160, 10]]) {
     const c = r ? { x: cx, z: cz } : null;
     const pod = { c: c || { x: 0, z: 0 }, r: r || 118, a: Math.random() * 6, sp: r ? 0.12 : 0.05, list: [] };
     for (let i = 0; i < 3; i++) { const d = dolphin(); scene.add(d); pod.list.push({ m: d, off: i * 1.7, ph: Math.random() * 6, jump: 0, next: 1 + Math.random() * 4 + i }); }

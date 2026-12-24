@@ -275,7 +275,8 @@ class TaskRunner {
     const quotes = bold.filter((b) => /^".+"$/.test(b)).map((b) => b.slice(1, -1));
     const ctl = $$('#ribbon [title], #ribbon [data-tip], #ribbon button, #ribbon .rb').flatMap((el) => [el.title, el.dataset.tip, el.getAttribute('aria-label'), el.children.length <= 2 ? el.textContent : ''].filter(Boolean).map((n) => ({ el, n: n.replace(/\s*\(.*\)\s*$/, '').replace(/\s+/g, ' ').trim() }))).filter((c) => c.n.length >= 3 && c.n.length <= 32); // tên lệnh: tooltip hoặc chữ trên nút
     const seen = new Set(), cmds = [];
-    for (const c of ctl.sort((x, y) => y.n.length - x.n.length)) { // tên dài trước: "Font Color" thắng "Font"
+    const hid = (el) => { const p = el.closest('.rpanel'), b = p && $(`#tabs [data-tab="${p.id.slice(3)}"]`); return !b || b.hidden ? 1 : 0; };
+    for (const c of ctl.sort((x, y) => y.n.length - x.n.length || hid(x.el) - hid(y.el))) { // tên dài trước: "Font Color" thắng "Font"; trùng tên thì ưu tiên thẻ đang hiện
       const n = c.n.toLowerCase(), hit = new RegExp('(^|[^a-z])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)').test(all);
       if (!hit || seen.has(n) || [...seen].some((s) => s.includes(n))) continue; seen.add(n); cmds.push(c);
     }
@@ -289,7 +290,7 @@ class TaskRunner {
   }
   coachHtml(t) {
     const I = this.coachInfo(t), lv = (this.coachLv || {})[this.cur] || 0;
-    const tabOf = (el) => { const p = el.closest('.rpanel'), b = p && $(`#tabs [data-tab="${p.id.slice(3)}"]`); return b ? b.textContent.trim() : ''; };
+    const tabOf = (el) => { const p = el.closest('.rpanel'), b = p && $(`#tabs [data-tab="${p.id.slice(3)}"]`); return b ? b.textContent.trim() + (b.classList.contains('ctx') ? TL(' (appears when you select the object)', ' (thẻ này chỉ hiện khi em bấm chọn đối tượng)') : '') : ''; };
     const auto = I.cmds.length ? TL('Look for ', 'Tìm lệnh ') + I.cmds.map((c) => `<b>${escapeHtml(c.n)}</b>${tabOf(c.el) ? TL(' on the ', ' ở thẻ ') + '<b>' + escapeHtml(tabOf(c.el)) + '</b>' : ''}`).join(', ') + '.' : TL('Bold words in the task are command names. Type one into the Tell me box (Alt+Q) to find it.', 'Chữ in đậm trong đề thường là tên lệnh. Gõ tên đó vào ô "Tell me" (Alt+Q) để tìm.');
     return `<div class="tp-coach"><b>🧭 ${TL('Explore', 'Tự khám phá')}</b>
       ${I.quotes.length ? `<button class="hbtn" data-a="co-find">🔍 ${TL('Find the text', 'Tìm đoạn cần sửa')}</button>` : ''}
@@ -309,10 +310,16 @@ class TaskRunner {
     }
     if (a === 'co-show') { // bậc cao nhất: mở đúng thẻ và nháy vòng quanh nút lệnh
       const c = I.cmds[+btn.dataset.k]; if (!c) return;
-      const p = c.el.closest('.rpanel'), tab = p && $(`#tabs [data-tab="${p.id.slice(3)}"]`); if (tab && !tab.hidden) tab.click();
+      const p = c.el.closest('.rpanel'), tab = p && $(`#tabs [data-tab="${p.id.slice(3)}"]`);
+      if (tab && tab.hidden) { // thẻ ngữ cảnh (Picture Format, Table Design…) chỉ hiện khi đã chọn đối tượng
+        const what = /pic/.test(p.id) ? TL('the picture', 'ảnh') : /vid|play/.test(p.id) ? TL('the video', 'video') : /tbl|table/.test(p.id) ? TL('a table cell', 'một ô trong bảng') : /shp|shape|draw/.test(p.id) ? TL('the shape', 'hình') : /chart/.test(p.id) ? TL('the chart', 'biểu đồ') : TL('the object', 'đối tượng');
+        this.coachMsg = TL(`<b>${escapeHtml(c.n)}</b> is on the <b>${escapeHtml(tab.textContent)}</b> tab, which appears only after you click ${what}. Click ${what} first (insert it if it isn't there yet), then press 👉 again.`, `Lệnh <b>${escapeHtml(c.n)}</b> nằm ở thẻ <b>${escapeHtml(tab.textContent)}</b>. Thẻ này chỉ hiện ra khi em bấm chọn ${what}. Hãy bấm vào ${what} trước (chưa có thì chèn vào), rồi bấm 👉 lại nhé.`);
+        return this.render();
+      }
+      if (tab) tab.click();
       document.querySelectorAll('.coach-ring').forEach((x) => x.classList.remove('coach-ring')); c.el.classList.add('coach-ring'); c.el.scrollIntoView({ block: 'nearest', inline: 'center' });
       const tip = document.createElement('div'); tip.className = 'coach-tip'; tip.textContent = TL('Click here: ', 'Bấm vào đây: ') + c.n; document.body.appendChild(tip);
-      const r = c.el.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(innerWidth - 220, r.left)) + 'px'; tip.style.top = r.bottom + 8 + 'px';
+      const r = c.el.getBoundingClientRect(); if (!r.width) { tip.remove(); c.el.classList.remove('coach-ring'); return; } tip.style.left = Math.max(8, Math.min(innerWidth - 220, r.left)) + 'px'; tip.style.top = r.bottom + 8 + 'px';
       const off = () => { c.el.classList.remove('coach-ring'); tip.remove(); }; setTimeout(off, 4000); c.el.addEventListener('click', off, { once: true });
       this.hintsUsed = (this.hintsUsed || 0) + 1; return;
     }
@@ -338,6 +345,10 @@ class TaskRunner {
       extra = `<div class="spd"><div class="stars">${[1, 2, 3].map((i) => `<span class="${i <= stars ? 'on' : ''}">★</span>`).join('')}</div>
         <p>⏱ ${secs} giây / chuẩn ${ex.speed.par} giây ${fast ? '✅' : '❌'} · ⌨️ phím tắt ${used.filter(Boolean).length}/${ex.tasks.length} ${allKeys ? '✅' : '❌'}${isNew && stars ? ' · 🎉 Kỉ lục mới!' : ''}</p>
         ${allKeys ? '' : '<p style="font-size:13px">Chưa quen phím tắt? Luyện ở phòng <a href="../keys/keys.html">⚡ Phím tắt</a>.</p>'}</div>`;
+    }
+    if (X && score === ex.tasks.length && !this.exam) { // kỉ lục thời gian của em cho mọi dự án làm đúng hết – để biết mình nhanh lên bao nhiêu
+      const old = X.setTime(ex.id, secs), best = X.bestTime(ex.id), mmss = (v) => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
+      extra = `<div class="spd"><p>⏱ ${TL('Your time', 'Thời gian của em')}: <b>${mmss(secs)}</b> · ${TL('Your best', 'Kỉ lục của em')}: <b>${mmss(best)}</b>${old > 0 ? ` · 🎉 ${TL(`New record, ${old - secs}s faster!`, `Kỉ lục mới, nhanh hơn ${old - secs} giây!`)}` : old < 0 ? ` · ${TL('First full score!', 'Lần đầu làm đúng hết!')}` : ` · ${TL(`${secs - best}s slower than your best`, `chậm hơn kỉ lục ${secs - best} giây`)}`}</p>${ex.speed ? '' : `<p style="font-size:13px">${TL('Want ⭐⭐ for the Silver badge? Try a ⚡ Speed challenge project.', 'Muốn huy hiệu Bạc? Cần ⭐⭐ ở một dự án "⚡ Tốc độ" (xem ở Lộ trình Office).')}</p>`}</div>` + extra;
     }
     if (X) {
       X.submit({ testId: 'off-' + ex.id, testTitle: `${X.APPS[this.app]}: ${plainTxt(ex.title)}`, score: Math.round(score / ex.tasks.length * 1000), correct: score, total: ex.tasks.length, duration: secs, xp: Math.round(pct / 5), wrong: ex.tasks.filter((_, i) => !this.results[i]).map((t) => plainTxt(t.text)) });

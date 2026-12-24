@@ -1,6 +1,7 @@
 // IT Island – Nông trại (trồng, tưới, thu hoạch rau) và Chuồng thú (cho ăn, vuốt ve, nhặt trứng).
 // Mỗi học sinh có luống rau riêng, lưu trên máy (rau vẫn lớn khi em tắt máy).
 import * as THREE from 'three';
+import { kit } from './isle.js';
 import { PLOTS, PENS } from './map.js';
 
 export const CROPS = {
@@ -19,44 +20,28 @@ const GIFT = { chicken: 'egg', cow: 'milk', sheep: 'wool' };
 const M = new Map();
 const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!M.has(k)) M.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true, ...o })); return M.get(k); };
 const G = new Map(); const geo = (k, f) => { if (!G.has(k)) G.set(k, f()); return G.get(k); };
-function m(g, c, x, y, z, p, o) { const x3 = new THREE.Mesh(g, mat(c, o)); x3.position.set(x, y, z); x3.castShadow = true; p.add(x3); return x3; }
 const B = (w, h, d) => geo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
 
 // ---------- cây rau theo giai đoạn ----------
 function cropMesh(kind, stage) {
   const g = new THREE.Group();
   const spots = [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]];
-  for (const [x, z] of spots) {
-    const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = Math.random() * 6; g.add(p);
-    if (stage === 0) { m(geo('seed', () => new THREE.SphereGeometry(0.12, 5, 4)), '#8d6e63', 0, 0.05, 0, p); continue; }
-    if (stage === 1) { for (let i = 0; i < 2; i++) { const l = m(B(0.08, 0.3, 0.2), '#7cb342', (i - 0.5) * 0.12, 0.15, 0, p); l.rotation.z = (i - 0.5) * 0.8; } continue; }
-    const leaf = kind === 'corn' ? '#689f38' : '#43a047';
-    if (stage === 2 || kind === 'carrot' || kind === 'tomato' || kind === 'corn') {
-      const h = kind === 'corn' ? (stage === 2 ? 1.2 : 2.0) : kind === 'tomato' ? (stage === 2 ? 0.8 : 1.1) : 0.6;
-      if (kind === 'corn' || kind === 'tomato') m(B(0.08, h, 0.08), kind === 'tomato' ? '#a1887f' : leaf, 0, h / 2, 0, p);
-      for (let i = 0; i < 4; i++) { const l = m(B(0.1, kind === 'corn' ? 0.8 : 0.5, 0.3), leaf, 0, kind === 'corn' ? h * (0.3 + i * 0.15) : 0.25, 0, p); l.rotation.set(0.6, (i * Math.PI) / 2, 0); l.position.x = Math.cos((i * Math.PI) / 2) * 0.15; l.position.z = Math.sin((i * Math.PI) / 2) * 0.15; }
-    }
-    if (stage < 3) continue;
-    if (kind === 'carrot') { const c = m(geo('carrot', () => new THREE.ConeGeometry(0.16, 0.35, 6)), '#ff7043', 0, 0.08, 0, p); c.rotation.x = Math.PI; }
-    if (kind === 'cabbage') { m(geo('cab', () => new THREE.IcosahedronGeometry(0.42, 1)), '#9ccc65', 0, 0.35, 0, p); m(geo('cab2', () => new THREE.IcosahedronGeometry(0.3, 1)), '#c5e1a5', 0, 0.5, 0, p); }
-    if (kind === 'tomato') for (let i = 0; i < 3; i++) m(geo('tom', () => new THREE.SphereGeometry(0.13, 8, 6)), '#e53935', Math.cos(i * 2) * 0.18, 0.5 + i * 0.18, Math.sin(i * 2) * 0.18, p);
-    if (kind === 'corn') for (const s of [-1, 1]) { const c = m(geo('corn', () => new THREE.CylinderGeometry(0.11, 0.09, 0.5, 6)), '#ffd54f', s * 0.16, 1.2, 0, p); c.rotation.z = s * 0.35; }
-    if (kind === 'pumpkin') { const pk = m(geo('pk', () => new THREE.SphereGeometry(0.45, 10, 6)), '#fb8c00', 0, 0.35, 0, p); pk.scale.y = 0.75; m(B(0.08, 0.2, 0.08), '#5d4037', 0, 0.75, 0, p); }
-    if (kind === 'watermelon') { const w = m(geo('wm', () => new THREE.SphereGeometry(0.45, 10, 6)), '#2e7d32', 0, 0.32, 0, p); w.scale.set(1.3, 0.75, 1); }
-  }
+  const name = stage === 0 ? 'crop_seed' : stage === 1 ? 'crop_sprout' : `crop_${kind}_${stage}`;
+  for (const [x, z] of spots) kit(name).forEach(([q, mt]) => { const o = new THREE.Mesh(q, mt); o.position.set(x, 0, z); o.rotation.y = Math.random() * 6; o.castShadow = o.receiveShadow = true; g.add(o); });
   return g;
 }
 
-// ---------- con vật (khối) ----------
+// ---------- con vật (nặn trong Blender: models/isle/animals.glb – thân liền khối, chân rời để đi) ----------
+const LEGS = { cow: [0.34, 0.86, 0.62, -0.6], pig: [0.25, 0.42, 0.36, -0.4], sheep: [0.21, 0.64, 0.3, -0.34], chicken: [0.11, 0.32, 0.02], rabbit: [0.11, 0.2, 0.2, -0.24] }; // lệch ngang, cao hông, trước, sau
+const COAT = { cow: ['#ffffff', '#ffffff', '#e9b98c'], pig: ['#ffffff', '#ffe3dc'], sheep: ['#ffffff', '#f1e2c8'], chicken: ['#ffffff', '#e0a468', '#ffffff', '#a97b5c'], rabbit: ['#ffffff', '#c9a183', '#a59a96', '#ffffff'], duck: ['#ffffff'] }, COATS = new Map();
+const coat = (m, c) => { if (c === '#ffffff') return m; if (!COATS.has(c)) { const t = m.clone(); t.color.set(c); COATS.set(c, t); } return COATS.get(c); };
+let nth = 0;
 function makeAnimal(kind) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const legs = [];
-  const leg = (x, z, h, c, w = 0.16) => { const piv = new THREE.Group(); piv.position.set(x, h, z); body.add(piv); m(B(w, h, w), c, 0, -h / 2, 0, piv); legs.push(piv); };
-  if (kind === 'chicken') { m(B(0.55, 0.45, 0.7), '#ffffff', 0, 0.55, 0, body); m(B(0.36, 0.36, 0.36), '#ffffff', 0, 0.9, 0.3, body); m(B(0.12, 0.16, 0.2), '#e53935', 0, 1.15, 0.3, body); m(B(0.12, 0.08, 0.14), '#ffb300', 0, 0.88, 0.52, body); m(B(0.1, 0.12, 0.06), '#e53935', 0, 0.78, 0.48, body); m(B(0.3, 0.3, 0.15), '#eeeeee', 0, 0.7, -0.4, body); for (const s of [-1, 1]) { m(B(0.06, 0.06, 0.02), '#1d1d1f', s * 0.12, 0.96, 0.48, body); leg(s * 0.12, 0, 0.32, '#ffb300', 0.07); } }
-  if (kind === 'cow') { m(B(1.1, 0.9, 1.8), '#ffffff', 0, 1.25, 0, body); for (const [x, y, z] of [[0.56, 1.3, 0.2], [-0.56, 1.1, -0.4], [0.2, 1.71, -0.5]]) m(B(0.02 + (x ? 0 : 0.5), 0.4, 0.5), '#212121', x, y, z, body); m(B(0.7, 0.7, 0.7), '#ffffff', 0, 1.55, 1.1, body); m(B(0.72, 0.32, 0.3), '#f8bbd0', 0, 1.35, 1.48, body); for (const s of [-1, 1]) { m(B(0.08, 0.08, 0.02), '#1d1d1f', s * 0.18, 1.7, 1.46, body); m(B(0.1, 0.25, 0.1), '#fff8e1', s * 0.28, 2.0, 1.0, body); m(B(0.25, 0.12, 0.1), '#ffffff', s * 0.45, 1.75, 1.0, body); } for (const [x, z] of [[-0.38, 0.6], [0.38, 0.6], [-0.38, -0.6], [0.38, -0.6]]) leg(x, z, 0.82, '#ffffff', 0.24); m(B(0.4, 0.15, 0.35), '#f8bbd0', 0, 0.78, -0.3, body); }
-  if (kind === 'pig') { m(B(0.85, 0.7, 1.2), '#f8a5c2', 0, 0.75, 0, body); m(B(0.6, 0.55, 0.5), '#f8a5c2', 0, 0.9, 0.75, body); m(B(0.34, 0.24, 0.12), '#f06292', 0, 0.82, 1.04, body); for (const s of [-1, 1]) { m(B(0.06, 0.06, 0.02), '#1d1d1f', s * 0.15, 1.02, 1.0, body); m(B(0.2, 0.2, 0.06), '#f06292', s * 0.22, 1.2, 0.62, body).rotation.x = 0.4; } for (const [x, z] of [[-0.25, 0.4], [0.25, 0.4], [-0.25, -0.4], [0.25, -0.4]]) leg(x, z, 0.42, '#f48fb1', 0.18); m(B(0.08, 0.08, 0.2), '#f06292', 0, 0.9, -0.66, body); }
-  if (kind === 'sheep') { for (let i = 0; i < 7; i++) m(geo('wool', () => new THREE.IcosahedronGeometry(0.38, 0)), '#fafafa', (i % 3 - 1) * 0.3, 1.0 + (i % 2) * 0.18, (Math.floor(i / 3) - 1) * 0.38, body); m(B(0.42, 0.5, 0.45), '#424242', 0, 1.15, 0.7, body); for (const s of [-1, 1]) { m(B(0.07, 0.07, 0.02), '#ffffff', s * 0.12, 1.25, 0.93, body); m(B(0.25, 0.1, 0.12), '#424242', s * 0.3, 1.25, 0.65, body); } for (const [x, z] of [[-0.25, 0.35], [0.25, 0.35], [-0.25, -0.35], [0.25, -0.35]]) leg(x, z, 0.62, '#424242', 0.13); }
-  if (kind === 'rabbit') { m(B(0.45, 0.4, 0.6), '#efebe9', 0, 0.35, 0, body); m(B(0.36, 0.34, 0.34), '#efebe9', 0, 0.62, 0.3, body); for (const s of [-1, 1]) { const e = m(B(0.1, 0.42, 0.06), '#efebe9', s * 0.1, 0.95, 0.26, body); e.rotation.z = -s * 0.15; m(B(0.05, 0.28, 0.02), '#f8bbd0', s * 0.1, 0.95, 0.3, body).rotation.z = -s * 0.15; m(B(0.05, 0.05, 0.02), '#1d1d1f', s * 0.1, 0.68, 0.48, body); leg(s * 0.13, 0.15, 0.16, '#efebe9', 0.1); } m(geo('tail', () => new THREE.SphereGeometry(0.1, 6, 4)), '#ffffff', 0, 0.42, -0.32, body); }
-  if (kind === 'duck') { m(B(0.45, 0.32, 0.6), '#ffffff', 0, 0.12, 0, body); m(B(0.28, 0.3, 0.28), '#2e7d32', 0, 0.42, 0.25, body); m(B(0.2, 0.06, 0.16), '#ffb300', 0, 0.38, 0.45, body); m(B(0.2, 0.12, 0.2), '#e0e0e0', 0, 0.22, -0.32, body); }
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const legs = [], C = COAT[kind], c = C[nth++ % C.length];
+  const add = (name, p) => kit(name).forEach(([q, m]) => { const o = new THREE.Mesh(q, coat(m, c)); o.castShadow = o.receiveShadow = true; p.add(o); });
+  add(kind, body);
+  if (LEGS[kind]) { const [x, h, ...zs] = LEGS[kind]; for (const z of zs) for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * x, h, z); body.add(piv); add(kind + '_leg', piv); legs.push(piv); } }
+  g.scale.setScalar(0.92 + ((nth * 37) % 10) / 60);
   g.userData = { kind, body, legs, t: Math.random() * 10 };
   return g;
 }
@@ -113,11 +98,12 @@ export function createFarm({ scene, W, store, toast, tone, audio }) {
       let moving = false;
       if (A.eat > 0) { A.eat -= dt; const d = A.feedAt.clone().sub(a.position); d.y = 0; if (d.length() > 0.9) { d.normalize(); a.position.addScaledVector(d, A.speed * 1.6 * dt); a.rotation.y = Math.atan2(d.x, d.z); moving = true; } else { u.body.rotation.x = 0.35 + Math.sin(u.t * 12) * 0.1; } }
       else {
-        u.body.rotation.x = 0;
+        u.body.rotation.x = A.pen.id === 'chicken' && !A.target ? 0.55 * Math.max(0, Math.sin(u.t * 1.7)) ** 8 * (1 + Math.sin(u.t * 22) * 0.25) : 0; // gà đứng yên thì mổ thóc
         if (!A.target) { A.wait -= dt; if (A.wait <= 0) { const tg = new THREE.Vector3(A.pen.x + (Math.random() - 0.5) * A.pen.hw * 2, 0, A.pen.z + (Math.random() - 0.5) * A.pen.hd * 2); if (!A.pen.house || tg.distanceTo(A.pen.house) > (A.pen.id === 'cow' ? 3.2 : 2.6)) A.target = tg; else A.wait = 0.2; } }
         else { const d = A.target.clone().sub(a.position); d.y = 0; const L = d.length(); if (L < 0.3) { A.target = null; A.wait = 1 + Math.random() * 4; } else { d.multiplyScalar(1 / L); a.position.addScaledVector(d, A.speed * dt); let r = Math.atan2(d.x, d.z) - a.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); a.rotation.y += r * Math.min(1, dt * 6); moving = true; } }
       }
       const sw = moving ? Math.sin(u.t * (A.pen.id === 'rabbit' ? 14 : 10)) * 0.6 : 0;
+      u.body.position.y = moving ? Math.abs(Math.sin(u.t * 10)) * 0.025 : 0; u.body.scale.y = 1 + Math.sin(u.t * 2.2) * 0.012; // nhún khi đi, thở khi đứng
       u.legs.forEach((l, i) => (l.rotation.x = i % 2 ? sw : -sw));
       a.position.y = A.pen.id === 'rabbit' && moving ? Math.abs(Math.sin(u.t * 7)) * 0.3 : 0;
     }
