@@ -16,6 +16,12 @@ if (TEACHER) {
   const from = path.join(app.getPath('appData'), 'TinHocLab', 'ic3'), to = path.join(app.getPath('userData'), 'ic3');
   try { if (!fs.existsSync(to) && fs.existsSync(path.join(from, 'teacher.json'))) fs.cpSync(from, to, { recursive: true }); } catch (e) { console.error('Không chép được dữ liệu giáo viên cũ:', e); }
 }
+// Laptop hai card: xin card rời như các trò chơi khác; driver cũ nằm trong danh sách chặn của Chromium vẫn được dùng card thay vì vẽ bằng CPU.
+// Nếu card lỗi giữa chừng thì lần mở sau quay về chế độ mặc định an toàn (tệp gpu-safe ghi phiên bản, bản mới sẽ thử lại).
+const GPU_SAFE = path.join(app.getPath('userData'), 'gpu-safe');
+let gpuSafe = false; try { gpuSafe = fs.readFileSync(GPU_SAFE, 'utf8') === app.getVersion(); } catch {}
+if (!gpuSafe) { app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); }
+app.on('child-process-gone', (_e, d) => { if (d.type === 'GPU' && d.reason !== 'clean-exit' && d.reason !== 'killed') { try { fs.writeFileSync(GPU_SAFE, app.getVersion()); } catch {} } });
 let win;
 let kbCapture = false, lastAltF4 = 0, lastCloseTry = 0;
 function setCapture(on) { kbCapture = !!on; if (win && !win.isDestroyed()) win.webContents.setIgnoreMenuShortcuts(kbCapture); }

@@ -1052,3 +1052,6 @@ body.lowfx { --gl-blur: blur(10px); }
 .tr-tray .tr-car { width: auto; height: auto; min-height: 104px; grid-template-columns: 40% 1fr; } .tr-tray .tr-car .tl { overflow: visible; }
 .tr-tray > .muted { grid-column: 1 / -1; text-align: center; }
 .tr-car.ghost { display: grid; grid-template-columns: 40% 1fr; }
+
+/* Bảng nổi trên đảo: nền đặc hơn thay cho làm mờ – làm mờ cảnh 3D phía sau phải tính lại ở mọi khung hình, tốn card đồ hoạ */
+:root, body.lowfx { --gl-blur: none; } :root { --gl-bg: rgba(238,247,253,.86); } body.night { --gl-bg: rgba(24,30,50,.8); }

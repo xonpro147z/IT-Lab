@@ -25,7 +25,7 @@ export function createGov({ start, best, worst = LEVELS.length - 1, now = 0 }) {
   return {
     get level() { return lv; }, get locked() { return locked; },
     // gọi mỗi khung với ms giữa hai khung; trả về mức mới khi cần đổi, không thì null
-    tick(ms) {
+    tick(ms, busy) { // busy: em đang xoay camera / đang đi → khoan nâng mức, để lúc đứng yên
       t += ms; if (locked || ms > 250 || t < rest) return null; // vừa mở lại cửa sổ, đang nạp cảnh, vừa đổi mức: bỏ qua
       sum += ms; n++; if (sum < 800) return null;
       const avg = sum / n; sum = n = 0;
@@ -38,7 +38,7 @@ export function createGov({ start, best, worst = LEVELS.length - 1, now = 0 }) {
       }
       if (avg > OK) { okSince = t; return null; }
       first = null;
-      if (lv > best && t - okSince > 12000 && t > (retry[lv - 1] || 0)) { const r = go(lv - 1, 700); upAt = t; return r; }
+      if (!busy && lv > best && t - okSince > 12000 && t > (retry[lv - 1] || 0)) { const r = go(lv - 1, 700); upAt = t; return r; }
       return null;
     },
   };

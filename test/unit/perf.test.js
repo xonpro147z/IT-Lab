@@ -19,3 +19,4 @@ test('màn hình 30 Hz: hạ hết cũng không nhanh hơn → trả lại hình
 test('bỏ qua khung giật lẻ khi vừa mở lại cửa sổ', () => { const g = createGov({ start: 1, best: 0 }); for (let i = 0; i < 50; i++) g.tick(900); assert.equal(g.level, 1); });
 test('màn 144 Hz không bị coi là hụt', () => { const g = createGov({ start: 2, best: 1 }); for (let i = 0; i < 3000; i++) g.tick(6.9); assert.ok(g.level <= 2); });
 test('mức sau không bao giờ nặng hơn mức trước', () => { for (let i = 1; i < LEVELS.length; i++) for (const k of ['pr', 'post', 'det', 'far', 'npc']) assert.ok(LEVELS[i][k] <= LEVELS[i - 1][k], k + i); });
+test('đang xoay camera hay đang đi thì không nâng mức, đứng yên mới nâng', () => { const g = createGov({ start: 3, best: 1 }); for (let i = 0; i < 2000; i++) g.tick(16.7, true); assert.equal(g.level, 3); for (let i = 0; i < 60; i++) g.tick(16.7); assert.equal(g.level, 2); });

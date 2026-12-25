@@ -1,4 +1,9 @@
 # CHANGELOG
+- 2.1.2 (Hết khựng khi lướt camera):
+  - Hình, ảnh, shader của cả đảo nạp sẵn ở màn "Đang dựng đảo". Trước đây lướt tới góc nào mới nạp góc đó nên khựng.
+  - Đổi mức đồ hoạ không còn biên dịch lại shader (trước: 27–39 shader một lần, đứng hình). Chỉ nâng mức khi em đứng yên.
+  - Laptop hai card: yêu cầu dùng card rời; card có driver cũ vẫn được dùng thay vì vẽ bằng CPU. Card lỗi thì lần mở sau tự về chế độ an toàn. Bấm F3 thấy tên card.
+  - Bảng nổi trên đảo dùng nền đặc thay cho làm mờ cảnh phía sau; quầng sáng và bản đồ bóng nhẹ hơn. Camera xoay êm theo chuột và phím Q, R.
 - 2.1.1 (Di chuyển mượt, chịu được Telex):
   - Sửa lỗi: đang giữ W A S D mà khựng lại. Trước đây mỗi lần gợi ý nhỏ hiện hoặc ẩn trên màn hình, phím đang giữ bị xoá.
   - Sửa lỗi: bật Telex (UniKey, EVKey, OpenKey…) thì đi giật hoặc rẽ sai hướng. Phần đọc phím mới (keys.js) bỏ qua cú nhả phím giả của bộ gõ và nhận ra phím thật từ dấu. Dùng cho đảo, Phòng tranh, Zombie và trò chơi ở Phòng tin học.

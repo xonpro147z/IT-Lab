@@ -60,20 +60,25 @@ export function createPost(renderer, scene, camera) {
         col += (fract(sin(dot(gl_FragCoord.xy + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; gl_FragColor = vec4(col, 1.0); }` });
   const quad = new FullScreenQuad(ao), size = new THREE.Vector2();
   const pass = (m, t) => { quad.material = m; renderer.setRenderTarget(t); quad.render(renderer); };
+  const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   return {
-    // rút gọn: khử răng cưa 2 mẫu, bóng khe 8 mẫu, bỏ xoá phông
-    lite(on) { this.isLite = on; ao.uniforms.uN.value = on ? 8 : 16; const n = on ? 2 : 4; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } },
+    // 2: đầy đủ · 1: khử răng cưa 2 mẫu, bóng khe 8 mẫu, bỏ xoá phông · 0: chỉ chỉnh màu.
+    // Mức nào cũng vẽ qua ảnh HDR: đổi giữa "vẽ thẳng" và "vẽ qua ảnh" bắt máy biên dịch lại mọi shader → đứng hình
+    mode: 2, target: rt,
+    set(m) { this.mode = m; ao.uniforms.uN.value = m < 2 ? 8 : 16; const n = [0, 2, 4][m]; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } },
     // st: trạng thái trời; focus: khoảng cách tới nhân vật; dof: 0 tắt xoá phông (bản đồ, chụp ảnh)
     render(st, focus, dof = 1) {
       renderer.getDrawingBufferSize(size);
-      if (rt.width !== size.x || rt.height !== size.y) { rt.setSize(size.x, size.y); aoRT.setSize(size.x >> 1, size.y >> 1); aoRT2.setSize(size.x >> 1, size.y >> 1); bloom.setSize(size.x, size.y); px.set(1 / size.x, 1 / size.y); }
+      if (rt.width !== size.x || rt.height !== size.y) { rt.setSize(size.x, size.y); aoRT.setSize(size.x >> 1, size.y >> 1); aoRT2.setSize(size.x >> 1, size.y >> 1); bloom.setSize(size.x >> 1, size.y >> 1); px.set(1 / size.x, 1 / size.y); }
       const auto = renderer.info.autoReset; renderer.info.autoReset = false; renderer.info.reset();
       renderer.setRenderTarget(rt); renderer.render(scene, camera);
+      if (this.mode) {
       pass(ao, aoRT);
       blur.uniforms.tAO.value = aoRT.texture; blur.uniforms.uDir.value.set(2 * px.x, 0); pass(blur, aoRT2);
       blur.uniforms.tAO.value = aoRT2.texture; blur.uniforms.uDir.value.set(0, 2 * px.y); pass(blur, aoRT);
       bloom.strength = 0.26 + 0.3 * (st.night || 0); bloom.threshold = 1.05 - 0.3 * (st.night || 0); bloom.render(renderer, null, rt, 0, false);
-      const u = comp.uniforms; u.uFocus.value = focus; u.uDof.value = this.isLite ? 0 : dof; u.uNight.value = st.night || 0; u.uWarm.value = st.warm || 0; u.uT.value = (u.uT.value + 1) % 61;
+      }
+      const u = comp.uniforms; u.uFocus.value = focus; u.uDof.value = this.mode < 2 ? 0 : dof; u.tAO.value = this.mode ? aoRT.texture : white; u.uNight.value = st.night || 0; u.uWarm.value = st.warm || 0; u.uT.value = (u.uT.value + 1) % 61;
       pass(comp, null); renderer.info.autoReset = auto;
     },
   };

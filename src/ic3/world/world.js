@@ -99,9 +99,9 @@ const navHere = () => { const i = P.ground > 1.5 ? wingAt() : -1; return i >= 0 
 const farm = createFarm({ scene, W, store, toast, tone, audio });
 const garden = createGarden({ scene, W, store, toast: (...a) => toast(...a), modal: (...a) => modal(...a), audio, emote: (...a) => emote(...a), addXP: (x) => gainXP('island', x, 'Hoa nở'), onWater: () => markDaily('water'), low: LOW, tiny: TINY });
 const sky = createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat: W.mat, store });
-const post = LOW ? null : createPost(renderer, scene, camera); let postOn = true; const SKY = { night: 0, warm: 0 };
-const FX = { ...LEVELS[rangeOf(QPREF, LOW, TINY)[0]] }; let gov = null, lamps = null; // mức đồ hoạ đang chạy (perf.js)
-function drawScene(dof = 1) { if (post && postOn) post.render(SKY, camera.position.distanceTo(cam.look), dof); else renderer.render(scene, camera); }
+const post = LOW ? null : createPost(renderer, scene, camera); const SKY = { night: 0, warm: 0 };
+const FX = { ...LEVELS[rangeOf(QPREF, LOW, TINY)[0]] }; let gov = null, lamps = null, liteOn = false, shadowsHere = true; // mức đồ hoạ đang chạy (perf.js)
+function drawScene(dof = 1) { if (post) post.render(SKY, camera.position.distanceTo(cam.look), dof); else renderer.render(scene, camera); }
 sky.onThunder = () => audio.sfx('thunder');
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -149,7 +149,7 @@ function onPress(c, { repeat }) {
   switch (c) {
     case 'KeyE': case 'Enter': if (quests && quests.tryVault()) break; if (near) act(near); break;
     case 'KeyM': openMap(); break;
-    case 'KeyQ': cam.yaw -= Math.PI / 8; break; case 'KeyR': cam.yaw += Math.PI / 8; break;
+    case 'KeyQ': case 'KeyR': glideTo((glide ? glide.yaw : cam.yaw) + (c === 'KeyQ' ? -1 : 1) * Math.PI / 8, glide ? glide.pitch : cam.pitch); break;
     case 'Space': if (acts.mode === 'hoop') acts.shoot(); else jump(); break;
     case 'KeyV': clearTimeout(vHold); toast(riding ? '🚲 Giữ V thêm chút để xuống xe…' : '🚲 Giữ V thêm chút để lên xe…', 700); vHold = setTimeout(() => { if (keys.has('KeyV')) toggleRide(); }, 650); break; // phải GIỮ phím V mới lên/xuống xe
   }
@@ -171,14 +171,20 @@ function refocus(keep) { const a = document.activeElement; if (a && a !== docume
 let ovWas = false;
 new MutationObserver(() => { const o = overlayOpen(); if (ovWas && !o) refocus(); ovWas = o; }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
-let drag = null;
+let drag = null, glide = null; // glide: góc camera đang trượt tới (chuột gửi không đều nhịp, bám thẳng theo chuột thì giật)
+function glideCam(dt) {
+  if (!glide) return; if (cam.yaw !== glide.y0 || cam.pitch !== glide.p0 || cam.focus || snap || fwView) { glide = null; return; } // chỗ khác vừa đặt lại góc nhìn
+  const k = 1 - Math.exp(-dt * 24); cam.yaw += (glide.yaw - cam.yaw) * k; cam.pitch += (glide.pitch - cam.pitch) * k; glide.y0 = cam.yaw; glide.p0 = cam.pitch;
+  if (!drag && Math.abs(glide.yaw - cam.yaw) + Math.abs(glide.pitch - cam.pitch) < 1e-3) glide = null;
+}
+const glideTo = (yaw, pitch) => { glide = { yaw, pitch, y0: cam.yaw, p0: cam.pitch }; };
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => { refocus(true); /* vừa giữ W vừa xoay camera vẫn đi tiếp */ drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: false, btn: e.button }; canvas.setPointerCapture(e.pointerId); $('#pop').hidden = true; });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.hypot(dx, dy) > 6) drag.moved = true;
   if (drag.moved && snap) { snap.off = (drag.so ?? (drag.so = snap.off)) - dx * 0.006; snap.h = Math.max(-0.1, Math.min(0.9, (drag.sh ?? (drag.sh = snap.h)) + dy * 0.004)); return; }
-  if (drag.moved) { cam.yaw = drag.yaw - dx * 0.006; cam.pitch = Math.max(0.62, Math.min(1.32, drag.pitch + dy * 0.004)); }
+  if (drag.moved) glideTo(drag.yaw - dx * 0.006, Math.max(0.62, Math.min(1.32, drag.pitch + dy * 0.004)));
 });
 canvas.addEventListener('pointerup', (e) => {
   const d = drag; drag = null; if (!d || d.moved || d.btn !== 0 || P.lock || overlayOpen() || !me) return;
@@ -1176,19 +1182,21 @@ function updateAudio(dt, st) {
 function applyQuality(fresh) {
   const [start, best] = rangeOf(prefs.quality, LOW, TINY), key = prefs.quality + '|' + devicePixelRatio, old = fresh ? null : store.get('thl.ic3.fx', null);
   const lv = old && old.key === key && old.lv >= best && old.lv < LEVELS.length ? old.lv : start;
+  // hai thứ này đổi là phải biên dịch lại mọi shader → chốt một lần lúc vào đảo (hoặc khi em tự đổi mức), không đổi giữa chừng
+  shadowsHere = LEVELS[lv].sh > 0; if (LEVELS[lv].lite) liteOn = true;
   gov = createGov({ start: lv, best: post ? best : Math.max(4, best) }); applyFx(gov.level);
 }
 function applyFx(lv) {
   const L = LEVELS[lv], pr = Math.min(devicePixelRatio, L.pr); Object.assign(FX, L, { lv }); globalThis.THL_FAR = L.far;
   if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); }
-  postOn = !!post && L.post > 0; if (post) post.lite(L.post < 2);
-  sun.castShadow = L.sh > 0; blobOn(!L.sh); // tắt bóng thật thì hiện vệt bóng tròn dưới chân
-  const sm = LOW || lv >= 5 ? 1024 : lv >= 3 ? 2048 : 4096; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.setScalar(sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  garden.detail(L.det); if (L.lite) liteOn = true;
+  if (post) post.set(L.post);
+  const sh = shadowsHere && L.sh > 0; sun.castShadow = shadowsHere; sun.shadow.intensity = sh ? 1 : 0; blobOn(!sh); // tắt bóng thật thì hiện vệt bóng tròn dưới chân
+  const sm = LOW || lv >= 5 ? 1024 : lv > 0 ? 2048 : 4096; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.setScalar(sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  garden.detail(L.det);
   if (L.far >= 1) for (const c of CHUNKS) c.visible = true;
   store.set('thl.ic3.fx', { key: prefs.quality + '|' + devicePixelRatio, lv });
 }
-let chunkAt = 0, liteOn = false;
+let chunkAt = 0;
 function cullFar(now) { // ô cây, đá nằm hẳn sau màn sương: khỏi vẽ
   if (FX.far >= 1 || now - chunkAt < 250) return; chunkAt = now; const R = scene.fog.far + cam.dist * 0.3;
   for (const c of CHUNKS) { const s = c.boundingSphere; if (s) c.visible = Math.hypot(s.center.x - cam.look.x, s.center.z - cam.look.z) - s.radius < R; }
@@ -1210,10 +1218,12 @@ const PF = { n: 0, t0: 0, ms: 0, fps: 0, rms: 0, el: null };
 function perfTick(now, rms) {
   PF.n++; PF.rms += rms; if (now - PF.t0 < 1000) return;
   const i = renderer.info; PF.fps = Math.round((PF.n * 1000) / (now - PF.t0)); PF.ms = +(PF.rms / PF.n).toFixed(1);
-  PF.last = { fps: PF.fps, renderMs: PF.ms, calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, prog: (i.programs || []).length, pr: +renderer.getPixelRatio().toFixed(2), shadow: sun.castShadow, lv: FX.lv, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
+  PF.last = { fps: PF.fps, renderMs: PF.ms, calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, prog: (i.programs || []).length, pr: +renderer.getPixelRatio().toFixed(2), shadow: sun.castShadow && FX.sh > 0, lv: FX.lv, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
   PF.n = 0; PF.rms = 0; PF.t0 = now;
-  if (PF.el) { const L = PF.last; PF.el.textContent = `${L.fps} khung/s · vẽ ${L.renderMs} ms\n${L.calls} lần vẽ · ${(L.tris / 1000).toFixed(0)}k tam giác\n${L.geo} hình · ${L.tex} ảnh · ${L.prog} shader\nmức ${FX.lv + 1}/${LEVELS.length} · độ nét ${L.pr} · bóng ${L.shadow ? 'bật' : 'tắt'}${L.heapMB ? ' · ' + L.heapMB + ' MB' : ''}`; }
+  if (PF.el) { const L = PF.last; PF.el.textContent = `${GPU}\n${L.fps} khung/s · vẽ ${L.renderMs} ms\n${L.calls} lần vẽ · ${(L.tris / 1000).toFixed(0)}k tam giác\n${L.geo} hình · ${L.tex} ảnh · ${L.prog} shader\nmức ${FX.lv + 1}/${LEVELS.length} · độ nét ${L.pr} · bóng ${L.shadow ? 'bật' : 'tắt'}${L.heapMB ? ' · ' + L.heapMB + ' MB' : ''}`; }
 }
+const GPU = (() => { try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)).replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 90); } catch { return '?'; } })();
+if (/swiftshader|llvmpipe|basic render|software/i.test(GPU)) setTimeout(() => toast('Máy này chưa dùng được card đồ hoạ nên đảo chạy chậm. Nhờ thầy cô cập nhật driver card đồ hoạ nhé.', 9000), 6000);
 globalThis.__perf = () => PF.last;
 addEventListener('keydown', (e) => { if (e.code !== 'F3') return; e.preventDefault(); if (PF.el) { PF.el.remove(); PF.el = null; return; } PF.el = document.createElement('pre'); PF.el.id = 'perfBox'; document.body.appendChild(PF.el); });
 const OVS = { study: $('#ovStudy'), frame: $('#ovFrame'), modal: $('#ovModal'), map: $('#ovMap'), login: $('#ovLogin') }; let lastDraw = 0, shadowN = 0, drawn = false; renderer.shadowMap.autoUpdate = false;
@@ -1228,17 +1238,17 @@ function aimSun() {
 function loop(now) {
   requestAnimationFrame(loop);
   if (liteOn && now - liteAt > 2000) { liteAt = now; liteMats(scene); }
-  if (gov && now > last && !document.hidden && drawn) { const lv = gov.tick(now - last); if (lv !== null) applyFx(lv); }
+  if (gov && now > last && !document.hidden && drawn) { const lv = gov.tick(now - last, !!drag || !!glide || (player && player.userData.mps > 0.5)); if (lv !== null) applyFx(lv); }
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); /* khung đầu: rAF có thể trả giờ cũ hơn 'last' → âm, camera văng xa */ last = now; T += dt; auraClock.value = T; /* máy yếu (<20 khung/giây) vẫn đi đúng tốc độ, không bị "chậm như quay chậm" */
   const skySt = sky.update(dt, T, cam.look); W.fireLight = skySt.night; isleNight(skySt.night);
   SKY.night = skySt.night; SKY.warm = Math.max(0, 1 - Math.abs(skySt.hour - 17.8) / 1.9, 1 - Math.abs(skySt.hour - 6.2) / 1.5) * (1 - skySt.cloud * 0.6);
-  if (post && postOn) { hemi.intensity *= 0.84; sun.intensity *= 1.3 + SKY.warm * 0.9; } // có bóng khe kẽ rồi thì bớt sáng đều, tăng nắng cho rõ khối
+  if (post) { hemi.intensity *= 0.84; sun.intensity *= 1.3 + SKY.warm * 0.9; } // có bóng khe kẽ rồi thì bớt sáng đều, tăng nắng cho rõ khối
   const nightUI = skySt.night > 0.45; if (nightUI !== document.body.classList.contains('night')) document.body.classList.toggle('night', nightUI);
   if (me && player) {
     step(dt); acts.update(dt, T); if (acts.busy()) { player.position.set(P.pos.x, P.y, P.pos.z); player.rotation.y = P.face; } animate(player, dt); updateNear();
     W.ppos = P.pos; updateAudio(dt, skySt); if (season) { skySt.cx = cam.look.x; skySt.cz = cam.look.z; skySt.pr = renderer.getPixelRatio(); season.update(dt, T, skySt, P.pos); } /* tuyết cuộn quanh điểm nhìn, toạ độ thế giới */ setRideDay(skySt.day);
     arena.update(dt); social.setVisible(!arena.active()); social.update(dt); if (npcs) npcs.update(dt, T, { hide: arena.active(), far: FX.npc }); if (sea) sea.update(dt, T); if (secret) secret.update(dt); if (quests) quests.update(dt); if (modes) modes.update(dt); if (pets) { if (!petsReady) { petsReady = true; pets.sync(); } pets.update(dt); }
-    if (snap) selfieCam();
+    glideCam(dt); if (snap) selfieCam();
     if (fwView) fwCam(dt);
     const tgt = cam.focus || player.position;
     cam.look.lerp(new THREE.Vector3(tgt.x, cam.focus ? 1.6 + (cam.focus.y || 0) : 1.6 + P.ground + Math.max(0, P.y - P.ground) * 0.6, tgt.z), 1 - Math.exp(-dt * (cam.focus && cam.focus.fast ? 3 : 7)));
@@ -1282,8 +1292,20 @@ pets = createPets({ scene, W, P, getMe: () => me, saveMe, lv: () => levelInfo(me
 npcs = createNPCs({ W, nav, P, scene, esc, night: () => W.fireLight || 0, tagFor: (av, h) => tagFor(av, h, false), bubble, balls: () => acts.balls() });
 lamps = createLightPool(THREE, scene, LOW ? 1 : 2); lamps.scan();
 applyQuality();
-requestAnimationFrame(loop);
-setTimeout(() => $('#loading').classList.add('done'), 300);
+// Nạp sẵn mọi hình, ảnh, shader của cả đảo khi còn màn "Đang dựng đảo". Trước đây góc nào chưa nhìn tới thì lúc lướt camera mới nạp → khựng.
+async function warm() {
+  if (liteOn) { liteAt = performance.now(); liteMats(scene); }
+  const cull = []; scene.traverse((o) => { if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
+  try {
+    if (post) { renderer.setRenderTarget(post.target); } const ms = [...renderer.compile(scene, camera)]; renderer.setRenderTarget(null);
+    // card đồ hoạ biên dịch song song: chờ xong rồi mới vẽ, tối đa 12 giây (compileAsync của three.js treo khi vật liệu vừa bị thay)
+    const wait = (m) => { const p = renderer.properties.get(m).currentProgram; return p && !p.isReady(); };
+    for (const t0 = performance.now(); performance.now() - t0 < 12000 && ms.some(wait);) await new Promise((r) => setTimeout(r, 30));
+    if (!TINY) { renderer.shadowMap.needsUpdate = true; drawScene(); } // máy 2 GB: không nạp hết vào bộ nhớ một lúc
+  } catch (e) { console.warn('Nạp sẵn đảo:', e); }
+  for (const o of cull) o.frustumCulled = true;
+}
+warm().then(() => { last = performance.now(); requestAnimationFrame(loop); setTimeout(() => $('#loading').classList.add('done'), 300); });
 loadMe();
 // mọi đường vào Đảo đi qua một cổng: có mạng thật (LAN/Online) + tài khoản đã xác thực trong lần chạy này
 (async () => {
@@ -1301,4 +1323,4 @@ loadMe();
   viewLogin('?go=island&u=' + encodeURIComponent(meKey), `Phiên đăng nhập ${w.u ? 'đang là của tài khoản ' + w.u : 'đã hết'}. Em nhập lại mật khẩu để vào đảo. (mã Đ2)`); // phiên cũ chưa xác thực lại: nhập lại mật khẩu
 })();
 window.__openGarage = () => openGarage();
-window.__world = { _W: W, garden, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };
+window.__world = { applyFx, _W: W, garden, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };
