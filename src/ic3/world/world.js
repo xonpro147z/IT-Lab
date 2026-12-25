@@ -13,7 +13,10 @@ import { createSecret } from './secret.js';
 import { createTurtle } from './turtle.js';
 import { screenTex } from './school.js';
 import { createPost } from './post.js';
-import { WINGS as FLY_BACKS, WING_PRO, makeAvatar, animate, CATALOG, DEFAULT, sanitize, unlocked, itemNeed, needText, disposeAvatar, randomLook, setRiding, RIDE_SPEED, auraClock, makeRide, setRideEnv, setRideDay } from './avatar.js';
+import { LEVELS, rangeOf, createGov, createLightPool } from './perf.js';
+import { CHUNKS } from './scenery.js';
+import { createKeys } from './keys.js';
+import { WINGS as FLY_BACKS, WING_PRO, makeAvatar, blobOn, animate, CATALOG, DEFAULT, sanitize, unlocked, itemNeed, needText, disposeAvatar, randomLook, setRiding, RIDE_SPEED, auraClock, makeRide, setRideEnv, setRideDay } from './avatar.js';
 import { RoomEnvironment } from '../../vendor/three/RoomEnvironment.js';
 import { createQuests } from './quests.js';
 import { openHome } from './home.js';
@@ -74,10 +77,7 @@ const TINY = LOW && store.get('thl.ic3.prefs', {}).quality !== 'high' && ((navig
 globalThis.THL_TINY = TINY;
 globalThis.THL_LOW = LOW; /* scenery.js đọc để giảm mật độ cỏ */ document.body.classList.toggle("lowfx", LOW);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, TINY ? 0.7 : LOW ? 0.85 : 2));
-// chất lượng đồ hoạ tự động: máy yếu thì giảm độ phân giải để nhân vật đi mượt hơn
-const Q = { pr: Math.min(devicePixelRatio, TINY ? 0.7 : LOW ? 0.85 : 2), acc: 0, n: 0, cool: 3, drops: 0 };
-renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 // ảnh phản chiếu studio cho sơn xe, crôm, kính (chỉ gán vào vật liệu xe, không ảnh hưởng cảnh)
@@ -87,7 +87,7 @@ const audio = createAudio(store);
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 600);
 const hemi = new THREE.HemisphereLight('#ffffff', '#88b36a', 1.35); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff6e0', 1.9); sun.castShadow = true;
-sun.shadow.mapSize.setScalar(LOW ? 1024 : 4096); sun.shadow.normalBias = LOW ? 0 : 0.03; Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 130 }); sun.shadow.bias = -0.0006;
+sun.shadow.mapSize.setScalar(LOW ? 1024 : 4096); /* applyFx đổi theo mức */ sun.shadow.normalBias = LOW ? 0 : 0.03; Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 130 }); sun.shadow.bias = -0.0006;
 scene.add(sun, sun.target);
 const W = buildWorld(scene);
 const nav = createNav(W, ISLAND_R);
@@ -100,6 +100,7 @@ const farm = createFarm({ scene, W, store, toast, tone, audio });
 const garden = createGarden({ scene, W, store, toast: (...a) => toast(...a), modal: (...a) => modal(...a), audio, emote: (...a) => emote(...a), addXP: (x) => gainXP('island', x, 'Hoa nở'), onWater: () => markDaily('water'), low: LOW, tiny: TINY });
 const sky = createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat: W.mat, store });
 const post = LOW ? null : createPost(renderer, scene, camera); let postOn = true; const SKY = { night: 0, warm: 0 };
+const FX = { ...LEVELS[rangeOf(QPREF, LOW, TINY)[0]] }; let gov = null, lamps = null; // mức đồ hoạ đang chạy (perf.js)
 function drawScene(dof = 1) { if (post && postOn) post.render(SKY, camera.position.distanceTo(cam.look), dof); else renderer.render(scene, camera); }
 sky.onThunder = () => audio.sfx('thunder');
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -123,48 +124,36 @@ function spawnPlayer() {
 const cam = { yaw: Math.PI * 0.25, pitch: 0.98, dist: 48, look: new THREE.Vector3(), focus: null };
 
 // ---------- điều khiển ----------
-// Bàn phím chống lỗi bộ gõ tiếng Việt: ưu tiên e.code (vị trí phím); khi Unikey/EVKey/Telex gửi ký tự đã bỏ dấu
-// (vd. W → "ư", D → "đ", keyCode 229/231, code rỗng) thì đổi ngược ra phím gốc. Phím "ảo" tự nhả sau 0,6 s nếu không được
-// nhắc lại; phím thật cũng tự nhả nếu mất sự kiện nhả phím quá 3 s (tránh nhân vật chạy mãi).
-const keys = new Map(); // code → { t: lần cuối nhận, soft }
+// Phím giữ đọc qua keys.js: chịu được bộ gõ tiếng Việt (Telex) trên Windows và macOS
+const keys = createKeys({ press: onPress, release: (c) => { if (c === 'KeyV') clearTimeout(vHold); } });
 const down = (...c) => c.some((x) => keys.has(x));
 const typing = (e) => e.target.closest && e.target.closest('input,textarea,select,iframe,[contenteditable]');
 const overlayOpen = () => [...document.querySelectorAll('.ov')].some((o) => !o.hidden) || arena.blocking();
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-const VK = { 87: 'KeyW', 65: 'KeyA', 83: 'KeyS', 68: 'KeyD', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 32: 'Space', 69: 'KeyE', 13: 'Enter', 16: 'ShiftLeft', 27: 'Escape', 77: 'KeyM', 81: 'KeyQ', 82: 'KeyR', 86: 'KeyV' };
-const CH = { w: 'KeyW', 'ư': 'KeyW', a: 'KeyA', 'ă': 'KeyA', 'â': 'KeyA', 's': 'KeyS', d: 'KeyD', 'đ': 'KeyD', e: 'KeyE', 'ê': 'KeyE', ' ': 'Space', m: 'KeyM', q: 'KeyQ', r: 'KeyR', v: 'KeyV' };
-function codeOf(e) {
-  if (e.code && e.code !== 'Unidentified' && e.keyCode !== 229 && e.keyCode !== 231) return { c: e.code, soft: false };
-  if (VK[e.keyCode]) return { c: VK[e.keyCode], soft: true };
-  const k = String(e.key || '').toLowerCase(); const c = CH[k] || CH[k.normalize('NFD')[0]] || '';
-  return { c, soft: true };
-}
-const pressed = (c) => keys.has(c);
-// phím thật: chỉ nhả khi có keyup / mất focus (không tự nhả theo giờ – macOS giữ phím chữ có dấu không lặp lại, trước đây làm nhân vật khựng).
-// phím "ảo" của bộ gõ: lần đầu chờ 0,9 s (độ trễ lặp phím của hệ điều hành), khi đã lặp thì nhả sau 0,25 s không nhắc lại
-function pruneKeys() { const now = performance.now(); for (const [c, v] of keys) if (v.soft && now - v.t > (v.rep ? 250 : 900)) keys.delete(c); }
 // phím tắt chữ (T, O, B, L, N, G, C, F, H, 1–6) tắt sẵn để khỏi bấm nhầm – bật trong ⚙️ Cài đặt
 const prefs = Object.assign({ hotkeys: false, quality: 'auto' }, store.get('thl.ic3.prefs', {}));
 const setPref = (k, v) => { prefs[k] = v; store.set('thl.ic3.prefs', prefs); document.body.classList.toggle('hk', prefs.hotkeys); };
 document.body.classList.toggle('hk', prefs.hotkeys);
 let vHold = null;
+const NOKEY = (c) => c === 'Escape' || snap || overlayOpen() || !me;
 addEventListener('keydown', (e) => {
-  if (typing(e)) return;
-  const { c, soft } = codeOf(e); if (!c) return;
+  if (typing(e)) return; const c = e.code;
   if (c === 'Escape') { if (document.querySelector('.sn-photo')) { document.querySelector('.sn-photo').remove(); return; } if (snap) return closeSelfie(); if (!$('#pop').hidden) { $('#pop').hidden = true; return; } closeOverlays(); return; }
   if (snap) { if (c === 'Space' || c === 'Enter') { e.preventDefault(); shootSelfie(); } return; }
   if (overlayOpen() || !me) return;
   if (MOVE.includes(c) || c === 'Space') e.preventDefault();
-  const was = keys.get(c); keys.set(c, { t: performance.now(), soft, rep: !!was });
-  if (e.repeat || (was && soft)) return;
+  keys.down(e);
+});
+function onPress(c, { repeat }) {
+  if (repeat || NOKEY(c)) return;
   switch (c) {
     case 'KeyE': case 'Enter': if (quests && quests.tryVault()) break; if (near) act(near); break;
     case 'KeyM': openMap(); break;
     case 'KeyQ': cam.yaw -= Math.PI / 8; break; case 'KeyR': cam.yaw += Math.PI / 8; break;
     case 'Space': if (acts.mode === 'hoop') acts.shoot(); else jump(); break;
-    case 'KeyV': if (!soft) { clearTimeout(vHold); toast(riding ? '🚲 Giữ V thêm chút để xuống xe…' : '🚲 Giữ V thêm chút để lên xe…', 700); vHold = setTimeout(() => { if (keys.has('KeyV')) toggleRide(); }, 650); } break; // phải GIỮ phím V mới lên/xuống xe
+    case 'KeyV': clearTimeout(vHold); toast(riding ? '🚲 Giữ V thêm chút để xuống xe…' : '🚲 Giữ V thêm chút để lên xe…', 700); vHold = setTimeout(() => { if (keys.has('KeyV')) toggleRide(); }, 650); break; // phải GIỮ phím V mới lên/xuống xe
   }
-  if (prefs.hotkeys && !soft) {
+  if (prefs.hotkeys) {
     switch (c) {
       case 'KeyT': goTo('closet'); break; case 'KeyO': goTo('study'); break; case 'KeyB': goTo('arena'); break; case 'KeyL': goTo('board'); break; case 'KeyN': goTo('farm'); break;
       case 'KeyH': help(); break; case 'KeyF': highFive(); break; case 'KeyC': openPop('chat'); break; case 'KeyG': openBag(); break;
@@ -172,13 +161,15 @@ addEventListener('keydown', (e) => {
     if (/^Digit[1-6]$/.test(c)) emote(EMOTES[+c.slice(5) - 1][0]);
   }
   if (MOVE.includes(c)) { P.target = null; if (mark) mark.visible = false; }
-});
-addEventListener('keyup', (e) => { const { c } = codeOf(e); if (c) keys.delete(c); if (e.key === 'Meta') keys.clear(); /* macOS không gửi keyup của phím khác khi đang giữ ⌘ */ if (c === 'KeyV') clearTimeout(vHold); if (e.code) keys.delete(e.code); });
+}
+addEventListener('keyup', (e) => keys.up(e));
 addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => keys.clear());
 // sau khi đóng một cửa sổ, trả bàn phím về cho trò chơi (tránh phím Space/Enter bấm nhầm nút cũ, hoặc phím bị "kẹt" trong khung ôn luyện)
 function refocus(keep) { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); window.focus(); if (!keep) keys.clear(); }
-new MutationObserver(() => { if (!overlayOpen()) refocus(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+// chỉ khi một cửa sổ vừa ĐÓNG: trước đây gợi ý nhỏ hiện/ẩn lúc đi ngang vật cũng xoá phím đang giữ → nhân vật khựng
+let ovWas = false;
+new MutationObserver(() => { const o = overlayOpen(); if (ovWas && !o) refocus(); ovWas = o; }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
 let drag = null;
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -254,7 +245,7 @@ function jump() {
   else if (wings && P.flaps < (WING_PRO.includes(back) ? 6 : 3)) { P.vy = 6.5; P.flaps++; audio.sfx('flap'); }
 }
 function step(dt) {
-  pruneKeys();
+  keys.prune();
   let ix = 0, iz = 0;
   const free = !P.lock && !overlayOpen();
   if (free) { if (down('KeyW', 'ArrowUp')) iz -= 1; if (down('KeyS', 'ArrowDown')) iz += 1; if (down('KeyA', 'ArrowLeft')) ix -= 1; if (down('KeyD', 'ArrowRight')) ix += 1; }
@@ -291,7 +282,7 @@ function step(dt) {
   }
   // nhảy, lượn (cánh), bay (ba lô phản lực)
   const L = player.userData.L, wings = FLY_BACKS.includes(L.back), jet = L.back === 'jetpack';
-  P.ground = groundAt(P.pos.x, P.pos.z, P.y);
+  const wasOn = P.y <= P.ground + 0.01 && P.vy <= 0; P.ground = groundAt(P.pos.x, P.pos.z, P.y);
   const holdUp = free && keys.has('Space') && !riding;
   let fly = false;
   if (jet && holdUp) { P.vy = Math.min(P.vy + 34 * dt, 6); fly = true; if (P.y > 14) P.vy = Math.min(P.vy, 0); }
@@ -299,10 +290,12 @@ function step(dt) {
   if (wings && holdUp && P.vy < -1.6 && P.y > P.ground + 0.2) { P.vy = -1.6; fly = true; }
   const wasAir = P.y > P.ground + 0.6;
   P.y += P.vy * dt;
+  if (wasOn && P.vy <= 0 && P.y > P.ground && P.y - P.ground < 0.5) { P.y = P.ground; P.vy = 0; } // xuống dốc: bám mặt đất, khỏi rơi–chạm–rơi từng chút
   if (P.y <= P.ground) { if (wasAir) audio.sfx('land'); P.y = P.ground; P.vy = 0; P.flaps = 0; }
   const sp = Math.hypot(P.vel.x, P.vel.z);
   if (sp > 0.3) { const a = Math.atan2(P.vel.x, P.vel.z); let d = a - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * (1 - Math.exp(-dt * (riding ? 6 : 11))); }
-  player.position.set(P.pos.x, P.y + (P.baseY || 0), P.pos.z); player.rotation.y = P.face;
+  const air = P.y > P.ground + 0.01; P.sy = air || !(Math.abs(P.sy - P.y) < 1.2) ? P.y : P.sy + (P.y - P.sy) * (1 - Math.exp(-dt * 16)); // bậc thang: nâng người lên êm, không giật từng nấc
+  player.position.set(P.pos.x, P.sy + (P.baseY || 0), P.pos.z); player.rotation.y = P.face;
   if (P.swim) { if (!P.emote && (player.userData.pose === 'idle' || player.userData.pose === 'swim')) player.userData.pose = 'swim'; P.splT = (P.splT || 0) - dt; if (sp > 1 && P.splT <= 0) { P.splT = 0.5; splashAt(P.pos.x, P.pos.z, 1); } }
   else if (player.userData.pose === 'swim') player.userData.pose = 'idle';
   const u = player.userData; u.speed = sp / 7.2; u.mps = sp; u.fly = fly || (P.y > P.ground + 0.3 && (wings || jet)); u.groundY = P.ground;
@@ -1179,20 +1172,26 @@ function updateAudio(dt, st) {
     duck: !$('#ovStudy').hidden ? 0.25 : arena.active() ? 0.5 : 1,
   });
 }
-function applyQuality(force) {
-  const want = prefs.quality === 'high' ? Math.min(devicePixelRatio, 2) : prefs.quality === 'low' ? Math.min(devicePixelRatio, 0.85) : Q.pr;
-  if (prefs.quality === 'high') postOn = true; else if (prefs.quality === 'low') postOn = false; else if (force) postOn = true;
-  if (force || Math.abs(renderer.getPixelRatio() - want) > 0.01) { renderer.setPixelRatio(want); renderer.setSize(innerWidth, innerHeight, false); }
-  renderer.shadowMap.enabled = prefs.quality !== 'low' && want >= 0.9;
+// Bộ điều tốc 60 khung/giây (perf.js). Mức đã ổn định được nhớ lại, lần sau vào đảo là mượt ngay, khỏi giật vài giây đầu.
+function applyQuality(fresh) {
+  const [start, best] = rangeOf(prefs.quality, LOW, TINY), key = prefs.quality + '|' + devicePixelRatio, old = fresh ? null : store.get('thl.ic3.fx', null);
+  const lv = old && old.key === key && old.lv >= best && old.lv < LEVELS.length ? old.lv : start;
+  gov = createGov({ start: lv, best: post ? best : Math.max(4, best) }); applyFx(gov.level);
 }
-function tuneQuality(rawDt) {
-  if (prefs.quality !== 'auto') return; Q.acc += rawDt; Q.n++; Q.cool -= rawDt;
-  if (Q.acc < 2 || Q.cool > 0) return; const ms = (Q.acc / Q.n) * 1000; Q.acc = 0; Q.n = 0;
-  const max = Math.min(devicePixelRatio, LOW ? 1 : 2);
-  if (ms > 24 && post && postOn && Q.pr <= 1) { postOn = false; Q.cool = 3; Q.drops++; } // giữ hình nét trước, bỏ hậu kỳ sau
-  else if (ms > 24 && Q.pr > 0.75) { Q.pr = Math.max(0.75, Q.pr - 0.25); applyQuality(); Q.cool = 3; Q.drops++; }
-  else if (ms > 24 && (Q.det ?? 1) > 0.25) { Q.det = Math.max(0.25, (Q.det ?? 1) - 0.25); garden.detail(Q.det); Q.cool = 3; } // độ phân giải đã thấp nhất mà vẫn giật → vẽ bớt cỏ/hoa/cánh hoa
-  else if (ms < 13 && Q.pr < max && Q.drops < 2) { /* đã phải hạ 2 lần thì giữ nguyên, khỏi lên xuống liên tục gây giật */ Q.pr = Math.min(max, Q.pr + 0.25); applyQuality(); Q.cool = 6; }
+function applyFx(lv) {
+  const L = LEVELS[lv], pr = Math.min(devicePixelRatio, L.pr); Object.assign(FX, L, { lv }); globalThis.THL_FAR = L.far;
+  if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); }
+  postOn = !!post && L.post > 0; if (post) post.lite(L.post < 2);
+  sun.castShadow = L.sh > 0; blobOn(!L.sh); // tắt bóng thật thì hiện vệt bóng tròn dưới chân
+  const sm = LOW || lv >= 5 ? 1024 : lv >= 3 ? 2048 : 4096; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.setScalar(sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  garden.detail(L.det); if (L.lite) liteOn = true;
+  if (L.far >= 1) for (const c of CHUNKS) c.visible = true;
+  store.set('thl.ic3.fx', { key: prefs.quality + '|' + devicePixelRatio, lv });
+}
+let chunkAt = 0, liteOn = false;
+function cullFar(now) { // ô cây, đá nằm hẳn sau màn sương: khỏi vẽ
+  if (FX.far >= 1 || now - chunkAt < 250) return; chunkAt = now; const R = scene.fog.far + cam.dist * 0.3;
+  for (const c of CHUNKS) { const s = c.boundingSphere; if (s) c.visible = Math.hypot(s.center.x - cam.look.x, s.center.z - cam.look.z) - s.radius < R; }
 }
 // đổi vật liệu PBR (MeshStandard) sang Lambert rẻ hơn nhiều; dùng chung đối tượng màu nên code đổi màu về sau vẫn có tác dụng
 let liteAt = -1e9; const LITE = new Map(), LKEEP = ['opacity', 'emissiveIntensity', 'map', 'emissiveMap', 'transparent', 'visible', 'alphaTest'];
@@ -1211,19 +1210,25 @@ const PF = { n: 0, t0: 0, ms: 0, fps: 0, rms: 0, el: null };
 function perfTick(now, rms) {
   PF.n++; PF.rms += rms; if (now - PF.t0 < 1000) return;
   const i = renderer.info; PF.fps = Math.round((PF.n * 1000) / (now - PF.t0)); PF.ms = +(PF.rms / PF.n).toFixed(1);
-  PF.last = { fps: PF.fps, renderMs: PF.ms, calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, prog: (i.programs || []).length, pr: +renderer.getPixelRatio().toFixed(2), shadow: renderer.shadowMap.enabled, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
+  PF.last = { fps: PF.fps, renderMs: PF.ms, calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, prog: (i.programs || []).length, pr: +renderer.getPixelRatio().toFixed(2), shadow: sun.castShadow, lv: FX.lv, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null };
   PF.n = 0; PF.rms = 0; PF.t0 = now;
-  if (PF.el) { const L = PF.last; PF.el.textContent = `${L.fps} khung/s · vẽ ${L.renderMs} ms\n${L.calls} lần vẽ · ${(L.tris / 1000).toFixed(0)}k tam giác\n${L.geo} hình · ${L.tex} ảnh · ${L.prog} shader\nđộ nét ${L.pr} · bóng ${L.shadow ? 'bật' : 'tắt'}${L.heapMB ? ' · ' + L.heapMB + ' MB' : ''}`; }
+  if (PF.el) { const L = PF.last; PF.el.textContent = `${L.fps} khung/s · vẽ ${L.renderMs} ms\n${L.calls} lần vẽ · ${(L.tris / 1000).toFixed(0)}k tam giác\n${L.geo} hình · ${L.tex} ảnh · ${L.prog} shader\nmức ${FX.lv + 1}/${LEVELS.length} · độ nét ${L.pr} · bóng ${L.shadow ? 'bật' : 'tắt'}${L.heapMB ? ' · ' + L.heapMB + ' MB' : ''}`; }
 }
 globalThis.__perf = () => PF.last;
 addEventListener('keydown', (e) => { if (e.code !== 'F3') return; e.preventDefault(); if (PF.el) { PF.el.remove(); PF.el = null; return; } PF.el = document.createElement('pre'); PF.el.id = 'perfBox'; document.body.appendChild(PF.el); });
-const OVS = { study: $('#ovStudy'), frame: $('#ovFrame'), modal: $('#ovModal'), map: $('#ovMap'), login: $('#ovLogin') }; let lastDraw = 0, shadowN = 0; renderer.shadowMap.autoUpdate = false;
+const OVS = { study: $('#ovStudy'), frame: $('#ovFrame'), modal: $('#ovModal'), map: $('#ovMap'), login: $('#ovLogin') }; let lastDraw = 0, shadowN = 0, drawn = false; renderer.shadowMap.autoUpdate = false;
 let miniT = 0;
+// Nắng đi theo camera nhưng nhảy đúng từng ô của bản đồ bóng: mép bóng của nhà, cây đứng yên, không rung rung khi em đi
+const SUN_D = new THREE.Vector3(18, 34, 12), SUN_X = new THREE.Vector3(0, 1, 0).cross(SUN_D).normalize(), SUN_Y = SUN_D.clone().normalize().cross(SUN_X), sunAt = new THREE.Vector3();
+function aimSun() {
+  const cs = sun.shadow.camera, px = (cs.right - cs.left) / sun.shadow.mapSize.x; sunAt.set(cam.look.x, 0, cam.look.z);
+  const a = sunAt.dot(SUN_X), b = sunAt.dot(SUN_Y); sunAt.addScaledVector(SUN_X, Math.round(a / px) * px - a).addScaledVector(SUN_Y, Math.round(b / px) * px - b);
+  sun.target.position.copy(sunAt); sun.position.copy(sunAt).add(SUN_D);
+}
 function loop(now) {
   requestAnimationFrame(loop);
-  if (TINY && now - last < 30) return; /* giới hạn ~30 khung/giây: máy yếu đỡ nóng, đều hơn */
-  if (TINY && now - liteAt > 2000) { liteAt = now; liteMats(scene); }
-  tuneQuality(Math.min(0.25, (now - last) / 1000));
+  if (liteOn && now - liteAt > 2000) { liteAt = now; liteMats(scene); }
+  if (gov && now > last && !document.hidden && drawn) { const lv = gov.tick(now - last); if (lv !== null) applyFx(lv); }
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); /* khung đầu: rAF có thể trả giờ cũ hơn 'last' → âm, camera văng xa */ last = now; T += dt; auraClock.value = T; /* máy yếu (<20 khung/giây) vẫn đi đúng tốc độ, không bị "chậm như quay chậm" */
   const skySt = sky.update(dt, T, cam.look); W.fireLight = skySt.night; isleNight(skySt.night);
   SKY.night = skySt.night; SKY.warm = Math.max(0, 1 - Math.abs(skySt.hour - 17.8) / 1.9, 1 - Math.abs(skySt.hour - 6.2) / 1.5) * (1 - skySt.cloud * 0.6);
@@ -1232,7 +1237,7 @@ function loop(now) {
   if (me && player) {
     step(dt); acts.update(dt, T); if (acts.busy()) { player.position.set(P.pos.x, P.y, P.pos.z); player.rotation.y = P.face; } animate(player, dt); updateNear();
     W.ppos = P.pos; updateAudio(dt, skySt); if (season) { skySt.cx = cam.look.x; skySt.cz = cam.look.z; skySt.pr = renderer.getPixelRatio(); season.update(dt, T, skySt, P.pos); } /* tuyết cuộn quanh điểm nhìn, toạ độ thế giới */ setRideDay(skySt.day);
-    arena.update(dt); social.setVisible(!arena.active()); social.update(dt); if (npcs) npcs.update(dt, T, { hide: arena.active() }); if (sea) sea.update(dt, T); if (secret) secret.update(dt); if (quests) quests.update(dt); if (modes) modes.update(dt); if (pets) { if (!petsReady) { petsReady = true; pets.sync(); } pets.update(dt); }
+    arena.update(dt); social.setVisible(!arena.active()); social.update(dt); if (npcs) npcs.update(dt, T, { hide: arena.active(), far: FX.npc }); if (sea) sea.update(dt, T); if (secret) secret.update(dt); if (quests) quests.update(dt); if (modes) modes.update(dt); if (pets) { if (!petsReady) { petsReady = true; pets.sync(); } pets.update(dt); }
     if (snap) selfieCam();
     if (fwView) fwCam(dt);
     const tgt = cam.focus || player.position;
@@ -1240,7 +1245,7 @@ function loop(now) {
     const cd = cam.dist * (riding ? 1.12 : 1), cp = Math.cos(cam.pitch);
     camera.position.set(cam.look.x + Math.sin(cam.yaw) * cp * cd, cam.look.y + Math.sin(cam.pitch) * cd, cam.look.z + Math.cos(cam.yaw) * cp * cd);
     camera.lookAt(cam.look);
-    sun.position.set(cam.look.x + 18, 34, cam.look.z + 12); sun.target.position.set(cam.look.x, 0, cam.look.z);
+    aimSun();
     miniT -= dt; if (miniT <= 0) { miniT = 0.1; drawMini(); } /* bản đồ nhỏ 10 lần/giây là đủ, khỏi vẽ lại cả đảo mỗi khung hình */ drawLabels(); updateRoofs(); pcCamCheck(); updSplash(dt);
     netT += dt; if (netT > 3) { netT = 0; drawNet(); netWatch(); } skyT -= dt; if (skyT <= 0) { skyT = 1; drawSky(); }
   } else { camera.position.set(Math.sin(T * 0.1) * 80, 45, Math.cos(T * 0.1) * 80); camera.lookAt(0, 0, 0); }
@@ -1251,7 +1256,8 @@ function loop(now) {
   if (mark && mark.visible) { mark.userData.t += dt; mark.scale.setScalar(1 + (mark.userData.t % 1) * 0.8); mark.material.opacity = Math.max(0, 0.9 - (mark.userData.t % 1)); }
   // không vẽ đảo khi bị che kín (màn Ôn luyện, Office, lập trình…); hộp thoại mờ phủ lên thì chỉ vẽ ~12 khung/giây – nhìn không khác, máy đỡ nóng
   const cover = !OVS.study.hidden || !OVS.frame.hidden, dim = !cover && (!OVS.modal.hidden || !OVS.map.hidden || !OVS.login.hidden);
-  if (!cover && (!dim || now - lastDraw > 80)) { lastDraw = now; shadowN++; renderer.shadowMap.needsUpdate = shadowN % 2 === 0 || dim; /* bóng tính 30 lần/giây (mắt không phân biệt): đỡ nửa lượt vẽ bóng */ const r0 = performance.now(); drawScene(cam.focus ? 0.5 : 1); perfTick(now, performance.now() - r0); }
+  drawn = !cover && !dim; // chỉ chấm điểm tốc độ khi đang vẽ đảo thật
+  if (!cover && (!dim || now - lastDraw > 80)) { lastDraw = now; shadowN++; renderer.shadowMap.needsUpdate = FX.sh > 0 && (shadowN % FX.sh === 0 || dim); /* bóng không cần tính mỗi khung */ if (lamps) lamps.update(now, cam.look); cullFar(now); const r0 = performance.now(); drawScene(cam.focus ? 0.5 : 1); perfTick(now, performance.now() - r0); }
   if (garageView) garageView.tick(dt);
   if (closet) {
     closet.av.rotation.y = closet.rot; if (closet.spin) closet.rot += dt * 0.6; animate(closet.av, dt);
@@ -1264,17 +1270,18 @@ function loop(now) {
     closet.rr.render(closet.sc, closet.cm);
   }
 }
-applyQuality(true);
 sea = createSea({ scene, audio, P });
 secret = createSecret({ scene, W, P, store, toast, audio, modal, esc, isNight: () => (W.fireLight || 0) > 0.3, onUnlock: () => drawActs(), onShow: (x, z) => { if (riding) toggleRide(false); P.path = null; P.vel.set(0, 0, 0); P.lock = true; fwView = { t: 0, x, z, save: fwView ? fwView.save : { dist: cam.dist, pitch: cam.pitch, yaw: cam.yaw } }; } });
 turtle = createTurtle({ W, P, getMe: () => me, saveMe, toast, modal, audio, onStudy: () => openStudy() });
 quests = createQuests({ W, P, getMe: () => me, saveMe, addXP: (x) => { me.xp += x; saveMe(); drawMe(); drawQuest(); }, toast, modal, esc, audio, isNight: () => (W.fireLight || 0) > 0.3 });
 // trang trí theo mùa (Giáng sinh, 20/11…): chế độ do admin chọn, mặc định tự động theo ngày
 (async () => { const mode = api && api.season ? await api.season().catch(() => 'auto') : 'auto'; season = createSeason(seasonOf(new URLSearchParams(location.search).get('season') || mode), { scene, W, audio, toast, modal, esc, getMe: () => me, addXP: (x) => { me.xp += x; saveMe(); drawMe(); }, say: (t) => player && bubble(player, t) }); if (season) window.__world.season = () => season; })();
-modes = createModes({ esc, toast, modal, social, api, getMe: () => (me ? { id: worldId(), name: me.name, class: me.class, wrong: me.wrong } : null), look: () => myLook(), portrait, audio, openTeacher: () => arena.openJoin(),
+modes = createModes({ note: (q, ok) => { if (ok || !q.id || !me) return; loadMe(); (me.wrong = me.wrong || {})[q.id] = (me.wrong[q.id] || 0) + 1; saveMe(); } /* câu sai trong trò chơi vào sổ tay câu sai */, esc, toast, modal, social, api, getMe: () => (me ? { id: worldId(), name: me.name, class: me.class, wrong: me.wrong } : null), look: () => myLook(), portrait, audio, openTeacher: () => arena.openJoin(),
   addXP: (x) => { gainXP('arena', x, 'Đấu trường'); markDaily('arena'); }, onWin: (t, n) => { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: t, n, t: Date.now() }); saveMe(); toast('🥇 Chiến thắng! Bằng khen đã được treo trong Nhà của em.', 4500); }, lock: (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } } });
 pets = createPets({ scene, W, P, getMe: () => me, saveMe, lv: () => levelInfo(me.xp).lv, toast, esc, modal, audio, tagFor: (av, h) => tagFor(av, h, false), bubble, player: () => player, walkTo });
 npcs = createNPCs({ W, nav, P, scene, esc, night: () => W.fireLight || 0, tagFor: (av, h) => tagFor(av, h, false), bubble, balls: () => acts.balls() });
+lamps = createLightPool(THREE, scene, LOW ? 1 : 2); lamps.scan();
+applyQuality();
 requestAnimationFrame(loop);
 setTimeout(() => $('#loading').classList.add('done'), 300);
 loadMe();

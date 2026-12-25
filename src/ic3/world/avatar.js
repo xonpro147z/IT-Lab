@@ -5,6 +5,7 @@ export { setRideEnv, setRideDay } from './rides2.js';
 import * as THREE from 'three';
 import { soft, limb, hairGeo, sharedHair, featherWing, capeGeo, drawFace, BLINKS } from './figure.js';
 import { env } from './rides2.js';
+import { plainKey, bakedMat, mergeColored } from './perf.js';
 
 // ---------- danh mục đồ ----------
 // Phần tử thứ 3 của mỗi món là điều kiện mở khoá: số = cấp IC3 (lấy từ XP ôn luyện),
@@ -72,7 +73,7 @@ const RIM = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <o
 const rim = (m) => { if (!globalThis.THL_LOW) { m.onBeforeCompile = RIM; m.customProgramCacheKey = () => 'rim'; } return m; };
 function mat(color, opt = {}) {
   const key = color + JSON.stringify(opt);
-  if (!MATS.has(key)) { const m = rim(new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0, ...opt })); if (opt.metalness >= 0.3) env(m, 0.8); MATS.set(key, m); }
+  if (!MATS.has(key)) { const m = rim(new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0, ...opt })); if (opt.metalness >= 0.3) env(m, 0.8); if (Object.keys(opt).every((k) => k === 'roughness' || k === 'flatShading')) m.userData.plain = 'av'; MATS.set(key, m); }
   return MATS.get(key);
 }
 const GEO = new Map();
@@ -200,13 +201,14 @@ function handItem(id, arm, anim) {
   }
 }
 let BLOB = null;
-export function blobShadow(r = 0.55) {
+export const blobOn = (v) => { blobShadow(); BLOB.mat.visible = v; };
+export function blobShadow(r = 0.78) {
   if (!BLOB) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    BLOB = { geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }) };
+    gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(0.45, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    BLOB = { geo: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }) }; BLOB.mat.visible = !!globalThis.THL_LOW;
   }
-  const m = new THREE.Mesh(BLOB.geo, BLOB.mat); m.scale.setScalar(r * 2); m.position.y = 0.03; m.renderOrder = -1; m.userData.noMerge = true; return m;
+  const m = new THREE.Mesh(BLOB.geo, BLOB.mat); m.scale.setScalar(r * 2); m.position.y = 0.1; m.renderOrder = 1; m.userData.noMerge = true; return m;
 }
 // chân váy xếp nếp: gấu rộng, gợn sóng
 const skirtGeo = (r0, r1, h) => geo(`skirt${r0},${r1},${h}`, () => { const g = new THREE.CylinderGeometry(r0, r1, h, 72, 6, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i) / h, a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.055 * t * Math.sin(a * 14) + 0.05 * Math.sin(t * Math.PI); p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k * 0.82); } g.computeVertexNormals(); return g; });
@@ -321,8 +323,29 @@ else { const bare = L.top === 'dress' || L.top === 'tank'; part(geo('armS', () =
   handItem(L.hand, arms[1], anim);
   if (L.badge !== 'off' && who && who.name) { const t = badgeTex(who), m = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 })); m.position.set(0.2, 1.56, 0.262); trunk.add(m); }
   root.userData = { L, body, legs, arms, neck, head, anim, aura, t: Math.random() * 10, speed: 0, pose: 'idle', ride: null, baseY: 0 };
-  if (globalThis.THL_LOW) root.add(blobShadow()); /* máy yếu tắt bóng thật → vệt bóng mềm dưới chân */
+  bake(root);
+  root.add(blobShadow()); /* chỉ hiện khi bóng thật đang tắt (blobOn) */
   return root;
+}
+// Mỗi nhân vật có 25–40 khối nhỏ. Khối một màu gắn cùng một khớp (đầu, thân, tay, chân) thì gộp lại: còn khoảng 10 lượt vẽ.
+// Khối nào đồ trang trí tự làm chuyển động (cánh, tua mũ…) thì chạy thử hoạt hình để phát hiện và để nguyên.
+function bake(root) {
+  const u = root.userData, joints = new Set([u.body, ...u.legs, ...u.arms, u.neck, root]), all = [], moved = new Set();
+  root.traverse((o) => { o.updateMatrix(); all.push([o, o.matrix.clone(), o.visible, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
+  if (u.anim.length) {
+    for (const [t, fly] of [[0.37, 0], [1.9, 1], [5.3, 0]]) { for (const f of u.anim) f(t, { ...u, fly, speed: 1, mps: 5 }, 0); for (const [o, m, v] of all) { o.updateMatrix(); if (o.visible !== v || !o.matrix.equals(m)) moved.add(o); } }
+    for (const [o, , v, p, q, s] of all) if (moved.has(o)) { o.visible = v; o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); }
+  }
+  root.updateMatrixWorld(true); const by = new Map(), inv = new THREE.Matrix4();
+  for (const [o] of all) {
+    if (!o.isMesh || !o.visible || Array.isArray(o.material) || !plainKey(o.material) || o.children.length || o.userData.keep) continue;
+    let j = o; while (j && !joints.has(j) && !moved.has(j)) j = j.parent; if (!j || (moved.has(j) && !joints.has(j))) continue;
+    const k = j.uuid + plainKey(o.material) + (o.castShadow ? 's' : 'n'); if (!by.has(k)) by.set(k, { j, m: o.material, cast: o.castShadow, l: [] }); by.get(k).l.push(o);
+  }
+  for (const { j, m, cast, l } of by.values()) {
+    if (l.length < 2) continue; inv.copy(j.matrixWorld).invert();
+    const mm = new THREE.Mesh(mergeColored(THREE, l.map((o) => [o.geometry, inv.clone().multiply(o.matrixWorld), o.material.color])), bakedMat(m)); mm.castShadow = cast; if (!cast) mm.userData.noShadow = true; l.forEach((o) => o.parent.remove(o)); j.add(mm);
+  }
 }
 
 const COVER = ['nonla', 'wizard', 'beanie', 'helmet', 'dino', 'viking', 'santa', 'chefhat', 'pirate', 'straw', 'cowboy', 'sunhat', 'beret', 'cap', 'bucket'];
@@ -658,7 +681,8 @@ function grab(u, G) {
 export function animate(av, dt) {
   const u = av.userData; u.t += dt; const t = u.t;
   const sp = u.speed, R = u.ride;
-  const sw = Math.sin(t * 9) * 0.75 * Math.min(1, sp);
+  u.ph = (u.ph || 0) + dt * (sp > 0.05 ? 5 + 4.5 * Math.min(1.6, sp) : 9); // nhịp chân theo tốc độ: chạy nhanh thì bước nhanh, đỡ trượt chân
+  const sw = Math.sin(u.ph) * 0.75 * Math.min(1, sp);
   const [l0, l1] = u.legs, [a0, a1] = u.arms;
   l0.rotation.set(sw, 0, 0); l1.rotation.set(-sw, 0, 0); u.neck.rotation.set(0, 0, 0); u.body.rotation.set(0, 0, 0);
   let by = 0;
@@ -691,7 +715,7 @@ export function animate(av, dt) {
   else if (pose === 'swim') { const k = t * (sp > 0.05 ? 7 : 3.5); a0.rotation.set(-1.4 + Math.sin(k) * 1.3, 0, -0.5); a1.rotation.set(-1.4 - Math.sin(k) * 1.3, 0, 0.5); l0.rotation.set(Math.sin(k * 1.6) * 0.5, 0, 0.1); l1.rotation.set(-Math.sin(k * 1.6) * 0.5, 0, -0.1); u.body.rotation.x = sp > 0.05 ? 0.35 : 0.1; by = Math.sin(t * 2.4) * 0.05; }
   else if (pose === 'fish') { a1.rotation.set(-0.9, 0, 0.1); a0.rotation.set(-0.6, 0, -0.3); u.body.rotation.x = -0.05; }
   else if (pose === 'piano') { l0.rotation.x = l1.rotation.x = -1.45; const k = Math.sin(t * 14); a0.rotation.set(-1.2 + k * 0.08, 0, 0.15); a1.rotation.set(-1.2 - k * 0.08, 0, -0.15); }
-  else { a0.rotation.set(-sw, 0, 0); a1.rotation.set(sw, 0, 0); by = sp > 0.05 ? Math.abs(Math.sin(t * 9)) * 0.06 : Math.sin(t * 2) * 0.015; if (u.fly) { a0.rotation.set(0.3, 0, -0.5); a1.rotation.set(0.3, 0, 0.5); l0.rotation.x = 0.25; l1.rotation.x = 0.15; } }
+  else { a0.rotation.set(-sw, 0, 0); a1.rotation.set(sw, 0, 0); by = sp > 0.05 ? Math.abs(Math.sin(u.ph)) * 0.06 : Math.sin(t * 2) * 0.015; if (u.fly) { a0.rotation.set(0.3, 0, -0.5); a1.rotation.set(0.3, 0, 0.5); l0.rotation.x = 0.25; l1.rotation.x = 0.15; } }
   u.body.position.y = u.baseY + by - (R || pose === 'sit' || pose === 'piano' ? 0 : SOLE); // đang ngồi / trên xe: chỗ ngồi đã canh sẵn
   if (pose === 'pull' && u.grip) grab(u, u.grip); else if (R && pose === 'idle' && BARS[R.userData.kind]) grab(u, BARS[R.userData.kind]);
   for (const f of u.anim) f(t, u, dt);

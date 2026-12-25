@@ -2,6 +2,7 @@
 // Nội thất mở khoá theo cấp, bày / cất từng món. Bằng khen tự treo lên tường khi vượt qua bài kiểm tra
 // (me.passLog) hoặc đứng hạng 1 Đấu trường (me.arenaWins). Lưu trong hồ sơ học sinh: me.home.
 import * as THREE from 'three';
+import { autoRes } from './perf.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, ...o });
 function bx(p, w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; }
@@ -66,9 +67,9 @@ export function openHome(C) {
   ov.innerHTML = `<div class="home"><div class="home-3d"><canvas></canvas><div class="home-title">🏡 Nhà của <b>${esc(me.name)}</b><span>Cấp ${lv}</span></div><button class="btn ghost home-x">🚪 Ra ngoài</button>
       <div class="home-dock"><button data-do="sleep">🛏️ Đi ngủ</button><button data-do="study">📖 Ngồi học</button><button data-do="stand" hidden>🧍 Đứng dậy</button><button data-do="openStudy" hidden>📚 Mở Ôn luyện</button></div><div class="home-hint">Bấm xuống sàn để đi lại · kéo để xoay phòng · bấm vào thú cưng để vuốt ve</div></div>
     <div class="home-side"><div class="home-tabs"><button data-t="furn" class="on">🛋️ Nội thất</button><button data-t="deco">🎨 Trang trí</button><button data-t="cert">🏅 Bằng khen</button></div><div class="home-list"></div></div></div>`;
-  const cv = ov.querySelector('canvas'), rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); rr.setPixelRatio(Math.min(devicePixelRatio, 2)); rr.outputColorSpace = THREE.SRGBColorSpace; rr.shadowMap.enabled = true;
+  const cv = ov.querySelector('canvas'), rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); let sunOn = () => {}; const res = autoRes(rr, { onShadow: (v) => sunOn(v) }); rr.outputColorSpace = THREE.SRGBColorSpace; rr.shadowMap.enabled = true;
   const sc = new THREE.Scene(); sc.background = new THREE.Color('#2b2f3a');
-  const hemi = new THREE.HemisphereLight('#fff6e8', '#5a4a3a', 1.3); sc.add(hemi); const sun = new THREE.DirectionalLight('#fff1d6', 2.2); sun.position.set(6, 10, 7); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sc.add(sun);
+  const hemi = new THREE.HemisphereLight('#fff6e8', '#5a4a3a', 1.3); sc.add(hemi); const sun = new THREE.DirectionalLight('#fff1d6', 2.2); sun.position.set(6, 10, 7); sun.castShadow = true; sunOn = (v) => { sun.castShadow = v; }; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sc.add(sun);
   const nightL = new THREE.PointLight('#ffcf8a', 0, 9, 1.6); nightL.position.set(-0.85, 2.2, -3.2); sc.add(nightL);
   const floorT = new THREE.CanvasTexture(floorCanvas(me.home.floor)); floorT.colorSpace = THREE.SRGBColorSpace; floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping; floorT.repeat.set(2, 2);
   const room = new THREE.Group(); sc.add(room);
@@ -131,8 +132,8 @@ export function openHome(C) {
   ov.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { ov.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); list(b.dataset.t); }));
   build(); list('furn'); setMode('stand');
   let alive = true, last = performance.now(), t0 = last;
-  const loop = () => { if (!alive) return; requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; const t = (now - t0) / 1000;
-    const w = cv.clientWidth, h = cv.clientHeight; if (w && h && (cv.width !== Math.round(w * rr.getPixelRatio()))) { rr.setSize(w, h, false); cm.aspect = w / h; cm.updateProjectionMatrix(); }
+  const loop = () => { if (!alive) return; requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; res(now); const t = (now - t0) / 1000;
+    const w = cv.clientWidth, h = cv.clientHeight; if (w && h && (cv.width !== Math.floor(w * rr.getPixelRatio()))) { rr.setSize(w, h, false); cm.aspect = w / h; cm.updateProjectionMatrix(); }
     furnG.traverse((o) => { if (o.userData.fish !== undefined) o.position.x = -3.6 + Math.sin(t * (0.8 + o.userData.fish * 0.3) + o.userData.fish) * 0.4; });
     // ngủ thì tắt đèn phòng, bật đèn ngủ
     const dark = A.mode === 'sleep' ? 1 : 0; hemi.intensity += ((dark ? 0.25 : 1.3) - hemi.intensity) * Math.min(1, dt * 2); sun.intensity += ((dark ? 0.15 : 2.2) - sun.intensity) * Math.min(1, dt * 2); nightL.intensity += ((dark ? 3 : 0) - nightL.intensity) * Math.min(1, dt * 2);

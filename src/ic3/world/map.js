@@ -5,6 +5,7 @@ import { makeAvatar, randomLook, makeRide } from './avatar.js';
 import { makeTree, makeBush, makeFire, makeFountain, updateNature, pavingMat } from './nature.js';
 import { put, grain, tex, flushKit, buildTurtle, buildBay } from './isle.js';
 import { chunked } from './scenery.js';
+import { plainKey, bakedMat, mergeColored } from './perf.js';
 import { buildTerrain } from './terrain.js';
 import { buildHomeIsland, HOMEI, HOME_BRIDGE } from './homeisland.js';
 import { plantWorld } from './scenery.js';
@@ -12,7 +13,7 @@ import { buildSchool, ISLAND2, ISLAND2B, WINGS, BRIDGE, LAB, HALL, COURTS, STADI
 export { ISLAND2, ISLAND2B, WINGS, BRIDGE, LAB, HALL, COURTS, STADIUM, SCHOOL };
 
 const M = new Map();
-export const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!M.has(k)) M.set(k, grain(new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...o }))); return M.get(k); };
+export const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!M.has(k)) { const m = grain(new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...o })); if (Object.keys(o).every((x) => ['roughness', 'flatShading', 'side'].includes(x))) m.userData.plain = 'map'; M.set(k, m); } return M.get(k); };
 export function mesh(geo, m, x = 0, y = 0, z = 0, parent, cast = true) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; }
 const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();
 
@@ -438,18 +439,25 @@ export function buildWorld(scene) {
   return W;
 }
 
+// khối một màu: gộp theo ô 90 m để vật ngoài tầm nhìn không phải vẽ
+export function bakeInto(root, list, m, cast) {
+  const cells = new Map(), v = new THREE.Vector3(); for (const o of list) { v.setFromMatrixPosition(o.matrixWorld); const k = Math.floor(v.x / 90) + ',' + Math.floor(v.z / 90); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o); }
+  for (const L of cells.values()) { const mm = new THREE.Mesh(mergeColored(THREE, L.map((o) => [o.geometry, o.matrixWorld, o.material.color])), bakedMat(m)); mm.castShadow = cast; mm.receiveShadow = true; mm.matrixAutoUpdate = false; root.add(mm); }
+  for (const o of list) o.geometry.dispose();
+}
 // Gộp mọi khối tĩnh cùng vật liệu thành một lưới để vẽ nhanh (hàng nghìn khối → vài chục lần vẽ)
 function mergeStatic(root) {
   root.updateMatrixWorld(true);
   const groups = new Map(), toRemove = [];
   root.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.userData.noMerge || o.userData.kit || Array.isArray(o.material) || o.material.map) return;
-    const key = o.material.uuid + (o.castShadow ? 's' : 'n');
-    if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, list: [] });
+    const pk = plainKey(o.material), key = (pk || o.material.uuid) + (o.castShadow ? 's' : 'n');
+    if (!groups.has(key)) groups.set(key, { m: o.material, pk, cast: o.castShadow, list: [] });
     groups.get(key).list.push(o); toRemove.push(o);
   });
   for (const o of toRemove) o.parent.remove(o);
-  for (const { m, cast, list } of groups.values()) {
+  for (const { m, pk, cast, list } of groups.values()) {
+    if (pk) { bakeInto(root, list, m, cast); continue; }
     let n = 0; const parts = list.map((o) => { let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld); n += g.attributes.position.count; return g; });
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), vc = m.vertexColors ? new Float32Array(n * 3).fill(1) : null; let off = 0;
     for (const g of parts) { pos.set(g.attributes.position.array, off * 3); if (g.attributes.normal) nor.set(g.attributes.normal.array, off * 3); if (vc && g.attributes.color) vc.set(g.attributes.color.array, off * 3); off += g.attributes.position.count; g.dispose(); }

@@ -1,5 +1,6 @@
 // Trang chủ: mô hình 3D các linh kiện bay vào lắp lên bo mạch chủ (kiểu bản vẽ kỹ thuật – khung dây)
 import * as THREE from 'three';
+import { autoRes } from '../ic3/world/perf.js';
 import { RoomEnvironment } from '../vendor/three/RoomEnvironment.js';
 import { motherboardModel, cpuModel, coolerModel, ramModel, gpuModel, m2Model, BOARD_ANCHORS } from '../pcbuild/models.js';
 
@@ -12,7 +13,7 @@ const tagLayer = box.querySelector('.tags');
 
 const LOW = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4; // máy 4GB RAM: tắt khử răng cưa, giảm độ phân giải
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, alpha: true });
-renderer.setPixelRatio(LOW ? 1 : Math.min(devicePixelRatio, 1.5));
+const res = autoRes(renderer, { max: 1.5, low: LOW });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
@@ -121,7 +122,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!visible || document.hidden) return;
-  t += dt;
+  res(now); t += dt;
   // lắc qua lắc lại trong khoảng ±50° để luôn nhìn thấy mặt trước bo mạch
   if (autoSpin && !drag) { spinT += dt; const tgt = 0.85 * Math.sin(spinT * 0.32 + 0.6); yaw += (tgt - yaw) * Math.min(1, dt * 1.2); }
   const s = state(t);

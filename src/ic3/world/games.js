@@ -1,5 +1,6 @@
 // IT Island – các trò chơi pixel trên máy tính ở Phòng tin học: Rắn săn mồi, Phá gạch, Chim vượt ống, Xếp gạch, Bắn phi thuyền.
 // Màn hình 160×120 điểm ảnh, phóng to kiểu pixel. Phím: mũi tên / W A S D, Space; Esc để thoát.
+import { createKeys } from './keys.js';
 export const GAMES = [
   { id: 'snake', name: 'Rắn săn mồi', icon: '🐍', help: 'Mũi tên để đổi hướng, ăn táo để dài ra' },
   { id: 'breakout', name: 'Phá gạch', icon: '🧱', help: '← → điều khiển thanh đỡ, Space để thả bóng' },
@@ -32,7 +33,7 @@ export function createGames(box, { tone, store, key, onExit }) {
   }
   function stop() { cancelAnimationFrame(raf); G = null; }
   function loop(now) {
-    raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!G) return;
+    raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!G) return; KS.prune();
     if (!G.over && !G.paused) G.step(dt);
     g.fillStyle = PAL.bg; g.fillRect(0, 0, 160, 120); G.draw();
     drawNum(g, G.score, 3, 3, PAL.fg);
@@ -49,11 +50,12 @@ export function createGames(box, { tone, store, key, onExit }) {
     if (e.type === 'keydown') {
       if (e.code === 'Escape') { if (G) { menu(); } else onExit && onExit(); e.preventDefault(); e.stopPropagation(); return; }
       if (!G) return;
-      e.preventDefault(); e.stopPropagation(); if (!e.repeat) pressed.add(e.code); keys.add(e.code);
+      e.preventDefault(); e.stopPropagation(); KS.down(e);
       if (e.code === 'KeyP') G.paused = !G.paused;
       if (G.over && e.code === 'Space') start(G.id);
-    } else { keys.delete(e.code); }
+    } else { KS.up(e); }
   }
+  const KS = createKeys({ press: (c, { repeat }) => { if (!repeat) pressed.add(c); keys.add(c); }, release: (c) => keys.delete(c) }); // chịu được Telex
   addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
   function detach() { stop(); removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true); }
   const rnd = (n) => Math.floor(Math.random() * n);

@@ -52,13 +52,14 @@ const treeKinds = () => Object.fromEntries(['teal', 'teal2', 'olive', 'green', '
 // và ngoài vùng đổ bóng. Trước đây mỗi loại là 1 khối phủ cả đảo nên luôn bị vẽ hết – kể cả trong lượt tính bóng mỗi khung hình.
 // Hình ảnh y hệt (cùng hình, cùng vị trí, cùng màu), chỉ bớt việc thừa.
 const CELL = 64;
+export const CHUNKS = []; // world.js ẩn ô nằm hẳn trong sương khi phải rút ngắn tầm nhìn
 export function chunked(parent, g, m, list, cast, colors) {
   const cells = new Map(), v = new THREE.Vector3(), out = [];
   list.forEach((mm, i) => { v.setFromMatrixPosition(mm); const k = Math.floor(v.x / CELL) + ',' + Math.floor(v.z / CELL); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); });
   for (const idx of cells.values()) {
     const im = new THREE.InstancedMesh(g, m, idx.length);
     idx.forEach((i, j) => { im.setMatrixAt(j, list[i]); if (colors) im.setColorAt(j, colors[i % colors.length]); });
-    im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); im.matrixAutoUpdate = false; im.updateMatrix(); parent.add(im); out.push(im);
+    im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); im.matrixAutoUpdate = false; im.updateMatrix(); parent.add(im); out.push(im); CHUNKS.push(im);
   }
   return out[0];
 }
@@ -176,7 +177,7 @@ function buildLandmarks(W, { root, dyn, mesh, mat, col, rnd, h, addRock }) {
     // màn nước: lưới cong theo đường parabol (nước vọt qua mép đá rồi rơi thẳng), loe rộng dần về chân thác.
     // Shader: 3 lớp vệt nước chạy xuống ở tốc độ khác nhau + bọt trắng ở mép trên và chân thác, mờ dần hai bên.
     const geo = new THREE.PlaneGeometry(3.2, hgt, 10, 28), gp = geo.attributes.position;
-    for (let k = 0; k < gp.count; k++) { const v = (gp.getY(k) + hgt / 2) / hgt, drop = (1 - v) * hgt; gp.setZ(k, -0.7 + 0.42 * Math.sqrt(drop) + Math.sin(gp.getX(k) * 2.1) * 0.08); gp.setX(k, gp.getX(k) * (1 + (1 - v) * 0.3)); }
+    for (let k = 0; k < gp.count; k++) { const v = (gp.getY(k) + hgt / 2) / hgt, drop = (1 - v) * hgt; gp.setZ(k, -0.7 + 0.42 * Math.sqrt(Math.max(0, drop)) + Math.sin(gp.getX(k) * 2.1) * 0.08); gp.setX(k, gp.getX(k) * (1 + (1 - v) * 0.3)); }
     geo.computeVertexNormals();
     const fallU = { uT: { value: 0 }, uLit: { value: 1 } };
     const fallM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,

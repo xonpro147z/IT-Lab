@@ -95,7 +95,7 @@ export function createNPCs(C) {
       if (n.poseT > 0) { n.poseT -= dt; if (n.poseT <= 0) u.pose = n.kind === 'sit' || n.kind === 'fan' || (n.camp !== undefined && n.campSt === 'sit') ? 'sit' : n.kind === 'pc' ? 'piano' : 'idle'; }
       if (n.kind !== 'sit' && n.kind !== 'pc' && n.kind !== 'fan') { n.trig.x = n.x; n.trig.z = n.z; }
       // chỉ vẽ khi ở gần và tầng đang hiện
-      const vis = !opts.hide && dp < 46 && (!n.grp || n.grp.visible);
+      const vis = !opts.hide && dp < (opts.far || 46) && (!n.grp || n.grp.visible);
       n.av.visible = vis;
       if (vis) { n.av.position.set(n.x, n.y + (W.hAt ? W.hAt(n.x, n.z) : 0), n.z); n.av.rotation.y = n.face; u.speed = n.mv / 7.2; u.mps = n.mv; u.groundY = n.y; animate(n.av, dt); }
     }

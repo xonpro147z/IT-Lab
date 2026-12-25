@@ -1,6 +1,7 @@
 // 🪢 Sân kéo co 3D dùng chính nhân vật của học sinh: đội Xanh bên trái, đội Đỏ bên phải.
 // setRope(p): p ∈ [-1, 1], dương = dây lệch về đội Đỏ (phải). intro() chạy màn giới thiệu 2 đội + đếm ngược.
 import * as THREE from 'three';
+import { autoRes } from './perf.js';
 import { makeAvatar, animate, disposeAvatar } from './avatar.js';
 
 const SIDES = [{ n: 'ĐỘI XANH', c: '#0a84ff', e: '🔵' }, { n: 'ĐỘI ĐỎ', c: '#ff3b30', e: '🔴' }];
@@ -24,10 +25,10 @@ export function createTug3D(host, opt = {}) {
   const wrap = document.createElement('div'); wrap.className = 'tug3d'; host.appendChild(wrap);
   wrap.innerHTML = '<canvas></canvas><div class="t3-intro" hidden></div>';
   const cv = wrap.querySelector('canvas'), introEl = wrap.querySelector('.t3-intro');
-  const rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); rr.setPixelRatio(Math.min(devicePixelRatio, 1.5)); rr.outputColorSpace = THREE.SRGBColorSpace; rr.shadowMap.enabled = true;
+  const rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); let sunOn = () => {}; const res = autoRes(rr, { max: 1.5, onShadow: (v) => sunOn(v) }); rr.outputColorSpace = THREE.SRGBColorSpace; rr.shadowMap.enabled = true;
   const sc = new THREE.Scene(); sc.background = new THREE.Color('#9fd3ff'); sc.fog = new THREE.Fog('#9fd3ff', 28, 70);
   sc.add(new THREE.HemisphereLight('#ffffff', '#5d7a3a', 1.5));
-  const sun = new THREE.DirectionalLight('#fff3dc', 1.6); sun.position.set(-6, 14, 9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  const sun = new THREE.DirectionalLight('#fff3dc', 1.6); sun.position.set(-6, 14, 9); sun.castShadow = true; sunOn = (v) => { sun.castShadow = v; }; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 8, bottom: -8 }); sc.add(sun);
   const M = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o });
   const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.receiveShadow = true; sc.add(m); return m; };
@@ -112,9 +113,9 @@ export function createTug3D(host, opt = {}) {
   const camP = WIDE.p.clone(), camL = WIDE.l.clone(); let camTo = WIDE, shake = 0;
   let ropeX = 0, ropeT = 0, effort = [0, 0], result = null, intro = null, raf, last = performance.now(), dead = false;
   function frame(now) {
-    if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (dead) return; raf = requestAnimationFrame(frame); res(now); const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
-    if (cv.width !== Math.round(w * rr.getPixelRatio()) || cv.height !== Math.round(h * rr.getPixelRatio())) { rr.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    if (cv.width !== Math.floor(w * rr.getPixelRatio()) || cv.height !== Math.floor(h * rr.getPixelRatio())) { rr.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     if (intro) runIntro(now);
     const prev = ropeX; ropeX += (ropeT - ropeX) * Math.min(1, dt * 2.2); const vel = (ropeX - prev) / Math.max(dt, 1e-3);
     rope.position.x = ropeX; teams[0].position.x = ropeX; teams[1].position.x = ropeX;

@@ -1,4 +1,18 @@
 # CHANGELOG
+- 2.1.1 (Di chuyển mượt, chịu được Telex):
+  - Sửa lỗi: đang giữ W A S D mà khựng lại. Trước đây mỗi lần gợi ý nhỏ hiện hoặc ẩn trên màn hình, phím đang giữ bị xoá.
+  - Sửa lỗi: bật Telex (UniKey, EVKey, OpenKey…) thì đi giật hoặc rẽ sai hướng. Phần đọc phím mới (keys.js) bỏ qua cú nhả phím giả của bộ gõ và nhận ra phím thật từ dấu. Dùng cho đảo, Phòng tranh, Zombie và trò chơi ở Phòng tin học.
+  - Xuống dốc bám mặt đất, lên bậc thang êm; nhịp chân theo tốc độ; mép bóng cây và nhà không rung khi đi.
+- 2.1.0 (60 hình/giây và chia đề lại):
+  - Đồ hoạ: mọi mức (Tự động, Đẹp, Nhẹ) đều nhắm 60 hình/giây. Máy không kịp thì tự hạ độ nét, hậu kỳ, bóng, cỏ, tầm nhìn theo 9 bậc; dư sức thì nâng lại. Mức hợp với máy được nhớ cho lần sau. Bỏ khoá 30 hình/giây ở máy yếu.
+  - Gộp khối tĩnh, gộp chi tiết nhân vật (khoảng 25–40 lượt vẽ còn khoảng 10), 10 đèn điểm còn 2. Áp dụng cả cho kéo co, phòng tranh, phòng ở, khám phá phần cứng, lắp ráp 3D. F3 hiện thêm "mức".
+  - Sửa lỗi: trong Đấu nhanh, Kéo co, Đua sao, Hacker, Zombie, Phòng tranh, phương án không được trộn nên đáp án đúng gần như luôn ở ô đầu.
+  - Sửa lỗi: câu có 5 phương án trở lên mà đáp án đúng ở ô thứ 5 thì trò chơi chấm nhầm đáp án A.
+  - Bộ chia đề mới (pick.js) dùng chung: chia đều chủ đề, đủ dạng câu, ưu tiên câu chưa gặp và câu từng sai, đáp án rải đều các ô.
+  - Trò chơi dùng thêm câu ghép nối, sắp xếp, nhiều đáp án, thả xuống. Câu sai khi chơi vào sổ tay câu sai; cuối ván Phòng tranh có phần xem lại.
+  - Trang IC3 GS6 Level 1, 2 có lại Thi thử (45 câu, 50 phút), luyện từng chủ đề, Thử thách 60 giây.
+  - Ngân hàng IC3 thêm 56 câu: 113 → 169 câu, mỗi chủ đề 12–13 câu mỗi Level.
+  - Đoàn tàu tri thức xếp lại, không còn cắt mất ô 5 và toa 6. Thầy cô chọn được số câu lấy từ đề khi tạo phòng.
 - 2.0.3 (Vào đảo khi mạng chậm):
   - Sửa lỗi: vừa vào đảo đã bị đẩy ra dù máy có mạng. Trước đây chỉ hỏi mạng một lần, chậm là đẩy ra ngay; giờ thử lại trong 25 giây.
   - Dùng lại một phiên Firebase thay vì xin mới ở mỗi lệnh: đăng nhập nhanh hơn khi mạng chậm.

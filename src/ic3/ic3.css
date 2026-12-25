@@ -381,3 +381,18 @@ mark.qhl { background: linear-gradient(transparent 12%, #fff176 12%, #ffe94d 88%
 .ic3-modal { padding: 12px; box-sizing: border-box; overflow: auto; }
 .ic3-modal > .card { max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; }
 @media (max-height: 640px) { .ic3-modal > .card { padding: 16px 18px; } .ic3-modal h3 { font-size: 18px; } }
+
+/* Tự luyện với ngân hàng có sẵn */
+.bank-box { margin: 14px 0 26px; }
+.bk-top { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+.bk-top button { text-align: left; border: 0; border-radius: 20px; padding: 20px 22px; color: #fff; cursor: pointer; font: inherit; display: grid; gap: 4px; }
+.bk-top b { font-size: 20px; } .bk-top span { font-size: 14px; } .bk-top em { font-style: normal; font-weight: 700; font-size: 14px; margin-top: 6px; }
+.bk-mock { background: #1f4fa3; } .bk-chal { background: #a8361f; }
+.bank-box .tph small { font-weight: 500; color: var(--ink3); margin-left: 8px; }
+.bk-doms { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.bk-doms button { text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; cursor: pointer; font: inherit; color: var(--ink); display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 8px 10px; }
+.bk-doms i { font-style: normal; font-size: 24px; } .bk-doms b { font-size: 14.5px; line-height: 1.3; }
+.bk-bar { grid-column: 1 / -1; height: 7px; border-radius: 4px; background: #e8e8ed; overflow: hidden; } .bk-bar u { display: block; height: 100%; background: var(--c); }
+.bk-doms small { grid-column: 1 / -1; color: var(--ink3); font-size: 12.5px; }
+.bk-top button:hover, .bk-doms button:hover { filter: brightness(1.06); } .bk-top button:focus-visible, .bk-doms button:focus-visible { outline: 3px solid #0071e3; outline-offset: 2px; }
+@media (max-width: 760px) { .bk-top { grid-template-columns: 1fr; } }

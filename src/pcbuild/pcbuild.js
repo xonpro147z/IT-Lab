@@ -91,7 +91,7 @@ composer.addPass(bloom);
 composer.addPass(new OutputPass());
 function applyQuality() {
   const hi = QUALITY === 'high', lo = QUALITY === 'low';
-  renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : lo ? 0.85 : 1));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : lo ? [0.85, 0.7, 0.55][lowStep] : 1));
   renderer.shadowMap.type = hi ? THREE.VSMShadowMap : THREE.PCFShadowMap;
   key.castShadow = !lo; inside.intensity = lo ? 140 : 110; inside2.visible = !lo;
   key.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024); key.shadow.map?.dispose(); key.shadow.map = null;
@@ -101,17 +101,19 @@ function applyQuality() {
   fpsProbe = { t0: 0, n: 0 };
   resize();
 }
-// Tự hạ mức đồ hoạ nếu máy chạy không mượt (chỉ ở chế độ Tự động)
+// Tự hạ mức đồ hoạ nếu máy chạy không mượt
 let fpsProbe = { t0: 0, n: 0 };
+let lowStep = 0;
 function probeFps(now) {
-  if (QSET !== 'auto' || QUALITY === 'low' || document.hidden) return;
-  if (!fpsProbe.t0) { fpsProbe = { t0: now, n: 0 }; return; }
+  if (document.hidden || (QUALITY === 'low' && lowStep >= 2)) return; // mức nào cũng nhắm 60 khung/giây: hụt thì tự hạ
+  const gap = now - fpsProbe.last; fpsProbe.last = now; if (gap > 250) fpsProbe.t0 = 0; // đang nạp mô hình: đo lại từ đầu
+  if (!fpsProbe.t0) { fpsProbe = { t0: now, n: 0, last: now }; return; }
   fpsProbe.n++;
   const dt = now - fpsProbe.t0;
-  if (dt > 4000) {
+  if (dt > 1500) {
     const fps = (fpsProbe.n * 1000) / dt;
-    if (fps < 24) { QUALITY = QUALITY === 'high' ? 'medium' : 'low'; applyQuality(); }
-    else fpsProbe = { t0: now, n: 0 };
+    if (fps < 52) { if (QUALITY === 'low') lowStep++; else QUALITY = QUALITY === 'high' ? 'medium' : 'low'; applyQuality(); }
+    else fpsProbe = { t0: now, n: 0, last: now };
   }
 }
 const world = new THREE.Group(); scene.add(world);
@@ -953,7 +955,7 @@ function loop() {
 }
 
 // ================= Khởi tạo =================
-$('#btnQuality') && ($('#btnQuality').onclick = () => { const order = ['auto', 'high', 'medium', 'low']; QSET = order[(order.indexOf(QSET) + 1) % 4]; localStorage.setItem('thl.pc.quality', QSET); QUALITY = QSET === 'auto' ? detectQuality() : QSET; applyQuality(); });
+$('#btnQuality') && ($('#btnQuality').onclick = () => { const order = ['auto', 'high', 'medium', 'low']; QSET = order[(order.indexOf(QSET) + 1) % 4]; localStorage.setItem('thl.pc.quality', QSET); lowStep = 0; QUALITY = QSET === 'auto' ? detectQuality() : QSET; applyQuality(); });
 $('#btnGlass') && ($('#btnGlass').onclick = () => { S.glass = !S.glass; world.traverse((o) => { if (o.name === 'glass') o.visible = S.glass; }); $('#btnGlass').textContent = 'Kính hông: ' + (S.glass ? 'Bật' : 'Tắt'); });
 placeCase();
 applyQuality();

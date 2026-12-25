@@ -2,6 +2,7 @@
 // 4 làn = 4 phương án A–D. Đúng: cả hàng phòng thủ bắn (làn được chọn bắn đôi), +năng lượng. Sai/hết giờ: zombie lao lên, căn cứ mất máu.
 // Bảng câu hỏi + đáp án là HTML cố định phía trên (tự xuống dòng, không cắt chữ); chiến trường là 1 canvas, sprite vẽ sẵn 1 lần (atlas).
 // zombieGame({ shell, C, shuffle, esc }, src) – shell = soloShell(...) của modes.js
+import { createKeys } from './keys.js';
 const L = ['A', 'B', 'C', 'D'], BASE_X = 0.17, WAVES = 5;
 // loại zombie: tốc độ (bề ngang sân/giây), máu, sát thương căn cứ – hình dáng khác hẳn nhau, không liên quan đáp án
 const ZT = { walk: { spd: 0.024, hp: 2, dmg: 10, s: 1, name: 'Zombie thường' }, fast: { spd: 0.048, hp: 1, dmg: 8, s: 0.88, name: 'Zombie nhanh' }, tank: { spd: 0.014, hp: 5, dmg: 15, s: 1.08, name: 'Zombie giáp' }, boss: { spd: 0.011, hp: 3, dmg: 40, s: 1.5, name: 'Trùm Virus' } };
@@ -48,7 +49,7 @@ function robotSprite() { return mk(80, 80, (g) => { g.fillStyle = '#b0bec5'; rr(
 let ATLAS = null; // dùng chung giữa các lần chơi
 function atlas() { if (!ATLAS) { ATLAS = { z: {}, kid: [kidSprite(0), kidSprite(1)], robot: robotSprite() }; for (const t in ZT) ATLAS.z[t] = [0, 1, 2, 3].map((f) => zombieSprite(t, f)); } return ATLAS; }
 
-export function zombieGame({ shell: sh, C, shuffle, esc, meme = () => {} }, src) {
+export function zombieGame({ shell: sh, C, shuffle, deal, note, esc, meme = () => {} }, src) {
   const pool = src.pool.filter((q) => q.o && q.o.length >= 2 && q.o.length <= 4);
   if (pool.length < 3) { sh.close(); return C.toast('Bộ câu hỏi này chưa đủ câu 2–4 đáp án cho Chặn Zombie.'); }
   const A = atlas(), low = !!(globalThis.THL_LOW || globalThis.THL_TINY);
@@ -58,13 +59,13 @@ export function zombieGame({ shell: sh, C, shuffle, esc, meme = () => {} }, src)
   const $ = (s) => sh.body.querySelector(s), cv = $('canvas'), g = cv.getContext('2d'), ov = $('.zd-ov');
   const S = { hp: 100, shield: 0, power: 1, robot: 0, slowT: 0, energy: 0, score: 0, wave: 0, phase: 'guide', streak: 0, ok: 0, n: 0, res: new Map(), review: false };
   let zs = [], shots = [], puffs = [], spawnQ = [], spawnT = 0, robotT = 0, fireT = [0, 0, 0, 0], shake = 0;
-  let qTok = 0, deck = shuffle(pool), qi = -1, q = null, qState = null, timers = [], raf = 0, last = performance.now(), gate = 0, W = 0, H = 0, bg = null, dpr = 1;
+  let qTok = 0, deck = deal(pool), qi = -1, q = null, qState = null, timers = [], raf = 0, last = performance.now(), gate = 0, W = 0, H = 0, bg = null, dpr = 1;
   const later = (ms, f) => { const t = setTimeout(f, ms); timers.push(t); };
   // ---------- câu hỏi ----------
   function nextQ() {
     if (S.phase !== 'wave' && !S.review) return;
     qTok++; if (S.review && S.n >= S.reviewEnd) return results();
-    qi++; if (qi >= deck.length) { deck = shuffle(pool); qi = 0; }
+    qi++; if (qi >= deck.length) { deck = deal(pool); qi = 0; }
     q = deck[qi]; S.n++; $('.zd').classList.remove('noq');
     const len = (q.q + q.o.join(' ')).length, read = Math.max(3, Math.min(10, len / 18)); // câu dài: được đọc lâu hơn, zombie đi chậm trong lúc đọc
     qState = { done: false, readUntil: performance.now() + read * 1000, until: performance.now() + (read + 20) * 1000 };
@@ -76,7 +77,7 @@ export function zombieGame({ shell: sh, C, shuffle, esc, meme = () => {} }, src)
   function answer(i) {
     if (!q || !qState || qState.done || (S.phase !== 'wave' && !S.review) || i >= q.o.length) return;
     qState.done = true; const ok = i === q.a; // mỗi câu chỉ tính 1 lần
-    if (!S.res.has(q)) S.res.set(q, { ok, pick: i }); if (ok) S.ok++; meme(ok);
+    if (!S.res.has(q)) { S.res.set(q, { ok, pick: i }); note(q, ok); } if (ok) S.ok++; meme(ok);
     sh.body.querySelectorAll('[data-o]').forEach((b) => { const k = +b.dataset.o; b.disabled = true; b.classList.toggle('good', k === q.a); b.classList.toggle('bad', k === i && !ok); });
     if (ok) {
       S.streak++; const e = 10 + Math.min(10, S.streak * 2); S.energy += e; S.score += 100 + S.streak * 10; say(`✔ Chính xác! +${e} ⚡`, 'ok'); C.audio && C.audio.sfx('star');
@@ -182,9 +183,10 @@ export function zombieGame({ shell: sh, C, shuffle, esc, meme = () => {} }, src)
   // hướng dẫn + đếm ngược
   ov.className = 'zd-ov show'; ov.innerHTML = `<div class="zd-card"><h2>🧟 Chặn Zombie – bảo vệ IT-Lab!</h2><ol><li>4 làn A–D ứng với 4 đáp án. Chọn bằng chuột, chạm, phím <b>A–D</b> hoặc <b>1–4</b>.</li><li>Đúng: cả hàng phòng thủ bắn đẩy lùi zombie (làn em chọn bắn đôi), nhận ⚡ năng lượng.</li><li>Sai hoặc hết giờ: zombie lao lên, căn cứ mất máu. Câu dài: zombie đi chậm trong lúc em đọc.</li><li>${WAVES} đợt. Nghỉ giữa đợt dùng ⚡ để nâng cấp. Trùm Virus chỉ gục khi em trả lời đúng liên tiếp 3 câu.</li></ol><div class="zd-types">${Object.keys(ZT).map((t) => `<span><img src="${A.z[t][0].toDataURL()}" alt=""><small>${ZT[t].name}</small></span>`).join('')}</div><button class="btn red" data-go>Sẵn sàng ›</button></div>`;
   ov.querySelector('[data-go]').onclick = () => { let n = 3; ov.innerHTML = `<div class="zd-cnt">${n}</div>`; const tick = () => { n--; if (n > 0) { ov.innerHTML = `<div class="zd-cnt">${n}</div>`; later(800, tick); } else startWave(); }; later(800, tick); };
-  const onKey = (e) => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; const i = 'abcd'.indexOf(e.key.toLowerCase()), j = '1234'.indexOf(e.key); if (i >= 0 || j >= 0) answer(i >= 0 ? i : j); };
-  addEventListener('keydown', onKey);
+  const KS = createKeys({ press: (c, { repeat }) => { const i = ['KeyA', 'KeyB', 'KeyC', 'KeyD'].indexOf(c), j = /^(Digit|Numpad)[1-4]$/.test(c) ? +c.slice(-1) - 1 : -1; if (!repeat && (i >= 0 || j >= 0)) answer(i >= 0 ? i : j); } });
+  const onKey = (e) => { if (!(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) KS.down(e); }, offKey = (e) => KS.up(e);
+  addEventListener('keydown', onKey); addEventListener('keyup', offKey);
   raf = requestAnimationFrame(frame);
-  sh.o._stop = () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); timers.forEach(clearTimeout); clearTimeout(say.t); };
+  sh.o._stop = () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', offKey); timers.forEach(clearTimeout); clearTimeout(say.t); };
   return S; // để kiểm thử
 }

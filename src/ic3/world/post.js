@@ -28,16 +28,16 @@ export function createPost(renderer, scene, camera) {
   for (const v of [bloom.materialHighPassFilter, bloom.compositeMaterial, bloom.blendMaterial, ...bloom.separableBlurMaterials]) if (v && v.isShaderMaterial) v.onBeforeCompile = () => {};
   const px = new THREE.Vector2(), uInv = { value: camera.projectionMatrixInverse };
   const ao = own({
-    uniforms: { tDepth: { value: depth }, uInv, uProj: { value: camera.projectionMatrix }, uPx: { value: px } },
-    fragmentShader: VIEWPOS + `uniform mat4 uProj; uniform vec2 uPx;
+    uniforms: { tDepth: { value: depth }, uInv, uProj: { value: camera.projectionMatrix }, uPx: { value: px }, uN: { value: 16 } },
+    fragmentShader: VIEWPOS + `uniform mat4 uProj; uniform vec2 uPx; uniform float uN;
       void main(){ vec3 p = vpos(vUv); if (-p.z > 170.0) { gl_FragColor = vec4(1.0); return; }
         vec3 l = vpos(vUv - vec2(uPx.x, 0.0)), r = vpos(vUv + vec2(uPx.x, 0.0)), d = vpos(vUv - vec2(0.0, uPx.y)), u = vpos(vUv + vec2(0.0, uPx.y));
         vec3 dx = abs(l.z - p.z) < abs(r.z - p.z) ? p - l : r - p, dy = abs(d.z - p.z) < abs(u.z - p.z) ? p - d : u - p, n = normalize(cross(dx, dy));
         float ang = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0;
-        for (int i = 0; i < 16; i++) { float f = (float(i) + 0.5) / 16.0, R = mix(0.12, 1.7, f * f), a = ang + float(i) * 2.39996;
+        for (int i = 0; i < 16; i++) { if (float(i) >= uN) break; float f = (float(i) + 0.5) / uN, R = mix(0.12, 1.7, f * f), a = ang + float(i) * 2.39996;
           vec2 o = vec2(cos(a), sin(a)) * R * vec2(uProj[0][0], uProj[1][1]) * 0.5 / -p.z; vec3 q = vpos(vUv + o) - p; float L = length(q) + 1e-4;
           sum += max(0.0, dot(n, q / L) - 0.12) * smoothstep(2.6, 0.4, L); }
-        float k = clamp(1.0 - sum / 16.0 * 2.5, 0.0, 1.0); gl_FragColor = vec4(mix(k, 1.0, smoothstep(80.0, 160.0, -p.z))); }` });
+        float k = clamp(1.0 - sum / uN * 2.5, 0.0, 1.0); gl_FragColor = vec4(mix(k, 1.0, smoothstep(80.0, 160.0, -p.z))); }` });
   const blur = own({
     uniforms: { tDepth: { value: depth }, uInv, tAO: { value: aoRT.texture }, uDir: { value: new THREE.Vector2() } },
     fragmentShader: VIEWPOS + `uniform sampler2D tAO; uniform vec2 uDir;
@@ -61,6 +61,8 @@ export function createPost(renderer, scene, camera) {
   const quad = new FullScreenQuad(ao), size = new THREE.Vector2();
   const pass = (m, t) => { quad.material = m; renderer.setRenderTarget(t); quad.render(renderer); };
   return {
+    // rút gọn: khử răng cưa 2 mẫu, bóng khe 8 mẫu, bỏ xoá phông
+    lite(on) { this.isLite = on; ao.uniforms.uN.value = on ? 8 : 16; const n = on ? 2 : 4; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } },
     // st: trạng thái trời; focus: khoảng cách tới nhân vật; dof: 0 tắt xoá phông (bản đồ, chụp ảnh)
     render(st, focus, dof = 1) {
       renderer.getDrawingBufferSize(size);
@@ -71,7 +73,7 @@ export function createPost(renderer, scene, camera) {
       blur.uniforms.tAO.value = aoRT.texture; blur.uniforms.uDir.value.set(2 * px.x, 0); pass(blur, aoRT2);
       blur.uniforms.tAO.value = aoRT2.texture; blur.uniforms.uDir.value.set(0, 2 * px.y); pass(blur, aoRT);
       bloom.strength = 0.26 + 0.3 * (st.night || 0); bloom.threshold = 1.05 - 0.3 * (st.night || 0); bloom.render(renderer, null, rt, 0, false);
-      const u = comp.uniforms; u.uFocus.value = focus; u.uDof.value = dof; u.uNight.value = st.night || 0; u.uWarm.value = st.warm || 0; u.uT.value = (u.uT.value + 1) % 61;
+      const u = comp.uniforms; u.uFocus.value = focus; u.uDof.value = this.isLite ? 0 : dof; u.uNight.value = st.night || 0; u.uWarm.value = st.warm || 0; u.uT.value = (u.uT.value + 1) % 61;
       pass(comp, null); renderer.info.autoReset = auto;
     },
   };

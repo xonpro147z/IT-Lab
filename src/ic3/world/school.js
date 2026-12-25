@@ -4,9 +4,11 @@
 // Tường & mái của toà nhà nằm riêng (không gộp chung với đảo) để làm mờ / ẩn tầng trên khi học sinh vào trong.
 import * as THREE from 'three';
 import { makeFire, makeFountain, pavingMat } from './nature.js';
-import { plantIsland2 } from './scenery.js';
+import { plantIsland2, chunked } from './scenery.js';
+import { plainKey } from './perf.js';
+import { bakeInto } from './map.js';
 import { fbm } from './terrain.js';
-import { put, grain, groundMat, roadAttr, tileRoof, solarRoof, kmat } from './isle.js';
+import { put, flushKit, grain, groundMat, roadAttr, tileRoof, solarRoof, kmat } from './isle.js';
 
 export const ISLAND2 = { x: 140, z: -140, r: 72 };
 export const BRIDGE = { a: [60, -60], b: [94, -94], w: 2.7, y: 0.3 };
@@ -61,9 +63,10 @@ export function screenTex(kind = 'desk') {
 function mergeGroup(grp) {
   grp.updateMatrixWorld(true);
   const groups = new Map(), toRemove = [];
-  grp.traverse((o) => { if (!o.isMesh || o.material.map || o.userData.keep) return; const key = o.material.uuid + (o.castShadow ? 's' : 'n'); if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, list: [] }); groups.get(key).list.push(o); toRemove.push(o); });
+  grp.traverse((o) => { if (!o.isMesh || o.material.map || o.userData.keep) return; const pk = plainKey(o.material), key = (pk || o.material.uuid) + (o.castShadow ? 's' : 'n'); if (!groups.has(key)) groups.set(key, { m: o.material, pk, cast: o.castShadow, list: [] }); groups.get(key).list.push(o); toRemove.push(o); });
   for (const o of toRemove) o.parent.remove(o);
-  for (const { m, cast, list } of groups.values()) {
+  for (const { m, pk, cast, list } of groups.values()) {
+    if (pk) { bakeInto(grp, list, m, cast); continue; }
     let n = 0; const parts = list.map((o) => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld); n += g.attributes.position.count; return g; });
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let off = 0;
     for (const g of parts) { pos.set(g.attributes.position.array, off * 3); if (g.attributes.normal) nor.set(g.attributes.normal.array, off * 3); off += g.attributes.position.count; g.dispose(); }
@@ -463,6 +466,7 @@ export function buildSchool(W, H) {
   W.npcSpots = [[PLAZA.x + 6, PLAZA.z - 4], [112, -120], [126, -172], [150, -171], [138, -179], [118, -185], [156, -185], [130, -185.5], [111, -150], [134, -138], [156, -134], [90, -144], [90, -153], [172, -140], [190, -142], [128, -108], [170, -112], [148, -129], [100, -112], [160, -176]];
   W.npcSpots.push(...(W.npcSpots2 || []));
   W.plant2();
+  for (const g of bg.children) if (g.isGroup) flushKit(g, chunked); // giàn hoa, đèn, tượng trên mái: mỗi loại một lượt vẽ
   W.school = { roofs: W.roofs };
   return bg;
 }

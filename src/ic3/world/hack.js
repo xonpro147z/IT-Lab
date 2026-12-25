@@ -58,7 +58,7 @@ export function createHackPlay(root, o) {
     <div class="hk-main"><aside class="hk-me"></aside><section class="hk-stage"><div class="hk-c"></div><div class="hk-rec" hidden></div></section><aside class="hk-board"><h4>🏆 Bảng ₿</h4><ol></ol></aside></div>`;
   const $ = (s) => root.querySelector(s), C = $('.hk-c'), REC = $('.hk-rec');
   root.querySelector('[data-exit]').onclick = () => o.exit();
-  let stopRepair = () => {}, sub = 'pick', myPw = '', order = shuffle(o.pool.map((_, i) => i)), qp = 0, cur = null, wait = null, timer = 0, lastSc = null, rm = null;
+  let stopRepair = () => {}, sub = 'pick', myPw = '', order = o.deal(o.pool), qp = 0, cur = null, wait = null, timer = 0, lastSc = null, rm = null;
   const later = (ms, fn) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
 
   function view(html, cls = '') { C.className = 'hk-c ' + cls; C.innerHTML = html; }
@@ -71,12 +71,12 @@ export function createHackPlay(root, o) {
   }
   // ---------- 2. câu hỏi ----------
   function next() {
-    sub = 'q'; if (qp >= order.length) { order = shuffle(order); qp = 0; } cur = o.pool[order[qp++]];
+    sub = 'q'; if (qp >= order.length) { order = o.deal(o.pool); qp = 0; } cur = order[qp++];
     view(`<div class="hk-q">${esc(cur.q)}</div><div class="md-opts n${cur.o.length}">${cur.o.map((x, i) => `<button data-o="${i}" style="--c:${OPT_C[i]}"><i>${OPT_S[i]}</i>${esc(x)}</button>`).join('')}</div>`, 'in');
     C.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => answer(+b.dataset.o)));
   }
   function answer(i) {
-    if (sub !== 'q') return; sub = 'fb'; const ok = i === cur.a;
+    if (sub !== 'q') return; sub = 'fb'; const ok = i === cur.a; o.note(cur, ok);
     C.querySelectorAll('[data-o]').forEach((b) => { b.disabled = true; b.classList.add(+b.dataset.o === cur.a ? 'ok' : +b.dataset.o === i ? 'no' : 'dim'); });
     C.insertAdjacentHTML('beforeend', `<div class="hk-fb ${ok ? 'ok' : 'no'}">${ok ? '✅ Chính xác! Mở ổ dữ liệu…' : '❌ Chưa đúng – đáp án: <b>' + esc(cur.o[cur.a]) + '</b>'}</div>`);
     o.sfx(ok ? 'star' : 'pop'); later(ok ? 800 : 2000, ok ? chests : next);

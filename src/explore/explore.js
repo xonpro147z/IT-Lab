@@ -1,5 +1,6 @@
 // Phân hệ Khám phá phần cứng: tìm kiếm + xem mô hình 3D + thông tin + đố vui
 import * as THREE from 'three';
+import { autoRes } from '../ic3/world/perf.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/three/RoomEnvironment.js';
 import { HW, HW_CATS } from './hw-data.js';
@@ -26,7 +27,7 @@ ITEMS.forEach((it) => { it.hay = norm([it.name, it.en, ...(it.aka || []), HW_CAT
 const canvas = $('#c3d');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const res = autoRes(renderer);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
@@ -75,7 +76,7 @@ function loop() {
   // vật dựng từ ảnh chụp xiên: lắc qua lại thay vì xoay tròn
   if (sway && current) { controls.autoRotate = false; if (swayOn) current.rotation.y = Math.sin(performance.now() / 1400) * sway * 0.8; }
   else if (current) current.rotation.y = 0;
-  controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
+  res(performance.now()); controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
 }
 $('#btnRotate').onclick = () => { swayOn = !swayOn; controls.autoRotate = !controls.autoRotate; $('#btnRotate').textContent = 'Tự xoay: ' + (controls.autoRotate ? 'Bật' : 'Tắt'); };
 $('#btnReset').onclick = () => { if (home) { camera.position.copy(home); controls.target.set(0, 0, 0); } };

@@ -7,7 +7,7 @@ import { GROUPS, OTHER, subjOf } from './subjects.js';
 import { onState, isMuted, setMuted, rankArrows, resetRanks } from './arena-fx.js';
 
 const DOMS = ['Kiến thức cơ bản về công nghệ', 'Công dân số', 'Quản lí thông tin', 'Sáng tạo nội dung', 'Truyền thông', 'Cộng tác', 'An toàn và bảo mật'];
-const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+import { pickQs } from './pick.js';
 let ST = null, timer = 0, lastPhaseKey = '', ctx = null;
 import { createMountain } from './world/mountain.js';
 let MT = null; // cảnh núi trên bảng giáo viên (giữ qua các lần cập nhật)
@@ -187,6 +187,7 @@ function renderSetup() {
       <div class="arform">
         <label>Tên trận<input class="field" id="arTitle" value="Đấu trường IC3"></label>
         <label>Chọn đề đã soạn<select class="field" id="arSrc">${sets.length ? GROUPS.map((g) => g.subs.map((sj) => { const L = sets.filter((x) => subjOf(x).id === sj.id); return L.length ? `<optgroup label="${esc(sj.n)} · ${sj.k}">${L.map((x) => `<option value="S:${esc(x.id)}">${esc(x.title)} (${x.qs.length} câu)</option>`).join('')}</optgroup>` : ''; }).join('')).join('') + (sets.some((x) => subjOf(x) === OTHER) ? `<optgroup label="Chưa xếp môn">${sets.filter((x) => subjOf(x) === OTHER).map((x) => `<option value="S:${esc(x.id)}">${esc(x.title)} (${x.qs.length} câu)</option>`).join('')}</optgroup>` : '') : '<option value="">— Chưa có đề nào: hãy soạn đề ở mục Ôn luyện · Đề —</option>'}</select></label>
+        <label id="arCountL">Số câu lấy từ đề<select class="field" id="arCount">${[0, 10, 15, 20, 30, 45].map((n) => `<option value="${n}">${n ? n + ' câu' : 'Cả đề (tối đa 60)'}</option>`).join('')}</select></label>
         <label class="ar-self" hidden>Thời gian chơi<select class="field" id="arDur">${[3, 5, 7, 10, 15].map((n) => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n} phút</option>`).join('')}</select></label>
         <label class="ar-mast" hidden>Ngọn núi<select class="field" id="arMap"><option value="snow">🏔️ Đỉnh Tuyết – Himalaya</option><option value="volcano">🌋 Núi Lửa – Đảo Lửa</option><option value="jungle">⛰️ Fansipan – Hoàng Liên Sơn</option></select></label>
         <label class="ar-mast" hidden>Số câu leo núi<select class="field" id="arNq">${[10, 15, 20, 30, 0].map((n) => `<option value="${n}" ${n === 15 ? 'selected' : ''}>${n ? n + ' câu' : 'Cả đề'}</option>`).join('')}</select></label>
@@ -201,7 +202,7 @@ function renderSetup() {
     const syncTitle = () => { const x = sets.find((y) => 'S:' + y.id === $('#arSrc').value); if (x) $('#arTitle').value = x.title; }; $('#arSrc').onchange = syncTitle; syncTitle();
     if (window.__arenaPick) { const o = $('#arSrc').querySelector(`option[value="S:${window.__arenaPick}"]`); if (o) { $('#arSrc').value = o.value; $('#arTitle').value = o.textContent.replace(/ \(\d+ câu\)$/, ''); } window.__arenaPick = null; } // bấm "▶ Chơi" ở Thư viện
     let mode = 'classic';
-    const showOpts = () => { const self = ['hacker', 'cafe', 'mastery', 'tug'].includes(mode); document.querySelectorAll('.ar-self').forEach((e) => (e.hidden = !self)); document.querySelectorAll('.ar-cls').forEach((e) => (e.hidden = self)); document.querySelectorAll('.ar-mast').forEach((e) => (e.hidden = mode !== 'mastery')); document.querySelectorAll('.ar-team').forEach((e) => (e.hidden = mode !== 'team')); if (self && +$('#arCount').value < 15) $('#arCount').value = '20'; };
+    const showOpts = () => { const self = ['hacker', 'cafe', 'mastery', 'tug'].includes(mode); document.querySelectorAll('.ar-self').forEach((e) => (e.hidden = !self)); document.querySelectorAll('.ar-cls').forEach((e) => (e.hidden = self)); document.querySelectorAll('.ar-mast').forEach((e) => (e.hidden = mode !== 'mastery')); document.querySelectorAll('.ar-team').forEach((e) => (e.hidden = mode !== 'team')); $('#arCountL').hidden = mode === 'mastery'; /* Leo núi có ô số câu riêng */ };
     $('#arModes').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; document.querySelectorAll('#arModes button').forEach((x) => x.classList.toggle('on', x === b)); showOpts(); };
     $('#arCreate').onclick = async () => {
       const src = $('#arSrc').value, simple = $('#arSimple').checked;
@@ -209,7 +210,9 @@ function renderSetup() {
       let pool = st0.qs.map((q) => ({ ...q })); // dùng toàn bộ câu của đề
       if (simple) { const p2 = pool.filter((q) => q.t === 'one' || q.t === 'multi' || q.t === 'yesno' || q.t === 'drop'); if (p2.length >= 3) pool = p2; }
       if (!pool.length) return toast('Nguồn này chưa có câu hỏi.');
-      const qs = shuffle(pool).map((q) => { const x = { ...q }; delete x._set; delete x._base; delete x.okm; delete x.nom; return x; });
+      // đủ dạng câu, hai câu liền nhau khác dạng; đề dài hơn số câu cần thì rút đều
+      const want = mode === 'mastery' ? +$('#arNq').value : +$('#arCount').value;
+      const qs = pickQs(pool, Math.min(60, want || 60)).map((q) => { const x = { ...q }; delete x._set; delete x._base; delete x.okm; delete x.nom; return x; });
       try { ST = await T.arena('create', { title: $('#arTitle').value, qs, setId: st0.id, time: +$('#arTime').value, mode, dur: +$('#arDur').value, teams: +$('#arTeams').value, nq: +$('#arNq').value, goal: +$('#arGoal').value, hint: !!($('#arHint') && $('#arHint').checked), map: $('#arMap').value }); render(); }
       catch (e) { toast('Không tạo được phòng: ' + e.message); }
     };

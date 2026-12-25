@@ -2,6 +2,7 @@
 import L1 from './bank-l1.js';
 import { LV, LV_TITLE, levelInfo, track, keepXP, mergeProf } from './levels.js';
 import L2 from './bank-l2.js';
+import { pickQs, noteSeen, whoOf } from './pick.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, isLesson, cover } from './subjects.js';
 import { showLesson, lessonCSS } from './lessonview.js';
 import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, hideMeme, pickMeme, mediaEl, fmt as rich } from './qrender.js';
@@ -268,15 +269,32 @@ function viewSubject() {
   app.innerHTML = `<div class="subjpage">
     <div class="sjhead" style="--c:${sj.c}"><button class="btn sm ghost" id="sjBack">‹ Kệ sách</button>${cover(sj, 'big')}<div><h1>${esc(sj.n)}</h1><p class="muted">${sj.k || ''}${sj.k ? ' · ' : ''}${SETS.length} đề ôn luyện · ${LES.length} bài giảng</p>
       <div class="area-seg"><button data-ar="practice" class="${curArea === 'practice' ? 'on' : ''}">📝 Ôn luyện (${SETS.length})</button><button data-ar="lessons" class="${curArea === 'lessons' ? 'on' : ''}">🎞️ Bài giảng (${LES.length})</button></div></div></div>
-    ${list.length ? topics.map((x) => `<h3 class="tph">${esc(x.t.n)}</h3><div class="tsets">${x.l.map(card).join('')}</div>`).join('') + (loose.length ? `<h3 class="tph">${topics.length ? 'Tổng hợp' : ''}</h3><div class="tsets">${loose.map(card).join('')}</div>` : '')
+    ${bankBox(sj)}${list.length ? topics.map((x) => `<h3 class="tph">${esc(x.t.n)}</h3><div class="tsets">${x.l.map(card).join('')}</div>`).join('') + (loose.length ? `<h3 class="tph">${topics.length ? 'Tổng hợp' : ''}</h3><div class="tsets">${loose.map(card).join('')}</div>` : '')
       : `<div class="card sjempty"><div style="font-size:52px">${curArea === 'lessons' ? '🎞️' : '📝'}</div><h3>${curArea === 'lessons' ? 'Chưa có bài giảng' : 'Chưa có đề ôn luyện'}</h3><p class="muted">Khi thầy cô xuất bản, ${curArea === 'lessons' ? 'bài giảng' : 'đề'} sẽ tự hiện ở đây${sj.topics.length ? ', xếp theo từng chủ đề' : ''}.</p>${TS.cloudErr ? `<p class="muted">☁️ ${esc(TS.cloudErr)}</p>` : ''}</div>`}</div>`;
   $('#sjBack').onclick = () => viewHome();
+  bindBank(sj);
   app.querySelectorAll('[data-ar]').forEach((b) => (b.onclick = () => { curArea = b.dataset.ar; sessionStorage.setItem('thl.ic3.area', curArea); viewSubject(); }));
   app.querySelectorAll('[data-tp]').forEach((b) => (b.onclick = () => startSet(b.dataset.tp, 'practice')));
   app.querySelectorAll('[data-tx]').forEach((b) => (b.onclick = () => startSet(b.dataset.tx, 'exam')));
   app.querySelectorAll('[data-hs]').forEach((b) => (b.onclick = () => viewHistory(b.dataset.hs)));
   app.querySelectorAll('[data-hi]').forEach((b) => (b.onclick = () => { const T = tries(b.dataset.hi); const h = T.reduce((m, x) => (!m || x.score > m.score ? x : m), null); h ? viewAttempt(h) : toast('Chưa lưu chi tiết bài làm điểm cao nhất'); }));
   app.querySelectorAll('[data-ls]').forEach((b) => (b.onclick = () => { const x = TS.sets.find((y) => y.id === b.dataset.ls); if (!x) return; lessonCSS(); activity = 'Đang học bài: ' + x.title; drawMe(); showLesson(x, x.base, { onDone: () => { if (!me.best['B-' + x.id]) { me.best['B-' + x.id] = 1; me.xp += 20; save(); toast('🎉 Học xong bài – +20 XP'); } viewSubject(); } }); }));
+}
+// ---- Tự luyện với ngân hàng có sẵn (IC3 GS6 Level 1, 2) – không cần chờ thầy cô giao đề ----
+const lvOf = (sj) => ({ gs1: 1, gs2: 2 }[sj.id] || 0);
+function bankBox(sj) {
+  const L = lvOf(sj); if (!L || curArea === 'lessons') return '';
+  const b = (k) => (me.best || {})[`L${L}-${k}`], mock = b('MOCK');
+  const weak = DOMAINS.filter((d) => b('D' + d.id) !== undefined).sort((x, y) => b('D' + x.id) - b('D' + y.id))[0];
+  return `<section class="bank-box"><div class="bk-top"><button class="bk-mock" id="bkMock"><b>Thi thử IC3 GS6 Level ${L}</b><span>${MOCK_N} câu · 50 phút · chia đều 7 chủ đề · đạt từ ${PASS}</span><em>${mock === undefined ? 'Em chưa thi lần nào' : `Điểm cao nhất: ${mock}/1000`}</em></button>
+      <button class="bk-chal" id="bkChal"><b>Thử thách 60 giây</b><span>Trả lời nhanh, giữ chuỗi đúng để nhân điểm</span><em>${me.st.chBest ? `Kỉ lục: ${me.st.chBest}` : 'Chưa có kỉ lục'}</em></button></div>
+    <h3 class="tph">Luyện từng chủ đề <small>mỗi lượt 10 câu, ưu tiên câu em chưa gặp</small></h3>
+    <div class="bk-doms">${DOMAINS.map((d) => { const v = b('D' + d.id); return `<button data-dom="${d.id}" style="--c:${d.c}"><i>${d.icon}</i><b>${d.name}</b><span class="bk-bar"><u style="width:${(v || 0) / 10}%"></u></span><small>${v === undefined ? 'Chưa luyện' : `Cao nhất ${v}/1000`}${weak && weak.id === d.id && v < PASS ? ' · nên ôn lại' : ''}</small></button>`; }).join('')}</div></section>${TS.sets.length ? '<h3 class="tph">Đề của thầy cô</h3>' : ''}`;
+}
+function bindBank(sj) {
+  const L = lvOf(sj); if (!L || !$('#bkMock')) return; const go = (f) => () => { curLevel = L; sessionStorage.setItem('thl.ic3.level', L); f(); };
+  $('#bkMock').onclick = go(startMock); $('#bkChal').onclick = go(viewChallenge);
+  app.querySelectorAll('[data-dom]').forEach((x) => (x.onclick = go(() => startDomain(+x.dataset.dom, 'practice'))));
 }
 // danh sách các lần làm một đề
 function viewHistory(id) {
@@ -297,11 +315,14 @@ function viewAttempt(h, back = () => viewSubject()) {
 }
 function startDomain(d, mode) {
   const dom = DOMAINS[d - 1];
-  const qs = shuffle(BANK[curLevel].filter((q) => q.d === d));
+  const qs = deal(BANK[curLevel].filter((q) => q.d === d), mode === 'exam' ? 0 : 10);
   startQuiz({ key: `L${curLevel}-D${d}`, title: `Chủ đề ${d}: ${dom.name} – Level ${curLevel}`, mode, level: curLevel, domainId: d, qs, time: mode === 'exam' ? qs.length * 90 : 0 });
 }
+// rút câu: chia đều 7 chủ đề, đủ dạng câu, ưu tiên câu chưa gặp và câu từng sai (pick.js)
+function deal(pool, n) { const L = pickQs(pool, n, { who: whoOf(me), wrong: me.wrong }); noteSeen(whoOf(me), L); return L; }
+const MOCK_N = 45; // như đề IC3 GS6 thật: 45 câu, 50 phút
 function startMock() {
-  const qs = shuffle(DOMAINS.flatMap((d) => shuffle(BANK[curLevel].filter((q) => q.d === d.id)).slice(0, 5)));
+  const qs = deal(BANK[curLevel], MOCK_N);
   startQuiz({ key: `L${curLevel}-MOCK`, title: `Thi thử IC3 GS6 – Level ${curLevel}`, mode: 'exam', level: curLevel, domainId: null, qs, time: 50 * 60 });
 }
 function startNotebook() {
@@ -467,14 +488,14 @@ function viewResult(R) {
     <div style="display:flex;gap:10px;margin-top:20px"><button class="btn red" id="again">↻ Làm lại</button>${R.hidden ? '<span class="muted" style="align-self:center">🔒 Đề kiểm tra chính thức – đáp án do thầy cô công bố</span>' : '<button class="btn ghost" id="toggleRv">📋 Xem lại bài làm</button>'}${!R.hidden && R.res.some((r) => !r) ? '<button class="btn ghost" id="wrongNow">🧠 Ôn ngay các câu sai</button>' : ''}</div>
     <div class="review" id="rv" hidden>${R.hidden ? '' : S.qs.map((q, i) => `<div class="card rv ${R.res[i] ? '' : 'no'}"><div class="q">${i + 1}. ${rich(q.q)}</div><div class="a">${R.res[i] ? '✅ Đúng' : '❌ Sai'} · <b>Đáp án:</b> ${esc(answerText(q))}${q.e && !R.res[i] ? '<br>💡 ' + rich(q.e) : ''}</div></div>`).join('')}</div>
   </div>`;
-  $('#home').onclick = () => (S.set ? viewSubject() : viewHome());
-  $('#again').onclick = () => startQuiz({ ...S, qs: shuffle(S.qs) });
+  $('#home').onclick = () => (S.set || S.level ? viewSubject() : viewHome());
+  $('#again').onclick = () => (/-MOCK$/.test(S.key) ? startMock() : /^L\d-D\d$/.test(S.key) ? startDomain(S.domainId, S.mode) : startQuiz({ ...S, qs: shuffle(S.qs) })); // ngân hàng có sẵn: rút câu mới
   if ($('#toggleRv')) $('#toggleRv').onclick = () => { $('#rv').hidden = !$('#rv').hidden; };
   const w = $('#wrongNow'); if (w) w.onclick = () => startQuiz({ key: 'NOTEBOOK', title: 'Ôn các câu vừa làm sai', mode: 'review', level: 0, domainId: null, qs: S.qs.filter((_, i) => !R.res[i]), time: 0 });
 }
 // ================= THỬ THÁCH 60 GIÂY =================
 function viewChallenge() {
-  const pool = shuffle(BANK[curLevel].filter((q) => q.t === 'one' || q.t === 'yesno' || q.t === 'hot' || q.t === 'multi' || q.t === 'drop'));
+  const pool = pickQs(BANK[curLevel].filter((q) => q.t === 'one' || q.t === 'yesno' || q.t === 'hot' || q.t === 'multi' || q.t === 'drop'), 0, { who: whoOf(me), wrong: me.wrong });
   const C = { left: 60, pts: 0, combo: 0, maxCombo: 0, answered: 0, correct: 0, i: 0, t0: Date.now() };
   activity = 'Đang chơi Thử thách 60 giây';
   app.innerHTML = `<div class="chal"><div class="chalbar"><button class="btn sm ghost" id="quit">✕</button><div class="bigtime" id="ct">60</div><div style="flex:1"><div class="prog"><i id="cbar" style="width:100%"></i></div></div><div class="score" id="cs">0</div></div>

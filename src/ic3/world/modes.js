@@ -3,25 +3,18 @@
 // các bạn khác gửi đáp án bằng sự kiện. Chế độ: ⚡ Đấu nhanh · 🪢 Kéo co 2 đội · ⭐ Đua ngôi sao.
 // Luyện một mình: 🧟 Chặn Zombie · 🚂 Đoàn tàu tri thức · 🖼️ Phòng tranh 3D.
 import * as THREE from 'three';
+import { autoRes } from './perf.js';
+import { createKeys } from './keys.js';
 import { createTug3D } from './tug3d.js';
 import { createHackPlay, PW_WORDS } from './hack.js';
 import { buildSources, openTopicPicker } from './topicpick.js';
 import { pickMeme, showMeme, hideMeme } from '../qrender.js';
+import { shuffle, pickQs, mixOptions, noteSeen, poolFrom, whoOf } from '../pick.js';
 
 const $ = (s, r = document) => r.querySelector(s);
-const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
 // ---------- ngân hàng câu hỏi dạng chọn đáp án (dùng cho mọi chế độ mới) ----------
-export function poolFrom(list) {
-  const out = [];
-  for (const q of list || []) {
-    if (q.img || q.media) continue;
-    if (q.t === 'one' && Array.isArray(q.o) && q.o.length >= 2) out.push({ q: q.q, o: q.o.slice(0, 4), a: q.a < 4 ? q.a : 0 });
-    if (q.t === 'yesno' && Array.isArray(q.s)) q.s.forEach((s, i) => out.push({ q: 'Đúng hay sai? ' + s, o: ['Đúng', 'Sai'], a: q.a[i] ? 0 : 1 }));
-  }
-  return out.filter((q) => q.a < q.o.length);
-}
 export const MODES = {
   quick: { ic: '⚡', name: 'Đấu nhanh', d: 'Cùng một câu hỏi – ai đúng và nhanh hơn được nhiều điểm hơn. 2–8 bạn.', cap: 8, qs: 10, t: 15 },
   tug: { ic: '🪢', name: 'Kéo co 2 đội', d: 'Chia đội Xanh – Đỏ. Mỗi câu đúng kéo dây về phía đội mình, kéo qua vạch đích là thắng. 2–8 bạn.', cap: 8, qs: 14, t: 15 },
@@ -44,6 +37,10 @@ export function createModes(C) {
   let teacherSets = [], teacherMemes = null, memeT = 0;
   async function loadSets() { try { const r = C.api && C.api.sets ? await C.api.sets() : null; teacherSets = (r && r.sets) || []; teacherMemes = (r && r.memes) || null; } catch { teacherSets = []; } }
   const memeOf = (src) => (ok) => { const set = teacherSets.find((x) => 'set:' + x.id === src.id); const [l, b] = pickMeme({}, ok, set, teacherMemes, teacherSets); if (showMeme(l, b, ok, 0, null, true)) { clearTimeout(memeT); memeT = setTimeout(hideMeme, 2200); } }; // meme góc phải, tự tắt
+  // rút câu cho một lượt chơi: chia đều chủ đề, tránh câu vừa gặp, rải vị trí đáp án (pick.js)
+  const deal = (pool, n) => { const m = C.getMe() || {}; return mixOptions(pickQs(pool, n, { who: whoOf(m), wrong: m.wrong || {} })); };
+  const seen = (L) => { noteSeen(whoOf(C.getMe()), L); return L; };
+  const note = (q, ok) => { seen([q]); C.note(q, ok); }; // câu sai trong trò chơi vào sổ tay câu sai
   const sources = () => buildSources(teacherSets, poolFrom, C.getMe());
 
   // ======================= SẢNH CHỌN CHẾ ĐỘ =======================
@@ -74,8 +71,8 @@ export function createModes(C) {
   function newRoom(mode) {
     if (social.via === 'off') toast('📡 Chưa thấy kết nối với các bạn – phòng vẫn mở, các bạn cùng mạng LAN (hoặc Internet đã cài) sẽ thấy khi kết nối được.', 5000);
     pickSource((src) => {
-      const M = MODES[mode], order = shuffle(src.pool.map((_, i) => i)).slice(0, M.qs);
-      host = { code: String(1000 + Math.floor(Math.random() * 9000)), mode, src, order, title: src.name, ph: 'lb', k: -1, P: new Map(), ans: new Map(), qAt: 0, dl: 0, revAt: 0, rope: 0, stars: M.stars || 0, w: '' };
+      const M = MODES[mode];
+      host = { code: String(1000 + Math.floor(Math.random() * 9000)), mode, src, qs: seen(deal(src.pool, M.qs)), title: src.name, ph: 'lb', k: -1, P: new Map(), ans: new Map(), qAt: 0, dl: 0, revAt: 0, rope: 0, stars: M.stars || 0, w: '' };
       host.P.set(myId(), { id: myId(), n: meName(), sc: 0, tm: 0, st: 0 });
       joined = null; showUI(); toast(`${M.ic} Đã mở phòng ${M.name} – mã ${host.code}. Các bạn vào Đấu trường để thấy phòng của em!`, 5000);
     }, `${MODES[mode].ic} Tạo phòng ${MODES[mode].name}`);
@@ -105,10 +102,10 @@ export function createModes(C) {
   }
   function nextQ() {
     const M = MODES[host.mode];
-    if (host.k + 1 >= host.order.length || (host.mode === 'star' && host.stars <= 0) || (host.mode === 'tug' && Math.abs(host.rope) >= 1)) return endGame();
+    if (host.k + 1 >= host.qs.length || (host.mode === 'star' && host.stars <= 0) || (host.mode === 'tug' && Math.abs(host.rope) >= 1)) return endGame();
     host.k++; host.ph = 'q'; host.ans = new Map(); for (const p of host.P.values()) p.at = 0; host.qAt = Date.now() + (host.mode === 'tug' && host.k === 0 ? 9800 : 2500) /* câu đầu kéo co chờ màn giới thiệu 2 đội */; host.dl = host.qAt + M.t * 1000; host.win = null;
   }
-  function q() { return host.src.pool[host.order[host.k]]; }
+  function q() { return host.qs[host.k]; }
   function hostAnswer(id, k, i) {
     if (!host || host.ph !== 'q' || k !== host.k || host.ans.has(id) || Date.now() < host.qAt) return;
     const p = host.P.get(id); if (!p) return;
@@ -142,7 +139,7 @@ export function createModes(C) {
     if (!host) return undefined;
     if (host.mode === 'hack' && host.ph === 'play') return { c: host.code, m: 'hack', t: cut(host.title, 40), h: cut(meName(), 24), cap: MODES.hack.cap, ph: 'play', k: 0, N: 0, g: host.g, sid: host.src.id, e: Math.max(0, Math.ceil((host.endAt - Date.now()) / 1000)), P: [...host.P.values()].map((p) => [p.id, cut(p.n, 22), p.sc, 0, 0, p.pw ? 1 : 0]) };
     const M = MODES[host.mode], cur = host.k >= 0 && host.mode !== 'hack' ? q() : null, showQ = (host.ph === 'q' && Date.now() >= host.qAt) || host.ph === 'rv';
-    return { c: host.code, m: host.mode, t: cut(host.title, 40), h: cut(meName(), 24), cap: M.cap, ph: host.ph, k: host.k, N: host.order.length,
+    return { c: host.code, m: host.mode, t: cut(host.title, 40), h: cut(meName(), 24), cap: M.cap, ph: host.ph, k: host.k, N: host.qs.length,
       q: showQ && cur ? [cut(cur.q, 220), cur.o.map((o) => cut(o, 60))] : undefined, a: host.ph === 'rv' ? cur.a : undefined,
       e: host.ph === 'q' ? Math.max(0, Math.ceil((host.dl - Date.now()) / 1000)) : 0, s0: host.ph === 'q' ? Math.max(0, Math.ceil((host.qAt - Date.now()) / 1000)) : 0,
       P: [...host.P.values()].map((p) => [p.id, cut(p.n, 22), p.sc, p.tm, p.st, host.ans.has(p.id) ? (host.ph === 'rv' ? (host.ans.get(p.id).ok ? 2 : 1) : 3) : 0]),
@@ -201,7 +198,7 @@ export function createModes(C) {
       if (HK) HK.dispose(); hkGame = rm.g; hkKey = '';
       const S = sources(), src = (host && host.src) || S.find((x) => x.id === rm.sid) || S.find((x) => x.id === 'all');
       const L = $('.md-layer', ui); L.innerHTML = '<div class="hk"></div>'; ui.dataset.ph = 'play'; ui.classList.add('hkmode');
-      HK = createHackPlay(L.firstChild, { pool: src.pool, myId: myId(), name: meName(), look: lookOf, portrait: C.portrait, esc, send: hackSend, sfx: (n) => C.audio && C.audio.sfx(n), exit: () => { if (confirm('Rời phòng giữa trận?')) leave(); } });
+      HK = createHackPlay(L.firstChild, { pool: src.pool, deal, note, myId: myId(), name: meName(), look: lookOf, portrait: C.portrait, esc, send: hackSend, sfx: (n) => C.audio && C.audio.sfx(n), exit: () => { if (confirm('Rời phòng giữa trận?')) leave(); } });
       HK.start();
     }
     const k = JSON.stringify([rm.e, rm.P]); if (k !== hkKey) { hkKey = k; HK.tick(rm); }
@@ -291,7 +288,7 @@ export function createModes(C) {
     $('#mdExit', ui).onclick = () => { if (rm.ph === 'lb' || rm.ph === 'end' || confirm('Rời phòng giữa trận?')) leave(); };
     const st = $('#mdStart', ui); if (st) st.onclick = hostStart;
     const bt = $('#mdBot', ui); if (bt) bt.onclick = addBot;
-    const ag = $('#mdAgain', ui); if (ag) ag.onclick = () => { host.order = shuffle(host.src.pool.map((_, i) => i)).slice(0, MODES[host.mode].qs); host.ph = 'lb'; uiKey = ''; };
+    const ag = $('#mdAgain', ui); if (ag) ag.onclick = () => { host.qs = seen(deal(host.src.pool, MODES[host.mode].qs)); host.ph = 'lb'; uiKey = ''; };
     ui.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => answer(+b.dataset.o)));
   }
   window.addEventListener('keydown', (e) => { if (!ui || ui.hidden || !(host || joined)) return; const k = '1234'.indexOf(e.key); if (k >= 0) answer(k); });
@@ -304,24 +301,25 @@ export function createModes(C) {
     const close = () => { o.remove(); C.lock(false); o._stop && o._stop(); };
     o.querySelector('[data-exit]').onclick = close; return { o, body: o.querySelector('.md-body'), stat: o.querySelector('.md-stat'), close };
   }
-  function finish(sh, ok, total, xpEach) {
+  function finish(sh, ok, total, xpEach, wrong = []) {
     const xp = Math.max(5, ok * xpEach); C.addXP(xp); C.audio && C.audio.sfx(ok >= total / 2 ? 'star' : 'pop');
-    const d = document.createElement('div'); d.className = 'md-done'; d.innerHTML = `<div><div class="big">${ok >= total * 0.8 ? '🏆' : ok >= total / 2 ? '🎉' : '💪'}</div><h2>${ok}/${total} câu đúng</h2><p>+${xp} XP</p><button class="btn red">Xong</button></div>`;
+    const d = document.createElement('div'); d.className = 'md-done'; d.innerHTML = `<div><div class="big">${ok >= total * 0.8 ? '🏆' : ok >= total / 2 ? '🎉' : '💪'}</div><h2>${ok}/${total} câu đúng</h2><p>+${xp} XP</p>${wrong.length ? `<ol class="md-wrong">${wrong.map(([q, p]) => `<li><p>${esc(q.q)}</p><span>Đáp án: <b>${esc(q.o[q.a])}</b>${p >= 0 ? ` · em chọn ${esc(q.o[p])}` : ''}</span>${q.e ? `<small>💡 ${esc(q.e)}</small>` : ''}</li>`).join('')}</ol>` : ''}<button class="btn red">Xong</button></div>`;
     sh.o.appendChild(d); d.querySelector('button').onclick = sh.close;
   }
 
   // ---------- 🧟 Chặn Zombie: tải riêng khi vào chơi (zombie.js) ----------
-  function zombie(src) { const shell = soloShell('zd2', '🧟 Chặn Zombie'); import('./zombie.js').then((m) => m.zombieGame({ shell, C, shuffle, esc, meme: memeOf(src) }, src)).catch(() => { shell.close(); toast('Không mở được Chặn Zombie.'); }); }
+  function zombie(src) { const shell = soloShell('zd2', '🧟 Chặn Zombie'); import('./zombie.js').then((m) => m.zombieGame({ shell, C, shuffle, deal, note, esc, meme: memeOf(src) }, src)).catch(() => { shell.close(); toast('Không mở được Chặn Zombie.'); }); }
 
   // ---------- 🚂 Đoàn tàu tri thức: nhãn trái của toa = đáp án câu hỏi trên toa trước ----------
   function train(src) {
-    const sh = soloShell('tr', '🚂 Đoàn tàu tri thức'), N = 5, qs = shuffle(src.pool.filter((q) => q.o.length >= 3)).slice(0, N);
+    const sh = soloShell('tr', '🚂 Đoàn tàu tri thức'), N = 5, used = new Set(), qs = deal(src.pool.filter((q) => q.o.length >= 3), 40).filter((q) => { const k = q.o[q.a]; return !used.has(k) && used.add(k); }).slice(0, N);
     if (qs.length < N) { sh.close(); return toast('Bộ câu hỏi này chưa đủ câu cho Đoàn tàu.'); }
+    seen(qs);
     // toa i (1..N): nhãn trái = đáp án câu i-1 (trên đầu máy / toa trước), bên phải = câu i (toa cuối: cờ đích)
     const cars = qs.map((q, i) => ({ id: i, left: qs[i].o[qs[i].a], right: i + 1 < N ? qs[i + 1].q : '🏁 Về đích!' }));
-    const decoy = { id: 'x', left: qs[0].o[(qs[0].a + 1) % qs[0].o.length], right: 'Toa lạc đường 🙈' };
+    const decoy = { id: 'x', left: qs.flatMap((q) => q.o.filter((x, i) => i !== q.a)).find((x) => !qs.some((q) => q.o[q.a] === x)) || 'Không có đáp án', right: 'Toa lạc đường 🙈' };
     const slots = Array(N).fill(null); let tray = shuffle([...cars, decoy]), checked = false;
-    sh.body.innerHTML = `<div class="tr-tip">🚂 Kéo <b>toa</b> từ kho thả vào đường ray sao cho <b>nhãn trái</b> của toa khớp <b>đáp án</b> câu hỏi trên toa trước. Có 1 toa lạc đường!</div>
+    sh.body.innerHTML = `<div class="tr-tip">🚂 Kéo <b>toa</b> từ kho thả vào đường ray sao cho <b>nhãn xanh</b> của toa là <b>đáp án</b> của câu hỏi ngay trước nó. Có 1 toa lạc đường!</div>
       <div class="tr-rail"><div class="tr-loco"><span class="tr-smoke">💨</span><b>🚂</b><p>${esc(qs[0].q)}</p></div><div class="tr-slots"></div></div>
       <div class="tr-ctl"><button class="btn ghost" id="trReset">🔀 Làm lại</button><button class="btn red" id="trCheck">✅ Kiểm tra</button></div><div class="tr-tray"></div>`;
     const card = (c) => `<div class="tr-car" data-c="${c.id}"><span class="tl">${esc(c.left)}</span><span class="tq">${esc(c.right)}</span><i class="w1"></i><i class="w2"></i></div>`;
@@ -353,9 +351,9 @@ export function createModes(C) {
 
   // ---------- 🖼️ Phòng tranh 3D: dạo hành lang, mỗi bức tranh là một câu hỏi ----------
   function gallery(src) {
-    const sh = soloShell('gl', '🖼️ Phòng tranh 3D'), qs = shuffle(src.pool).slice(0, 8);
+    const sh = soloShell('gl', '🖼️ Phòng tranh 3D'), qs = deal(src.pool, 8);
     sh.body.innerHTML = '<canvas class="gl-cv"></canvas><canvas class="gl-map" width="160" height="200"></canvas><div class="gl-hint">⬆️⬇️⬅️➡️ / W A S D để đi · kéo chuột để nhìn · tới gần bức tranh bấm <b>E</b> hoặc chạm vào tranh</div><div class="gl-pad"><button data-k="f">⬆️</button><button data-k="auto">🚶 Tự đi</button><button data-k="b">⬇️</button></div><div class="gl-ask" hidden></div>';
-    const cv = sh.body.querySelector('.gl-cv'), rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); rr.setPixelRatio(Math.min(devicePixelRatio, 1.5)); rr.outputColorSpace = THREE.SRGBColorSpace;
+    const cv = sh.body.querySelector('.gl-cv'), rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); const res = autoRes(rr, { max: 1.5 }); rr.outputColorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Scene(); sc.background = new THREE.Color('#e9e4da'); sc.fog = new THREE.Fog('#e9e4da', 18, 60);
     sc.add(new THREE.HemisphereLight('#ffffff', '#b8ab96', 1.6)); const dl = new THREE.DirectionalLight('#fff6e6', 1.2); dl.position.set(3, 8, 4); sc.add(dl);
     const LEN = 6 * Math.ceil(qs.length / 2) + 10, Wd = 7;
@@ -386,29 +384,30 @@ export function createModes(C) {
       return { q, i, g, fm, pic, star, done: null, x: side * (Wd / 2 - 1.2), z }; });
     for (let i = 0; i < Math.ceil(LEN / 8); i++) { const p = new THREE.Group(); p.position.set(Wd / 2 - 0.7, 0, -4 - i * 8); sc.add(p); const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.5, 12), mat('#f4f1ea')); pot.position.y = 0.25; p.add(pot); for (let k = 0; k < 9; k++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.08, 1.4, 4), mat('#5d9b3f')); l.position.y = 1; l.rotation.set(Math.cos(k) * 0.6, 0, Math.sin(k * 2) * 0.6); p.add(l); } }
     const cam = new THREE.PerspectiveCamera(65, 1, 0.05, 100); const P = { x: 0, z: 1.5, yaw: 0, pitch: 0 }, keys = new Set(); let auto = false, asking = null, ok = 0, done = 0;
-    const onKey = (e) => { if (asking) return; keys.add(e.key.toLowerCase()); if (e.key.toLowerCase() === 'e') { const f = nearF(); if (f) ask(f); } }, offKey = (e) => keys.delete(e.key.toLowerCase());
+    const KS = createKeys({ press: (c, { repeat }) => { if (c === 'KeyE' && !repeat) { const f = nearF(); if (f) ask(f); } } }), hold = (a, b) => KS.has(a) || KS.has(b) || keys.has(a); // keys: nút trên màn hình; KS: bàn phím (chịu được Telex)
+    const onKey = (e) => { if (!asking) KS.down(e); }, offKey = (e) => KS.up(e);
     window.addEventListener('keydown', onKey); window.addEventListener('keyup', offKey);
     let drag = null; cv.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, m: 0 }; cv.setPointerCapture(e.pointerId); };
     cv.onpointermove = (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); P.yaw -= dx * 0.004; P.pitch = Math.max(-0.5, Math.min(0.5, P.pitch - dy * 0.003)); drag.x = e.clientX; drag.y = e.clientY; };
     cv.onpointerup = (e) => { const m = drag ? drag.m : 99; drag = null; if (m > 6) return; const r = cv.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam); const h = ray.intersectObjects(frames.map((f) => f.pic))[0]; if (h && h.distance < 7) ask(frames.find((f) => f.pic === h.object)); };
-    sh.body.querySelectorAll('.gl-pad [data-k]').forEach((b) => { const k = b.dataset.k; if (k === 'auto') b.onclick = () => { auto = !auto; b.classList.toggle('on', auto); }; else { b.onpointerdown = () => keys.add(k === 'f' ? 'arrowup' : 'arrowdown'); b.onpointerup = b.onpointerleave = () => { keys.delete('arrowup'); keys.delete('arrowdown'); }; } });
+    sh.body.querySelectorAll('.gl-pad [data-k]').forEach((b) => { const k = b.dataset.k; if (k === 'auto') b.onclick = () => { auto = !auto; b.classList.toggle('on', auto); }; else { b.onpointerdown = () => keys.add(k === 'f' ? 'ArrowUp' : 'ArrowDown'); b.onpointerup = b.onpointerleave = () => { keys.delete('ArrowUp'); keys.delete('ArrowDown'); }; } });
     const nearF = () => frames.filter((f) => !f.done && Math.hypot(f.x - P.x, f.z - P.z) < 2.6).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
     const askEl = sh.body.querySelector('.gl-ask');
-    function ask(f) { if (!f || f.done) return; asking = f; keys.clear(); auto = false;
+    function ask(f) { if (!f || f.done) return; asking = f; keys.clear(); KS.clear(); auto = false;
       askEl.hidden = false; askEl.innerHTML = `<div class="gl-card"><small>🖼️ ${esc(NAMES[f.i % NAMES.length])}</small><h3>${esc(f.q.q)}</h3><div class="md-opts n${f.q.o.length}">${f.q.o.map((o, i) => `<button data-o="${i}" style="--c:${OPT_C[i]}"><i>${OPT_S[i]}</i>${esc(o)}</button>`).join('')}</div><button class="btn ghost" data-close>Để sau</button></div>`;
       askEl.querySelector('[data-close]').onclick = () => { askEl.hidden = true; asking = null; };
-      askEl.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => { const i = +b.dataset.o, good = i === f.q.a; f.done = good ? 'ok' : 'no'; done++; if (good) ok++;
+      askEl.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => { const i = +b.dataset.o, good = i === f.q.a; f.done = good ? 'ok' : 'no'; f.pick = i; note(f.q, good); done++; if (good) ok++;
         askEl.querySelectorAll('[data-o]').forEach((x) => { x.disabled = true; x.classList.add(+x.dataset.o === f.q.a ? 'ok' : +x.dataset.o === i ? 'no' : 'dim'); });
         f.fm.color.set(good ? '#d4a62a' : '#9e9e9e'); f.fm.metalness = good ? 0.6 : 0; f.star.visible = good; C.audio && C.audio.sfx(good ? 'star' : 'pop');
-        setTimeout(() => { askEl.hidden = true; asking = null; if (done >= frames.length) finish(sh, ok, frames.length, 8); }, 1300); })); }
+        setTimeout(() => { askEl.hidden = true; asking = null; if (done >= frames.length) finish(sh, ok, frames.length, 8, frames.filter((x) => x.done === 'no').map((x) => [x.q, x.pick])); }, 1300); })); }
     const mp = sh.body.querySelector('.gl-map').getContext('2d');
     let raf, last = performance.now();
     function frame(now) {
-      raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * rr.getPixelRatio())) { rr.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+      raf = requestAnimationFrame(frame); res(now); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.floor(w * rr.getPixelRatio())) { rr.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
       if (!asking) {
-        if (keys.has('arrowleft') || keys.has('a')) P.yaw += dt * 1.8; if (keys.has('arrowright') || keys.has('d')) P.yaw -= dt * 1.8;
-        let mv = (keys.has('arrowup') || keys.has('w') ? 1 : 0) - (keys.has('arrowdown') || keys.has('s') ? 1 : 0);
+        KS.prune(); if (hold('ArrowLeft', 'KeyA')) P.yaw += dt * 1.8; if (hold('ArrowRight', 'KeyD')) P.yaw -= dt * 1.8;
+        let mv = (hold('ArrowUp', 'KeyW') ? 1 : 0) - (hold('ArrowDown', 'KeyS') ? 1 : 0);
         if (auto) { const f = frames.find((x) => !x.done), turn = (want) => { P.yaw += Math.atan2(Math.sin(want - P.yaw), Math.cos(want - P.yaw)) * Math.min(1, dt * 4); return Math.abs(Math.atan2(Math.sin(want - P.yaw), Math.cos(want - P.yaw))); };
           if (!f) auto = false; else { const d = P.z - f.z; if (Math.abs(d) > 0.25) { turn(d > 0 ? 0 : Math.PI); mv = 1; } else { mv = 0; if (turn(f.x < 0 ? Math.PI / 2 : -Math.PI / 2) < 0.05) ask(f); } } }
         P.x = Math.max(-Wd / 2 + 0.6, Math.min(Wd / 2 - 0.6, P.x - Math.sin(P.yaw) * mv * dt * 3)); P.z = Math.max(-LEN + 3.6, Math.min(2.4, P.z - Math.cos(P.yaw) * mv * dt * 3));

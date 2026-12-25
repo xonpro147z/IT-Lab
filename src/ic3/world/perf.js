@@ -1,0 +1,95 @@
+// Giữ 60 khung/giây ở MỌI mức đồ hoạ: chọn "Đẹp" hay "Nhẹ" chỉ đổi điểm bắt đầu và trần chất lượng;
+// máy không kịp thì tự hạ dần (độ nét → hậu kỳ → bóng → cỏ → tầm nhìn), dư sức thì nâng lại.
+// createGov không đụng tới 3D nên thử được bằng test/unit/perf.test.js.
+
+// pr: trần độ nét | post: 2 đủ hậu kỳ, 1 rút gọn, 0 tắt | sh: mấy khung tính bóng một lần (0 = tắt) | det: cỏ, hoa | far: tầm sương | npc: tầm vẽ người (m)
+export const LEVELS = [
+  { pr: 2, post: 2, sh: 2, det: 1, far: 1, npc: 46 },
+  { pr: 1.5, post: 2, sh: 2, det: 1, far: 1, npc: 46 },
+  { pr: 1.25, post: 1, sh: 2, det: 1, far: 1, npc: 46 },
+  { pr: 1, post: 1, sh: 3, det: 0.75, far: 1, npc: 42 },
+  { pr: 1, post: 0, sh: 3, det: 0.6, far: 0.9, npc: 38 },
+  { pr: 0.85, post: 0, sh: 4, det: 0.45, far: 0.8, npc: 34 },
+  { pr: 0.75, post: 0, sh: 0, det: 0.3, far: 0.7, npc: 30, lite: true },
+  { pr: 0.62, post: 0, sh: 0, det: 0.2, far: 0.56, npc: 26, lite: true },
+  { pr: 0.5, post: 0, sh: 0, det: 0.1, far: 0.46, npc: 22, lite: true },
+];
+// [mức bắt đầu, mức đẹp nhất được phép] theo lựa chọn và sức máy
+export const rangeOf = (pref, low, tiny) => (pref === 'high' ? [1, 0] : pref === 'low' ? [tiny && low ? 6 : 5, 5] : tiny ? [6, 4] : low ? [5, 4] : [2, 1]);
+
+export function createGov({ start, best, worst = LEVELS.length - 1, now = 0 }) {
+  const BAD = 18.2, OK = 17.6; // ms: dưới ~55 khung/giây là hụt; 60 khung/giây = 16,7
+  let lv = start, sum = 0, n = 0, t = now, rest = now + 2500, okSince = now, upAt = -1, first = null, locked = false;
+  const retry = {}, fails = {};
+  const go = (to, wait) => { lv = to; sum = n = 0; rest = t + wait; okSince = t + wait; return lv; };
+  return {
+    get level() { return lv; }, get locked() { return locked; },
+    // gọi mỗi khung với ms giữa hai khung; trả về mức mới khi cần đổi, không thì null
+    tick(ms) {
+      t += ms; if (locked || ms > 250 || t < rest) return null; // vừa mở lại cửa sổ, đang nạp cảnh, vừa đổi mức: bỏ qua
+      sum += ms; n++; if (sum < 800) return null;
+      const avg = sum / n; sum = n = 0;
+      if (avg > BAD) {
+        okSince = t;
+        if (upAt >= 0 && t - upAt < 9000) { fails[lv] = (fails[lv] || 0) + 1; retry[lv] = fails[lv] > 1 ? Infinity : t + 90000; } // vừa nâng đã hụt: lâu nữa mới thử lại, hụt lần hai thì thôi
+        upAt = -1; if (!first) first = { lv, avg };
+        if (lv >= worst) { if (first.lv < worst && avg > first.avg * 0.92) { locked = true; return go(first.lv, 0); } return null; } // hạ hết cỡ vẫn thế → không phải do đồ hoạ (màn 30 Hz, máy đang bận): trả lại hình đẹp
+        return go(Math.min(worst, lv + (avg > 40 ? 3 : avg > 26 ? 2 : 1)), 700);
+      }
+      if (avg > OK) { okSince = t; return null; }
+      first = null;
+      if (lv > best && t - okSince > 12000 && t > (retry[lv - 1] || 0)) { const r = go(lv - 1, 700); upAt = t; return r; }
+      return null;
+    },
+  };
+}
+
+// Các khung 3D nhỏ (kéo co, leo núi, phòng ở, tủ đồ, tháo lắp máy…): chỉ cần chỉnh độ nét và bóng.
+// Gọi mỗi khung trước khi vẽ; nơi gọi tự setSize khi độ nét đổi (hàm trả về true).
+export function autoRes(rr, { max = 2, low = !!globalThis.THL_LOW, onShadow } = {}) {
+  const steps = [max, 1.25, 1, 0.75, 0.55].map((x) => Math.min(globalThis.devicePixelRatio || 1, x)).filter((x, i, a) => !i || x < a[i - 1] - 0.01);
+  const start = low ? Math.min(steps.length - 1, Math.max(0, steps.findIndex((x) => x <= 1))) : 0, end = steps.length; // mức cuối: độ nét thấp nhất và tắt bóng
+  const g = createGov({ start, best: start, worst: end }); let last = 0;
+  const set = (lv) => { rr.setPixelRatio(steps[Math.min(lv, steps.length - 1)]); if (onShadow) onShadow(lv < end); };
+  set(start);
+  return (now) => { const ms = now - last, first = !last; last = now; if (first || ms <= 0) return false; const lv = g.tick(ms); if (lv === null) return false; set(lv); return true; };
+}
+
+// ---- Đèn điểm: Three.js tính mọi đèn cho từng điểm ảnh, kể cả đèn đang tắt. Cảnh có hơn 10 đèn → chỉ giữ 2 đèn thật,
+// mỗi lúc gán cho 2 đèn sáng gần nhất. Mã cũ vẫn chỉnh intensity / vị trí trên đèn gốc như trước.
+export function createLightPool(THREE, scene, max = 2) {
+  const pool = Array.from({ length: max }, () => { const l = new THREE.PointLight('#fff', 0, 1, 2); l.userData.pool = true; scene.add(l); return l; });
+  let list = [], at = 0; const v = new THREE.Vector3();
+  const shown = (o) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
+  const scan = () => { list = []; scene.traverse((o) => { if (o.isPointLight && !o.userData.pool) { o.layers.disableAll(); list.push(o); } }); };
+  return {
+    scan,
+    update(now, eye) {
+      if (now - at > 1500) { at = now; scan(); } // thú cưng, đồ trang trí theo mùa thêm đèn sau
+      const c = []; for (const l of list) { if (l.intensity <= 0.01 || !shown(l)) continue; l.getWorldPosition(v); const d = v.distanceTo(eye); if (d < 70 + (l.distance || 0)) c.push([l.intensity * (l.distance || 20) / (6 + d), l, v.x, v.y, v.z]); }
+      c.sort((a, b) => b[0] - a[0]);
+      pool.forEach((p, i) => { const s = c[i]; if (!s) { p.intensity = 0; return; } const l = s[1]; p.position.set(s[2], s[3], s[4]); p.color.copy(l.color); p.intensity = l.intensity; p.distance = l.distance; p.decay = l.decay; });
+    },
+  };
+}
+
+// ---- Gộp khối một màu: màu chuyển vào đỉnh nên hàng trăm khối khác màu vẽ chung một lần.
+// Chỉ nhận vật liệu gắn userData.plain (mat() dùng chung, không phát sáng, không trong suốt, không ai đổi màu về sau).
+const BAKED = new Map();
+export const plainKey = (m) => (m.userData.plain ? [m.userData.plain, m.roughness.toFixed(1), m.flatShading, m.side].join('|') : '');
+export function bakedMat(m) {
+  const k = plainKey(m); if (!BAKED.has(k)) { const c = m.clone(); c.color.set('#ffffff'); c.vertexColors = true; c.userData = { baked: true }; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; BAKED.set(k, c); }
+  return BAKED.get(k);
+}
+// gộp danh sách [geometry, matrix, color] thành một hình có chỉ số
+export function mergeColored(THREE, list) {
+  let nv = 0, ni = 0; for (const [g] of list) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new (nv > 65535 ? Uint32Array : Uint16Array)(ni), v = new THREE.Vector3(), nm = new THREE.Matrix3(); let o = 0, q = 0;
+  for (const [g, mx, c] of list) {
+    const P = g.attributes.position, N = g.attributes.normal, n = P.count, flip = mx.determinant() < 0; nm.getNormalMatrix(mx);
+    for (let i = 0; i < n; i++) { const j = (o + i) * 3; v.fromBufferAttribute(P, i).applyMatrix4(mx); pos[j] = v.x; pos[j + 1] = v.y; pos[j + 2] = v.z; if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[j] = v.x; nor[j + 1] = v.y; nor[j + 2] = v.z; } col[j] = c.r; col[j + 1] = c.g; col[j + 2] = c.b; }
+    const m = g.index ? g.index.count : n; for (let i = 0; i < m; i++) { const k = flip ? i - (i % 3) + 2 - (i % 3) : i; idx[q + i] = o + (g.index ? g.index.getX(k) : k); }
+    o += n; q += m;
+  }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.setIndex(new THREE.BufferAttribute(idx, 1)); G.computeBoundingSphere(); return G;
+}
