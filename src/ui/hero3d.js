@@ -11,7 +11,7 @@ const hudNow = box.querySelector('[data-hud=now]');
 const hudTo = box.querySelector('[data-hud=to]');
 const tagLayer = box.querySelector('.tags');
 
-const LOW = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4; // máy 4GB RAM: tắt khử răng cưa, giảm độ phân giải
+const LOW = (navigator.deviceMemory || 8) <= 4 || ((navigator.hardwareConcurrency || 8) <= 4 && !(navigator.maxTouchPoints > 1 && /Mac|iPad|iPhone/.test(navigator.platform))); // máy 4GB RAM: tắt khử răng cưa, giảm độ phân giải
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, alpha: true });
 const res = autoRes(renderer, { max: 1.5, low: LOW });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;

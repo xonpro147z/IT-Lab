@@ -6,6 +6,9 @@ const put = (el, h) => { if (el && el._h !== h) { el._h = h; el.innerHTML = h; r
 
 // [việc, biểu tượng, tên, phím, mô tả]. Phím 'hk:' chỉ có tác dụng khi em bật Phím tắt nhanh, nên chỉ hiện lúc đó
 export const DOCK = [['map', 'map', 'Bản đồ', 'M', 'Xem cả đảo, chọn nơi để đi tới'], ['quest', 'scroll', 'Nhiệm vụ', '', 'Bài thầy cô giao, việc hôm nay, việc trong tuần'], ['bag', 'bag', 'Túi đồ', 'hk:G', 'Nông sản, đồ đang mặc, sổ cá'], ['closet', 'shirt', 'Tủ đồ', 'hk:T', 'Thay đồ em đã có'], ['phone', 'phone', 'Điện thoại', '', 'Bảng tin và các ứng dụng'], ['people', 'people', 'Bạn bè', '', 'Các bạn đang ở trên đảo'], ['emote', 'smile', 'Biểu cảm', 'hk:1-6', 'Vẫy tay, nhảy, vỗ tay…'], ['ride', 'bike', 'Lên xe', 'Giữ V', 'Lên hoặc xuống xe'], ['more', 'menu', 'Thêm', '', 'Các chức năng khác']];
+// điện thoại dựng đứng chỉ đủ chỗ cho năm nút ở thanh dưới: các nút còn lại và Cài đặt, Âm thanh chuyển vào bảng Thêm (lớp tall, ẩn ở màn rộng)
+const TALL = [['closet', 'shirt', 'Tủ đồ', ''], ['people', 'people', 'Bạn bè', ''], ['emote', 'smile', 'Biểu cảm', ''], ['sound', 'sound', 'Tắt, bật tiếng', ''], ['settings', 'gear', 'Cài đặt', '']];
+const upright = () => matchMedia('(max-width: 640px) and (orientation: portrait)').matches;
 export const MORE = [['Đi tới', [['study', 'book', 'Ôn luyện', 'hk:O'], ['arena', 'swords', 'Đấu trường', 'hk:B'], ['board', 'trophy', 'Bảng vàng', 'hk:L'], ['farm', 'leaf', 'Nông trại', 'hk:N'], ['house', 'house', 'Nhà của em', ''], ['garage', 'car', 'Trạm xe', ''], ['shop', 'shop', 'Cửa hàng', '']]], ['Cùng bạn', [['chat', 'chat', 'Nói', 'hk:C'], ['hi5', 'hand', 'Đập tay', 'hk:F'], ['pet', 'paw', 'Thú cưng', ''], ['snow', 'snow', 'Ném tuyết', 'X'], ['snap', 'camera', 'Chụp ảnh', '']]], ['Khác', [['view', 'eye', 'Góc nhìn', 'P'], ['fw', 'spark', 'Pháo hoa', ''], ['help', 'help', 'Cách chơi', 'hk:H'], ['hide', 'star', 'Ẩn giao diện', ''], ['home', 'gate', 'Về trang chủ', '']]]];
 export const keyOf = (k, hot) => (!k ? '' : k.startsWith('hk:') ? (hot ? k.slice(3) : '') : k);
 // nhiệm vụ hiện trên màn hình: cái em ghim nếu còn dở, không thì cái gần xong nhất
@@ -13,7 +16,7 @@ export const trackOf = (list, id) => list.find((q) => q.id === id && !q.done) ||
 
 export function createHud(C) {
   const { esc, portrait } = C, dock = $('#hudDock'), more = $('#hudMore'), hot = () => C.prefs().hotkeys; let lastLv = 0, lastXp = -1, news = [], seen = 0, told = '';
-  const btn = ([id, ic, name, key, tip], cls = '') => { const k = keyOf(key, hot()); return `<button data-run="${id}" id="act_${id}" class="${cls}" ${cls ? 'role="menuitem"' : ''} data-tip="${esc(tip || name)}" ${k ? `data-key="${k}"` : ''}><i>${ico(ic, cls ? 34 : 42)}</i><span>${name}</span>${k ? `<kbd>${k}</kbd>` : ''}<b class="n"></b></button>`; };
+  const btn = ([id, ic, name, key, tip], cls = '') => { const k = keyOf(key, hot()); return `<button data-run="${id}" ${cls.includes('tall') ? '' : `id="act_${id}"`} class="${cls}" ${cls ? 'role="menuitem"' : ''} data-tip="${esc(tip || name)}" ${k ? `data-key="${k}"` : ''}><i>${ico(ic, cls ? 34 : 42)}</i><span>${name}</span>${k ? `<kbd>${k}</kbd>` : ''}<b class="n"></b></button>`; };
 
   // ---------- thẻ của em: vành mai rùa sáng dần theo XP ----------
   function me(p, L, look) {
@@ -25,11 +28,11 @@ export function createHud(C) {
   }
   // ---------- nhiệm vụ đang theo dõi ----------
   function quest(st, week, ready) {
-    const el = $('#hudQuest'), P = C.prefs(), all = st ? [...st.quests, ...week] : [], q = trackOf(all, P.track), nd = st ? st.quests.filter((x) => x.done).length : 0;
-    el.classList.toggle('min', !!P.questMin);
-    put(el, `<header><button data-q="open"><b>${st ? `Hôm nay ${nd}/${st.quests.length}` : 'Nhiệm vụ'}</b>${ready ? `<em data-tip="Có thưởng chờ em nhận">${ready} thưởng</em>` : ''}</button><button data-q="min" aria-expanded="${!P.questMin}" aria-label="${P.questMin ? 'Mở' : 'Thu gọn'} nhiệm vụ"><span></span></button></header>${q ? `<div class="bd"><strong>${esc(q.t)}</strong><div class="g-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${q.need}" aria-valuenow="${q.have}"><i style="width:${(q.have / q.need) * 100}%"></i></div><p><span>${q.have}/${q.need}, +${q.xp} XP</span><button class="btn sm" data-q="go" data-id="${esc(q.id)}">${q.go === 'island' || q.go === 'ic3' ? 'Dẫn em tới' : 'Mở phòng'}</button></p></div>` : `<div class="bd"><strong>${st ? 'Em đã xong hết việc hôm nay!' : 'Đăng nhập để nhận nhiệm vụ'}</strong></div>`}`);
+    const el = $('#hudQuest'), P = C.prefs(), all = st ? [...st.quests, ...week] : [], q = trackOf(all, P.track), min = P.questMin ?? upright(), nd = st ? st.quests.filter((x) => x.done).length : 0;
+    el.classList.toggle('min', !!min);
+    put(el, `<header><button data-q="open"><b>${st ? `Hôm nay ${nd}/${st.quests.length}` : 'Nhiệm vụ'}</b>${ready ? `<em data-tip="Có thưởng chờ em nhận">${ready} thưởng</em>` : ''}</button><button data-q="min" aria-expanded="${!min}" aria-label="${min ? 'Mở' : 'Thu gọn'} nhiệm vụ"><span></span></button></header>${q ? `<div class="bd"><strong>${esc(q.t)}</strong><div class="g-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${q.need}" aria-valuenow="${q.have}"><i style="width:${(q.have / q.need) * 100}%"></i></div><p><span>${q.have}/${q.need}, +${q.xp} XP</span><button class="btn sm" data-q="go" data-id="${esc(q.id)}">${q.go === 'island' || q.go === 'ic3' ? 'Dẫn em tới' : 'Mở phòng'}</button></p></div>` : `<div class="bd"><strong>${st ? 'Em đã xong hết việc hôm nay!' : 'Đăng nhập để nhận nhiệm vụ'}</strong></div>`}`);
   }
-  $('#hudQuest').onclick = (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k === 'min') { C.setPref('questMin', !C.prefs().questMin); C.redraw(); } else if (k === 'go') C.goQuest(b.dataset.id); else C.run.quest(); };
+  $('#hudQuest').onclick = (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const k = b.dataset.q; if (k === 'min') { C.setPref('questMin', !$('#hudQuest').classList.contains('min')); C.redraw(); } else if (k === 'go') C.goQuest(b.dataset.id); else C.run.quest(); };
 
   // ---------- hàng ô phía trên ----------
   function sky(l, night) { const w = l.weather.toLowerCase(), i = /mưa|giông/.test(w) ? 'rain' : /tuyết/.test(w) ? 'snow' : /mây|âm u|sương/.test(w) ? 'cloud' : night ? 'moon' : 'sun', el = $('#hudSky'); if (put(el, `${ico(i, 28)}<b>${l.clock}</b><span>${esc(l.weather)}</span>`)) el.dataset.tip = `${l.phase}, ${w}. Bấm để đổi giờ và thời tiết`; }
@@ -63,7 +66,7 @@ export function createHud(C) {
   function acts(s) { // s: { riding, view, viewName, snow, fw }
     const D = DOCK.map((d) => (d[0] === 'ride' && s.riding ? ['ride', 'bike', 'Xuống xe', d[3], d[4]] : d));
     if (put(dock, D.map((d) => btn(d)).join(''))) { $('#act_more').setAttribute('aria-haspopup', 'menu'); $('#act_more').setAttribute('aria-expanded', 'false'); } $('#act_ride').classList.toggle('on', s.riding);
-    put(more, MORE.map(([t, L]) => `<section><h3>${t}</h3><div>${L.filter(([id]) => (id !== 'snow' || s.snow) && (id !== 'fw' || s.fw)).map((d) => btn(d[0] === 'view' ? ['view', 'eye', `Góc nhìn: ${s.viewName}`, 'P'] : d, 'm')).join('')}</div></section>`).join(''));
+    put(more, `<section class="tall"><h3>Của em</h3><div>${TALL.map((d) => btn(d, 'm tall')).join('')}</div></section>` + MORE.map(([t, L]) => `<section><h3>${t}</h3><div>${L.filter(([id]) => (id !== 'snow' || s.snow) && (id !== 'fw' || s.fw)).map((d) => btn(d[0] === 'view' ? ['view', 'eye', `Góc nhìn: ${s.viewName}`, 'P'] : d, 'm')).join('')}</div></section>`).join(''));
   }
   const openMore = (v) => { more.hidden = !v; const b = $('#act_more'); if (b) b.setAttribute('aria-expanded', v); if (v) { $('#pop').hidden = true; if (b && b.matches(':focus-visible')) $('button', more).focus(); } };
   dock.onclick = more.onclick = (e) => { const b = e.target.closest('[data-run]'); if (!b) return; const k = b.dataset.run; if (k === 'more') return openMore(more.hidden); const kb = b.matches(':focus-visible'); openMore(false); if (k === 'hide') mode('off'); else C.run[k](); if (!kb && !C.busy()) C.refocus(); };

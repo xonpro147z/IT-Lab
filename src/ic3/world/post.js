@@ -83,7 +83,8 @@ export function createPost(renderer, scene, camera) {
     // 2: đầy đủ · 1: khử răng cưa 2 mẫu, bóng khe 8 mẫu, bỏ xoá phông · 0: chỉ chỉnh màu.
     // Mức nào cũng vẽ qua ảnh HDR: đổi giữa "vẽ thẳng" và "vẽ qua ảnh" bắt máy biên dịch lại mọi shader → đứng hình
     mode: 2, target: rt,
-    set(m) { this.mode = m; ao.uniforms.uN.value = m < 2 ? 8 : 16; const n = [0, 2, 4][m]; if (rt.samples !== n) { rt.samples = n; rt.dispose(); } },
+    set(m, few) { this.mode = m; ao.uniforms.uN.value = m < 2 ? 8 : 16; const n = [0, 2, few ? 2 : 4][m]; // few: màn dày điểm ảnh chỉ cần 2 mẫu
+      if (rt.samples !== n) { rt.samples = n; rt.dispose(); } },
     // st: trạng thái trời; focus: khoảng cách tới nhân vật; dof: 0 tắt xoá phông (bản đồ, chụp ảnh)
     render(st, focus, dof = 1) {
       renderer.getDrawingBufferSize(size);

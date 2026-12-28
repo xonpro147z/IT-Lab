@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2.24.1 – iPad nét hơn, điện thoại dựng đứng gọn hơn
+- **iPad, iPhone** không còn bị xếp nhầm vào máy yếu. Mức cao giữ hình nét, bóng đổ và ánh sáng, không tự hạ vì vài khung hình giật lúc mới vào.
+- **Đổi mức đồ hoạ**: hình ảnh của cả đảo được chuẩn bị trong màn chờ, nên màn chờ lâu hơn một chút và bớt giật khi đã vào chơi.
+- **Đảo trên điện thoại dựng đứng**: năm nút vừa bề ngang, các nút còn lại nằm trong Thêm; nhiệm vụ thu gọn; nhìn được rộng hơn hai bên. Xếp lại Tủ đồ, Cửa hàng, Nhà, Trạm xe, Cài đặt.
+- **Trang chủ trên điện thoại**: hết cắt mất đèn lồng, thẻ của em và Lộ trình Excel.
+- **Bảng đo tốc độ** ở Cài đặt, Nâng cao, để chụp gửi khi máy chạy chậm.
+
 ## 2.24.0 – IT Island trên trình duyệt
 - **Đảo IC3 3D mở bằng trình duyệt**, không cài ứng dụng. Em dùng web và em dùng ứng dụng ở chung một hòn đảo, chung điểm, chung Coin.
 - **Website lớp học** trong app giáo viên: bật một nút, có địa chỉ, mã QR, khoá phòng, đếm máy, kiểm tra kết nối.

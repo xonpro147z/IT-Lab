@@ -22,10 +22,16 @@ export function createStream(THREE, { renderer, scene, camera, target = null, al
   return {
     items, restore, get left() { return queue.length; },
     // lần đầu: chỉ biên dịch và nạp những gì ở quanh chỗ đứng; quá giờ thì vào luôn, phần chưa xong hiện dần trong tick()
-    async start(eye, range, wait = 5000, onPart = () => {}) {
+    // full: dịch luôn shader của cả đảo lúc còn màn chờ. iPad, điện thoại dịch chậm, để tới lúc chơi thì khựng liên tục
+    async start(eye, range, wait = 5000, onPart = () => {}, full = 0) {
       if (!renderer.extensions.has('KHR_parallel_shader_compile')) range *= 0.55; // card không dịch song song được: vào với vùng nhỏ hơn
       scene.updateMatrixWorld(true); scene.traverse(add); const near = items.filter((i) => dist(i, eye) < range); compile(near.map((i) => i.o));
       for (const t0 = performance.now(); performance.now() - t0 < wait && !near.every((i) => ready(i.o));) { onPart(near.filter((i) => ready(i.o)).length / (near.length || 1)); await new Promise((r) => setTimeout(r, 25)); }
+      if (full) {
+        const par = renderer.extensions.has('KHR_parallel_shader_compile'), L = items.filter((i) => !done.has(key(i.o)) || !par), t0 = performance.now(), link = (o) => mats(o).forEach((m) => { const p = renderer.properties.get(m).currentProgram; if (p) p.getUniforms(); }); let n = 0, y = t0;
+        for (const i of L) { n++; if (!done.has(key(i.o))) compile([i.o]); if (!par) link(i.o); /* không có dịch song song: bắt card dịch xong ngay tại đây */ if (performance.now() - y > 60) { onPart(n / L.length); await new Promise((r) => setTimeout(r, 0)); y = performance.now(); } if (y - t0 > full) break; }
+        while (par && performance.now() - t0 < full && !L.every((i) => ready(i.o))) { onPart(L.filter((i) => ready(i.o)).length / L.length); await new Promise((r) => setTimeout(r, 60)); }
+      }
       for (const i of near) if (ready(i.o)) { show(i); uncull(i.o); }
     },
     // mỗi khung, trước khi vẽ

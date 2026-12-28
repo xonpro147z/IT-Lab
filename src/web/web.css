@@ -10,3 +10,10 @@ html { -webkit-text-size-adjust: 100%; }
   .lr > header { flex-wrap: wrap; gap: 6px 12px !important; padding: 10px 12px 6px 16px !important; } .lr > header > b { flex: 1; } .lr > header .lr-p { order: 3; flex: 1 0 100%; } .smk .sm-h { grid-template-columns: 1fr !important; }
 }
 .web-wide { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147481000; background: #14302f; color: #fff; border: 0; border-radius: 16px; padding: 20px 28px; font: 600 24px/1.4 'Segoe UI', system-ui, sans-serif; width: 780px; text-align: left; }
+/* trang chủ trên điện thoại dựng đứng: bảy đèn lồng co theo màn, tiêu đề và nút lọc xếp hai hàng */
+@media (max-width: 640px) {
+  .today, .week, .rank { grid-template-columns: minmax(0, 1fr); } .week p { font-size: 18px; } .rope { grid-template-columns: repeat(7, minmax(0, 1fr)); } .den svg { width: 100%; max-width: 62px; }
+  .ds-section-head { flex-direction: column; align-items: stretch !important; gap: 12px; } .ds-section-head h2 { font-size: 27px; } .rkt { display: flex; flex-wrap: wrap; gap: 8px; } .rkt .seg button { white-space: nowrap; }
+  :has(> .offr) { grid-template-columns: minmax(0, 1fr) !important; } .sky, .hero { overflow: clip; } body { overflow-x: clip; }
+  .plan { flex-wrap: wrap; } .plan .t { flex: 1 1 0; min-width: 0; } .plan > :last-child { flex: 1 0 100%; justify-content: center; text-align: center; }
+}

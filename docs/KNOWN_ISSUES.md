@@ -1,4 +1,7 @@
-# Vấn đề đã biết (2.24.0)
+# Vấn đề đã biết (2.24.1)
+
+**Chưa đo trên iPad thật (2.24.1):** độ nét và mức đồ hoạ chỉ mới thử bằng trình duyệt giả lập iPad, không có card đồ hoạ nên không đo được fps. Nếu iPad đời cũ chạy chậm ở mức Rất đẹp thì chọn Tự động, và chụp Bảng đo tốc độ trong Cài đặt, Nâng cao.
+
 ## Chưa kiểm thử
 - Điện thoại, máy tính bảng thật. Safari, Edge. Firefox với đảo 3D.
 - 48 máy thật và Wi-Fi trường. Số liệu 48 em là mô phỏng trên một máy.
