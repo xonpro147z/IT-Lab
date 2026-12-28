@@ -337,18 +337,7 @@ function init({ teacher: teacherApp } = {}) {
   });
   ipcMain.handle('ic3:t:ai', async (_e, { key, prompt }) => {
     if (!key) return { ok: false, msg: 'Chưa có khoá Gemini – vào Cài đặt › AI soạn bài giảng để dán khoá.' };
-    let last = '';
-    for (const model of ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash']) { // tên mô hình đổi theo thời gian: thử lần lượt
-      try {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': String(key).trim() }, body: JSON.stringify({ contents: [{ parts: [{ text: String(prompt).slice(0, 60000) }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } }), signal: AbortSignal.timeout(90000) });
-        const j = await r.json().catch(() => ({}));
-        if (r.status === 404) { last = j.error?.message || 'Không thấy mô hình'; continue; }
-        if (!r.ok) return { ok: false, msg: r.status === 400 || r.status === 403 ? 'Khoá Gemini không hợp lệ hoặc chưa bật quyền.' : r.status === 429 ? 'Đã hết lượt dùng AI miễn phí trong phút này – thử lại sau ít phút.' : j.error?.message || 'Lỗi ' + r.status };
-        const text = (j.candidates?.[0]?.content?.parts || []).map((x) => x.text || '').join('');
-        return text ? { ok: true, text } : { ok: false, msg: 'AI không trả lời (có thể nội dung bị chặn). Thử lại.' };
-      } catch (e) { return { ok: false, msg: /timeout|abort/i.test(String(e)) ? 'AI phản hồi quá lâu – thử lại.' : 'Không kết nối được Internet.' }; }
-    }
-    return { ok: false, msg: last };
+    return require('./gemini').gemini(key, prompt);
   });
   // PowerPoint → PDF để giữ nguyên thiết kế từng slide trong Bài giảng: thử LibreOffice, Keynote, PowerPoint có sẵn trên máy
   ipcMain.handle('ic3:t:pptxToPdf', async (_e, bytes) => {
