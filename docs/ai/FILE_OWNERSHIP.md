@@ -6,6 +6,7 @@ Mỗi tệp một chủ. Muốn sửa tệp của bên khác thì ghi vào bản
 | `src/ic3/world/play-client.js`, `src/ic3/play-*.js`, `arena-*.js`, `modes-hub.js` | Claude | |
 | `src/ic3/world/{grid3d,summit3d,vault3d,energy3d}.js` | Claude, giao cho Antigravity khi A-01 bắt đầu | Không hai bên sửa cùng lúc |
 | `tools/blender-architecture/play5.py` | Claude | Nguồn của `play5.glb` |
+| `class-live.js`, `safefile.js`, `preload.js`, `src/ic3/teacher-live.*`, `teacher-heat.js`, `heat-calc.js` | Claude | 2.22.0 |
 | `docs/ai/*` | Claude | |
 | `cloud.json`, `.env`, hồ sơ, ví | Thầy cô | Không AI nào đọc |
 

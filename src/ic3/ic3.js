@@ -133,7 +133,7 @@ function setCards(list = TS.sets, head = '📚 Đề của thầy cô') {
 function startSet(id, mode) {
   const x = TS.sets.find((y) => y.id === id); if (!x) return;
   const qs = (x.shuffle ? shuffle(x.qs) : x.qs).map((q) => ({ ...q, d: 0, _base: x.base, _set: x.id }));
-  startQuiz({ key: 'T-' + x.id, title: x.title, mode, level: 0, domainId: null, qs, time: mode === 'exam' && x.time ? x.time * 60 : 0, set: x });
+  startQuiz({ key: 'T-' + x.id, title: x.title, mode, level: 0, domainId: null, qs, time: mode === 'exam' && x.time ? x.time * 60 : 0, set: x, task: liveTask && liveTask.set === x.id ? liveTask.id : undefined });
 }
 // meme: riêng của câu → của đề → meme chung
 function memeFor(q, ok) { return pickMeme(q, ok, S && S.set, TS.memes, TS.sets); }
@@ -148,7 +148,7 @@ async function openTask() { // #bai=<mã đề>&kieu=exam
 window.addEventListener('hashchange', openTask);
 let eyesAt = 0; if (api && api.onLive) api.onLive((e) => {
   if (e.type === 'cmd' && e.c.t === 'time' && S && !S.done && S.time) { S.time += e.c.min * 60; draft(); }
-  if (e.type === 'state') { const on = !!(e.v.on && e.v.st && e.v.st.eyes); if (on && !eyesAt) eyesAt = Date.now(); if (!on && eyesAt) { if (S && !S.done) { S.t0 += Date.now() - Math.max(eyesAt, S.t0); draft(); } eyesAt = 0; } } // lúc nhìn lên bảng không tính vào giờ làm bài
+  if (e.type === 'state') { liveTask = (e.v.on && e.v.st && e.v.st.task) || null; const on = !!(e.v.on && e.v.st && e.v.st.eyes); if (on && !eyesAt) eyesAt = Date.now(); if (!on && eyesAt) { if (S && !S.done) { S.t0 += Date.now() - Math.max(eyesAt, S.t0); draft(); } eyesAt = 0; } } // lúc nhìn lên bảng không tính vào giờ làm bài
 });
 setInterval(() => { if (api && me) api.hello({ name: me.name, class: me.class, activity }); }, 15000);
 
@@ -339,18 +339,18 @@ function startNotebook() {
 
 // ================= HIỂN THỊ CÂU HỎI =================
 // ================= LÀM BÀI =================
-let S = null, timerIv = null;
+let S = null, timerIv = null, liveTask = null; // liveTask: bài thầy cô đang giao
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); // mã của một lượt làm bài: gửi lại bao nhiêu lần cũng là một bài
 // ---------- bài kiểm tra đang làm dở: cất sau mỗi thao tác, tắt máy mở lại làm tiếp. Đồng hồ vẫn chạy theo giờ thật ----------
 const DKEY = () => 'thl.ic3.nhap.' + (sessionStorage.getItem('thl.ic3.me') || (me ? keyOf(me.name, me.class) : ''));
-function draft() { if (!S || S.mode !== 'exam' || S.done) return; store.set(DKEY(), { v: 1, rid: S.rid, key: S.key, title: S.title, level: S.level, domainId: S.domainId, time: S.time, set: S.set ? S.set.id : '', q: S.qs.map((q) => q.id), st: S.st.map(({ ans, perm, touched }) => ({ ans, perm, touched })), idx: S.idx, flags: [...S.flags], sk: [...S.sk], t0: S.t0, at: Date.now() }); }
+function draft() { if (!S || S.mode !== 'exam' || S.done) return; store.set(DKEY(), { v: 1, rid: S.rid, task: S.task, key: S.key, title: S.title, level: S.level, domainId: S.domainId, time: S.time, set: S.set ? S.set.id : '', q: S.qs.map((q) => q.id), st: S.st.map(({ ans, perm, touched }) => ({ ans, perm, touched })), idx: S.idx, flags: [...S.flags], sk: [...S.sk], t0: S.t0, at: Date.now() }); }
 const undraft = () => { try { localStorage.removeItem(DKEY()); } catch {} };
 let asking = false;
 async function resumeDraft() {
   const d = store.get(DKEY(), null); if (!d || !me || asking || S && !S.done && document.querySelector('.player')) return; if (Date.now() - d.at > 7 * 864e5) return undraft();
   const set = d.set ? TS.sets.find((x) => x.id === d.set) : null; if (d.set && !set) return; // đề của thầy cô chưa về máy: lát nữa hỏi lại
   const src = d.set ? new Map(set.qs.map((q) => [q.id, { ...q, d: 0, _base: set.base, _set: set.id }])) : new Map(Object.entries(QBY)), qs = d.q.map((id) => src.get(id)); if (!qs.length || qs.some((q) => !q)) return undraft();
-  const cfg = { key: d.key, title: d.title, mode: 'exam', level: d.level, domainId: d.domainId, qs, time: d.time, ...(set ? { set } : {}) }, back = { rid: d.rid, st: d.st.map((x) => ({ ...x })), idx: Math.min(d.idx, qs.length - 1), flags: new Set(d.flags), sk: new Set(d.sk || []), t0: d.t0 };
+  const cfg = { key: d.key, title: d.title, mode: 'exam', level: d.level, domainId: d.domainId, qs, time: d.time, task: d.task, ...(set ? { set } : {}) }, back = { rid: d.rid, st: d.st.map((x) => ({ ...x })), idx: Math.min(d.idx, qs.length - 1), flags: new Set(d.flags), sk: new Set(d.sk || []), t0: d.t0 };
   const left = d.time ? d.time - Math.floor((Date.now() - d.t0) / 1000) : 1, n = d.st.filter((x) => x.touched).length;
   if (left <= 0) { startQuiz(cfg, back); return; } // hết giờ trong lúc máy tắt: đồng hồ tự nộp phần đã làm
   asking = true; const go = await sure('Làm tiếp bài đang dở?', `“${d.title}”: em đã trả lời ${n}/${qs.length} câu${d.time ? `, còn ${fmt(left)}` : ''}.`, 'Làm tiếp'); asking = false;
@@ -474,7 +474,7 @@ async function finishQuiz() {
   // đề kiểm tra chính thức: máy em không có đáp án, máy giáo viên chấm rồi báo điểm
   const hidden = !!(S.set && S.set.hidden); let G = null, sentH = null, coinH = null;
   if (hidden) {
-    const r = api ? await api.submit({ id: S.rid, name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, total: S.qs.length, duration: dur, hbq: [...S.sk], qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => (S.st[i] ? S.st[i].ans ?? null : null)), setId: S.set.id, subject: S.set.subject, u: me.u || undefined, at: Date.now() }).catch(() => null) : null;
+    const r = api ? await api.submit({ id: S.rid, task: S.task, name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, total: S.qs.length, duration: dur, hbq: [...S.sk], qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => (S.st[i] ? S.st[i].ans ?? null : null)), setId: S.set.id, subject: S.set.subject, u: me.u || undefined, at: Date.now() }).catch(() => null) : null;
     G = r && r.g; coinH = r && r.eco; sentH = !!(r && r.sent); const cl = !!(r && !r.sent && r.cloud);
     if (r) undraft(); if (!G) { toast(sentH ? 'Đã nộp bài. Em đã hết lượt xem điểm – thầy cô sẽ công bố kết quả.' : cl ? 'Đã nộp qua mạng – thầy cô sẽ thấy bài và chấm điểm.' : 'Đã lưu bài làm – bài sẽ tự gửi và được chấm khi kết nối lại máy giáo viên.', 5000); return S.set ? viewSubject() : viewHome(); }
   }
@@ -504,7 +504,7 @@ async function finishQuiz() {
   const L1v = levelInfo(me.xp).lv;
   // gửi kết quả cho giáo viên
   let sent = hidden ? sentH : null, coinR = hidden ? coinH : null;
-  if (api && !hidden) { try { const r = await api.submit({ id: S.rid, name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, hbq: [...S.sk], qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => ansOf(i)), /* máy thầy cô chấm lại để tính Coin */ setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent ? true : r.cloud ? 'cloud' : false; coinR = r.eco; } catch { sent = false; } }
+  if (api && !hidden) { try { const r = await api.submit({ id: S.rid, task: S.task, name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, hbq: [...S.sk], qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => ansOf(i)), /* máy thầy cô chấm lại để tính Coin */ setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent ? true : r.cloud ? 'cloud' : false; coinR = r.eco; } catch { sent = false; } }
   if (L1v > L0) { sfx.level(); setTimeout(() => toast(`🎉 Lên cấp ${L1v}: ${levelInfo(me.xp).title}!`, 3500), 600); } else if (score >= PASS) sfx.combo();
   newBadges.forEach((b, i) => setTimeout(() => toast(`${b.ic} Mở khoá huy hiệu: ${b.name}`, 3500), 1200 + i * 700));
   viewResult({ score, correct, total, dur, doms, res, sent, newBadges, lvUp: L1v > L0, hidden, eco: coinR });

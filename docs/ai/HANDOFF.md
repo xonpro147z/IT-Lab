@@ -1,4 +1,6 @@
 # Bàn giao cho AI tiếp theo
+**2.22.0:** đọc `docs/KNOWN_ISSUES.md` mục "chưa làm". Việc cho Codex khi máy thầy cô có bản này: đọc lại `class-live.js`, `safefile.js`, `preload.js`. Đụng tới lớp học thì chạy `node tools/class/load-live.js`.
+
 1. Đọc `PROJECT_CONTEXT.md`, `ARCHITECTURE.md`, `FILE_OWNERSHIP.md`.
 2. Xem `TASK_BOARD.md`. Việc mở: X-03 (Codex đọc lại mã), P-01 (ChatGPT), G-01 (Gemini), A-01 (Antigravity, từ 01/01/2027).
 3. Làm trên nhánh git riêng, chỉ sửa tệp ghi trong việc của mình.

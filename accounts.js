@@ -120,10 +120,10 @@ class Accounts {
   // ---------- học sinh đăng nhập ----------
   async login(u, pw) {
     u = String(u || '').trim().toLowerCase(); if (!okUser(u)) return { ok: false, msg: 'Tên đăng nhập không hợp lệ' };
-    this.sess = null; if (this.student) { this.student.tok = null; this.student.cred = null; } // đổi tài khoản: bỏ phiên cũ (cả phiên LAN), không ghi tiến độ nhầm người
+    const gen = (this.gen = (this.gen || 0) + 1); this.sess = null; if (this.student) { this.student.tok = null; this.student.cred = null; } // đổi tài khoản: bỏ phiên cũ (cả phiên LAN), không ghi tiến độ nhầm người
     this.sessP = null; this.sessErr = '';
     // đăng nhập qua máy GV/LAN/máy này vẫn mở thêm phiên trên mạng (chạy ngầm) – không có phiên này HS không đọc được đề giao qua Internet
-    const cloudSess = () => { const fb = this.fbc(); if (!fb) return; this.sessP = (async () => { try { await fb.signIn(); await fb.put(`sses/${fb.uid}`, { sid: SID, u, k: sesKey(u, pw), t: Date.now() }, 8000); this.sess = u; this.sessErr = ''; } catch (e) { this.sessErr = e.status ? 'Tài khoản này chưa được thầy cô đưa lên mạng (hoặc đã đổi mật khẩu)' : 'Không kết nối được Internet'; } })(); };
+    const cloudSess = () => { const fb = this.fbc(); if (!fb) return; this.sessP = (async () => { try { await fb.signIn(); await fb.put(`sses/${fb.uid}`, { sid: SID, u, k: sesKey(u, pw), t: Date.now() }, 8000); if (gen !== this.gen) return; /* em khác đã đăng nhập trong lúc chờ mạng */ this.sess = u; this.sessErr = ''; } catch (e) { if (gen !== this.gen) return; this.sessErr = e.status ? 'Tài khoản này chưa được thầy cô đưa lên mạng (hoặc đã đổi mật khẩu)' : 'Không kết nối được Internet'; } })(); };
     const h = accHash(u, pw), good = (a, via) => { const acc = { u, name: a.name, cls: a.cls, school: a.school }; if (this.student) this.student.cred = { u, h }; const c = readJSON(this.cache, {}); c[u] = { ...acc, h }; writeJSON(this.cache, c); if (via !== 'cloud') cloudSess(); return { ok: true, acc, h, via }; };
     const mine = this.find(u); if (mine) return mine.h === h ? good(mine, 'local') : { ok: false, msg: 'Sai mật khẩu' };
     let reached = false;

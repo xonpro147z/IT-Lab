@@ -1,3 +1,16 @@
+# Hiệu năng phần giáo viên (2.22.0)
+Đo trên máy ảo 2 nhân, không có card đồ hoạ. FPS, GPU, máy thật: **NOT TESTED**.
+
+| Kho đề | Mở Đề ôn luyện | Mở ngân hàng câu hỏi | Tìm |
+|---|---|---|---|
+| 1.000 câu | 26 ms | 17 ms | 219 ms |
+| 5.000 câu | 85 ms | 22 ms | 244 ms |
+| 10.000 câu | 130 ms | 25 ms | 282 ms |
+
+Lớp học trực tiếp, 48 máy giả lập trên cùng máy tính: lệnh tới máy trung vị 4 đến 5 ms, P95 8 đến 12 ms. Chuyển hoạt động 300 lần: bộ nhớ dùng 7,1 thành 7,6 MB. 60 máy và 1.000 lần: 7,8 MB. Chưa thấy rò rỉ trong phép thử ngắn này; chưa chạy nhiều giờ.
+
+---
+# Bản trước
 # Hiệu năng (2.21.1-beta.1)
 **FPS: NOT TESTED.** Máy kiểm thử không có card đồ hoạ nên không có con số nào về tốc độ khung hình.
 

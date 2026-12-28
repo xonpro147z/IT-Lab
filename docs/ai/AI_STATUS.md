@@ -1,4 +1,7 @@
 # Tình trạng từng AI
+**Kiểm tra lại cho 2.22.0 (tối 28/12/2026):** Codex CONNECTED, trả lời hai việc. Gemini và Antigravity vẫn QUOTA_EXHAUSTED. ChatGPT vẫn MANUAL_HANDOFF_REQUIRED.
+
+Lần trước:
 Kiểm tra lúc 12:05 ngày 28/12/2026, trên máy của thầy cô qua các kết nối đã cấp quyền.
 | AI | Trạng thái | Cách biết |
 |---|---|---|

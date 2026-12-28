@@ -1,3 +1,12 @@
+# Kiểm thử 2.22.0 (28/12/2026)
+Bốn loại, không lẫn nhau.
+1. **Kiểm thử mã:** 371 đạt, 0 lỗi. 347 bài cũ giữ nguyên, thêm 24.
+2. **Mô phỏng 48 máy:** 14 chế độ thi đều 0 mất, 0 lệch. Lớp học trực tiếp: 32 lần tắt nóng, 0 bài mất. Có đổi máy, nối lại, chuyển hoạt động liên tục.
+3. **Ứng dụng thật:** một máy thầy cô và một máy học sinh (Electron, Linux) nối nhau qua cổng LAN: khen, giao bài, thêm giờ, nhìn lên bảng, xin giúp, tắt ngang rồi làm tiếp, nộp, giải lao, gọi về từ đảo. Đạt hết. Máy thầy cô với 44 máy giả lập: mọi trang mới, Excel, PDF. Cỡ cửa sổ 1366×820 và 1024×700.
+4. **Phòng máy thật: NOT TESTED.** Windows, macOS, máy chiếu, 1280×720 và 1920×1080 cũng chưa thử.
+
+---
+# Bản trước
 # Kiểm thử nhiều người (2.21.1-beta.1, 28/12/2026)
 Bốn loại, không lẫn nhau. **Phòng máy thật: NOT TESTED.**
 

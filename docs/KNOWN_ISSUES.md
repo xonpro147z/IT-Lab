@@ -1,3 +1,22 @@
+# Vấn đề đã biết (2.22.0)
+**NOT TESTED:** 48 máy thật, Windows, macOS, máy chiếu, mất điện thật, đồng bộ Firebase của bản này.
+
+## Phần trong yêu cầu 2.22 chưa làm
+- Đảo: tắt riêng xe, thú cưng, cửa hàng, biểu cảm, nhiệm vụ phụ; giới hạn khu vực.
+- Nhóm học sinh cố định.
+- Ngân hàng câu hỏi: lịch sử chỉnh sửa, khôi phục phiên bản cũ.
+- Phần thưởng: thử thách tuần, mục tiêu chung mới. Coin, khen thưởng, nhật ký vẫn như bản trước.
+- Trung tâm báo cáo chung, chọn cột khi xuất. PDF mới có ở Phân tích câu hỏi; Excel ở Phân tích, Điểm danh và các báo cáo cũ.
+- Chơi lại từ câu sai bằng một nút. Hiện phải tạo đề ôn rồi mở trò chơi.
+- Giao diện tối cho ứng dụng giáo viên. AI Question Studio.
+
+## Cần biết
+- **Cập nhật cả máy thầy cô và máy học sinh.** Máy học sinh bản cũ vẫn hiện trong danh sách nhưng không nhận lệnh.
+- Hai máy cùng mở một tài khoản: máy đăng nhập sau được giữ.
+- Lời nhắn chờ quá 10 phút thì bỏ.
+
+---
+# Bản trước
 # Vấn đề đã biết (2.21.1-beta.1)
 ## NOT TESTED
 - 48 máy thật qua Wi-Fi. Đấu trường năng lượng cần đường truyền nhiều nhất, nên thử trò này trước.

@@ -43,7 +43,8 @@ class ClassLive {
   leave(l) { l.acts[l.i].used = (l.acts[l.i].used || 0) + Math.round((l.acc + (l.run ? this.now() - l.t0 : 0)) / 1000); }
   tick() { const L = Object.entries(this.d.ls); if (!L.length) { clearInterval(this.tm); this.tm = null; } for (const [k, l] of L) if (l.auto && l.run && left(l, this.now()) <= 0 && l.i < l.acts.length - 1) { this.leave(l); l.i++; this.enter(k); this.save(); } }
   assign(k, id, mode, to) { const s = this.sets().find((x) => x.id === id); if (!s) return null; const t = { id: this.nextId(), set: s.id, title: s.title, n: (s.qs || []).length, mode: mode === 'exam' ? 'exam' : 'practice', at: this.now(), to: Array.isArray(to) && to.length ? to : undefined }; this.d.task[k] = t; this.bump(k); return t; }
-  doneOf(k) { const t = this.d.task[k], M = new Map(); if (t) for (const r of this.results()) if (r.setId === t.set && r.at >= t.at && r.u) { const o = M.get(r.u); if (!o || r.at < o.at) M.set(r.u, r); } return M; } // lượt đầu của mỗi em, không lấy lượt làm lại
+  // lượt đầu của mỗi em cho lần giao này. Bài ghi mã lần giao (r.task) thì chỉ theo mã; bài không có mã (máy bản cũ) mới xét giờ. Thứ tự theo giờ máy thầy cô nhận: đồng hồ máy học sinh hay sai
+  doneOf(k) { const t = this.d.task[k], R = this.results(), key = t && t.id + '|' + R.length, c = this.dc || (this.dc = new Map()), h = c.get(k); if (t && h && h.key === key && h.R === R) return h.M; const M = new Map(), g = (r) => r.receivedAt || r.at; if (t) { for (const r of R) if (r.setId === t.set && r.u && (r.task ? r.task === t.id : r.at >= t.at && g(r) >= t.at)) { const o = M.get(r.u); if (!o || g(r) < g(o)) M.set(r.u, r); } c.set(k, { key, R, M }); } return M; }
 
   // ---------- máy học sinh ----------
   // w: người đã xác thực { u, name, cls, k }. b: máy em báo lên. Trả về ngay hoặc giữ tới khi có tin (res(o))
@@ -52,8 +53,8 @@ class ClassLive {
     if (p.dev && dev && p.dev !== dev && !b.first && t - p.at < LOST) return res({ ok: true, dup: true }); // tài khoản đang mở ở máy khác, máy vào sau được giữ
     const move = p.dev && dev !== p.dev, g = b.pg && typeof b.pg === 'object' ? { i: int(b.pg.i, 0, 999, 0), n: int(b.pg.n, 0, 999, 0), ok: int(b.pg.ok, 0, 999, 0), no: int(b.pg.no, 0, 999, 0), exam: !!b.pg.exam, done: !!b.pg.done, set: cut(b.pg.set, 60) } : null, help = !!b.help;
     if (move) this.free(p, { ok: true, dup: true }); const news = p.page !== b.page || p.act !== b.act || p.help !== help || move || t - (p.at || 0) > LOST;
-    Object.assign(p, { name: w.name, cls: w.cls, k: w.k, ip, at: t, dev, host: cut(b.host, 40), page: cut(b.page, 20), act: cut(b.act, 120), pg: g, help, helpAt: help ? p.help ? p.helpAt : t : 0, ver: cut(b.ver, 12), old: false }); this.here(w, t);
-    if (news) this.onEvent('live'); const ack = +b.ack || 0; if (ack) { for (const c of p.q) if (c.id <= ack) { const L = this.log.find((x) => x.id === c.id); if (L) L.got.add(p.u); } p.q = p.q.filter((c) => c.id > ack); }
+    if (p.k && p.k !== w.k) p.q = []; /* chuyển lớp: bỏ lệnh của lớp cũ */ Object.assign(p, { name: w.name, cls: w.cls, k: w.k, ip, at: t, dev, host: cut(b.host, 40), page: cut(b.page, 20), act: cut(b.act, 120), pg: g, help, helpAt: help ? p.help ? p.helpAt : t : 0, ver: cut(b.ver, 12), old: false }); this.here(w, t);
+    if (news) this.onEvent('live'); const ack = Math.min(+b.ack || 0, t + 864e5); if (ack > this.id) this.id = ack; /* giờ máy thầy cô bị chỉnh lùi: lệnh mới vẫn lớn hơn lệnh em đã xem */ if (ack) { for (const c of p.q) if (c.id <= ack) { const L = this.log.find((x) => x.id === c.id); if (L) L.got.add(p.u); } p.q = p.q.filter((c) => c.id > ack); }
     if (b.now) return res({ ok: true }); this.free(p); p.res = res; p.seen = +b.rev || 0; const have = Math.max(ack, +b.have || 0); if (p.q.some((c) => c.id > have) || p.seen !== this.revOf(p)) return this.free(p); p.th = setTimeout(() => this.free(p), HOLD); p.th.unref?.();
   }
   revOf(p) { return this.rev * 1000 + (p.rev % 1000); }
@@ -67,7 +68,7 @@ class ClassLive {
   // ---------- trang giáo viên ----------
   stat(p, done, t) { if (!p) return 'none'; if (t - p.at > LOST) return 'lost'; if (p.help) return 'help'; if (p.pg && !p.pg.done && p.page === 'ic3') return 'work'; if (done) return 'done'; if (p.old) return /^Đang làm/.test(p.act) ? 'work' : 'on'; return GAMEPAGE.has(p.page) ? 'play' : p.page === 'index' ? 'wait' : p.page === 'ic3' && !p.act.startsWith('Đang học') ? 'on' : 'learn'; }
   view(k0) {
-    const t = this.now(), R = this.roster(), C = new Map(), add = (k, cls) => C.get(k) || C.set(k, { k, cls, on: 0, n: 0 }).get(k); for (const a of R) add(classKey(a.school, a.cls), a.cls).n++; for (const p of this.P.values()) if (t - p.at < LOST) add(p.k, p.cls).on++; for (const k of Object.keys(this.d.ls)) add(k, this.d.ls[k].cls);
+    const t = this.now(), R = this.roster(), C = new Map(), add = (k, cls) => C.get(k) || C.set(k, { k, cls, on: 0, n: 0 }).get(k); for (const a of R) add(classKey(a.school, a.cls), a.cls).n++; for (const p of this.P.values()) if (t - p.at < LOST) add(p.k, p.cls).on++; for (const k of Object.keys(this.d.ls)) add(k, this.d.ls[k].cls); if (this.only) for (const x of [...C.keys()]) if (!this.only.has(x)) C.delete(x); // giáo viên được giao lớp nào thì thấy lớp đó
     const cs = [...C.values()].sort((a, b) => a.cls.localeCompare(b.cls, 'vi', { numeric: true })), k = C.has(k0) ? k0 : (cs.find((c) => this.d.ls[c.k]) || [...cs].sort((a, b) => b.on - a.on || b.n - a.n)[0] || {}).k; let cur = null;
     if (k) {
       const D = this.doneOf(k), T = this.d.task[k], l = this.d.ls[k], A = (this.att[dayOf(t)] || {})[k] || {}, U = new Map(); for (const a of R) if (classKey(a.school, a.cls) === k) U.set(a.u, { u: a.u, name: a.name, cls: a.cls }); for (const p of this.P.values()) if (p.k === k && !U.has(p.u)) U.set(p.u, { u: p.u, name: p.name, cls: p.cls, guest: true });
@@ -83,7 +84,7 @@ class ClassLive {
     if (op === 'state') return this.view(k);
     if (op === 'plan') { const acts = cleanActs(a.acts); if (!acts.length) return no('Tiết học cần ít nhất một hoạt động.'); const o = { id: cut(a.id, 40) || 'p' + this.nextId().toString(36), n: cut(a.n, 80) || 'Tiết học', min: int(a.min, 5, 300, 45), acts, at: this.now() }, i = this.d.plans.findIndex((x) => x.id === o.id); if (i < 0 && this.d.plans.length >= 200) return no('Đã có 200 mẫu. Xoá bớt mẫu cũ trước.'); if (i < 0) this.d.plans.push(o); else this.d.plans[i] = o; this.save(); return { ok: true, id: o.id, plans: this.d.plans }; }
     if (op === 'unplan') { this.d.plans = this.d.plans.filter((x) => x.id !== a.id); this.save(); return { ok: true, plans: this.d.plans }; }
-    if (!k || k === '*') return no('Chọn một lớp trước.');
+    if (!k || k === '*') return no('Chọn một lớp trước.'); if (this.only && !this.only.has(k)) return no('Lớp này không thuộc phần thầy cô phụ trách.');
     if (op === 'start') { const acts = cleanActs(a.acts); if (!acts.length) return no('Tiết học cần ít nhất một hoạt động.'); if (l) return no('Lớp này đang có tiết học. Kết thúc tiết đang chạy trước.'); const c = this.view(k).cur; this.d.ls[k] = { n: cut(a.n, 80) || 'Tiết học', cls: (c && c.cls) || '', at: this.now(), acts, i: 0, auto: !!a.auto, was: this.modeOf(k) }; this.enter(k); this.clock(); return done(); }
     if (['next', 'prev', 'goto', 'hold', 'ext', 'auto', 'end'].includes(op) && !l) return no('Lớp này chưa có tiết học nào đang chạy.');
     if (op === 'next' || op === 'prev' || op === 'goto') { const i = op === 'goto' ? int(a.i, 0, l.acts.length - 1, l.i) : l.i + (op === 'next' ? 1 : -1); if (i < 0 || i >= l.acts.length) return no(i < 0 ? 'Đang ở hoạt động đầu tiên.' : 'Đây là hoạt động cuối. Bấm Kết thúc tiết học.'); if (i !== l.i) { this.leave(l); l.i = i; this.enter(k); } return done(); }

@@ -1,6 +1,13 @@
 # CHANGELOG
 
-## Chưa phát hành – Bảng vẽ hiểu đề
+## 2.22.0 – Lớp học trực tiếp
+- **Lớp học**: xem từng máy, nhắn, khen, giao bài, thêm giờ, Nhìn lên bảng, sơ đồ phòng máy, sáu chế độ lớp, điểm danh.
+- **Tiết học**: xếp hoạt động có đồng hồ, lưu mẫu, tự giao đề.
+- **Phân tích câu hỏi**: bảng từng em từng câu, chữa bài trên màn chiếu, đề ôn câu sai, Excel, PDF.
+- **Học sinh**: thanh tiết học, nút Cần giúp, tắt máy giữa bài kiểm tra vẫn làm tiếp được.
+- **Sửa mất dữ liệu**: bài đã báo nhận không còn mất khi máy thầy cô tắt đột ngột, và mười lỗi khác.
+
+## Trong bản 2.22.0 – Bảng vẽ hiểu đề
 - **Học sinh**: câu dài có nút "Em chưa hiểu đề". Bảng trắng bên phải tự vẽ tình huống trong đề, có tạm dừng, vẽ lại, bút, phóng to. Đề ngắn hiện trước, bấm xem đề gốc.
 - **Ôn luyện** xem thoải mái: sai lần đầu thì bảng mở đúng chỗ cần xem và cho thử lại một lần (+5 XP, câu vẫn vào sổ câu sai). **Thi thử, Kiểm tra** tối đa 3 câu mỗi lượt. Đấu trường và đề kiểm tra chính thức không có bảng.
 - **Thầy cô**: AI vẽ nháp cho câu dài, sửa bằng chat, dán ảnh, hoàn tác, duyệt. Chưa duyệt thì học sinh không thấy; sửa đề hoặc sửa bảng thì phải duyệt lại.

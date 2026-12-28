@@ -207,7 +207,7 @@ class TeacherServer {
     return this.arenaTeacherState();
   }
   issueTok(u, a) { this.toks = this.toks || new Map(); const tok = crypto.randomBytes(18).toString('base64url'); this.toks.set(tok, { u, name: normName(a.name), cls: normName(a.cls).toUpperCase(), k: classKey(a.school, a.cls), s: normName(a.school), exp: Date.now() + 12 * 3600e3 }); if (this.toks.size > 2000) this.toks.delete(this.toks.keys().next().value); return tok; }
-  sesOf(req) { const t = req.headers && req.headers['x-thl-tok']; const s = t && this.toks && this.toks.get(String(t)); if (!s) return null; if (s.exp < Date.now()) { this.toks.delete(String(t)); return null; } if (this.acc && this.acc.find && !this.acc.find(s.u)) { this.toks.delete(String(t)); return null; } return s; } // tài khoản bị xoá: phiên mất hiệu lực
+  sesOf(req) { const t = req.headers && req.headers['x-thl-tok']; const s = t && this.toks && this.toks.get(String(t)); if (!s) return null; if (s.exp < Date.now()) { this.toks.delete(String(t)); return null; } if (this.acc && this.acc.find) { const a = this.acc.find(s.u); if (!a || classKey(a.school, a.cls) !== s.k) { this.toks.delete(String(t)); return null; } } /* bị xoá hoặc đã chuyển lớp: đăng nhập lại để nhận đúng lớp mới */ return s; } // tài khoản bị xoá: phiên mất hiệu lực
   arenaJoin(d, ip) {
     const A = this.arena; const name = normName(d.name), cls = normName(d.class).toUpperCase();
     if (!A || String(d.code || '').trim() !== A.code) return { ok: false, msg: 'Mã phòng không đúng hoặc phòng đã đóng.' };
@@ -566,6 +566,7 @@ class TeacherServer {
       at: +r.at || Date.now(), receivedAt: Date.now(), ip: ip || '',
       u: String(r.u || '').slice(0, 60), setId: String(r.setId || '').slice(0, 60), subject: String(r.subject || '').slice(0, 30), // để lọc theo tài khoản, xem lại bài làm
       ans: Array.isArray(r.ans) ? JSON.parse(JSON.stringify(r.ans.slice(0, 500))) : undefined,
+      task: +r.task || undefined, // lần giao bài ở Lớp học trực tiếp
       hbq: Array.isArray(r.hbq) && r.hbq.length ? r.hbq.slice(0, 200).map((x) => String(x).slice(0, 60)) : undefined, // câu em đã nhờ bảng vẽ
     };
     if (!rec.name || !rec.class) return null;

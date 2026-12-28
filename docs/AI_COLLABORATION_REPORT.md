@@ -1,3 +1,15 @@
+# Cộng tác giữa các AI, bản 2.22.0
+| AI | Kết nối thật | Đã làm |
+|---|---|---|
+| Claude | Có | Toàn bộ mã, giao diện, kiểm thử, tài liệu |
+| Codex | Có, chỉ đọc | Lượt 1: đọc mã, tìm 10 lỗi dữ liệu, đúng cả 10. Lượt 2: soát giao thức lớp học theo mô tả, nêu 8 mục, 4 mục đã sửa |
+| Gemini, Antigravity | Hết hạn mức | Không tham gia |
+| ChatGPT | Không có kết nối | Không tham gia |
+
+Lượt 2 Codex chưa đọc được mã mới vì máy thầy cô chưa có bản này. Thiết kế do Claude làm thay, **chưa AI nào khác xem giao diện**. Không dùng API trả phí, không gửi dữ liệu học sinh.
+
+---
+# Bản trước
 # Cộng tác giữa các AI, bản 2.21.1-beta.1
 | AI | Kết nối thật | Tham gia thật | Đã làm | Tệp đã sửa |
 |---|---|---|---|---|

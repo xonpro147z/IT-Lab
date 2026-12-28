@@ -20,3 +20,4 @@ test('máy học sinh chỉ bỏ bài khỏi hàng chờ khi máy thầy cô nh�
   for (const r of [{ ok: false, auth: true }, { ok: false, io: true }, { who: true }]) { c.request = async () => r; await c.flush(); assert.equal(c.outbox.length, 2, JSON.stringify(r)); }
   c.request = async () => ({ ok: true }); await c.flush(); assert.equal(c.outbox.length, 0);
 });
+test('học sinh chuyển lớp: phiên LAN cũ mất hiệu lực', () => { const s = mo(tmp()), a = { u: 'hs1', name: 'An', cls: '6A', school: '' }; s.acc = { find: () => a, list: () => ({ list: [a] }) }; const t = s.issueTok('hs1', a), rq = { headers: { 'x-thl-tok': t } }; assert.equal(s.sesOf(rq).cls, '6A'); a.cls = '6B'; assert.equal(s.sesOf(rq), null); });

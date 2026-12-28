@@ -152,7 +152,7 @@ function init({ teacher: teacherApp } = {}) {
   const lc = teacherApp ? null : new (require('./class-live').LiveClient)(student, (v) => broadcast('ic3:live', v), require('os').hostname(), app.getVersion());
   ipcMain.handle('ic3:live', (_e, op, d) => { if (!lc) return null; if (op === 'page') lc.set({ page: String(d || '').slice(0, 20), act: '', pg: null }); if (op === 'set' && d) lc.set({ act: String(d.act || '').slice(0, 120), pg: d.pg || null }); if (op === 'help') { lc.set({ help: !!d }); lc.say(); } if (op === 'seen') lc.seen(+d || 0); return lc.view(); });
   let curCls = ''; // lớp HS đang đăng nhập: chọn đề được giao + tách cache khi đổi tài khoản
-  ipcMain.handle('ic3:acc:out', () => { rt.close(); /* đổi tài khoản: rời phòng, bỏ kết nối của em vừa rời */ accounts.sess = accounts.sessP = null; student.tok = student.cred = null; curCls = ''; }); // đăng xuất: máy không giữ quyền của em vừa rời
+  ipcMain.handle('ic3:acc:out', () => { rt.close(); /* đổi tài khoản: rời phòng, bỏ kết nối của em vừa rời */ accounts.gen = (accounts.gen || 0) + 1; accounts.sess = accounts.sessP = null; student.tok = student.cred = null; curCls = ''; }); // đăng xuất: máy không giữ quyền của em vừa rời
   ipcMain.handle('ic3:acc:login', async (_e, { u, pw }) => { curCls = ''; rt.close(); const r = await accounts.login(u, pw); if (r && r.ok && r.acc) curCls = classKey(r.acc.school, r.acc.cls || ''); /* khoá lớp gồm cả trường */ return r; });
   ipcMain.handle('ic3:acc:google', () => accounts.google());
   ipcMain.handle('ic3:acc:pull', (_e, u) => accounts.profPull(String(u || '').toLowerCase()));
@@ -310,7 +310,7 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:t:aud', (_e, v) => { guard(); if (v !== undefined) { teacher.cfg.aud = v && ['study', 'quiet', 'event', 'phone'].includes(v.m) ? { m: v.m, max: Math.max(0.1, Math.min(1, Number(v.max) || 1)) } : null; teacher.saveCfg(); } return { ok: true, aud: teacher.cfg.aud || null }; });
   // điều khiển trò chơi nhiều người của lớp: chỉ chạy trong ứng dụng giáo viên đã đăng nhập, học sinh không có đường gọi
   teacher.scope = () => scope();
-  ipcMain.handle('ic3:t:live', (_e, op, arg) => { guard(); if (!teacher.running && !['plan', 'unplan', 'state'].includes(op)) return { ok: false, msg: 'Máy chủ lớp đang tắt. Bật ở Trang chủ trước.' }; const r = teacher.live().op(String(op), arg || {}); return op === 'state' ? { ...r, off: !teacher.running } : r; });
+  ipcMain.handle('ic3:t:live', (_e, op, arg) => { guard(); if (!teacher.running && !['plan', 'unplan', 'state'].includes(op)) return { ok: false, msg: 'Máy chủ lớp đang tắt. Bật ở Trang chủ trước.' }; const sc = scope(), lv = teacher.live(); lv.only = sc.all ? null : new Set(accounts.list(sc).list.map((a) => classKey(a.school, a.cls))); const r = lv.op(String(op), arg || {}); return op === 'state' ? { ...r, off: !teacher.running } : r; });
   ipcMain.handle('ic3:t:rt', (_e, { op, arg } = {}) => { guard(); if (!teacher.running) return { off: true }; return teacher.realtime().teacher(String(op), arg || {}); });
   ipcMain.handle('ic3:t:setMemes', (_e, m) => { guard(); return teacher.setMemes(m); });
   ipcMain.handle('ic3:t:saveMedia', (_e, bytes) => { guard(); try { return { ok: true, ...teacher.saveMedia(Buffer.from(bytes)) }; } catch (e) { return { ok: false, msg: e.message }; } });

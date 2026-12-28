@@ -1,3 +1,24 @@
+# Lớp học trực tiếp (2.22.0)
+Lớp học, Trực tiếp. Lệnh tới được mọi trang của ứng dụng học sinh, không chỉ trên đảo.
+
+| Việc | Tình trạng |
+|---|---|
+| Lưới, danh sách, sơ đồ phòng máy kéo thả | Có |
+| Chín trạng thái, tìm, lọc, chọn nhiều em | Có |
+| Nhắn, khen, giao bài, gọi về phần học, mời lên đảo, thêm giờ, đánh dấu đã giúp | Có, kèm số máy đã nhận |
+| Học sinh bấm "Cần giúp" | Có |
+| Sáu chế độ: Tự do, Giờ học, Kiểm tra, Cuộc thi, Nghe giảng, Giải lao | Có |
+| Nhìn lên bảng: tạm dừng màn hình cả lớp, trả lại giờ làm bài | Có |
+| Khoá từng trò, thăm nhà, trời, thời tiết, âm thanh | Có từ trước, gom về Lớp học |
+| Tắt riêng xe, thú cưng, cửa hàng, biểu cảm, nhiệm vụ phụ, giới hạn khu vực | **Chưa làm**, không có nút |
+| Nhóm học sinh cố định | **Chưa làm** |
+
+Chỉ tự chuyển trang khi em ở đảo hoặc trang chủ. Ở phần khác, em có thể đang làm dở nên chỉ hiện lời mời.
+
+**Quyền:** lệnh chỉ đi từ ứng dụng giáo viên đã đăng nhập, không có đường mạng nào để học sinh ra lệnh. Giáo viên không phải quản trị chỉ điều khiển lớp mình phụ trách. Ứng dụng chỉ báo việc đang làm **trong IT Island** và tên máy.
+
+---
+# Bản trước
 # Thầy cô điều khiển trò chơi nhiều người (2.16.4)
 Vào **Học sinh › Trò chơi nhiều người** trong ứng dụng giáo viên.
 

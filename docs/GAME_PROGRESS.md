@@ -1,3 +1,8 @@
+# Bản 2.22.0
+Không thêm trò chơi nào. Hoạt động "Trò chơi giáo dục" trong tiết học mở chế độ Cuộc thi, thầy cô mở phòng như cũ.
+
+---
+# Bản trước
 # Tiến độ trò chơi (2.21.1-beta.1, 28/12/2026)
 "Chơi được" nghĩa là đã chạy trong app thật với máy học sinh, chấm trên máy thầy cô, dùng chung ngân hàng câu hỏi. Trò chưa làm **không có nút trong app**.
 

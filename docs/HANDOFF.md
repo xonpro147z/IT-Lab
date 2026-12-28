@@ -1,3 +1,24 @@
+# Bàn giao 2.22.0
+**Trạng thái:** đã commit trên máy Claude, nhánh `bang-ve-hieu-de`. Chưa đẩy GitHub, chưa phát hành.
+
+## Thử trước khi dùng thật
+1. `npm install`, `node --test test/unit/*.test.js`, `node tools/class/load-live.js`.
+2. Sao lưu thư mục dữ liệu của ứng dụng giáo viên.
+3. Một máy thầy cô, hai máy học sinh: bắt đầu tiết 45 phút, giao đề, bấm Nhìn lên bảng, cho một em tắt máy giữa bài rồi mở lại.
+4. Sau đó mới thử cả lớp.
+
+| Muốn đổi | Tệp |
+|---|---|
+| Tiết học, lệnh, điểm danh, chế độ | `class-live.js` |
+| Ghi đĩa an toàn, sổ điểm | `safefile.js` |
+| Thanh và thẻ trên máy học sinh | `preload.js` |
+| Trực tiếp, Tiết học, Điểm danh, bảng Trang chủ | `src/ic3/teacher-live.js` |
+| Phân tích, Chữa bài, hồ sơ | `src/ic3/teacher-heat.js`, `heat-calc.js` |
+
+Việc tiếp theo: mục "chưa làm" trong `KNOWN_ISSUES.md`.
+
+---
+# Bản trước
 # Bàn giao 2.21.1-beta.1
 **Trạng thái:** mã xong. Chưa commit, chưa đẩy lên git, chưa gắn thẻ phát hành, chưa đụng Firebase.
 
