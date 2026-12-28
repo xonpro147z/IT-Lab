@@ -137,6 +137,19 @@ function startSet(id, mode) {
 }
 // meme: riêng của câu → của đề → meme chung
 function memeFor(q, ok) { return pickMeme(q, ok, S && S.set, TS.memes, TS.sets); }
+// ---------- lớp học trực tiếp: báo việc đang làm, nhận bài thầy cô giao, thêm giờ, tạm dừng ----------
+let liveSig = ''; function report() { if (!api || !api.live) return; const ing = S && !S.done && document.querySelector('.player'), pg = ing ? { i: S.mode === 'exam' ? S.st.filter((x) => x.touched).length : S.checked.filter((x) => x !== undefined).length, n: S.qs.length, ok: S.checked.filter((x) => x === true).length, no: S.checked.filter((x) => x === false).length, exam: S.mode === 'exam', set: S.set ? S.set.id : '' } : null, k = JSON.stringify([activity, pg]); if (k !== liveSig) { liveSig = k; api.live('set', { act: activity, pg }); } }
+setInterval(report, 1000);
+async function openTask() { // #bai=<mã đề>&kieu=exam
+  const h = new URLSearchParams(location.hash.slice(1)), id = h.get('bai'); if (!id || !me) return; const kind = h.get('kieu') === 'exam' ? 'exam' : 'practice'; if (!TS.sets.some((x) => x.id === id)) await loadSets();
+  const x = TS.sets.find((y) => y.id === id); if (!x) return; history.replaceState(null, '', location.pathname + location.search); if (S && !S.done && document.querySelector('.player')) { if (S.set && S.set.id === id) return; if (S.mode === 'exam') return toast('Em nộp bài đang thi trước, rồi bấm Vào làm bài ở thanh bên dưới nhé.', 5000); if (!(await sure('Chuyển sang bài thầy cô giao?', 'Bài luyện tập đang làm sẽ dừng lại ở đây.', 'Chuyển bài'))) return; }
+  const d = store.get(DKEY(), null); if (kind === 'exam' && d && d.set === id) return resumeDraft(); startSet(id, kind);
+}
+window.addEventListener('hashchange', openTask);
+let eyesAt = 0; if (api && api.onLive) api.onLive((e) => {
+  if (e.type === 'cmd' && e.c.t === 'time' && S && !S.done && S.time) { S.time += e.c.min * 60; draft(); }
+  if (e.type === 'state') { const on = !!(e.v.on && e.v.st && e.v.st.eyes); if (on && !eyesAt) eyesAt = Date.now(); if (!on && eyesAt) { if (S && !S.done) { S.t0 += Date.now() - Math.max(eyesAt, S.t0); draft(); } eyesAt = 0; } } // lúc nhìn lên bảng không tính vào giờ làm bài
+});
 setInterval(() => { if (api && me) api.hello({ name: me.name, class: me.class, activity }); }, 15000);
 
 // ================= ĐĂNG NHẬP =================
@@ -182,7 +195,7 @@ let curLevel = +(sessionStorage.getItem('thl.ic3.level') || 1), curSubj = sessio
 const subjForClass = (c) => { const g = parseInt(String(c || ''), 10); return g >= 3 && g <= 5 ? 'spark' + (g - 2) : g >= 6 && g <= 8 ? 'gs' + (g - 5) : g >= 9 && g <= 12 ? 'tin' + g : 'gs1'; };
 const ring = (v, c, size = 64) => { const r = 26, C = 2 * Math.PI * r; return `<div class="ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="#eee" stroke-width="7"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(v / 1000) * C} ${C}"/></svg><b>${v || '–'}</b></div>`; };
 function viewHome() {
-  setTimeout(resumeDraft, 60);
+  setTimeout(() => (location.hash.startsWith('#bai=') ? openTask() : resumeDraft()), 60);
   activity = 'Đang ở trang chủ'; drawMe();
   const L = levelInfo(me.xp), C = 2 * Math.PI * 42;
   const wrongN = Object.keys(me.wrong).filter((id) => QBY[id]).length, nb = BADGES.filter((b) => me.badges[b.id]).length;
@@ -350,7 +363,7 @@ function startQuiz(cfg, back) { // back: bài thi đang làm dở, mở lại
   drawPlayer();
 }
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-function tickTimer() {
+function tickTimer() { if (eyesAt) return; /* đang nhìn lên bảng: đồng hồ dừng */
   const left = S.time - Math.floor((Date.now() - S.t0) / 1000);
   const t = $('#timer'); if (t) { t.textContent = '⏱ ' + fmt(Math.max(0, left)); t.classList.toggle('low', left <= 60); }
   if (left <= 0) { clearInterval(timerIv); toast('⏰ Hết giờ! Bài làm được nộp tự động.'); finishQuiz(); }

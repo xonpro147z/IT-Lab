@@ -507,6 +507,7 @@ class TeacherServer {
     try { const g = JSON.parse(Buffer.from(String(req.headers['x-thl-guest'] || ''), 'base64url').toString('utf8')); const n = normName(g.n), c = normName(g.c).toUpperCase().slice(0, 12); return /^[\w-]{12,40}$/.test(g.g) && n && c ? { u: 'g:' + g.g, name: n, cls: c, k: classKey('', c), guest: true } : null; } catch { return null; }
   }
   profs() { if (!this._profs) { const { ProfStore } = require('./profstore'); this._profs = new ProfStore(this.dir); } return this._profs; }
+  live() { if (!this._live) { const { ClassLive } = require('./class-live'); this._live = new ClassLive(this.dir, { roster: () => (this.acc ? this.acc.list(this.scope && this.scope()).list : []), results: () => this.results, sets: () => this.lib.sets, rt: () => this.realtime(), onEvent: (t) => this.onEvent(t) }); } return this._live; } // lớp học trực tiếp: tiết học, lệnh, điểm danh
   realtime() { if (!this.rt) { const { RealtimeServer } = require('./rt-server'); this.rt = new RealtimeServer({ auth: (q) => this.rtAuth(q), cfg: this.cfg, save: () => this.saveCfg(), clean: (u, L) => { const E = u.startsWith('u:') && this.economy(); return E ? E.clean(u.slice(2), L) : L; }, home: (u) => { const E = u.startsWith('u:') && this.economy(), v = u.slice(2); return E ? { count: (k) => E.count(v, k), ...E.pubShow(v) } : null; }, onEvent: (t, d) => { if (t === 'match') this.ecoMatch(d); this.onEvent('rt', { type: t, ...d, who: undefined }); } }); if (this.arena && this.arena.phase !== 'end') this.arenaCall(); } return this.rt; }
   // ---------- IT Coin (eco.js) ----------
   // chỉ mở sổ khi máy này có danh sách tài khoản; sổ hỏng thì báo lỗi, không tự tạo sổ mới
@@ -587,7 +588,7 @@ class TeacherServer {
     // shortcut: tên/lớp do HS khai nên đổi tên vẫn nộp thêm được (GV thấy hết trong sổ), khi có phiên LAN theo tài khoản thì khoá theo u
     if (off && g) { const n = this.results.filter((x) => x.setId === rec.setId && x.graded && (x.u || x.name.toLowerCase()) + '|' + x.class === (rec.u || rec.name.toLowerCase()) + '|' + rec.class).length; rec.show = n < (+set.tries || 3); }
     this.book.add(rec); this.results.push(rec); this.saveRes(); // ghi không được thì ném lỗi: máy em giữ bài lại gửi sau
-    this.onEvent('result', rec); const p = pay(); if (p) { p.catch((e) => console.error('Thưởng bài:', e)); (this.paid = this.paid || new WeakMap()).set(rec, p); }
+    this.onEvent('result', rec); if (this._live && rec.u) this._live.poke(rec.u); const p = pay(); if (p) { p.catch((e) => console.error('Thưởng bài:', e)); (this.paid = this.paid || new WeakMap()).set(rec, p); }
     return rec;
   }
   // xếp hạng trường/lớp qua LAN: em gửi XP của mình, nhận bảng của các bạn CÙNG TRƯỜNG trong danh sách tài khoản máy GV
@@ -641,7 +642,7 @@ class TeacherServer {
     return this.info();
   }
   stop(manual) {
-    if (this.rt) { this.rt.stop(); this.rt = null; }
+    if (this.rt) { this.rt.stop(); this.rt = null; } if (this._live) { this._live.stop(); this._live = null; }
     if (this.server) { try { this.server.close(); } catch {} this.server = null; }
     if (this.udp) { try { this.udp.close(); } catch {} this.udp = null; }
     clearInterval(this.beacon); this.beacon = null;
@@ -655,7 +656,7 @@ class TeacherServer {
     if (req.method === 'GET' && u.pathname === '/api/ping') return json(200, { ok: true, magic: MAGIC, room: this.cfg.room, teacher: this.cfg.teacher });
     // phiên LAN: máy GV cấp mã phiên sau khi kiểm tài khoản; có tài khoản HS trên máy GV thì mọi API ghi/đọc đề đều phải có phiên
     const ses = this.sesOf(req), needAuth = !ses && this.acc && this.acc.list().list.length > 0;
-    const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world', '/api/rank'];
+    const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world', '/api/rank', '/api/live'];
     if (needAuth && PROTECT.includes(u.pathname)) return json(401, { ok: false, auth: true, msg: 'Phiên đăng nhập LAN không hợp lệ – hãy đăng nhập lại.' });
     if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(), my = ses && ses.k; return json(200, { ok: true, ...L, sets: L.sets.filter((x) => (!this.arena || this.arena.phase === 'end' || !this.arena.setId || x.id !== this.arena.setId) /* đang thi bằng đề này: không phát bản ôn luyện có đáp án */ && (!my || !Array.isArray(x.cls) || !x.cls.length || x.cls.map(cidOf).includes(my))).map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); } // chỉ đề giao cho lớp em (đề không chọn lớp: cả phòng)
     if (req.method === 'GET' && u.pathname === '/api/cfg') return json(200, { ok: true, season: this.cfg.season || 'auto', sky: this.cfg.sky || null, aud: this.cfg.aud || null });
@@ -698,6 +699,17 @@ class TeacherServer {
       req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } json(200, ses && d ? this.rankSync(ses, d) : { ok: false }); });
       return;
     }
+    // máy học sinh báo mình đang làm gì và chờ lệnh của thầy cô (giữ tối đa 15 giây)
+    if (req.method === 'POST' && u.pathname === '/api/live') {
+      let body = ''; req.setEncoding('utf8'); req.on('data', (c) => { body += c; if (body.length > 4000) req.destroy(); });
+      req.on('end', () => {
+        let d; try { d = JSON.parse(body); } catch { d = null; } if (!d || typeof d !== 'object') return json(400, { ok: false });
+        const name = ses ? ses.name : normName(d.name), cls = ses ? ses.cls : normName(d.class).toUpperCase(); if (!name || !cls) return json(400, { ok: false });
+        const key = name.toLowerCase() + '|' + cls, was = this.online.get(key); this.online.set(key, { name, class: cls, ip, activity: String(d.act || '').slice(0, 120), at: Date.now() }); if (!was) this.onEvent('online', this.info().online);
+        let end = false; this.live().contact({ u: ses ? ses.u : 'g:' + name, name, cls, k: ses ? ses.k : classKey('', cls) }, d, ip, (o) => { if (!end) { end = true; json(200, o); } });
+      });
+      return;
+    }
     // có phiên: chỉ xem được bảng của đúng lớp, đúng trường mình
     if (req.method === 'GET' && u.pathname === '/api/leaderboard') return json(200, { ok: true, rows: this.leaderboard(ses ? ses.cls : (u.searchParams.get('class') || '').toUpperCase(), u.searchParams.get('period'), u.searchParams.get('kind'), ses ? ses.s : '') });
     if (req.method === 'POST' && (u.pathname === '/api/result' || u.pathname === '/api/hello')) {
@@ -709,7 +721,7 @@ class TeacherServer {
         if (ses && d) Object.assign(d, { name: ses.name, class: ses.cls, u: ses.u, school: ses.s || d.school }); // không tin tên/lớp máy HS khai
         const name = normName(d.name), cls = normName(d.class).toUpperCase();
         if (name && cls) { this.online.set(name.toLowerCase() + '|' + cls, { name, class: cls, ip, activity: String(d.activity || '').slice(0, 120), at: Date.now() }); this.onEvent('online', this.info().online); }
-        if (u.pathname === '/api/hello') return json(200, { ok: true });
+        if (u.pathname === '/api/hello') { if (name && cls) this.live().hello({ u: ses ? ses.u : 'g:' + name, name, cls, k: ses ? ses.k : classKey('', cls) }, d.activity, ip); return json(200, { ok: true }); }
         let r; try { r = this.addResult(d, ip); } catch (e) { console.error('Không ghi được sổ điểm:', e); this.onEvent('error', 'Máy này không ghi được sổ điểm (ổ đĩa đầy?). Bài của học sinh vẫn giữ ở máy các em.'); return json(500, { ok: false, io: true }); } const x = typeof r === 'object' ? r : r === 'dup' ? this.results.find((y) => y.id === d.id) : null;
         const out = { ok: !!r, g: x && x.graded && x.show !== false ? { correct: x.correct, total: x.total, score: x.score, xp: x.xp } : null }, pay = r && typeof r === 'object' && this.paid && this.paid.get(r);
         if (!pay) return json(r ? 200 : 400, out); pay.then((e) => json(200, { ...out, eco: e && e.ok && r.show !== false ? { a: e.a, why: e.why } : undefined }), () => json(200, out)); // ghi sổ Coin xong mới trả lời

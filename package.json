@@ -53,7 +53,7 @@
       "main.js",
       "preload.js",
       "updater.js",
-      "ic3main.js", "gemini.js", "safefile.js",
+      "ic3main.js", "gemini.js", "safefile.js", "class-live.js",
       "lan.js",
       "grade.js",
       "classkey.js",

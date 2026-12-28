@@ -9,7 +9,9 @@ import { ico } from '../ui/icons.js';
 import { setToast, givenText, answerText } from './qrender.js';
 import { paneArena, onArenaEvent, renderCloud } from './arena-teacher.js';
 import { paneAccounts } from './teacher-accounts.js';
-import { paneOnline, refreshOnline } from './teacher-online.js';
+import { paneLive, paneLesson, paneAttend, homePanel } from './teacher-live.js';
+import { paneHeat, pickHeat, heatNew, profile } from './teacher-heat.js';
+import { topics, matrix, pickRuns } from './heat-calc.js';
 import { panePlay } from './teacher-play.js';
 import { paneCoin } from './teacher-coin.js';
 
@@ -54,6 +56,7 @@ let typingRes = [], info = null, results = [], page = 'home', sub = {}, newIds =
 const F = { sch: '', cls: '', level: '', test: '', mode: '', from: iso(new Date(Date.now() - 6 * 864e5)), to: iso(new Date()), min: 0, best: false, q: '' };
 const ICON = {
   home: '<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  class: '<path d="M3 5h18v11H3zM8 20h8M12 16v4"/><path d="m9 10.500 2 2 4-4"/>',
   lessons: '<path d="M3 4h18v12H3zM12 16v4M8 20h8"/><path d="m10 8 4 2-4 2z"/>',
   library: '<path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zM8 8h6M8 12h6M18 8h2v12"/>',
   reports: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
@@ -64,9 +67,9 @@ const ICON = {
   out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
-const PAGES = [['home', 'Hôm nay'], ['library', 'Đề ôn luyện'], ['lessons', 'Bài giảng'], ['arena', 'Tổ chức trò chơi'], ['students', 'Học sinh'], ['reports', 'Báo cáo'], ['admin', 'Quản trị', true], ['settings', 'Cài đặt']];
-const NAV = [['', ['home']], ['Dạy học', ['library', 'lessons', 'arena']], ['Lớp học', ['students', 'reports']], ['Hệ thống', ['admin', 'settings']]];
-const DESC = { reports: 'Điểm, tiến độ và những em cần kèm thêm.', students: 'Tài khoản đăng nhập và các em đang kết nối vào máy này.', arena: 'Mở phòng, học sinh nhập mã để cùng thi.', admin: 'Tài khoản giáo viên, trường, lớp và kết nối của toàn hệ thống.', settings: 'Mật khẩu, giao diện, AI và dữ liệu trên máy này.' };
+const PAGES = [['home', 'Tổng quan'], ['class', 'Lớp học'], ['library', 'Đề ôn luyện'], ['lessons', 'Bài giảng'], ['arena', 'Tổ chức trò chơi'], ['students', 'Học sinh'], ['reports', 'Báo cáo'], ['admin', 'Quản trị', true], ['settings', 'Cài đặt']];
+const NAV = [['', ['home', 'class']], ['Dạy học', ['library', 'lessons', 'arena']], ['Theo dõi', ['students', 'reports']], ['Hệ thống', ['admin', 'settings']]];
+const DESC = { class: 'Theo dõi từng máy, điều khiển tiết học và điểm danh.', reports: 'Điểm, tiến độ và những em cần kèm thêm.', students: 'Tài khoản đăng nhập và khen thưởng.', arena: 'Mở phòng, học sinh nhập mã để cùng thi.', admin: 'Tài khoản giáo viên, trường, lớp và kết nối của toàn hệ thống.', settings: 'Mật khẩu, giao diện, AI và dữ liệu trên máy này.' };
 
 if (!T) app.innerHTML = '<div class="tw"><div class="card" style="padding:30px">Khu vực giáo viên chỉ dùng được trong ứng dụng IT Island Giáo viên trên máy tính.</div></div>';
 else lock();
@@ -185,27 +188,25 @@ async function main(me) {
     T.onEvent((e) => {
       if (!ME) return;
       if (e.type === 'result' && e.data && e.data.mode === 'typing') { typingRes.push(e.data); return; } // điểm gõ phím: Bảng vàng + cột Gõ phím ở Lớp của tôi
-      if (e.type === 'result') { results.push(e.data); newIds.add(e.data.id); if (e.data.mode !== 'arena' && e.data.via !== 'home') toast(`${e.data.name} (${e.data.class}) vừa nộp: ${e.data.score}/1000`); if (page === 'reports' || page === 'home') draw(); }
+      if (e.type === 'result') { results.push(e.data); newIds.add(e.data.id); if (e.data.mode !== 'arena' && e.data.via !== 'home') toast(`${e.data.name} (${e.data.class}) vừa nộp: ${e.data.score}/1000`); if (page === 'reports') { if (sub.reports === 'heat') heatNew(); else draw(); } if (page === 'home') homeFeed(); }
       if (e.type === 'arena') { onArenaEvent(e.data); return; }
-      if (e.type === 'online') { info.online = e.data; onlineChanged(); drawRail(); }
+      if (e.type === 'online') { info.online = e.data; drawRail(); }
       if (e.type === 'state') { info = e.data; drawRail(); drawTop(); }
       if (e.type === 'lib') { const was = libSt; libSt = e.data; libChanged(e.data.ids, page === 'library'); if (page === 'lessons') lessonsChanged(e.data.ids); if (page === 'home' && !e.data.busy) { homeSets(); homeTodo(); }
         if (was && was.busy && !e.data.busy && e.data.ids.length) toast(`Đã tải ${e.data.ids.length} đề, bài giảng của thầy cô về máy này`, 5000); return; }
       if (e.type === 'error') toast(e.data);
     });
-    setInterval(async () => { if (!ME) return; info = await T.info(); drawRail(); onlineChanged(); }, 10000);
+    setInterval(async () => { if (!ME) return; info = await T.info(); drawRail(); }, 10000);
   }
   draw();
 }
-// chỉ làm mới danh sách, không dựng lại cả trang: ô tìm và các em đang chọn vẫn giữ nguyên
-function onlineChanged() { if (page !== 'students') return; const t = $('.qz-sub [data-s="online"]'); if (t) t.textContent = `Đang online (${info.online.length})`; if (sub.students === 'online') refreshOnline(); }
 async function logout() { await T.acct.logout(); ME = null; lock(); }
 function drawRail() {
   const r = $('#rail'); r.hidden = false; const adm = ME.r === 'admin';
   const vis = new Map(PAGES.filter(([, , a]) => !a || adm).map((x) => [x[0], x[1]])), n = info.online.length;
   r.innerHTML = `<div class="rl-logo"><img src="../../build/icon-teacher.png" alt=""><b>IT Island<small>Giáo viên</small></b></div>
     <button class="rl-new" data-new title="Tạo đề mới">${ico('plus', 20, 2.2)}<span>Tạo đề mới</span></button>
-    <nav aria-label="Điều hướng chính">${NAV.map(([g, L]) => `${g ? `<p>${g}</p>` : ''}${L.filter((k) => vis.has(k)).map((k) => `<button data-p="${k}" class="${page === k ? 'on' : ''}" ${page === k ? 'aria-current="page"' : ''} title="${vis.get(k)}">${svg(k)}<span>${vis.get(k)}</span>${k === 'students' && n ? `<em title="${n} em đang kết nối">${n}</em>` : ''}</button>`).join('')}`).join('')}</nav>
+    <nav aria-label="Điều hướng chính">${NAV.map(([g, L]) => `${g ? `<p>${g}</p>` : ''}${L.filter((k) => vis.has(k)).map((k) => `<button data-p="${k}" class="${page === k ? 'on' : ''}" ${page === k ? 'aria-current="page"' : ''} title="${vis.get(k)}">${svg(k)}<span>${vis.get(k)}</span>${k === 'class' && n ? `<em title="${n} em đang kết nối">${n}</em>` : ''}</button>`).join('')}`).join('')}</nav>
     <div class="rl-bot"><button class="rl-srv ${info.running ? 'on' : ''}" data-srv title="Máy chủ lớp"><i></i><span>${info.running ? `Máy chủ lớp đang bật<small>${esc((info.ips || [])[0] || 'chưa thấy mạng')}</small>` : 'Máy chủ lớp đang tắt<small>Bấm để bật</small>'}</span></button>
       <div class="rl-me"><span class="av" style="background:${color(ME.n)}">${esc((ME.n.trim().split(/\s+/).pop()[0] || 'G').toUpperCase())}</span><span class="nm"><b>${esc(ME.n)}</b><small>${ME.r === 'admin' ? 'Quản trị viên' : 'Giáo viên'}${ME.offline ? ', ngoại tuyến' : ME.local ? ', máy này' : ''}</small></span><button title="Đăng xuất" aria-label="Đăng xuất" data-out>${svg('out')}</button></div></div>`;
   r.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => go(b.dataset.p)));
@@ -234,17 +235,21 @@ function draw() {
   drawRail();
   const title = (PAGES.find(([k]) => k === page) || [])[1];
   const head = () => `<header class="qz-head"><h1>${title}</h1><p>${DESC[page] || ''}</p></header>`;
-  const C = { T, toast, sure, esc, $, ME, syncBar, syncBind, showResults: (n, c) => { Object.assign(F, { q: n, cls: c, from: '2020-01-01', to: iso(new Date()), rk: 'all', best: false }); go('reports', 'results'); } }; // xem điểm, bài làm của một em
-  if (page === 'home') return pageHome();
+  const C = { T, toast, sure, esc, $, ME, syncBar, syncBind, showResults: (n, c) => { Object.assign(F, { q: n, cls: c, from: '2020-01-01', to: iso(new Date()), rk: 'all', best: false }); go('reports', 'results'); }, go, color, results: () => results, detail, given: givenText, q: (id) => QBY[id], doms: DOMS, heat: (set, cls) => { pickHeat(set, cls); go('reports', 'heat'); }, weakTopics }; C.profile = (s) => profile(C, s);
+  if (page === 'home') return pageHome(C);
   if (page === 'library') { app.innerHTML = `<div class="qz-page wide" id="pane"></div>`; return paneSets({ ...C, go }); }
   if (page === 'lessons') { app.innerHTML = `<div class="qz-page wide" id="pane"></div>`; return paneLessons({ ...C, go }); }
   if (page === 'reports') {
-    app.innerHTML = `<div class="qz-page">${head()}${subtabs('reports', [['results', 'Kết quả làm bài'], ['ic3', 'Báo cáo Tin học'], ['class', 'Lớp của tôi'], ['stats', 'Thống kê'], ['lb', 'Xếp hạng XP']])}<div id="pane"></div></div>`; bindSub('reports');
-    { const P = { results: paneResults, ic3: paneIc3, class: paneClass, stats: paneStats, lb: paneLb }; (P[sub.reports] || paneResults)(); } return;
+    app.innerHTML = `<div class="qz-page">${head()}${subtabs('reports', [['results', 'Kết quả làm bài'], ['heat', 'Phân tích câu hỏi'], ['ic3', 'Báo cáo Tin học'], ['class', 'Lớp của tôi'], ['stats', 'Thống kê'], ['lb', 'Xếp hạng XP']])}<div id="pane"></div></div>`; bindSub('reports');
+    { const P = { results: paneResults, heat: () => paneHeat(C), ic3: paneIc3, class: paneClass, stats: paneStats, lb: paneLb }; (P[sub.reports] || paneResults)(); } return;
   }
   if (page === 'students') {
-    app.innerHTML = `<div class="qz-page">${head()}${subtabs('students', [['accounts', 'Tài khoản học sinh'], ['online', `Đang online (${info.online.length})`], ['play', 'Trò chơi nhiều người'], ['coin', 'Khen thưởng']])}<div id="pane"></div></div>`; bindSub('students'); if (sub.students === 'play') return panePlay({ ...C, $, T, esc, toast, sure }); if (sub.students === 'coin') return paneCoin({ ...C, $, T, esc, toast, sure });
-    if (sub.students === 'online') setTimeout(skyCard); return sub.students === 'online' ? paneOnline({ ...C, color, online: () => info.online, results: () => results, running: () => info.running }) : paneAccounts(C);
+    app.innerHTML = `<div class="qz-page">${head()}${subtabs('students', [['accounts', 'Tài khoản học sinh'], ['coin', 'Khen thưởng']])}<div id="pane"></div></div>`; bindSub('students'); if (sub.students === 'coin') return paneCoin({ ...C, $, T, esc, toast, sure });
+    return paneAccounts(C);
+  }
+  if (page === 'class') {
+    app.innerHTML = `<div class="qz-page cl">${head()}${subtabs('class', [['live', 'Trực tiếp'], ['lesson', 'Tiết học'], ['attend', 'Điểm danh'], ['play', 'Trò chơi trên đảo'], ['sky', 'Trời, nhạc trên đảo']])}<div id="pane"></div></div>`; bindSub('class');
+    return ({ live: paneLive, lesson: paneLesson, attend: paneAttend, play: panePlay, sky: () => { $('#pane').innerHTML = ''; skyCard(); } })[sub.class](C);
   }
   if (page === 'arena') { app.innerHTML = `<div class="qz-page">${head()}<div id="pane"></div></div>`; return paneArena({ ...C, L1, L2 }); }
   if (page === 'admin') {
@@ -255,7 +260,11 @@ function draw() {
 }
 
 // ======================= TRANG CHỦ =======================
-function pageHome() {
+// chủ đề còn yếu của một lớp trong 7 ngày: lượt đầu của mỗi em, đủ 10 lượt trả lời, dưới 60% đúng
+function weakTopics(cls) { const L = results.filter((r) => r.class === cls && r.at > Date.now() - 7 * 864e5 && Array.isArray(r.qids) && r.qids.length && r.mode !== 'arena'), G = new Map(); for (const r of L) (G.get(r.testId) || G.set(r.testId, []).get(r.testId)).push(r); const cols = [...G.values()].flatMap((g) => matrix(pickRuns(g), [...new Set(g.flatMap((r) => r.qids))].map((id) => QBY[id]).filter(Boolean).map((q) => (q.topic || !q.d ? q : { ...q, topic: DOMS[q.d - 1] }))).cols); return topics(cols).filter((t) => t.n >= 10 && t.p < 0.6 && t.k !== 'Chưa xếp chủ đề').slice(0, 3); }
+const feed = () => `<div class="hm-h"><h3>Bài vừa nộp</h3><button class="lnk" data-a="rep">Tất cả kết quả</button></div>${results.length ? `<ul>${results.slice().sort((a, b) => b.at - a.at).slice(0, 6).map((x) => `<li data-id="${esc(x.id)}" tabindex="0" role="button"><span class="av" style="background:${color(x.name)}">${esc((x.name.trim().split(/\s+/).pop()[0] || '?').toUpperCase())}</span><span class="t"><b>${esc(x.name)}</b><small>${esc(x.class)}, ${esc(x.testTitle || MODE[x.mode] || '')}</small></span><time>${agoT(x.at)}</time><span class="sc ${x.score >= PASS ? 'p' : x.score >= 500 ? 'm' : 'f'}">${x.score}</span></li>`).join('')}</ul>` : '<p class="muted">Khi học sinh nộp bài, kết quả hiện ngay ở đây.</p>'}`;
+function homeFeed() { const b = $('.hm-feed'); if (!b) return; b.innerHTML = feed(); b.querySelector('[data-a="rep"]').onclick = () => go('reports'); b.querySelectorAll('[data-id]').forEach((li) => { li.onclick = () => detail(results.find((x) => x.id === li.dataset.id)); li.onkeydown = (e) => { if (e.key === 'Enter') li.click(); }; }); }
+function pageHome(C) {
   const h = new Date().getHours(), hi = h < 11 ? 'Chào buổi sáng' : h < 13 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const tr = results.filter((x) => x.at >= today.getTime()), avg = tr.length ? Math.round(tr.reduce((s, x) => s + x.score, 0) / tr.length) : 0;
@@ -263,10 +272,11 @@ function pageHome() {
   const week = results.filter((x) => x.at >= today.getTime() - 6 * 864e5), act = new Set(week.map((x) => x.name.toLowerCase() + '|' + x.class)).size;
   app.innerHTML = `<div class="qz-page hm"><header class="hm-top"><div class="hm-sky" aria-hidden="true">${skyImg('may2', 'c1')}${skyImg('dao', 'isl')}${skyImg('may1', 'c2')}</div><div class="hm-hi"><p>${new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${hi}, ${esc(who)}</h1>
         <p class="hm-sum">${tr.length ? `Hôm nay lớp đã nộp <b>${tr.length} bài</b>, điểm trung bình <b>${avg}</b>.` : 'Hôm nay chưa có bài nào được nộp.'} ${on.length ? `<b>${on.length} em</b> đang kết nối.` : ''}</p></div></header>
-    <div class="hm-acts">${[['new', 'plus', 'Tạo đề', 'Soạn câu hỏi mới'], ['up', 'upload', 'Nhập đề từ tệp', 'PDF, Word, Excel'], ['play', 'swords', 'Mở trò chơi', 'Cả lớp cùng thi'], ['les', 'slides', 'Bài giảng', 'Tải lên, trình chiếu'], ['rep', 'chart', 'Xem báo cáo', 'Điểm và tiến độ']].map(([k, i, t, d]) => `<button data-a="${k}"><i>${ico(i, 22)}</i><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>
+    <div class="hm-acts">${[['lesson', 'clock', 'Bắt đầu tiết học', 'Theo mẫu có đồng hồ'], ['call', 'bell', 'Mời cả lớp', 'Gọi các em về phần học'], ['task', 'doc', 'Giao bài tập', 'Luyện tập cho cả lớp'], ['exam', 'shield', 'Bắt đầu kiểm tra', 'Chấm khi nộp bài'], ['play', 'swords', 'Tạo trò chơi', 'Cả lớp cùng thi'], ['find', 'book', 'Mở ngân hàng đề', 'Tìm và soạn đề'], ['up', 'upload', 'Nhập đề từ tệp', 'PDF, Word, Excel'], ['rep', 'chart', 'Xem báo cáo', 'Điểm và tiến độ']].map(([k, i, t, d]) => `<button data-a="${k}"><i>${ico(i, 22)}</i><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>
+    <div id="hmLive" class="hm-live"></div>
     <div class="hm-cols"><div>
         <section class="card srvcard" id="topcard"></section>
-        <section class="card hm-feed"><div class="hm-h"><h3>Bài vừa nộp</h3><button class="lnk" data-a="rep">Tất cả kết quả</button></div>${results.length ? `<ul>${results.slice().sort((a, b) => b.at - a.at).slice(0, 6).map((x) => `<li data-id="${esc(x.id)}" tabindex="0" role="button"><span class="av" style="background:${color(x.name)}">${esc((x.name.trim().split(/\s+/).pop()[0] || '?').toUpperCase())}</span><span class="t"><b>${esc(x.name)}</b><small>${esc(x.class)}, ${esc(x.testTitle || MODE[x.mode] || '')}</small></span><time>${agoT(x.at)}</time><span class="sc ${x.score >= PASS ? 'p' : x.score >= 500 ? 'm' : 'f'}">${x.score}</span></li>`).join('')}</ul>` : '<p class="muted">Khi học sinh nộp bài, kết quả hiện ngay ở đây.</p>'}</section>
+        <section class="card hm-feed"></section>
       </div><div>
         <section class="card hm-todo" id="hmTodo"><h3>Việc cần làm</h3><div class="sk h40"></div></section>
         <section class="card hm-week"><div class="hm-h"><h3>7 ngày qua</h3><span>${week.length} bài, ${act} em</span></div><div class="wkb" role="img" aria-label="Số bài nộp mỗi ngày: ${wk.map((x) => x.d.getDate() + '/' + (x.d.getMonth() + 1) + ' ' + x.n).join(', ')}">${wk.map((x, i) => `<div class="${i === 6 ? 'td' : ''}"><b>${x.n || ''}</b><i style="height:${Math.max(3, Math.round((x.n / top) * 84))}px"></i><span>${i === 6 ? 'Nay' : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][x.d.getDay()]}</span></div>`).join('')}</div></section>
@@ -274,14 +284,12 @@ function pageHome() {
       </div></div>
     <section class="hm-shelf"><div class="hm-h"><h3>Tìm đề theo môn</h3><form class="hm-q" id="hf"><input class="field" id="hq" placeholder="Hoặc gõ tên đề…" aria-label="Tìm đề theo tên"><button class="btn sm" id="hgo">Tìm</button></form></div>${GROUPS.map((g) => `<h4>${g.n}</h4><div class="shelf-row">${g.subs.map((s) => `<button class="book" data-sj="${s.id}">${cover(s)}<b>${s.n}</b><small>${s.k}</small></button>`).join('')}</div>`).join('')}</section></div>`;
   drawTop(); homeTodo(); homeSets();
-  app.querySelectorAll('.hm-feed [data-id]').forEach((li) => { li.onclick = () => detail(results.find((x) => x.id === li.dataset.id)); li.onkeydown = (e) => { if (e.key === 'Enter') li.click(); }; });
+  homeFeed(); const quick = homePanel(C, $('#hmLive')); app.querySelectorAll('.hm-acts button').forEach((b) => { if (['lesson', 'call', 'task', 'exam'].includes(b.dataset.a)) b.onclick = () => quick(b.dataset.a); });
   const toLib = (o) => { go('library'); setTimeout(() => libFilter(o), 0); };
-  app.querySelector('[data-a="new"]').onclick = () => { go('library'); setTimeout(() => newSetUI(), 0); };
   app.querySelectorAll('[data-a="rep"]').forEach((b) => (b.onclick = () => go('reports')));
-  app.querySelector('[data-a="find"]').onclick = () => toLib({ q: $('#hq').value });
+  app.querySelectorAll('[data-a="find"]').forEach((b) => (b.onclick = () => toLib({ q: $('#hq').value })));
   app.querySelector('[data-a="up"]').onclick = () => { go('library'); setTimeout(() => importUI(), 0); };
   app.querySelector('[data-a="play"]').onclick = () => go('arena');
-  app.querySelector('[data-a="les"]').onclick = () => go('lessons');
   $('#hf').onsubmit = (e) => { e.preventDefault(); toLib({ q: $('#hq').value }); };
   app.querySelectorAll('[data-sj]').forEach((b) => (b.onclick = () => toLib({ subject: b.dataset.sj })));
 }

@@ -1,4 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
+const liveCbs = []; // trang đang mở muốn nghe tin lớp học trực tiếp
 
 contextBridge.exposeInMainWorld('desktop', {
   saveFile: (opts) => ipcRenderer.invoke('file:save', opts),
@@ -53,6 +54,8 @@ contextBridge.exposeInMainWorld('desktop', {
     accGoogle: () => ipcRenderer.invoke('ic3:acc:google'),
     accPull: (u) => ipcRenderer.invoke('ic3:acc:pull', u),
     accPush: (d) => ipcRenderer.invoke('ic3:acc:push', d),
+    live: (op, d) => ipcRenderer.invoke('ic3:live', op, d), // lớp học trực tiếp: báo việc đang làm
+    onLive: (cb) => liveCbs.push(cb),
     rt: (op, d) => ipcRenderer.invoke('ic3:rt', op, d), // trò chơi nhiều người (LAN)
     rtPut: (d) => ipcRenderer.send('ic3:rt:put', d),
     onRT: (cb) => ipcRenderer.on('ic3:rt', (_e, d) => cb(d)),
@@ -87,6 +90,7 @@ contextBridge.exposeInMainWorld('desktop', {
       sky: (v) => ipcRenderer.invoke('ic3:t:sky', v),
       aud: (v) => ipcRenderer.invoke('ic3:t:aud', v),
       eco: (op, arg) => ipcRenderer.invoke('ic3:t:eco', { op, arg }),
+      live: (op, arg) => ipcRenderer.invoke('ic3:t:live', op, arg), // lớp học trực tiếp
       rt: (op, arg) => ipcRenderer.invoke('ic3:t:rt', { op, arg }),
       login: (p) => ipcRenderer.invoke('ic3:t:login', p),
       setPassword: (o) => ipcRenderer.invoke('ic3:t:setPassword', o),
@@ -117,6 +121,7 @@ contextBridge.exposeInMainWorld('desktop', {
       delSet: (id) => ipcRenderer.invoke('ic3:t:delSet', id),
       setMemes: (m) => ipcRenderer.invoke('ic3:t:setMemes', m),
       match: (op, id, opt) => ipcRenderer.invoke('ic3:t:match', { op, id, opt }), // báo cáo các trận
+      pdf: (name) => ipcRenderer.invoke('ic3:t:pdf', name),
       bank: (op, d) => ipcRenderer.invoke('ic3:t:bank', { op, ...d }), // đọc, ghi Excel cho ngân hàng câu hỏi
       saveMedia: (bytes) => ipcRenderer.invoke('ic3:t:saveMedia', bytes),
       mediaFromUrl: (u) => ipcRenderer.invoke('ic3:t:mediaFromUrl', u),
@@ -134,6 +139,45 @@ contextBridge.exposeInMainWorld('desktop', {
     get: (name) => ipcRenderer.invoke('content:get', name),
     onUpdated: (cb) => ipcRenderer.on('content:updated', (_e, d) => cb(d)),
   },
+});
+
+// ===== Lớp học trực tiếp (hiện trên mọi trang của học sinh): tiết học, lời nhắn của thầy cô, nút xin trợ giúp =====
+window.addEventListener('DOMContentLoaded', async () => {
+  const m = location.href.match(/^(.*\/src\/)(.*?)([^/]*)\.html/); if (!m) return; const SRC = m[1], name = m[3], PG = { index: m[2] === 'office/' ? 'office' : 'index', world: 'world', ic3: 'ic3', login: 'login', word: 'office', excel: 'office', powerpoint: 'office', practice: 'office' };
+  const page = PG[name] || name; let V = await ipcRenderer.invoke('ic3:live', 'page', page).catch(() => null); if (!V) return; // bản Giáo viên: không có phần này
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0;z-index:2147482000;pointer-events:none'; document.body.appendChild(host); const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    :host { all: initial; } * { box-sizing: border-box; } .w { font: 500 15px/1.45 'Inter DS', Inter, 'Segoe UI', system-ui, sans-serif; color: #12312f; } [hidden] { display: none !important; }
+    .bar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #cfdcd9; border-radius: 12px; padding: 6px 8px 6px 14px; box-shadow: 0 6px 18px rgba(10,40,38,.18); pointer-events: auto; max-width: calc(100vw - 24px); white-space: nowrap; }
+    .bar.isle { bottom: 100px; } .bar.top { bottom: auto; top: 5px; left: auto; right: 500px; transform: none; padding: 3px 4px 3px 12px; box-shadow: none; } .bar.top button { padding: 7px 10px; } .bar.top b { max-width: 170px; } .cs { top: 62px; } .bar b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; max-width: 260px; } .bar time { font-variant-numeric: tabular-nums; font-weight: 700; color: #0b6b5d; } .bar .late { color: #a32d20; }
+    button { font: 600 14px/1.2 inherit; font-family: inherit; border: 1px solid #c3d3d0; background: #fff; color: #12312f; border-radius: 9px; padding: 9px 14px; cursor: pointer; } button:hover { background: #eef5f3; } button:focus-visible { outline: 3px solid #0b7d6e; outline-offset: 2px; } .p { background: #0b6b5d; border-color: #0b6b5d; color: #fff; } .p:hover { background: #09594d; } .h { background: #fff3cf; border-color: #e5c25b; } .m { border: 0; padding: 8px 9px; color: #54706d; }
+    .cs { position: absolute; left: 50%; transform: translateX(-50%); display: grid; gap: 10px; width: min(480px, calc(100vw - 32px)); } .c { pointer-events: auto; background: #fff; border: 1px solid #cfdcd9; border-left: 6px solid #0b6b5d; border-radius: 12px; padding: 16px 18px; box-shadow: 0 14px 40px rgba(10,40,38,.28); animation: a .22s ease-out; } .c.praise { border-left-color: #e0a100; } .c small { display: block; color: #54706d; font-size: 13px; } .c p { margin: 4px 0 0; font-size: 18px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; } .c div { display: flex; gap: 8px; margin-top: 14px; }
+    .eyes { position: absolute; inset: 0; background: #0f3b38; color: #fff; display: grid; place-content: center; text-align: center; pointer-events: auto; padding: 24px; } .eyes h1 { font-size: clamp(28px, 5vw, 52px); margin: 18px 0 8px; font-weight: 750; } .eyes p { font-size: clamp(16px, 2vw, 21px); margin: 0; color: #cfe6e2; } .eyes svg { width: 96px; height: 96px; margin: auto; }
+    @keyframes a { from { opacity: 0; transform: translateY(-10px); } } @media (prefers-reduced-motion: reduce) { .c { animation: none; } }
+  </style><div class="w"><div class="eyes" role="alert" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v12H3ZM12 16v4M8 20h8M7 8h6M7 11h10"/></svg><h1>Nhìn lên bảng nhé</h1><p>Thầy cô đang giảng. Bài em đang làm vẫn được giữ nguyên.</p></div><div class="cs" role="alert"></div><div class="bar" hidden></div></div>`;
+  const $ = (s) => root.querySelector(s), esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), bar = $('.bar'), eyes = $('.eyes'), cs = $('.cs'); let small = sessionStorage.getItem('thl.live.nho') === '1', key = '', shown = new Set();
+  const mm = (s) => { const a = Math.abs(s); return `${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`; };
+  const open = (c) => { const u = c.to === 'world' ? 'ic3/world/world.html' : c.to === 'arena' ? 'ic3/world/world.html?go=arena' : c.to === 'set' ? `ic3/ic3.html#bai=${encodeURIComponent(c.set)}&kieu=${c.mode === 'exam' ? 'exam' : 'practice'}` : 'ic3/ic3.html'; if (page === 'ic3' && c.to === 'set') { location.hash = u.split('#')[1]; return; } if (!(page === 'ic3' && c.to === 'learn')) location.href = SRC + u; };
+  const LBL = { set: 'Vào làm bài', learn: 'Về phần học', world: 'Lên đảo', arena: 'Tới Đấu trường' };
+  const card = (c) => { // lệnh đã hiện mới báo đã nhận
+    if (shown.has(c.id)) return; shown.add(c.id); const ack = () => ipcRenderer.invoke('ic3:live', 'seen', c.id); liveCbs.forEach((f) => { try { f({ type: 'cmd', c }); } catch (e) { console.error(e); } });
+    if (c.t === 'help') return void ack(); const e = document.createElement('section'); e.className = 'c ' + c.t; const go = c.t === 'go';
+    if (go && c.to === 'learn' && ['world', 'index'].includes(page)) { ack(); e.innerHTML = '<small>Thầy cô</small><p>Cả lớp về phần học nào</p>'; cs.appendChild(e); setTimeout(() => open(c), 1800); return; } // chỉ tự chuyển từ đảo, trang chủ; trang khác có thể đang làm dở nên để em bấm
+    e.innerHTML = `<small>${c.t === 'praise' ? 'Thầy cô khen em' : 'Thầy cô nhắn'}</small><p>${esc(go ? c.to === 'set' ? `Làm bài “${c.text}”` : c.to === 'learn' ? 'Về phần học nào' : c.to === 'arena' ? `Vào Đấu trường${c.code ? `, mã phòng ${c.code}` : ''}` : 'Lên đảo gặp cả lớp' : c.t === 'time' ? `Em có thêm ${c.min} phút làm bài` : c.text)}</p><div>${go ? `<button class="p">${LBL[c.to]}</button><button data-x>Để sau</button>` : '<button class="p" data-x>Em đã đọc</button>'}</div>`;
+    e.querySelectorAll('button').forEach((b) => (b.onclick = () => { e.remove(); if ('x' in b.dataset) return; open(c); })); cs.prepend(e); while (cs.children.length > 3) cs.lastChild.remove(); ack(); if (c.t === 'time') setTimeout(() => e.remove(), 9000);
+  };
+  const draw = () => {
+    const s = V.on && V.st, ex = !!(s && s.eyes); if (eyes.hidden === ex) { eyes.hidden = !ex; if (ex && document.activeElement) document.activeElement.blur(); } for (const c of V.q || []) card(c);
+    const need = V.help || (s && (s.ls || s.task || s.m !== 'free')); bar.hidden = !need || page === 'login'; if (bar.hidden) return; const l = s && s.ls, t = s && s.task, doing = page === 'ic3' && !!document.querySelector('.player'), k = JSON.stringify([small, doing, V.help, s && s.m, l && [l.n, l.i, l.c, l.run], t && [t.id, t.done], V.on]);
+    if (k !== key) { const f = root.activeElement && root.activeElement.dataset.a; key = k; const todo = t && !t.done && !doing; bar.classList.toggle('top', page === 'ic3'); bar.classList.toggle('isle', page === 'world'); // phần học: nằm trên thanh đầu trang, không che nút Câu sau, Nộp bài
+      bar.innerHTML = small ? `<button class="m" data-a="big" aria-label="Mở thanh tiết học">${esc(l ? l.n : (s && s.mn) || 'Trợ giúp')}</button><time></time>` : `<b>${esc(l ? l.n : (s && s.mn) || 'Lớp học')}</b>${l ? `<time></time>` : ''}${todo ? `<button class="p" data-a="task" title="${esc(t.title)}">Vào làm bài</button>` : t && t.done ? '<span>Em đã nộp bài</span>' : ''}<button class="${V.help ? 'h' : ''}" data-a="help" aria-pressed="${!!V.help}">${V.help ? 'Đã báo thầy cô' : page === 'ic3' ? 'Cần giúp' : 'Em cần thầy cô giúp'}</button><button class="m" data-a="small" aria-label="Thu gọn thanh tiết học">Ẩn</button>`;
+      if (f) { const b = bar.querySelector(`[data-a="${f}"]`); if (b) b.focus(); } }
+    const c = bar.querySelector('time'); if (c && l) { const n = l.left - (l.run ? Math.round((Date.now() - V.at) / 1000) : 0); c.textContent = l.run ? (n >= 0 ? 'còn ' + mm(n) : 'quá ' + mm(n)) : 'tạm dừng'; c.className = n < 0 ? 'late' : ''; } else if (c) c.textContent = '';
+  };
+  bar.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'big' || a === 'small') { small = a === 'small'; sessionStorage.setItem('thl.live.nho', small ? '1' : ''); return draw(); } if (a === 'help') { V.help = !V.help; ipcRenderer.invoke('ic3:live', 'help', V.help); return draw(); } if (a === 'task') open({ to: 'set', set: V.st.task.set, mode: V.st.task.mode }); };
+  window.addEventListener('keydown', (e) => { if (!eyes.hidden) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); // đang nhìn lên bảng: phím không lọt xuống trang phía dưới
+  ipcRenderer.on('ic3:live', (_e, v) => { V = v; liveCbs.forEach((f) => { try { f({ type: 'state', v }); } catch (e) { console.error(e); } }); draw(); });
+  setTimeout(() => { draw(); liveCbs.forEach((f) => f({ type: 'state', v: V })); }, 400); setInterval(draw, 1000);
 });
 
 // ===== Thông báo cập nhật (hiện trên mọi trang) =====
