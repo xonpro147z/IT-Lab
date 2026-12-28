@@ -29,5 +29,8 @@ export function mergeProf(a, b) {
   a.badges = { ...(b.badges || {}), ...(a.badges || {}) };
   mergePets(a, b); a.petAt = Math.max(a.petAt || 0, b.petAt || 0); mergeHome(a, b);
   for (const k of ['passLog', 'arenaWins']) if (Array.isArray(b[k])) { const seen = new Set((a[k] || []).map((x) => x.t)); const L = [...(a[k] || []), ...b[k].filter((x) => x && !seen.has(x.t))].sort((x, y) => x.t - y.t); if (L.length) a[k] = L; } // bằng khen ở hai máy đều được giữ
+  // bài học trải nghiệm và lịch ôn: mỗi bài lấy lượt học gần nhất, câu tới hạn lấy lịch mới nhất. Đổi máy không mất tiến độ
+  for (const [id, x] of Object.entries(b.hoc || {})) { const y = (a.hoc = a.hoc || {})[id]; if (!y || (x.at || 0) > (y.at || 0)) a.hoc[id] = { ...x, top: Math.max(x.top || 0, (y && y.top) || 0) }; }
+  for (const [id, x] of Object.entries(b.back || {})) { const y = (a.back = a.back || {})[id]; if (!y || x.due > y.due) a.back[id] = x; }
   return a;
 }

@@ -12,6 +12,8 @@ import { paneAccounts } from './teacher-accounts.js';
 import { paneLive, paneLesson, paneAttend, homePanel } from './teacher-live.js';
 import { paneHeat, pickHeat, heatNew, profile } from './teacher-heat.js';
 import { topics, matrix, pickRuns } from './heat-calc.js';
+import { paneStudio } from './teacher-studio.js';
+import { paneHieu, pickLesson } from './teacher-hieu.js';
 import { panePlay } from './teacher-play.js';
 import { paneCoin } from './teacher-coin.js';
 
@@ -50,12 +52,13 @@ async function loadCustomQs() { try { const L = await T.lib(); for (const st of 
 const fmtT = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}'${String(s % 60).padStart(2, '0')}"`;
 const dstr = (t) => new Date(t).toLocaleString('vi-VN');
 const iso = (d) => d.toISOString().slice(0, 10);
-const MODE = { exam: 'Kiểm tra', practice: 'Luyện tập', review: 'Ôn câu sai', challenge: 'Thử thách 60s', pcbuild: 'Thi lắp ráp PC', arena: 'Đấu trường', office: 'Office' };
+const MODE = { exam: 'Kiểm tra', practice: 'Luyện tập', review: 'Ôn câu sai', challenge: 'Thử thách 60s', pcbuild: 'Thi lắp ráp PC', arena: 'Đấu trường', office: 'Office', baihoc: 'Bài học trải nghiệm' };
 
 let typingRes = [], info = null, results = [], page = 'home', sub = {}, newIds = new Set(), ME = null;
 const F = { sch: '', cls: '', level: '', test: '', mode: '', from: iso(new Date(Date.now() - 6 * 864e5)), to: iso(new Date()), min: 0, best: false, q: '' };
 const ICON = {
   home: '<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  studio: '<path d="M4 20h5L20 9l-5-5L4 15z"/><path d="m13 6 5 5"/>',
   class: '<path d="M3 5h18v11H3zM8 20h8M12 16v4"/><path d="m9 10.500 2 2 4-4"/>',
   lessons: '<path d="M3 4h18v12H3zM12 16v4M8 20h8"/><path d="m10 8 4 2-4 2z"/>',
   library: '<path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zM8 8h6M8 12h6M18 8h2v12"/>',
@@ -67,9 +70,9 @@ const ICON = {
   out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
-const PAGES = [['home', 'Tổng quan'], ['class', 'Lớp học'], ['library', 'Đề ôn luyện'], ['lessons', 'Bài giảng'], ['arena', 'Tổ chức trò chơi'], ['students', 'Học sinh'], ['reports', 'Báo cáo'], ['admin', 'Quản trị', true], ['settings', 'Cài đặt']];
-const NAV = [['', ['home', 'class']], ['Dạy học', ['library', 'lessons', 'arena']], ['Theo dõi', ['students', 'reports']], ['Hệ thống', ['admin', 'settings']]];
-const DESC = { class: 'Theo dõi từng máy, điều khiển tiết học và điểm danh.', reports: 'Điểm, tiến độ và những em cần kèm thêm.', students: 'Tài khoản đăng nhập và khen thưởng.', arena: 'Mở phòng, học sinh nhập mã để cùng thi.', admin: 'Tài khoản giáo viên, trường, lớp và kết nối của toàn hệ thống.', settings: 'Mật khẩu, giao diện, AI và dữ liệu trên máy này.' };
+const PAGES = [['home', 'Tổng quan'], ['class', 'Lớp học'], ['library', 'Đề ôn luyện'], ['studio', 'Xưởng câu hỏi'], ['lessons', 'Bài giảng'], ['arena', 'Tổ chức trò chơi'], ['students', 'Học sinh'], ['reports', 'Báo cáo'], ['admin', 'Quản trị', true], ['settings', 'Cài đặt']];
+const NAV = [['', ['home', 'class']], ['Dạy học', ['library', 'studio', 'lessons', 'arena']], ['Theo dõi', ['students', 'reports']], ['Hệ thống', ['admin', 'settings']]];
+const DESC = { studio: 'Viết lại đề cho dễ hiểu, thêm gợi ý và phản hồi, duyệt rồi mới tới học sinh.', class: 'Theo dõi từng máy, điều khiển tiết học và điểm danh.', reports: 'Điểm, tiến độ và những em cần kèm thêm.', students: 'Tài khoản đăng nhập và khen thưởng.', arena: 'Mở phòng, học sinh nhập mã để cùng thi.', admin: 'Tài khoản giáo viên, trường, lớp và kết nối của toàn hệ thống.', settings: 'Mật khẩu, giao diện, AI và dữ liệu trên máy này.' };
 
 if (!T) app.innerHTML = '<div class="tw"><div class="card" style="padding:30px">Khu vực giáo viên chỉ dùng được trong ứng dụng IT Island Giáo viên trên máy tính.</div></div>';
 else lock();
@@ -240,13 +243,14 @@ function draw() {
   if (page === 'library') { app.innerHTML = `<div class="qz-page wide" id="pane"></div>`; return paneSets({ ...C, go }); }
   if (page === 'lessons') { app.innerHTML = `<div class="qz-page wide" id="pane"></div>`; return paneLessons({ ...C, go }); }
   if (page === 'reports') {
-    app.innerHTML = `<div class="qz-page">${head()}${subtabs('reports', [['results', 'Kết quả làm bài'], ['heat', 'Phân tích câu hỏi'], ['ic3', 'Báo cáo Tin học'], ['class', 'Lớp của tôi'], ['stats', 'Thống kê'], ['lb', 'Xếp hạng XP']])}<div id="pane"></div></div>`; bindSub('reports');
-    { const P = { results: paneResults, heat: () => paneHeat(C), ic3: paneIc3, class: paneClass, stats: paneStats, lb: paneLb }; (P[sub.reports] || paneResults)(); } return;
+    app.innerHTML = `<div class="qz-page">${head()}${subtabs('reports', [['results', 'Kết quả làm bài'], ['heat', 'Phân tích câu hỏi'], ['hieu', 'Khả năng hiểu bài'], ['ic3', 'Báo cáo Tin học'], ['class', 'Lớp của tôi'], ['stats', 'Thống kê'], ['lb', 'Xếp hạng XP']])}<div id="pane"></div></div>`; bindSub('reports');
+    { const P = { results: paneResults, heat: () => paneHeat(C), hieu: () => paneHieu(C), ic3: paneIc3, class: paneClass, stats: paneStats, lb: paneLb }; (P[sub.reports] || paneResults)(); } return;
   }
   if (page === 'students') {
     app.innerHTML = `<div class="qz-page">${head()}${subtabs('students', [['accounts', 'Tài khoản học sinh'], ['coin', 'Khen thưởng']])}<div id="pane"></div></div>`; bindSub('students'); if (sub.students === 'coin') return paneCoin({ ...C, $, T, esc, toast, sure });
     return paneAccounts(C);
   }
+  if (page === 'studio') { app.innerHTML = `<div class="qz-page cl">${head()}<div id="pane"></div></div>`; return paneStudio(C); }
   if (page === 'class') {
     app.innerHTML = `<div class="qz-page cl">${head()}${subtabs('class', [['live', 'Trực tiếp'], ['lesson', 'Tiết học'], ['attend', 'Điểm danh'], ['play', 'Trò chơi trên đảo'], ['sky', 'Trời, nhạc trên đảo']])}<div id="pane"></div></div>`; bindSub('class');
     return ({ live: paneLive, lesson: paneLesson, attend: paneAttend, play: panePlay, sky: () => { $('#pane').innerHTML = ''; skyCard(); } })[sub.class](C);
@@ -597,7 +601,7 @@ function paneStats() {
 }
 
 // ---------- Báo cáo Tin học: chỉ bài Ôn luyện IC3 (kiểm tra, luyện tập, ôn câu sai, đề thầy cô) – mỗi em một dòng ----------
-const isIc3 = (x) => !['office', 'pcbuild', 'arena', 'typing', 'challenge'].includes(x.mode);
+const isIc3 = (x) => !['office', 'pcbuild', 'arena', 'typing', 'challenge', 'baihoc'].includes(x.mode);
 async function paneIc3() {
   const key = (n, c) => String(n || '').trim().toLowerCase() + '|' + String(c || '').trim().toUpperCase(), now = Date.now(), DAY = 864e5;
   const from = new Date(F.from + 'T00:00:00').getTime(), to = new Date(F.to + 'T23:59:59').getTime();
