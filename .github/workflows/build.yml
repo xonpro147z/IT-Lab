@@ -4,7 +4,7 @@ name: Build IT Island
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'thu-*'] # v…: phát hành thật, máy đã cài tự cập nhật. thu-…: bản thử (Pre-release), không máy nào tự cập nhật
   workflow_dispatch:
 
 permissions:
@@ -88,4 +88,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           # tệp nằm trong out/dist/… và out/dist-teacher/… (mỗi máy tải lên giữ nguyên thư mục) → lấy mọi cấp
+          prerelease: ${{ startsWith(github.ref, 'refs/tags/thu-') }}
           files: out/**/*
