@@ -2,3 +2,11 @@
 html { -webkit-text-size-adjust: 100%; }
 @supports (padding: max(0px)) { .ds-topbar { padding-left: max(var(--s4, 16px), env(safe-area-inset-left)); padding-right: max(var(--s4, 16px), env(safe-area-inset-right)); } }
 #btnUpdate, #btnUpdate2 { display: none !important; } /* web luôn là bản mới nhất trên máy chủ, không có gì để cập nhật */
+/* phòng học trên điện thoại */
+@media (max-width: 900px) {
+  #top { padding-inline: 10px; gap: 8px; } #top .brand small, #top .brand b { display: none; } #top .net { font-size: 0; min-width: 44px; justify-content: center; } #top .me { max-width: 46vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #top :is(button, .tb) { white-space: nowrap; min-height: 44px; } #top .me { padding-left: 6px; } #top .me > :first-child { flex: none; }
+  .player { grid-template-columns: minmax(0, 1fr) !important; } .qfoot { flex-wrap: wrap; gap: 8px; padding: 10px 12px; } .qfoot > :not(.btn, .sp) { display: none; } .qfoot .btn { min-width: 0; flex: 1 1 auto; padding: 12px 14px; } .qfoot .sp { display: none; }
+  .sk-host:has(.gmd) { height: auto !important; }
+  .lr > header { flex-wrap: wrap; gap: 6px 12px !important; padding: 10px 12px 6px 16px !important; } .lr > header > b { flex: 1; } .lr > header .lr-p { order: 3; flex: 1 0 100%; } .smk .sm-h { grid-template-columns: 1fr !important; }
+}
+.web-wide { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147481000; background: #14302f; color: #fff; border: 0; border-radius: 16px; padding: 20px 28px; font: 600 24px/1.4 'Segoe UI', system-ui, sans-serif; width: 780px; text-align: left; }
