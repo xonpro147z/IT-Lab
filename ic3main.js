@@ -113,9 +113,10 @@ const fileURL = (d) => pathToFileURL(d).href + '/';
 const broadcast = (ch, d) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send(ch, d));
 const hash = (s) => crypto.createHash('sha256').update('thl-ic3:' + s).digest('hex');
 
+const RPC = new Map(), reg = (ch, f) => { RPC.set(ch, f); ipcMain.handle(ch, f); }; let web = null;
 function init({ teacher: teacherApp } = {}) {
   const dir = path.join(app.getPath('userData'), 'ic3');
-  teacher = new TeacherServer(dir, (type, d) => broadcast('ic3:teacher', { type, data: d }));
+  teacher = new TeacherServer(dir, (type, d) => { broadcast('ic3:teacher', { type, data: d }); if (web && web.pair) web.pair.push(type, d); });
   student = new StudentClient(dir, (type, d) => broadcast('ic3:student', { type, data: d }));
   if (teacherApp && !teacher.cfg.auto2) { teacher.cfg.autoStart = true; teacher.cfg.auto2 = 1; teacher.saveCfg(); } // 1.47: mặc định bật máy chủ lớp (trước đây tắt nên học sinh không nhận được đề)
   if (teacherApp && teacher.cfg.autoStart) teacher.start(); // máy chủ lớp chỉ chạy trong bản Giáo viên
@@ -126,6 +127,8 @@ function init({ teacher: teacherApp } = {}) {
   accounts = new Accounts(dir, { cloudConf, Fb, student }); teacher.acc = accounts;
   tch = new Teachers(cloudConf, path.join(dir, 'cloud-auth.json'), teacher);
 
+  // website lớp học (web.js): cùng dữ liệu, cùng phòng với app desktop. Mỗi việc của trang giáo viên đăng kí qua reg() để thiết bị đã ghép nối gọi được đúng hàm này
+  if (teacherApp) { web = new (require('./web').WebServer)(teacher, { ver: app.getVersion(), onEvent: (type, d) => broadcast('ic3:teacher', { type, data: d }), teach: (ch, a) => { const f = RPC.get(ch); if (!f) throw new Error('Không có việc này.'); return f(null, ...a); }, on: () => authed, media: fileURL(teacher.mediaDir) }); if (teacher.cfg.web && teacher.cfg.web.on) { if (!teacher.running) teacher.start(); web.start(); } }
   // ----- học sinh -----
   ipcMain.handle('ic3:status', () => student.status());
   ipcMain.handle('ic3:acc:who', () => ({ u: (student.cred && student.cred.u) || accounts.sess || null })); // tài khoản đã xác thực trong lần chạy này
@@ -238,67 +241,67 @@ function init({ teacher: teacherApp } = {}) {
   });
 
   // ----- giáo viên -----
-  ipcMain.handle('ic3:t:hasPassword', () => ({ has: !!teacher.cfg.pass, rec: !!teacher.cfg.rec }));
-  ipcMain.handle('ic3:t:login', (_e, pass) => {
+  reg('ic3:t:hasPassword', () => ({ has: !!teacher.cfg.pass, rec: !!teacher.cfg.rec }));
+  reg('ic3:t:login', (_e, pass) => {
     if (!teacherApp) return false;
     pass = String(pass || '');
     if (!teacher.cfg.pass) { if (pass.length < 4) return false; teacher.cfg.pass = hash(pass); teacher.saveCfg(); authed = true; }
     else authed = teacher.cfg.pass === hash(pass);
     me = authed ? { u: 'may-nay', n: teacher.cfg.teacher || 'Giáo viên', r: 'admin', local: true } : null; return authed;
   });
-  ipcMain.handle('ic3:t:setPassword', (_e, { old, next }) => {
+  reg('ic3:t:setPassword', (_e, { old, next }) => {
     next = String(next || '');
     if (next.length < 4) return { ok: false, msg: 'Mật khẩu mới cần ít nhất 4 ký tự' };
     if (teacher.cfg.pass && teacher.cfg.pass !== hash(String(old || ''))) return { ok: false, msg: 'Mật khẩu hiện tại không đúng' };
     teacher.cfg.pass = hash(next); teacher.saveCfg(); return { ok: true };
   });
-  ipcMain.handle('ic3:t:newRecovery', () => { if (!authed) return null; const c = newCode(); teacher.cfg.rec = hash(c.replace('-', '')); teacher.saveCfg(); return c; });
-  ipcMain.handle('ic3:t:recover', (_e, { code, next }) => {
+  reg('ic3:t:newRecovery', () => { if (!authed) return null; const c = newCode(); teacher.cfg.rec = hash(c.replace('-', '')); teacher.saveCfg(); return c; });
+  reg('ic3:t:recover', (_e, { code, next }) => {
     const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!teacher.cfg.rec || teacher.cfg.rec !== hash(c)) return { ok: false, msg: 'Mã khôi phục không đúng' };
     if (String(next || '').length < 4) return { ok: false, msg: 'Mật khẩu mới cần ít nhất 4 ký tự' };
     teacher.cfg.pass = hash(String(next)); teacher.saveCfg(); authed = true; me = { u: 'may-nay', n: teacher.cfg.teacher || 'Giáo viên', r: 'admin', local: true }; return { ok: true };
   });
-  ipcMain.handle('ic3:t:openData', () => shell.openPath(dir));
-  ipcMain.handle('ic3:t:dataPath', () => path.join(dir, 'teacher.json'));
+  reg('ic3:t:openData', () => shell.openPath(dir));
+  reg('ic3:t:dataPath', () => path.join(dir, 'teacher.json'));
   // ----- soạn đề -----
   const guard = () => { if (!authed) throw new Error('Chưa đăng nhập giáo viên'); };
-  ipcMain.handle('ic3:t:lib', () => { guard(); const F = teacher.cfg.libFrom || {}; return { ...teacher.lib, sets: teacher.lib.sets.filter((x) => !F[x.id] || (me && F[x.id] === me.u)), base: fileURL(teacher.mediaDir) }; }); // đề tải về của tài khoản nào chỉ tài khoản đó thấy
+  reg('ic3:t:lib', () => { guard(); const F = teacher.cfg.libFrom || {}; return { ...teacher.lib, sets: teacher.lib.sets.filter((x) => !F[x.id] || (me && F[x.id] === me.u)), base: fileURL(teacher.mediaDir) }; }); // đề tải về của tài khoản nào chỉ tài khoản đó thấy
   tch.onLib = (ids) => broadcast('ic3:teacher', { type: 'lib', data: { ids, ...tch.libState() } });
   const syncLib = (full) => { if (full && tch.me && !tch.me.local) { teacher.cfg.libUser = tch.me.u; teacher.saveCfg(); } return tch.sync(full); };
-  ipcMain.handle('ic3:t:libSync', (_e, go) => { guard(); return go ? syncLib(true) : tch.libState(); });
-  ipcMain.handle('ic3:t:putSet', (_e, set) => { guard(); if (set && !set.by && me && !me.local) set.by = me.u; const r = teacher.putSet(set); syncLib(); return r; });
-  ipcMain.handle('ic3:t:cloudPub', async (_e, id) => { guard(); const s = teacher.lib.sets.find((x) => x.id === id); if (!s) return { ok: false };
+  reg('ic3:t:libSync', (_e, go) => { guard(); return go ? syncLib(true) : tch.libState(); });
+  reg('ic3:t:putSet', (_e, set) => { guard(); if (set && !set.by && me && !me.local) set.by = me.u; const r = teacher.putSet(set); syncLib(); return r; });
+  reg('ic3:t:cloudPub', async (_e, id) => { guard(); const s = teacher.lib.sets.find((x) => x.id === id); if (!s) return { ok: false };
     try { if (tch._p) { tch._now = true; try { await tch._p; } finally { tch._now = false; } } const d = (tch.res || {})[id]; return d && d.t === s.updated ? d.r : await tch.publish(s, teacher.mediaDir); } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
-  ipcMain.handle('ic3:t:delSet', (_e, id) => { guard(); tch.dropSet(id); const r = teacher.delSet(id); syncLib(); return r; });
+  reg('ic3:t:delSet', (_e, id) => { guard(); tch.dropSet(id); const r = teacher.delSet(id); syncLib(); return r; });
   // ----- tài khoản giáo viên / quản trị -----
   const asAdmin = (fn) => async (_e, a) => { guard(); try { return await fn(a); } catch (e) { return { ok: false, msg: e.message }; } };
-  ipcMain.handle('ic3:t:acct:status', async () => ({ ...(teacherApp ? await tch.status() : { cloud: false }), has: !!teacher.cfg.pass, rec: !!teacher.cfg.rec, me }));
+  reg('ic3:t:acct:status', async () => ({ ...(teacherApp ? await tch.status() : { cloud: false }), has: !!teacher.cfg.pass, rec: !!teacher.cfg.rec, me }));
   // đăng nhập có Internet: tải kho đề của tài khoản về máy này rồi đưa lên những gì máy này có mà mạng chưa có
-  ipcMain.handle('ic3:t:acct:login', async (_e, { u, pw }) => { if (!teacherApp) return { ok: false }; const r = await tch.login(u, pw); if (r.ok) { me = r.me; authed = true; syncLib(true); } return r; });
-  ipcMain.handle('ic3:t:acct:google', async () => { if (!teacherApp) return { ok: false }; const r = await tch.loginGoogle(dir); if (r.ok) { me = r.me; authed = true; syncLib(true); } return r; });
-  ipcMain.handle('ic3:t:acct:boot', async (_e, d) => { if (!teacherApp) return { ok: false }; const r = await tch.bootstrap(d); if (r.ok) { me = r.me; authed = true; } return r; });
+  reg('ic3:t:acct:login', async (_e, { u, pw }) => { if (!teacherApp) return { ok: false }; const r = await tch.login(u, pw); if (r.ok) { me = r.me; authed = true; syncLib(true); } return r; });
+  reg('ic3:t:acct:google', async () => { if (!teacherApp) return { ok: false }; const r = await tch.loginGoogle(dir); if (r.ok) { me = r.me; authed = true; syncLib(true); } return r; });
+  reg('ic3:t:acct:boot', async (_e, d) => { if (!teacherApp) return { ok: false }; const r = await tch.bootstrap(d); if (r.ok) { me = r.me; authed = true; } return r; });
   setInterval(() => { if (tch._full && !tch._p) syncLib(true); }, 120000); // lượt trước rớt mạng giữa chừng: tự thử lại
-  ipcMain.handle('ic3:t:acct:logout', async () => { await flush(); tch._now = false; tch.logout(); me = null; authed = false; return true; });
-  ipcMain.handle('ic3:t:acct:list', asAdmin(() => tch.list()));
-  ipcMain.handle('ic3:t:acct:add', asAdmin((d) => tch.add(d)));
-  ipcMain.handle('ic3:t:acct:update', asAdmin((d) => tch.update(d.u, d)));
-  ipcMain.handle('ic3:t:acct:remove', asAdmin((u) => tch.remove(u)));
-  ipcMain.handle('ic3:t:acct:reqs', asAdmin(() => tch.reqs()));
-  ipcMain.handle('ic3:t:acct:approve', asAdmin(({ k, ok }) => tch.approve(k, ok)));
-  ipcMain.handle('ic3:t:acct:pw', asAdmin((d) => tch.changePw(d.old, d.next)));
-  ipcMain.handle('ic3:t:acct:stats', asAdmin(() => tch.stats()));
-  ipcMain.handle('ic3:t:acct:lock', asAdmin(({ u, on }) => tch.lock(u, on)));
-  ipcMain.handle('ic3:t:acct:students', asAdmin((q) => tch.students(q)));
-  ipcMain.handle('ic3:t:acct:slock', asAdmin(({ u, on }) => tch.lockStudent(u, on)));
-  ipcMain.handle('ic3:t:acct:logs', asAdmin(() => tch.logs()));
-  ipcMain.handle('ic3:t:schools', async () => { guard(); return tch.schools(); });
-  ipcMain.handle('ic3:t:school:add', async (_e, d) => { guard(); return tch.addSchool(d); });
-  ipcMain.handle('ic3:t:school:import', asAdmin((rows) => tch.importSchools(rows)));
-  ipcMain.handle('ic3:t:school:del', asAdmin((n) => tch.delSchool(n)));
-  ipcMain.handle('ic3:t:school:edit', asAdmin((d) => tch.editSchool(d)));
+  reg('ic3:t:acct:logout', async () => { await flush(); tch._now = false; tch.logout(); me = null; authed = false; return true; });
+  reg('ic3:t:acct:list', asAdmin(() => tch.list()));
+  reg('ic3:t:acct:add', asAdmin((d) => tch.add(d)));
+  reg('ic3:t:acct:update', asAdmin((d) => tch.update(d.u, d)));
+  reg('ic3:t:acct:remove', asAdmin((u) => tch.remove(u)));
+  reg('ic3:t:acct:reqs', asAdmin(() => tch.reqs()));
+  reg('ic3:t:acct:approve', asAdmin(({ k, ok }) => tch.approve(k, ok)));
+  reg('ic3:t:acct:pw', asAdmin((d) => tch.changePw(d.old, d.next)));
+  reg('ic3:t:acct:stats', asAdmin(() => tch.stats()));
+  reg('ic3:t:acct:lock', asAdmin(({ u, on }) => tch.lock(u, on)));
+  reg('ic3:t:acct:students', asAdmin((q) => tch.students(q)));
+  reg('ic3:t:acct:slock', asAdmin(({ u, on }) => tch.lockStudent(u, on)));
+  reg('ic3:t:acct:logs', asAdmin(() => tch.logs()));
+  reg('ic3:t:schools', async () => { guard(); return tch.schools(); });
+  reg('ic3:t:school:add', async (_e, d) => { guard(); return tch.addSchool(d); });
+  reg('ic3:t:school:import', asAdmin((rows) => tch.importSchools(rows)));
+  reg('ic3:t:school:del', asAdmin((n) => tch.delSchool(n)));
+  reg('ic3:t:school:edit', asAdmin((d) => tch.editSchool(d)));
   // chủ đề theo mùa của Đảo: lưu trên máy (học sinh trong LAN) và trên Firebase (cả trường)
-  ipcMain.handle('ic3:t:season', asAdmin(async (season) => {
+  reg('ic3:t:season', asAdmin(async (season) => {
     if (season !== undefined) {
       if (!me || me.r !== 'admin') return { ok: false, msg: 'Chỉ admin đổi được chủ đề.' };
       teacher.cfg.season = String(season); teacher.saveCfg();
@@ -306,16 +309,16 @@ function init({ teacher: teacherApp } = {}) {
     }
     return { ok: true, season: teacher.cfg.season || 'auto' };
   }));
-  ipcMain.handle('ic3:t:sky', (_e, v) => { guard(); if (v !== undefined) { teacher.cfg.sky = v && (v.time || v.weather) ? { time: /^[a-z]{3,9}$/.test(v.time) ? v.time : '', weather: /^[a-z]{3,9}$/.test(v.weather) ? v.weather : '' } : null; teacher.saveCfg(); } return { ok: true, sky: teacher.cfg.sky || null }; });
+  reg('ic3:t:sky', (_e, v) => { guard(); if (v !== undefined) { teacher.cfg.sky = v && (v.time || v.weather) ? { time: /^[a-z]{3,9}$/.test(v.time) ? v.time : '', weather: /^[a-z]{3,9}$/.test(v.weather) ? v.weather : '' } : null; teacher.saveCfg(); } return { ok: true, sky: teacher.cfg.sky || null }; });
   // âm thanh của cả lớp: cùng đường với bầu trời (tài khoản giáo viên đã đăng nhập → LAN của lớp). max là phần trăm 10–100
-  ipcMain.handle('ic3:t:aud', (_e, v) => { guard(); if (v !== undefined) { teacher.cfg.aud = v && ['study', 'quiet', 'event', 'phone'].includes(v.m) ? { m: v.m, max: Math.max(0.1, Math.min(1, Number(v.max) || 1)) } : null; teacher.saveCfg(); } return { ok: true, aud: teacher.cfg.aud || null }; });
+  reg('ic3:t:aud', (_e, v) => { guard(); if (v !== undefined) { teacher.cfg.aud = v && ['study', 'quiet', 'event', 'phone'].includes(v.m) ? { m: v.m, max: Math.max(0.1, Math.min(1, Number(v.max) || 1)) } : null; teacher.saveCfg(); } return { ok: true, aud: teacher.cfg.aud || null }; });
   // điều khiển trò chơi nhiều người của lớp: chỉ chạy trong ứng dụng giáo viên đã đăng nhập, học sinh không có đường gọi
   teacher.scope = () => scope();
-  ipcMain.handle('ic3:t:live', (_e, op, arg) => { guard(); if (!teacher.running && !['plan', 'unplan', 'state'].includes(op)) return { ok: false, msg: 'Máy chủ lớp đang tắt. Bật ở Trang chủ trước.' }; const sc = scope(), lv = teacher.live(); lv.only = sc.all ? null : new Set(accounts.list(sc).list.map((a) => classKey(a.school, a.cls))); const r = lv.op(String(op), arg || {}); return op === 'state' ? { ...r, off: !teacher.running } : r; });
-  ipcMain.handle('ic3:t:rt', (_e, { op, arg } = {}) => { guard(); if (!teacher.running) return { off: true }; return teacher.realtime().teacher(String(op), arg || {}); });
-  ipcMain.handle('ic3:t:setMemes', (_e, m) => { guard(); return teacher.setMemes(m); });
-  ipcMain.handle('ic3:t:saveMedia', (_e, bytes) => { guard(); try { return { ok: true, ...teacher.saveMedia(Buffer.from(bytes)) }; } catch (e) { return { ok: false, msg: e.message }; } });
-  ipcMain.handle('ic3:t:mediaFromUrl', async (_e, url) => {
+  reg('ic3:t:live', (_e, op, arg) => { guard(); if (!teacher.running && !['plan', 'unplan', 'state'].includes(op)) return { ok: false, msg: 'Máy chủ lớp đang tắt. Bật ở Trang chủ trước.' }; const sc = scope(), lv = teacher.live(); lv.only = sc.all ? null : new Set(accounts.list(sc).list.map((a) => classKey(a.school, a.cls))); const r = lv.op(String(op), arg || {}); return op === 'state' ? { ...r, off: !teacher.running } : r; });
+  reg('ic3:t:rt', (_e, { op, arg } = {}) => { guard(); if (!teacher.running) return { off: true }; return teacher.realtime().teacher(String(op), arg || {}); });
+  reg('ic3:t:setMemes', (_e, m) => { guard(); return teacher.setMemes(m); });
+  reg('ic3:t:saveMedia', (_e, bytes) => { guard(); try { return { ok: true, ...teacher.saveMedia(Buffer.from(bytes)) }; } catch (e) { return { ok: false, msg: e.message }; } });
+  reg('ic3:t:mediaFromUrl', async (_e, url) => {
     guard();
     try {
       url = String(url || '').trim();
@@ -328,10 +331,10 @@ function init({ teacher: teacherApp } = {}) {
       return { ok: true, ...teacher.saveMedia(Buffer.from(await r.arrayBuffer())) };
     } catch (e) { return { ok: false, msg: e.name === 'AbortError' ? 'Tải quá lâu, hãy thử lại' : e.message }; }
   });
-  ipcMain.handle('ic3:t:readDocx', (_e, bytes) => { try { return { ok: true, paras: readDocx(Buffer.from(bytes)) }; } catch (e) { return { ok: false, msg: e.message }; } });
+  reg('ic3:t:readDocx', (_e, bytes) => { try { return { ok: true, paras: readDocx(Buffer.from(bytes)) }; } catch (e) { return { ok: false, msg: e.message }; } });
   // AI soạn bài giảng (Google Gemini, khoá của thầy cô dán trong Cài đặt). Chạy ở tiến trình chính để khỏi vướng CSP của trang.
   // GIPHY: tìm GIF (chạy ở main vì trang bị CSP chặn gọi ra ngoài); q rỗng = GIF thịnh hành
-  ipcMain.handle('ic3:t:giphy', async (_e, { key, q }) => {
+  reg('ic3:t:giphy', async (_e, { key, q }) => {
     guard();
     try {
       if (!key) throw new Error('Chưa có khoá GIPHY');
@@ -341,12 +344,12 @@ function init({ teacher: teacherApp } = {}) {
       return { ok: true, list: (j.data || []).map((g) => ({ id: g.id, t: g.title, thumb: (g.images.fixed_width_small || g.images.fixed_width).url, url: (g.images.downsized_medium || g.images.downsized || g.images.original).url })) };
     } catch (e) { return { ok: false, msg: e.message }; }
   });
-  ipcMain.handle('ic3:t:ai', async (_e, { key, prompt }) => {
+  reg('ic3:t:ai', async (_e, { key, prompt }) => {
     if (!key) return { ok: false, msg: 'Chưa có khoá Gemini – vào Cài đặt › AI soạn bài giảng để dán khoá.' };
     return require('./gemini').gemini(key, prompt);
   });
   // PowerPoint → PDF để giữ nguyên thiết kế từng slide trong Bài giảng: thử LibreOffice, Keynote, PowerPoint có sẵn trên máy
-  ipcMain.handle('ic3:t:pptxToPdf', async (_e, bytes) => {
+  reg('ic3:t:pptxToPdf', async (_e, bytes) => {
     const os = require('os'), { execFile } = require('child_process');
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'thl-ppt-')), src = path.join(tmp, 'slides.pptx'), out = path.join(tmp, 'slides.pdf');
     fs.writeFileSync(src, Buffer.from(bytes));
@@ -366,7 +369,7 @@ function init({ teacher: teacherApp } = {}) {
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
   // các phần XML + ảnh của tệp PowerPoint: trang giáo viên tự dựng lại slide (giữ hiệu ứng, chuyển trang)
-  ipcMain.handle('ic3:t:pptxParts', (_e, bytes) => {
+  reg('ic3:t:pptxParts', (_e, bytes) => {
     try {
       const xml = {}, media = {};
       for (const en of zipEntries(Buffer.from(bytes))) {
@@ -378,23 +381,23 @@ function init({ teacher: teacherApp } = {}) {
       return { ok: true, xml, media };
     } catch (e) { return { ok: false, msg: e.message }; }
   });
-  ipcMain.handle('ic3:t:readPptx', (_e, bytes) => { try { const p = readPptx(Buffer.from(bytes)); return { ok: true, paras: p, starts: p.starts }; } catch (e) { return { ok: false, msg: e.message }; } });
-  ipcMain.handle('ic3:t:readSheet', (_e, bytes) => { try { return { ok: true, rows: sheetRows(Buffer.from(bytes), unzipEntry) }; } catch (e) { return { ok: false, msg: e.message }; } });
-  ipcMain.handle('ic3:t:sample', async (_e, kind) => {
+  reg('ic3:t:readPptx', (_e, bytes) => { try { const p = readPptx(Buffer.from(bytes)); return { ok: true, paras: p, starts: p.starts }; } catch (e) { return { ok: false, msg: e.message }; } });
+  reg('ic3:t:readSheet', (_e, bytes) => { try { return { ok: true, rows: sheetRows(Buffer.from(bytes), unzipEntry) }; } catch (e) { return { ok: false, msg: e.message }; } });
+  reg('ic3:t:sample', async (_e, kind) => {
     const src = path.join(__dirname, 'src', 'ic3', 'mau', kind === 'docx' ? 'Mau-de-IC3.docx' : 'Mau-de-IC3.pdf');
     const r = await dialog.showSaveDialog({ defaultPath: path.basename(src) });
     if (r.canceled || !r.filePath) return false; fs.copyFileSync(src, r.filePath); shell.showItemInFolder(r.filePath); return r.filePath;
   });
-  ipcMain.handle('ic3:t:info', () => teacher.info());
+  reg('ic3:t:info', () => teacher.info());
   // tài khoản học sinh
   // phạm vi học sinh của giáo viên đang đăng nhập (quản trị viên / chế độ một máy: toàn trường)
   const scope = () => (!me || me.local || me.r === 'admin' ? { all: true } : { u: me.u, cls: me.cls || [] });
-  ipcMain.handle('ic3:t:acc:list', () => { guard(); const r = accounts.list(scope()); return r && r.list ? { ...r, list: r.list.map((a) => ({ ...a, k: require('./classkey').classKey(a.school, a.cls) })) } : r; });
-  ipcMain.handle('ic3:t:acc:save', (_e, d) => { guard(); return accounts.save(d, scope()); });
-  ipcMain.handle('ic3:t:acc:readXlsx', (_e, bytes) => { guard(); try { return { ok: true, rows: readXlsx(Buffer.from(bytes), unzipEntry) }; } catch (e) { return { ok: false, msg: e.message }; } });
-  ipcMain.handle('ic3:t:acc:publish', async () => { guard(); try { const L = accounts.list(scope()).list; tch.log('đưa TK HS lên mạng', `${L.length} tài khoản`); return await accounts.publish(L); } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
+  reg('ic3:t:acc:list', () => { guard(); const r = accounts.list(scope()); return r && r.list ? { ...r, list: r.list.map((a) => ({ ...a, k: require('./classkey').classKey(a.school, a.cls) })) } : r; });
+  reg('ic3:t:acc:save', (_e, d) => { guard(); return accounts.save(d, scope()); });
+  reg('ic3:t:acc:readXlsx', (_e, bytes) => { guard(); try { return { ok: true, rows: readXlsx(Buffer.from(bytes), unzipEntry) }; } catch (e) { return { ok: false, msg: e.message }; } });
+  reg('ic3:t:acc:publish', async () => { guard(); try { const L = accounts.list(scope()).list; tch.log('đưa TK HS lên mạng', `${L.length} tài khoản`); return await accounts.publish(L); } catch (e) { return { ok: false, msg: niceErr ? niceErr(e) : e.message }; } });
   // IT Coin: mọi lệnh đều cần thầy cô đăng nhập và chỉ chạm được học sinh mình phụ trách
-  ipcMain.handle('ic3:t:eco', async (_e, { op, arg = {} }) => {
+  reg('ic3:t:eco', async (_e, { op, arg = {} }) => {
     guard(); const E = teacher.economy(); if (!E) return { ok: false, msg: teacher.ecoErr || 'Thêm tài khoản học sinh trước, ví sẽ tự mở.' };
     const sc = scope(), may = (u) => { const a = accounts.find(u); return !!a && Accounts.vis(a, sc); }, by = (me && me.u) || 'may-nay', all = () => { if (!sc.all) throw new Error('Chỉ quản trị viên làm được việc này.'); };
     if (op === 'list') return { ok: true, list: E.overview(may), cap: E.cap(), claims: E.claims(teacher.results, may), hist: E.history(may), check: sc.all ? E.verify() : undefined };
@@ -409,7 +412,7 @@ function init({ teacher: teacherApp } = {}) {
     return { ok: false, msg: 'Lệnh không hợp lệ.' };
   }); let ecoPick = null;
   // ----- đấu trường (giáo viên) -----
-  ipcMain.handle('ic3:t:arena', (_e, { op, arg }) => {
+  reg('ic3:t:arena', (_e, { op, arg }) => {
     guard();
     if (op === 'create') { if (!teacher.running) teacher.start(); const r = teacher.arenaCreate(arg); if (r.mode !== 'test' && !r.pw && !r.allow) cloudT.start(); /* phòng kiểm tra, phòng có mật khẩu hoặc danh sách: chỉ trong mạng LAN, không gửi gì lên Internet */ return teacher.arenaTeacherState() || r; }
     if (op === 'state') return teacher.arenaTeacherState();
@@ -426,7 +429,7 @@ function init({ teacher: teacherApp } = {}) {
   // báo cáo các trận đã chơi: xem lại, xuất Excel
   const mdir = path.join(dir, 'matches'), readM = (id) => { if (!/^\d{10,16}-\d{6}$/.test(String(id))) return null; try { return JSON.parse(fs.readFileSync(path.join(mdir, id + '.json'), 'utf8')); } catch { return null; } };
   const saveXlsx = async (name, sheets) => { const r = await dialog.showSaveDialog({ defaultPath: name.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 120), filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return { ok: false, cancel: true }; try { fs.writeFileSync(r.filePath, require('./xlsxwrite').writeXlsx(sheets)); return { ok: true, path: r.filePath }; } catch (e) { return { ok: false, msg: e.code === 'EBUSY' || e.code === 'EPERM' ? 'Tệp này đang mở trong Excel. Đóng tệp rồi xuất lại.' : e.message }; } };
-  ipcMain.handle('ic3:t:match', async (_e, { op, id, opt } = {}) => {
+  reg('ic3:t:match', async (_e, { op, id, opt } = {}) => {
     guard(); const RP = require('./quiz/report');
     if (op === 'list') { let L = []; try { L = fs.readdirSync(mdir); } catch {} return L.filter((f) => /^\d+-\d{6}\.json$/.test(f)).sort().reverse().slice(0, 60).map((f) => { const R = readM(f.slice(0, -5)); return R && { id: f.slice(0, -5), title: R.title, name: R.name, at: R.at, n: R.players.length, asked: R.asked, mode: R.mode, cls: R.cls, setId: R.setId, redo: !!(R.raw && R.raw.length), win: R.players.filter((p) => p.win).length }; }).filter(Boolean); }
     const R = readM(id); if (!R) return { ok: false, msg: 'Không thấy báo cáo của trận này.' };
@@ -438,21 +441,22 @@ function init({ teacher: teacherApp } = {}) {
     return { ok: false };
   });
   // ngân hàng câu hỏi: đọc Excel kèm số dòng và ảnh, ghi Excel (tệp mẫu, xuất câu hỏi)
-  ipcMain.handle('ic3:t:bank', async (_e, { op, bytes, name, sheets } = {}) => {
+  reg('ic3:t:bank', async (_e, { op, bytes, name, sheets } = {}) => {
     guard();
     if (op === 'read') { try { const b = Buffer.from(bytes); if (b.length > 60e6) throw new Error('Tệp quá lớn (tối đa 60 MB)'); return { ok: true, ...xlsxFull(b, unzipEntry) }; } catch (e) { return { ok: false, msg: e.message }; } }
     if (op === 'write') return saveXlsx(String(name || 'cau-hoi.xlsx'), sheets);
     return { ok: false };
   });
-  ipcMain.handle('ic3:t:help', (_e, op, arg) => { guard(); return teacher.help().op(String(op), arg || {}); });
-  ipcMain.handle('ic3:t:saveText', async (_e, name, text) => { guard(); const r = await dialog.showSaveDialog({ defaultPath: String(name || 'noi-dung.json').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120), filters: [{ name: 'JSON', extensions: ['json'] }] }); if (r.canceled || !r.filePath) return { ok: false, cancel: true }; try { fs.writeFileSync(r.filePath, String(text)); return { ok: true, path: r.filePath }; } catch (e) { return { ok: false, msg: e.message }; } });
-  ipcMain.handle('ic3:t:pdf', async (e, name) => { // trang đang mở thành PDF khổ A4 ngang, kiểu in ở teacher-live.css
+  reg('ic3:t:help', (_e, op, arg) => { guard(); return teacher.help().op(String(op), arg || {}); });
+  reg('ic3:t:saveText', async (_e, name, text) => { guard(); const r = await dialog.showSaveDialog({ defaultPath: String(name || 'noi-dung.json').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120), filters: [{ name: 'JSON', extensions: ['json'] }] }); if (r.canceled || !r.filePath) return { ok: false, cancel: true }; try { fs.writeFileSync(r.filePath, String(text)); return { ok: true, path: r.filePath }; } catch (e) { return { ok: false, msg: e.message }; } });
+  reg('ic3:t:pdf', async (e, name) => { // trang đang mở thành PDF khổ A4 ngang, kiểu in ở teacher-live.css
     guard(); const r = await dialog.showSaveDialog({ defaultPath: String(name || 'bao-cao.pdf').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120), filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled || !r.filePath) return { ok: false, cancel: true };
     try { fs.writeFileSync(r.filePath, await e.sender.printToPDF({ pageSize: 'A4', landscape: true, printBackground: true, margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 } })); return { ok: true, path: r.filePath }; } catch (x) { return { ok: false, msg: x.code === 'EBUSY' || x.code === 'EPERM' ? 'Tệp này đang mở. Đóng tệp rồi thử lại.' : x.message }; }
   });
-  ipcMain.handle('ic3:t:start', () => teacher.start());
-  ipcMain.handle('ic3:t:stop', () => teacher.stop(true));
-  ipcMain.handle('ic3:t:setRoom', (_e, { room, name }) => { teacher.cfg.room = String(room || 'Phòng máy').slice(0, 40); teacher.cfg.teacher = String(name || 'Giáo viên').slice(0, 40); teacher.saveCfg(); return teacher.info(); });
+  reg('ic3:t:web', (_e, op, a) => { guard(); if (op === 'start' && !teacher.running) teacher.start(); /* giao bài, chế độ lớp và đảo cần máy chủ lớp */ return web ? web.op(String(op), a || {}) : { on: false, err: 'Chỉ có ở app giáo viên.' }; });
+  reg('ic3:t:start', () => teacher.start());
+  reg('ic3:t:stop', () => teacher.stop(true));
+  reg('ic3:t:setRoom', (_e, { room, name }) => { teacher.cfg.room = String(room || 'Phòng máy').slice(0, 40); teacher.cfg.teacher = String(name || 'Giáo viên').slice(0, 40); teacher.saveCfg(); return teacher.info(); });
   // GV: kéo bài HS làm ở nhà (Firebase res/) về sổ điểm trên máy – 2 phút/lần khi đã đăng nhập GV trên mạng, và khi mở trang kết quả
   const sinceF = path.join(dir, 'res-since.json'); let pulling = null;
   const pullHome = () => pulling || (pulling = (async () => {
@@ -469,20 +473,20 @@ function init({ teacher: teacherApp } = {}) {
     } catch (e) { return { ok: false, n: 0, msg: e.message }; } finally { pulling = null; }
   })());
   setInterval(pullHome, 120000);
-  ipcMain.handle('ic3:t:pullHome', () => pullHome());
-  ipcMain.handle('ic3:t:results', () => { // giáo viên chỉ xem kết quả của học sinh mình phụ trách
+  reg('ic3:t:pullHome', () => pullHome());
+  reg('ic3:t:results', () => { // giáo viên chỉ xem kết quả của học sinh mình phụ trách
     const sc = scope(); if (sc.all) return teacher.results;
     const mine = accounts.list(sc).list, us = new Set(mine.map((a) => a.u)), cl = new Set([...(sc.cls || []), ...mine.map((a) => a.cls)].map((x) => String(x).toUpperCase()));
     return teacher.results.filter((r) => (r.u && us.has(r.u)) || cl.has(String(r.class || '').toUpperCase()));
   });
-  ipcMain.handle('ic3:t:delete', (_e, ids) => teacher.delResults(ids));
-  ipcMain.handle('ic3:t:export', async (_e, { name, csv }) => {
+  reg('ic3:t:delete', (_e, ids) => teacher.delResults(ids));
+  reg('ic3:t:export', async (_e, { name, csv }) => {
     const r = await dialog.showSaveDialog({ defaultPath: name, filters: [{ name: 'Excel (CSV)', extensions: ['csv'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.writeFileSync(r.filePath, '﻿' + csv, 'utf8'); // BOM để Excel đọc đúng tiếng Việt
     return r.filePath;
   });
-  ipcMain.handle('ic3:t:import', async () => { // nhập kết quả từ máy khác (khi không có mạng LAN)
+  reg('ic3:t:import', async () => { // nhập kết quả từ máy khác (khi không có mạng LAN)
     const r = await dialog.showOpenDialog({ filters: [{ name: 'Kết quả IC3', extensions: ['json'] }], properties: ['openFile', 'multiSelections'] });
     if (r.canceled) return 0; let n = 0;
     for (const f of r.filePaths) { try { const arr = JSON.parse(fs.readFileSync(f, 'utf8')); for (const x of Array.isArray(arr) ? arr : [arr]) { const res = teacher.addResult(x, 'file'); if (res && res !== 'dup') n++; } } catch {} }

@@ -103,7 +103,7 @@ const H = {
   'ic3:rt': (op, d) => { if (op === 'open') { guest.n = String((d && d.n) || '').slice(0, 50); guest.c = String((d && d.c) || '').slice(0, 12); return rt.open(); } if (op === 'away') return rt.away(); if (op === 'close') return rt.close(); if (op === 'cmd' && d && typeof d.a === 'string') return rt.cmd(d.a, d.d && typeof d.d === 'object' ? d.d : {}); return rt.status(); },
   'ic3:live': (op, d) => { if (op === 'page') lc.set({ page: String(d || '').slice(0, 20), act: '', pg: null }); if (op === 'set' && d) lc.set({ act: String(d.act || '').slice(0, 120), pg: d.pg || null }); if (op === 'help') { lc.set({ help: !!d }); lc.say(); } if (op === 'seen') lc.seen(+d || 0); return lc.view(); },
   'ic3:cloud:info': () => ({ on: false, web: true }), 'ic3:ips': () => [location.hostname],
-  'app:version': () => VER, 'upd:state': () => null, 'upd:check': () => null, 'content:get': () => null, 'kb:capture': () => null,
+  'app:version': () => VER, 'upd:state': () => ({ phase: 'idle' }), 'upd:check': () => ({ phase: 'idle' }), 'content:get': () => null, 'kb:capture': () => null,
   'file:save': ({ defaultName, content, encoding }) => save(defaultName, new Blob([encoding === 'base64' ? unb64(content) : content])),
   'file:open': async ({ filters } = {}) => { const f = await pick(exts(filters)); return f ? { ok: true, path: f.name, content: await f.text() } : { ok: false }; },
   'file:openImage': async () => { const f = await pick('image/png,image/jpeg,image/gif,image/webp,image/bmp'); return f ? { ok: true, dataUrl: await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); }) } : { ok: false }; },

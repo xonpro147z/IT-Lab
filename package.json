@@ -1,6 +1,6 @@
 {
   "name": "tinhoclab",
-  "version": "2.23.0",
+  "version": "2.24.0",
   "description": "Phần mềm thực hành Tin học: lắp ráp máy tính 3D, giả lập Word, Excel, PowerPoint",
   "main": "main.js",
   "scripts": {
@@ -27,6 +27,11 @@
     "dist:teacher:mac": "electron-builder --mac dmg zip --x64 --arm64 --publish never --config build/teacher.config.js",
     "dist:teacher:win": "electron-builder --win nsis portable --publish never --config build/teacher.config.js",
     "dist:teacher:linux": "electron-builder --linux --x64 --arm64 --publish never --config build/teacher.config.js",
+    "start:lan": "node tools/web/start.js --demo 48 --desktop",
+    "dev:web": "node tools/web/start.js --demo 48 --desktop --dev",
+    "test": "node --test test/unit/*.test.js",
+    "test:web": "node --test test/unit/web.test.js test/unit/web-pair.test.js",
+    "test:multiplayer": "node tools/web/load-web.js --n 48",
     "dist": "electron-builder"
   },
   "author": {
@@ -53,7 +58,7 @@
       "main.js",
       "preload.js",
       "updater.js",
-      "ic3main.js", "gemini.js", "safefile.js", "class-live.js", "help-store.js",
+      "ic3main.js", "gemini.js", "safefile.js", "class-live.js", "live-client.js", "help-store.js", "web.js", "web-pair.js",
       "lan.js",
       "grade.js",
       "classkey.js",

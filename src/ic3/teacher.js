@@ -10,6 +10,7 @@ import { setToast, givenText, answerText } from './qrender.js';
 import { paneArena, onArenaEvent, renderCloud } from './arena-teacher.js';
 import { paneAccounts } from './teacher-accounts.js';
 import { paneLive, paneLesson, paneAttend, homePanel } from './teacher-live.js';
+import { paneWeb, webEvent } from './teacher-web.js';
 import { paneHeat, pickHeat, heatNew, profile } from './teacher-heat.js';
 import { topics, matrix, pickRuns } from './heat-calc.js';
 import { paneStudio } from './teacher-studio.js';
@@ -47,6 +48,8 @@ const PASS = 700;
 const color = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 70% 50%)`; };
 function toast(msg, ms = 2600) { const d = document.createElement('div'); d.textContent = msg; $('#toast').appendChild(d); setTimeout(() => d.remove(), ms); }
 setToast(toast);
+const REMOTE = !!window.THL_EV; // mở trên thiết bị đã ghép nối (web-pair.js): việc chỉ máy chính làm được thì nói rõ, không im lặng
+if (REMOTE) { let at = 0; addEventListener('unhandledrejection', (e) => { const m = String((e.reason && e.reason.message) || ''); if (/máy chính/.test(m) && Date.now() - at > 3000) { at = Date.now(); toast(m, 5000); } }); }
 const lvName = (l) => (+l === 0 ? 'Đề GV' : 'L' + l);
 async function loadCustomQs() { try { const L = await T.lib(); for (const st of L.sets) for (const q of st.qs) QBY[q.id] = { ...q, _set: st.title }; } catch {} }
 const fmtT = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}'${String(s % 60).padStart(2, '0')}"`;
@@ -193,6 +196,7 @@ async function main(me) {
       if (e.type === 'result' && e.data && e.data.mode === 'typing') { typingRes.push(e.data); return; } // điểm gõ phím: Bảng vàng + cột Gõ phím ở Lớp của tôi
       if (e.type === 'result') { results.push(e.data); newIds.add(e.data.id); if (e.data.mode !== 'arena' && e.data.via !== 'home') toast(`${e.data.name} (${e.data.class}) vừa nộp: ${e.data.score}/1000`); if (page === 'reports') { if (sub.reports === 'heat') heatNew(); else draw(); } if (page === 'home') homeFeed(); }
       if (e.type === 'arena') { onArenaEvent(e.data); return; }
+      if (e.type === 'web') return webEvent(e.data, { toast, go });
       if (e.type === 'online') { info.online = e.data; drawRail(); }
       if (e.type === 'state') { info = e.data; drawRail(); drawTop(); }
       if (e.type === 'lib') { const was = libSt; libSt = e.data; libChanged(e.data.ids, page === 'library'); if (page === 'lessons') lessonsChanged(e.data.ids); if (page === 'home' && !e.data.busy) { homeSets(); homeTodo(); }
@@ -227,7 +231,7 @@ function drawTop() {
   const on = info.running, ips = (info.ips || []).map((x) => `<code>${x}</code>`).join('');
   top.innerHTML = `<div class="srv-h"><span class="srv-dot ${on ? 'on' : ''}"></span><div><h3>${on ? 'Máy chủ lớp đang bật' : 'Máy chủ lớp đang tắt'}</h3><p>${on ? 'Máy học sinh cùng mạng tự kết nối. Máy nào không tự thấy thì nhập địa chỉ bên dưới.' : 'Bật để học sinh gửi bài, vào Đấu trường và nhận đề. Lần sau mở phần mềm sẽ tự bật.'}</p></div><button class="switch ${on ? 'on' : ''}" id="sw" role="switch" aria-checked="${!!on}" aria-label="Bật hoặc tắt máy chủ lớp"></button></div>
     ${on ? `<div class="ips">${ips || '<span class="muted">Không tìm thấy địa chỉ mạng. Kiểm tra dây mạng hoặc Wi-Fi.</span>'}</div>` : ''}
-    <div class="srv-f"><label>Tên phòng<input class="field" id="room" value="${esc(info.room)}" placeholder="Phòng máy 1"></label><label>Tên giáo viên<input class="field" id="tname" value="${esc(info.teacher)}" placeholder="Học sinh sẽ thấy tên này"></label><button class="btn sm ghost" id="saveRoom">Lưu</button></div>`;
+    <div class="srv-f"><label>Tên phòng<input class="field" id="room" value="${esc(info.room)}" placeholder="Phòng máy 1"></label><label>Tên giáo viên<input class="field" id="tname" value="${esc(info.teacher)}" placeholder="Học sinh sẽ thấy tên này"></label><button class="btn sm ghost" id="saveRoom">Lưu</button></div>${REMOTE ? '' : '<p class="srv-web"><button class="btn sm" id="toWeb">Khởi động website lớp học</button> Học sinh vào đảo IC3 bằng trình duyệt, không cần cài ứng dụng.</p>'}`; { const b = $('#toWeb'); if (b) b.onclick = async () => { const i = await T.web('state'); go('class', 'web'); if (!i.on) T.web('start'); }; }
   $('#sw').onclick = async () => { info = info.running ? (await T.stop(), await T.info()) : await T.start(); drawRail(); drawTop(); };
   $('#saveRoom').onclick = async () => { info = await T.setRoom({ room: $('#room').value, name: $('#tname').value }); toast('Đã lưu. Máy học sinh sẽ thấy tên mới.'); };
 }
@@ -252,8 +256,8 @@ function draw() {
   }
   if (page === 'studio') { app.innerHTML = `<div class="qz-page cl">${head()}<div id="pane"></div></div>`; return paneStudio(C); }
   if (page === 'class') {
-    app.innerHTML = `<div class="qz-page cl">${head()}${subtabs('class', [['live', 'Trực tiếp'], ['lesson', 'Tiết học'], ['attend', 'Điểm danh'], ['play', 'Trò chơi trên đảo'], ['sky', 'Trời, nhạc trên đảo']])}<div id="pane"></div></div>`; bindSub('class');
-    return ({ live: paneLive, lesson: paneLesson, attend: paneAttend, play: panePlay, sky: () => { $('#pane').innerHTML = ''; skyCard(); } })[sub.class](C);
+    app.innerHTML = `<div class="qz-page cl">${head()}${subtabs('class', [['live', 'Trực tiếp'], ['lesson', 'Tiết học'], ['attend', 'Điểm danh'], ...(REMOTE ? [] : [['web', 'Website lớp học']]), ['play', 'Trò chơi trên đảo'], ['sky', 'Trời, nhạc trên đảo']])}<div id="pane"></div></div>`; bindSub('class');
+    return ({ live: paneLive, lesson: paneLesson, attend: paneAttend, web: paneWeb, play: panePlay, sky: () => { $('#pane').innerHTML = ''; skyCard(); } })[sub.class](C);
   }
   if (page === 'arena') { app.innerHTML = `<div class="qz-page">${head()}<div id="pane"></div></div>`; return paneArena({ ...C, L1, L2 }); }
   if (page === 'admin') {

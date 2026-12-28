@@ -59,7 +59,7 @@ function taskBar() { const t = S.cur.task, { esc } = C; if (!t) return ''; const
 // ---------- trang Trực tiếp ----------
 const rows = () => { const q = plain(V.q.trim()); return S.cur.st.filter((s) => (!V.st || s.st === V.st) && (!q || plain(`${s.name} ${s.u} ${s.host} ${s.ip}`).includes(q))).sort((a, b) => (b.st === 'help') - (a.st === 'help') || last(a.name).localeCompare(last(b.name), 'vi') || a.name.localeCompare(b.name, 'vi')); };
 const picked = () => { const L = [...V.sel].filter((u) => S.cur.st.some((s) => s.u === u)); return L.length ? L : null; };
-const doing = (s) => (s.st === 'none' ? 'Chưa mở ứng dụng hôm nay' : s.pg ? `Câu ${s.pg.i}/${s.pg.n}` : s.act || PG[s.page] || 'Đang mở ứng dụng');
+export const doing = (s) => (s.st === 'none' ? 'Chưa mở ứng dụng hôm nay' : s.pg ? `Câu ${s.pg.i}/${s.pg.n}` : s.act || PG[s.page] || 'Đang mở ứng dụng');
 export function paneLive(ctx) {
   C = ctx; const { $, esc } = C, P = $('#pane'); P.innerHTML = `<div class="lv"><div class="card lv-top"><select class="field" id="lvK" aria-label="Lớp"></select><div class="lv-modes" id="lvM" role="radiogroup" aria-label="Chế độ của lớp"></div><button class="btn lv-eyes" id="lvE" aria-pressed="false"></button></div><div id="lvL"></div><div id="lvT"></div>
     <div class="lv-bar"><input class="field" type="search" id="lvQ" placeholder="Tìm tên, số máy" aria-label="Tìm học sinh"><div class="lv-st" id="lvS" role="group" aria-label="Lọc theo trạng thái"></div><span class="grow"></span><div class="qrange" id="lvV" role="radiogroup" aria-label="Kiểu xem">${[['grid', 'Lưới'], ['list', 'Danh sách'], ['map', 'Sơ đồ phòng']].map(([v, n]) => `<button role="radio" data-v="${v}">${n}</button>`).join('')}</div></div>

@@ -1,3 +1,4 @@
 /* chỉ có trên trình duyệt: chừa phần tai thỏ và thanh điều hướng của điện thoại */
 html { -webkit-text-size-adjust: 100%; }
 @supports (padding: max(0px)) { .ds-topbar { padding-left: max(var(--s4, 16px), env(safe-area-inset-left)); padding-right: max(var(--s4, 16px), env(safe-area-inset-right)); } }
+#btnUpdate, #btnUpdate2 { display: none !important; } /* web luôn là bản mới nhất trên máy chủ, không có gì để cập nhật */

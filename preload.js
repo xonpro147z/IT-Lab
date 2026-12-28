@@ -123,6 +123,7 @@ contextBridge.exposeInMainWorld('desktop', {
       setMemes: (m) => ipcRenderer.invoke('ic3:t:setMemes', m),
       match: (op, id, opt) => ipcRenderer.invoke('ic3:t:match', { op, id, opt }), // báo cáo các trận
       help: (op, arg) => ipcRenderer.invoke('ic3:t:help', op, arg), // Xưởng câu hỏi
+      web: (op, a) => ipcRenderer.invoke('ic3:t:web', op, a), // website lớp học
       saveText: (name, text) => ipcRenderer.invoke('ic3:t:saveText', name, text),
       pdf: (name) => ipcRenderer.invoke('ic3:t:pdf', name),
       bank: (op, d) => ipcRenderer.invoke('ic3:t:bank', { op, ...d }), // đọc, ghi Excel cho ngân hàng câu hỏi
