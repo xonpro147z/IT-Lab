@@ -31,14 +31,17 @@ export function onState(ST) {
     lastPhase = k;
     if (ST.phase === 'lobby') startLoop(); else stopLoop();
     if (ST.phase === 'question') seq([67, 72], 0.09, 'triangle', 0.1);
-    if (ST.phase === 'reveal') seq([72, 76, 79, 84], 0.08, 'triangle', 0.12);
+    if (ST.phase === 'reveal' && !(ST.bell && ST.bell.fell.length)) seq([72, 76, 79, 84], 0.08, 'triangle', 0.12); else if (ST.phase === 'reveal') seq([67, 64, 60], 0.14, 'triangle', 0.1);
     if (ST.phase === 'end') { seq([67, 72, 76, 79, 0, 76, 79, 84, 84, 84], 0.12, 'square', 0.06); confetti(); }
   }
   if (ST.phase === 'question' && !muted) { const s = Math.ceil((ST.timeLeft || 0) / 1000); if (s <= 5 && s > 0 && s !== lastTick) { lastTick = s; seq([s === 1 ? 84 : 79], 0.05, 'sine', 0.08); } }
 }
 
+// ba hồi chuông vàng trên màn chiếu
+export function chime() { if (muted) return; const t = ctx().currentTime + 0.02; for (let k = 0; k < 3; k++) for (const [n, v] of [[55, 0.16], [67, 0.08], [71, 0.05], [79, 0.04]]) note(F(n), t + k * 1.1, 2.6, 'sine', v); }
 // pháo giấy rơi trên toàn màn hình ~4 giây
 export function confetti() {
+  try { const p = JSON.parse(localStorage.getItem('thl.ic3.prefs')) || {}; if (p.calm || p.fewfx) return; } catch {} if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999'; document.body.appendChild(c);
   const W = (c.width = innerWidth), H = (c.height = innerHeight), g = c.getContext('2d'), C = ['#ff3b30', '#ffcc00', '#34c759', '#007aff', '#af52de', '#ff9500'];
   const P = Array.from({ length: 180 }, () => ({ x: Math.random() * W, y: -Math.random() * H * 0.6, v: 2 + Math.random() * 4, s: 6 + Math.random() * 7, r: Math.random() * 6, w: (Math.random() - 0.5) * 0.2, c: C[(Math.random() * C.length) | 0] }));

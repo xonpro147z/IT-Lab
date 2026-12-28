@@ -1,0 +1,54 @@
+# Vấn đề đã biết (2.21.1-beta.1)
+## NOT TESTED
+- 48 máy thật qua Wi-Fi. Đấu trường năng lượng cần đường truyền nhiều nhất, nên thử trò này trước.
+- Windows, macOS, máy 2 GB, tốc độ khung hình trên máy có card đồ hoạ.
+- Năm trò mới chơi qua Internet (Firebase).
+- Nghe âm thanh bằng loa thật. Kéo thả từng em giữa các đội bằng chuột thật. Hộp thoại lưu tệp Excel của hệ điều hành.
+- Mất điện đột ngột. Phép thử đã làm là giết tiến trình.
+
+## Cần biết
+- **Máy thầy cô và máy học sinh phải cùng bản 2.21.1.**
+- Mất điện (không phải tắt app) có thể mất tối đa khoảng 1 giây cuối, vì ổ đĩa được ép ghi mỗi giây một lần.
+- Năm trò mới chỉ tính điểm học tập trên những câu em đã trả lời. Em trả lời ít câu vẫn có thể được 10, nên xem kèm cột số câu. Muốn lấy điểm thì dùng chế độ Kiểm tra.
+- Bảng ô: em có mặt mà không trả lời thì không bị ghi sai trong báo cáo, nhưng đội vẫn bị giảm tỉ lệ đúng.
+- Nhân vật bám dây leo chưa có động tác leo riêng. Học sinh chưa có chế độ chỉ xem trong Đấu trường.
+- XP một trận chỉ nhận một lần trên mỗi máy, danh sách này lưu 30 trận gần nhất trên máy em. Coin thì do máy thầy cô giữ, không lĩnh trùng được.
+- 10 trò trong danh sách Sân chơi chưa làm, xem `GAME_PROGRESS.md`. App không hiện nút cho trò chưa có.
+
+---
+# Bản trước
+# Vấn đề đã biết (2.21.0-beta.1)
+## NOT TESTED
+- 48 máy tính thật qua Wi-Fi. Con số 48 trong báo cáo là mô phỏng trên một máy.
+- Windows, macOS, máy 2 GB của trường, tốc độ khung hình trên máy có card đồ hoạ.
+- Thông thường và Nhóm chơi qua Internet (Firebase). Kiểm tra, phòng có mật khẩu và phòng có danh sách chỉ chạy trong mạng LAN.
+- Nghe âm thanh, nhạc nền bằng loa thật.
+- Bấm nút Xuất Excel tới lúc lưu tệp trong app thật (hộp thoại lưu của hệ điều hành). Nội dung các trang tính có bài kiểm thử mã.
+- Kéo thả từng em giữa các đội bằng chuột thật. Việc chuyển đội đã thử qua cùng lệnh đó.
+
+## Cần biết
+- **Máy thầy cô và máy học sinh phải cùng bản.** Máy học sinh bản cũ không mở được Thông thường, Kiểm tra, Nhóm.
+- Máy thầy cô tắt đột ngột thì vài giây cuối có thể chưa kịp ghi: mô phỏng mất trung bình khoảng 1 lượt trả lời mỗi em. Kiểm tra tự gửi lại nên không mất. Chế độ khác thì em trả lời lại câu đó.
+- Kéo co, Hacker, Quán cà phê chưa mở lại được trận sau khi máy thầy cô tắt đột ngột.
+- Chia cân bằng cần kết quả học tập của ít nhất nửa số em trong phòng. Thiếu thì app báo và đề nghị cách khác.
+- Nhật ký "rời cửa sổ" chỉ là gợi ý. Thông báo của Windows cũng làm mất cửa sổ, nên app không tự trừ điểm.
+- 14 trò trong danh sách Sân chơi chưa làm, xem `GAME_PROGRESS.md`. App không hiện nút cho trò chưa có.
+
+---
+# Bản trước
+# Vấn đề đã biết (2.20.0-beta.1)
+## NOT TESTED
+- Tốc độ khung hình trên máy có card đồ hoạ, máy 2 GB của trường.
+- 48 máy tính thật qua Wi-Fi. Con số 48 trong báo cáo là mô phỏng trên một máy.
+- Windows và macOS. Mọi kiểm thử chạy trên Linux.
+- Rung chuông vàng, Đua xe, Kéo co chơi qua Internet (Firebase).
+- Nghe âm thanh bằng loa thật.
+- Lùi về bản 2.19 sau khi đã chơi Đua xe.
+
+## Cần biết
+- **Máy thầy cô và máy học sinh phải cùng bản.** Máy học sinh bản cũ không có Đua xe.
+- Kéo co, Hacker, Quán cà phê, Leo núi chưa mở lại được trận sau khi máy thầy cô tắt đột ngột. Rung chuông vàng, Đua xe, Cổ điển thì được.
+- Hai chế độ có sân riêng không còn cho em đi dạo ở sảnh. Các chế độ khác vẫn đi dạo được.
+- Màn kết quả Rung chuông vàng đưa 7 em lên sân khấu. Em thứ 8 trở đi đứng ở bục và vẫn có tên trong bảng.
+- Máy vẽ quá chậm (dưới 10 hình/giây) thì nhân vật đi chậm hơn, có thể chưa tới bục khi câu đầu hiện ra. Không ảnh hưởng giờ làm bài và điểm.
+- Sinh tồn kiến thức chưa có.

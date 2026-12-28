@@ -26,7 +26,7 @@ export function createGames(box, { tone, store, key, onExit }) {
     box.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => start(b.dataset.g)));
   }
   function start(id) {
-    const info = GAMES.find((x) => x.id === id);
+    stop(); const info = GAMES.find((x) => x.id === id);
     box.innerHTML = `<div class="gwrap"><div class="ghead"><button class="btn sm ghost" id="gBack">‹ Danh sách</button><b>${info.icon} ${info.name}</b><span id="gScore">Điểm 0 · Kỷ lục ${hs[id] || 0}</span></div><div class="gscreen"></div><p class="muted ghelp">${info.help} · <kbd>P</kbd> tạm dừng · <kbd>Esc</kbd> thoát</p></div>`;
     box.querySelector('.gscreen').appendChild(cv); box.querySelector('#gBack').onclick = menu;
     G = MAKE[id](); G.id = id; G.score = 0; G.over = false; G.paused = false; last = performance.now(); raf = requestAnimationFrame(loop);
@@ -56,8 +56,9 @@ export function createGames(box, { tone, store, key, onExit }) {
     } else { KS.up(e); }
   }
   const KS = createKeys({ press: (c, { repeat }) => { if (!repeat) pressed.add(c); keys.add(c); }, release: (c) => keys.delete(c) }); // chịu được Telex
-  addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
-  function detach() { stop(); removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true); }
+  const away = () => { KS.clear(); keys.clear(); if (G && !G.over) G.paused = true; }; // đổi cửa sổ khi đang giữ phím: nhả hết và tạm dừng
+  addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true); addEventListener('blur', away);
+  function detach() { stop(); removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true); removeEventListener('blur', away); }
   const rnd = (n) => Math.floor(Math.random() * n);
   const LEFT = ['ArrowLeft', 'KeyA'], RIGHT = ['ArrowRight', 'KeyD'], UP = ['ArrowUp', 'KeyW'], DOWN = ['ArrowDown', 'KeyS'];
 

@@ -4,40 +4,62 @@
 // put() đặt bản sao dùng chung hình + vật liệu; flushKit() gom mọi bản sao thành InstancedMesh để vẽ nhanh.
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+import { toyKit } from './toy.js';
+import { env2, envGeo, envMat, groundMat2 } from './envkit.js';
+import { WET } from './sea2.js';
+import { arch2, archHas, SNOW as ASNOW } from './archkit.js';
 
 const BASE = new URL('./models/isle/', import.meta.url).href, TL = new THREE.TextureLoader();
 export const tex = (f, rep = true) => { const t = TL.load(BASE + f); t.colorSpace = /_D|grain/.test(f) ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 const low = () => !!globalThis.THL_LOW, tiny = () => !!globalThis.THL_TINY;
 
-const METAL = { bronze: 0.55, gold: 0.6, dome: 0.5, solar: 0.3, glass: 0.4 }, SHINY = new Set(), BRIGHT = { plas: 1.35, stone: 1.25, bark: 1.3, wood: 1.25, turtle: 1.35, ring: 1.35, tile: 1.45, cream: 1.7, sand: 1.3, straw: 1.35, sun: 1.5, coral2: 1.45, teal: 1.35, fur: 1.4, pet: 1.5, crop: 1.3, moss: 1.2 };
-export const leafShader = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
-const petalShader = (h) => { leafShader(h); h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, smoothstep(0.35, 0.7, min(sampledDiffuseColor.r, sampledDiffuseColor.b)));'); }; // chỉ nhuộm cánh trắng, giữ cuống xanh
-const grayLeaf = (h) => { leafShader(h); h.fragmentShader = h.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = diffuse * (0.35 + 1.5 * dot(sampledDiffuseColor.rgb, vec3(0.3, 0.6, 0.1)));'); }; // tán đổi hẳn màu (hoa đào, lá thu)
-function leafMat(m) { // lá: hai mặt, giữ pháp tuyến hướng ra ngoài tán để bóng khối mềm
-  const l = new THREE.MeshLambertMaterial({ map: m.map, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, name: m.name });
-  l.color.setScalar(1.75); l.onBeforeCompile = m.name === 'flower' ? petalShader : leafShader; return l;
-}
+// bảng màu đồ chơi: mỗi chất liệu một màu nhựa mịn; PAL đổi màu theo từng công trình để em nhận ra từ xa
+const TOY = { stone: '#ffe9c9', plas: '#fff6e6', gold: '#ffcb45', bronze: '#f59a55', dome: '#54b6ff', wood: '#d79a5e', bark: '#b27a50', rock: '#c9bddb', dark: '#6d5aa8', sail: '#ffffff', tile: '#ff7a63', cream: '#fff1d2', straw: '#ffd873', iron: '#7c86ad', moss: '#8fd45f', rope: '#e8bf86', coral2: '#ff7466', teal: '#3fd0bd', sun: '#ffd043', velvet: '#ff5f86', paint: '#ffffff' };
+const PAL = { arena: { stone: '#ffdcae', dark: '#7a63c9', plas: '#fff3dc' }, gtower: { stone: '#ffdcae', dome: '#ff6f6a' }, col: { stone: '#fff1d6' }, booth: { dome: '#ff8dc0', stone: '#ffe3f0', wood: '#ff9ccb', plas: '#fff2f8' }, study: { dome: '#4aa8ff', stone: '#ffe6c2', bronze: '#ff9d5c' }, barn: { wood: '#ff7b6b', dome: '#ffcf4f' }, shop: { bronze: '#7fd38b', wood: '#ffb877' }, garage: { bronze: '#ffb648', stone: '#ffeccc', dome: '#ff7d6d' }, stage: { dome: '#a884ff', bronze: '#ff9ecb' }, board: { dome: '#ffd042', wood: '#e8a765', bronze: '#ff9d5c' }, mill: { plas: '#fff1dc', bronze: '#ff8a72' }, tower: { plas: '#eaf6ff' }, slide: { dome: '#ff8dc0' }, swing: { dome: '#54b6ff' }, bench: { stone: '#ffd9a0' }, lamp: { bronze: '#7f8fd6' }, terrace: { stone: '#f1e6ff' } };
+const SHINY = new Set(), BRIGHT = { turtle: 1.35, ring: 1.35, sand: 1.3, fur: 1.4, pet: 1.5, crop: 1.3 };
+// tuyết phủ mặt hướng lên (mùa Giáng sinh): SNOW.value 0 → 1, đổi lúc nào cũng được, không phải biên dịch lại
+export const SNOW = { value: 0 }; ASNOW.v = SNOW;
+const snowOn = (h, k = '1.0') => { h.uniforms.uSnow = SNOW; h.uniforms.uWet = WET; h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSnow, uWet;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  diffuseColor.rgb *= 1.0 - uWet * 0.2;
+  if (uSnow > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.82, 1.08), uSnow * (${k}) * smoothstep(0.25, 0.8, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));`); };
+const snowTop = (h) => snowOn(h, '0.92');
+export const leafShader = (h) => { snowOn(h, '0.85'); h.fragmentShader = h.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+const petalShader = (h) => { leafShader(h); h.vertexShader = h.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (color.b < 0.9) vColor = color;'); }; // chỉ nhuộm cánh trắng, giữ nhị vàng và cuống xanh
+const grayLeaf = (h) => { leafShader(h); h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = diffuse * (0.42 + 0.95 * dot(vColor.rgb, vec3(0.3, 0.6, 0.1)));'); }; // tán đổi hẳn màu (hoa đào, lá thu)
+const soft = (name, shader) => { const l = new THREE.MeshLambertMaterial({ vertexColors: true, name, side: name === 'leaf' && env2() ? THREE.DoubleSide : THREE.FrontSide }); l.onBeforeCompile = shader; return l; };
+const SOFT = { leaf: soft('leaf', leafShader), toy: soft('toy', snowTop), petal: soft('flower', petalShader) };
+// ngói năng lượng → bạt sọc xanh trắng
+function stripes() { const c = document.createElement('canvas'); c.width = 128; c.height = 8; const g = c.getContext('2d'); g.fillStyle = '#4fb4ff'; g.fillRect(0, 0, 128, 8); g.fillStyle = '#ffffff'; g.fillRect(64, 0, 64, 8); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
 const mats = new Map();
 function fix(m) {
   if (mats.has(m.name)) return mats.get(m.name);
   let o = m;
-  if (['leaf', 'frond', 'grass', 'flower'].includes(m.name)) o = leafMat(m);
-  else if (m.name === 'petglow') { o = new THREE.MeshBasicMaterial({ vertexColors: true, name: m.name }); o.color.setScalar(1.6); }
-  else { if (m.map) m.map.anisotropy = 4; if (m.name === 'pet') m.roughness = 0.55; if (m.name === 'peteye') m.roughness = 0.15; m.metalness = METAL[m.name] || 0; if (METAL[m.name]) SHINY.add(m); else if (BRIGHT[m.name]) m.color.multiplyScalar(BRIGHT[m.name]); }
+  if (m.name === 'petglow') { o = new THREE.MeshBasicMaterial({ vertexColors: true, name: m.name }); o.color.setScalar(1.6); }
+  else {
+    if (m.map) m.map.anisotropy = 4; m.metalness = 0; if (m.name === 'pet') m.roughness = 0.55; if (m.name === 'peteye') m.roughness = 0.15;
+    if (TOY[m.name]) { m.map = m.normalMap = null; m.color.set(TOY[m.name]); m.roughness = 0.62; m.onBeforeCompile = snowTop; } else if (BRIGHT[m.name]) m.color.multiplyScalar(BRIGHT[m.name]);
+    if (m.name === 'solar') { m.map = stripes(); m.color.set('#ffffff'); m.roughness = 0.6; m.onBeforeCompile = snowTop; }
+  }
   mats.set(m.name, o); return o;
 }
+const kmats = new Map();
 const KIT = new Map(); // tên → [[geometry, material], …]
 // kit2 và animals xuất không kèm ảnh: fix() trả lại vật liệu cùng tên đã có ảnh từ kit.glb nên phải duyệt kit.glb trước
-for (const g of await Promise.all(['kit.glb', 'kit2.glb', 'animals.glb', 'life.glb'].map((f) => new GLTFLoader().loadAsync(BASE + f))))
+for (const [i, g] of (await Promise.all(['kit.glb', 'kit2.glb', 'animals.glb', 'life.glb'].map((f) => new GLTFLoader().loadAsync(BASE + f)))).entries()) {
   for (const n of g.scene.children) { const l = []; n.traverse((o) => { if (o.isMesh) l.push([o.geometry, fix(o.material)]); }); KIT.set(n.name, l); }
+  if (i === 1) { toyKit(KIT, SOFT, low()); for (const n in PAL) for (const e of KIT.get(n)) if (PAL[n][e[1].name]) e[1] = kmat(e[1].name, PAL[n][e[1].name]); }
+}
+// môi trường mới: cây, bụi, đèn, ghế chỉ mang nhãn; loài và biến thể chọn theo khu trong env2.js
+const TAG = new Map(), tagged = (tag, g) => { if (!TAG.has(tag)) { const c = g.clone(); c.userData = { env: tag }; TAG.set(tag, c); } return TAG.get(tag); };
+if (env2()) { KIT.set('bush0', [[tagged('tree:bush', envGeo('bui0')), envMat(SNOW)]]); KIT.set('lamp', [[tagged('prop:lamp', envGeo('lamp')), envMat()]]); KIT.set('bench', [[tagged('prop:bench', envGeo('bench')), envMat()]]); }
+const ENVT = { palm: 'dua0', palm2: 'dua1', cherry: 'dao0', fir: 'thong0', fir2: 'thong1' };
 export const kit = (name) => KIT.get(name);
 // gọi sau khi world.js biết máy yếu hay mạnh, trước khi dựng đảo: máy yếu bỏ ảnh gồ ghề và phản chiếu
 export function setIsleEnv(t) { for (const m of mats.values()) if (!low() && SHINY.has(m)) m.envMap = t; else if (low() && m.isMeshStandardMaterial) { m.normalMap = null; m.metalness = Math.min(m.metalness, 0.1); } }
 export function isleNight(n) { TU.uNight.value = n; for (const m of SHINY) m.envMapIntensity = 1 - n * 0.8; const g = mats.get('glow'); if (g) g.emissiveIntensity = 0.35 + n * 1.5; }
 
 // vật liệu của bộ mô hình (vữa, gỗ, đá, ngói…) đổi màu theo ý, dùng cho công trình dựng bằng mã
-const kmats = new Map();
-export function kmat(name, color) { const k = name + color; if (!kmats.has(k)) { const m = mats.get(name).clone(); if (color) m.color.set(color).multiplyScalar(name === 'plas' ? 1.25 : 1.1); kmats.set(k, m); } return kmats.get(k); }
+export function kmat(name, color) { const k = name + color; if (!kmats.has(k)) { const m = mats.get(name).clone(); if (color) m.color.set(color); kmats.set(k, m); } return kmats.get(k); }
 // hộp có UV theo mét để vân vữa/gỗ/đá không bị kéo dãn
 export function kbox(w, h, d, t = 3) { const g = new THREE.BoxGeometry(w, h, d), u = g.attributes.uv, S = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let i = 0; i < u.count; i++) { const [a, b] = S[Math.floor(i / 4)]; u.setXY(i, (u.getX(i) * a) / t, (u.getY(i) * b) / t); } g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(u.count * 3).fill(1), 3)); return g; }
 // mái ngói âm dương, nóc dọc trục x, bốn góc hơi vểnh; endM: vật liệu bịt hai đầu hồi
@@ -67,43 +89,40 @@ export function solarRoof(w, d, h) {
 }
 
 const tints = new Map();
-const tinted = (m, c) => { if (!c) return m; const k = m.name + c; if (!tints.has(k)) { const t = m.clone(); const g = c[0] === '!'; t.onBeforeCompile = g ? grayLeaf : m.onBeforeCompile; t.color.set(g ? c.slice(1) : c); if (!g) t.color.multiplyScalar(1.75); tints.set(k, t); } return tints.get(k); };
+const tinted = (m, c) => { if (!c) return m; const k = m.name + c; if (!tints.has(k)) { const t = m.clone(); const g = c[0] === '!'; t.onBeforeCompile = g ? grayLeaf : m.onBeforeCompile; t.color.set(g ? c.slice(1) : c); tints.set(k, t); } return tints.get(k); };
 export function put(name, parent, x = 0, y = 0, z = 0, ry = 0, s = 1, tint) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s);
+  if (arch2() && archHas(name)) { g.userData.arch = { name, tint }; if (parent) parent.add(g); return g; } // kiến trúc mới: chỉ để lại nhãn, flushKit gom vào ARCH
   for (const [geo, m] of KIT.get(name)) { const o = new THREE.Mesh(geo, m.name === 'leaf' ? tinted(m, tint) : m.name === 'paint' && tint ? kmat('paint', tint) : m); o.castShadow = o.receiveShadow = true; o.userData.kit = true; g.add(o); }
   if (parent) parent.add(g); return g;
 }
 // cây: loại cũ → mô hình mới + sắc lá
 const TREES = { green: ['tree0'], green2: ['tree1'], round: ['tree2'], teal: ['tree1', '#d2f0dc'], teal2: ['tree0', '#dcf2d0'], olive: ['tree2', '#f6efb4'], autumn: ['tree0', '!#f09a3e'], cherry: ['tree2', '!#ff9cc0'], fir: ['tree1', '#b2dcb8'], fir2: ['tree0', '#c0e2c4'], palm: ['palm0'], palm2: ['palm1'] };
-export function kitTree(kind, s = 1, rnd = Math.random) { const [n, c] = TREES[kind === 'palm' && rnd() < 0.5 ? 'palm2' : kind] || TREES.round; return put(n, null, 0, 0, 0, 0, s, c); }
-export const treeParts = (kind) => { const [n, c] = TREES[kind]; return KIT.get(n).map(([g, m]) => [g, m.name === 'leaf' ? tinted(m, c) : m]); };
+export function kitTree(kind, s = 1, rnd = Math.random) { if (env2()) { rnd(); const g = new THREE.Group(), o = new THREE.Mesh(tagged('tree:' + kind, envGeo(ENVT[kind] || 'tron0')), envMat()); o.castShadow = o.receiveShadow = true; o.userData.kit = true; g.add(o); g.scale.setScalar(s); return g; } const [n, c] = TREES[kind === 'palm' && rnd() < 0.5 ? 'palm2' : kind] || TREES.round; return put(n, null, 0, 0, 0, 0, s, c); }
+export const treeParts = (kind) => { if (env2()) return [[tagged('tree:' + kind, envGeo(ENVT[kind] || 'tron0')), envMat()]]; const [n, c] = TREES[kind]; return KIT.get(n).map(([g, m]) => [g, m.name === 'leaf' ? tinted(m, c) : m]); };
 
+export const ARCH = { set: null }; // map.js gán kho mô-đun kiến trúc mới
 export function flushKit(root, chunked) {
-  root.updateMatrixWorld(true); const by = new Map(), rm = [];
+  root.updateMatrixWorld(true); if (ARCH.set) root.traverse((o) => { const a = o.userData.arch; if (a) { ARCH.set.add(a.name, o.matrixWorld.clone(), { tint: a.tint }); o.userData.arch = null; } }); const by = new Map(), rm = [];
   root.traverse((o) => { if (!o.userData.kit) return; const k = o.geometry.uuid + o.material.uuid; if (!by.has(k)) by.set(k, [o.geometry, o.material, []]); by.get(k)[2].push(o.matrixWorld.clone()); rm.push(o); });
   rm.forEach((o) => o.parent.remove(o));
   for (const [g, m, l] of by.values()) chunked(root, g, m, l, true);
 }
 
-// hạt sần phủ theo toạ độ thế giới cho các khối một màu cũ (gỗ, đá, tường) – hết cảm giác nhựa phẳng
-let grainT = null;
-function grainShader(h) {
-  h.uniforms.uGrain = { value: (grainT = grainT || tex('grain.jpg')) };
-  h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = (modelMatrix * vec4(position, 1.0)).xyz;');
-  h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGp; uniform sampler2D uGrain;').replace('#include <color_fragment>', `#include <color_fragment>
-    { vec3 gn = abs(normalize(cross(dFdx(vGp), dFdy(vGp)))); vec2 gu = gn.y > 0.6 ? vGp.xz : gn.x > gn.z ? vGp.zy : vGp.xy; float gg = texture2D(uGrain, gu * 0.35).r; diffuseColor.rgb *= 0.62 + gg * 0.76; }`);
-}
-export function grain(m) { if (!low()) m.onBeforeCompile = grainShader; return m; }
+export const grain = (m) => m; // khối một màu để mịn như nhựa
 
-// mặt đất: màu đỉnh (đồi, đá, cát) × chi tiết cỏ thật; đường lát đá theo khoảng cách tới mép đường (aRoad, mét)
+// mặt đất: màu đỉnh phẳng, mảng cỏ hai sắc mềm; đường lát phiến bo tròn, viền sáng theo khoảng cách tới mép đường (aRoad, mét)
 export function groundMat() {
-  const m = tiny() ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  const U = { uGrass: { value: tex('grass_D.jpg') }, uPave: { value: tex('pave_C.jpg') } };
-  m.onBeforeCompile = (h) => { Object.assign(h.uniforms, U);
+  if (env2()) return groundMat2(SNOW, arch2());
+  const m = tiny() ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  m.onBeforeCompile = (h) => { snowOn(h, '0.94 - 0.5 * smoothstep(0.35, -0.25, vRoad)'); // lối đi: tuyết mỏng, vẫn thấy phiến lát
     h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRoad; varying float vRoad; varying vec3 vGw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad; vGw = position;');
-    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRoad; varying vec3 vGw; uniform sampler2D uGrass, uPave;').replace('#include <color_fragment>', `#include <color_fragment>
-      { float d1 = texture2D(uGrass, vGw.xz * 0.16).r, d2 = texture2D(uGrass, vGw.zx * 0.031 + 0.37).r; diffuseColor.rgb *= 0.52 + d1 * 0.62 + d2 * 0.36;
-        float rd = vRoad + (d1 - 0.5) * 0.5; if (rd < 0.6) { vec3 pv = texture2D(uPave, vGw.xz * 0.25).rgb * (0.86 + d2 * 0.24); float w = smoothstep(0.1, -0.1, rd); diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.62, smoothstep(0.6, 0.0, rd)), pv, w); } }`);
+    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRoad; varying vec3 vGw;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float pa = sin(vGw.x * 0.31 + sin(vGw.z * 0.23) * 1.7) * sin(vGw.z * 0.27 + sin(vGw.x * 0.19) * 1.9); diffuseColor.rgb *= 0.96 + 0.07 * smoothstep(-0.12, 0.12, pa);
+        vec2 q = vGw.xz / 1.55; float aa = fwidth(q.x) + fwidth(q.y) + 0.02;
+        if (vRoad < 0.4) { float row = floor(q.y); q.x += 0.5 * mod(row, 2.0); vec2 id = vec2(floor(q.x), row), f = abs(fract(q) - 0.5) - 0.23; float e = length(max(f, 0.0)) - 0.2;
+          float tone = fract(sin(dot(id, vec2(12.7, 78.2))) * 437.5); vec3 slab = mix(vec3(0.93, 0.80, 0.62), vec3(1.0, 0.90, 0.74), tone), pv = mix(slab, vec3(0.80, 0.64, 0.47), smoothstep(0.0, aa, e) * (1.0 - smoothstep(0.25, 0.9, aa)));
+          pv = mix(pv, vec3(1.0, 0.95, 0.84), smoothstep(-0.42, -0.34, vRoad)); float w = smoothstep(0.06, -0.06, vRoad); diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.84, smoothstep(0.35, 0.0, vRoad)), pv, w); } }`);
   };
   return m;
 }
@@ -133,7 +152,7 @@ export function buildTurtle(root, dyn) {
       totalEmissiveRadiance += vec3(1.0, 0.62, 0.20) * (cop * (0.55 + 0.75 * uNight) * wave + fl * (0.25 + cop)); } }`);
   glsl(mats.get('eye'), 'uniform float uOpen;', '#include <color_fragment>', `{ float ly = abs(vMapUv.y - 0.5) * 2.0; if (ly >= uOpen * 1.05) diffuseColor.rgb = mix(vec3(0.03, 0.06, 0.05), vec3(0.13, 0.25, 0.18), smoothstep(0.0, 0.07, ly - uOpen * 1.05)); }`);
   // đầu rùa động đậy: thở, chớp mắt, nhìn theo em khi đã tỉnh – không gộp với cảnh tĩnh
-  const YAW = Math.PI + 0.3, neck = new THREE.Group(); neck.position.set(137, 0, -25); neck.rotation.y = YAW; dyn.add(neck); const head = put('head', neck, -106); // cổ vòng dưới nước, mặt ngoái nhìn vào đảo head.traverse((o) => { o.userData.kit = false; o.userData.noMerge = true; });
+  const YAW = Math.PI + 0.3, neck = new THREE.Group(); neck.position.set(137, 0, -25); neck.rotation.y = YAW; dyn.add(neck); const head = put('head', neck, -106); // cổ vòng dưới nước, mặt ngoái nhìn vào đảo
   let stage = 0, blink = 3;
   return { spot: [86, -15], set(n, st) { TU.uLit.value = n; stage = st; }, flash() { TU.uFlash.value = 1; },
     update(dt, T, p) {

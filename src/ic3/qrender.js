@@ -78,7 +78,7 @@ export function renderQ(q, st, onChange) {
   if (q.media && q.media.f) { fig = document.createElement('figure'); fig.className = 'qfig'; fig.appendChild(mediaEl(q.media, q._base, { controls: q.media.k === 'video', cls: 'qmedia' })); fig.insertAdjacentHTML('beforeend', '<figcaption>🔍 Bấm để xem to</figcaption>'); fig.onclick = (e) => { if (e.target.tagName !== 'VIDEO') lightbox(q.media, q._base); }; fig.title = 'Bấm để xem to'; }
   const ch = () => onChange && onChange();
   if (q.t === 'one' || q.t === 'multi') {
-    st.perm = st.perm || shuffle(q.o.map((_, i) => i));
+    st.perm = st.perm || shuffle(q.o.map((_, i) => i).filter((i) => !(q.hide && q.hide.includes(i)))); // hide: phương án đã bỏ bớt bằng vật phẩm
     if (st.ans === undefined) st.ans = q.t === 'one' ? null : [];
     const wrap = document.createElement('div'); wrap.className = 'opts';
     st.perm.forEach((oi, k) => {

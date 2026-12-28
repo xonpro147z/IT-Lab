@@ -1,5 +1,6 @@
 // Ôn luyện IC3 GS6 – phần học sinh: đăng nhập, luyện tập, kiểm tra, thử thách, ôn câu sai, XP, huy hiệu, bảng xếp hạng
 import L1 from './bank-l1.js';
+import { BADGES } from './badges.js';
 import { LV, LV_TITLE, levelInfo, track, keepXP, mergeProf } from './levels.js';
 import L2 from './bank-l2.js';
 import { pickQs, noteSeen, whoOf } from './pick.js';
@@ -30,22 +31,6 @@ const levelOfQ = (q) => +q.id[0];
 const PASS = 700;
 
 // ---------- cấp độ & huy hiệu ----------
-const BADGES = [
-  { id: 'first', ic: '🎯', name: 'Khởi đầu', desc: 'Hoàn thành bài đầu tiên', ok: (p) => p.st.tests >= 1 },
-  { id: 'pass', ic: '✅', name: 'Vượt ngưỡng', desc: 'Đạt từ 700 điểm trong một bài kiểm tra', ok: (p) => p.st.passes >= 1 },
-  { id: 'perfect', ic: '💯', name: 'Điểm tuyệt đối', desc: 'Đạt 1000/1000 điểm', ok: (p) => p.st.perfect >= 1 },
-  { id: 'combo10', ic: '🔥', name: 'Chuỗi lửa', desc: 'Đúng liên tiếp 10 câu', ok: (p) => p.st.maxCombo >= 10 },
-  { id: 'streak3', ic: '📅', name: 'Chăm chỉ', desc: 'Học 3 ngày liên tiếp', ok: (p) => p.streak >= 3 },
-  { id: 'streak7', ic: '🗓️', name: 'Bền bỉ', desc: 'Học 7 ngày liên tiếp', ok: (p) => p.streak >= 7 },
-  { id: 'q100', ic: '💪', name: 'Trăm câu', desc: 'Trả lời 100 câu hỏi', ok: (p) => p.st.answered >= 100 },
-  { id: 'q300', ic: '🏋️', name: 'Không biết mệt', desc: 'Trả lời 300 câu hỏi', ok: (p) => p.st.answered >= 300 },
-  { id: 'eagle', ic: '🦅', name: 'Mắt tinh', desc: 'Bấm đúng 15 câu trên hình', ok: (p) => p.st.hotOk >= 15 },
-  { id: 'speed', ic: '⚡', name: 'Tia chớp', desc: 'Đạt 1500 điểm Thử thách 60 giây', ok: (p) => p.st.chBest >= 1500 },
-  { id: 'fixer', ic: '🧠', name: 'Sửa sai', desc: 'Ôn lại đúng 10 câu từng làm sai', ok: (p) => p.st.fixed >= 10 },
-  { id: 'all1', ic: '🥉', name: 'Toàn tài Level 1', desc: 'Đạt từ 700 ở cả 7 chủ đề Level 1', ok: (p) => DOMAINS.every((d) => (p.best[`L1-D${d.id}`] || 0) >= PASS) },
-  { id: 'all2', ic: '🥈', name: 'Toàn tài Level 2', desc: 'Đạt từ 700 ở cả 7 chủ đề Level 2', ok: (p) => DOMAINS.every((d) => (p.best[`L2-D${d.id}`] || 0) >= PASS) },
-  { id: 'mock', ic: '🏆', name: 'Sẵn sàng thi', desc: 'Đạt từ 700 trong bài thi thử', ok: (p) => (p.best['L1-MOCK'] || 0) >= PASS || (p.best['L2-MOCK'] || 0) >= PASS },
-];
 
 // ---------- hồ sơ học sinh (lưu trên máy) ----------
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -67,13 +52,16 @@ const initials = (n) => n.trim().split(/\s+/).slice(-1)[0][0].toUpperCase();
 
 // ---------- âm thanh ----------
 let ac;
+// theo đúng nút tắt tiếng của đảo; mở trong đảo thì theo cả mức lớp cho phép, đóng khung thì im
+const loud = () => { const r = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }; return parent !== window ? r('thl.ic3.vol', 1) : r('thl.ic3.audio', {}).on === false || r('thl.ic3.mute', false) ? 0 : 1; };
 function tone(freqs, dur = 0.12, type = 'sine', gap = 0.09, vol = 0.18) {
   try {
+    vol *= loud(); if (!(vol > 0.002)) return;
     ac = ac || new AudioContext(); const t0 = ac.currentTime;
     freqs.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0 + i * gap); g.gain.exponentialRampToValueAtTime(vol, t0 + i * gap + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * gap + dur); o.connect(g); g.connect(ac.destination); o.start(t0 + i * gap); o.stop(t0 + i * gap + dur + 0.05); });
   } catch {}
 }
-const sfx = { ok: () => tone([660, 880]), no: () => tone([220, 165], 0.18, 'square', 0.12, 0.08), combo: () => tone([523, 659, 784, 1046], 0.1, 'triangle', 0.07), level: () => tone([523, 659, 784, 1046, 1318], 0.18, 'triangle', 0.1, 0.2), tick: () => tone([1200], 0.03, 'square', 0, 0.04) };
+const sfx = { ok: () => tone([660, 880]), no: () => tone([330, 294], 0.22, 'sine', 0.13, 0.1), combo: () => tone([523, 659, 784, 1046], 0.1, 'triangle', 0.07), level: () => tone([523, 659, 784, 1046, 1318], 0.18, 'triangle', 0.1, 0.2), tick: () => tone([880], 0.05, 'sine', 0, 0.05) };
 export function ask(title, text, value = '', ph = '') {
   return new Promise((res) => {
     const d = document.createElement('div'); d.className = 'ic3-modal';
@@ -278,7 +266,7 @@ function viewSubject() {
   app.querySelectorAll('[data-tx]').forEach((b) => (b.onclick = () => startSet(b.dataset.tx, 'exam')));
   app.querySelectorAll('[data-hs]').forEach((b) => (b.onclick = () => viewHistory(b.dataset.hs)));
   app.querySelectorAll('[data-hi]').forEach((b) => (b.onclick = () => { const T = tries(b.dataset.hi); const h = T.reduce((m, x) => (!m || x.score > m.score ? x : m), null); h ? viewAttempt(h) : toast('Chưa lưu chi tiết bài làm điểm cao nhất'); }));
-  app.querySelectorAll('[data-ls]').forEach((b) => (b.onclick = () => { const x = TS.sets.find((y) => y.id === b.dataset.ls); if (!x) return; lessonCSS(); activity = 'Đang học bài: ' + x.title; drawMe(); showLesson(x, x.base, { onDone: () => { if (!me.best['B-' + x.id]) { me.best['B-' + x.id] = 1; me.xp += 20; save(); toast('🎉 Học xong bài – +20 XP'); } viewSubject(); } }); }));
+  app.querySelectorAll('[data-ls]').forEach((b) => (b.onclick = () => { const x = TS.sets.find((y) => y.id === b.dataset.ls); if (!x) return; lessonCSS(); activity = 'Đang học bài: ' + x.title; drawMe(); if (api && api.eco) api.eco({ op: 'open', id: x.id }).catch(() => {}); showLesson(x, x.base, { onDone: () => { if (!me.best['B-' + x.id]) { me.best['B-' + x.id] = 1; me.xp += 20; save(); toast('🎉 Học xong bài – +20 XP'); } if (api && api.eco) api.eco({ op: 'done', id: x.id }).then((r) => r.ok && (r.a ? toast(`🪙 Học xong bài: +${r.a} IT Coin`, 3500) : r.why && toast(r.why, 4500))).catch(() => {}); viewSubject(); } }); }));
 }
 // ---- Tự luyện với ngân hàng có sẵn (IC3 GS6 Level 1, 2) – không cần chờ thầy cô giao đề ----
 const lvOf = (sj) => ({ gs1: 1, gs2: 2 }[sj.id] || 0);
@@ -423,10 +411,10 @@ async function finishQuiz() {
   clearInterval(timerIv); hideMeme();
   const exam = S.mode === 'exam', dur = Math.round((Date.now() - S.t0) / 1000);
   // đề kiểm tra chính thức: máy em không có đáp án, máy giáo viên chấm rồi báo điểm
-  const hidden = !!(S.set && S.set.hidden); let G = null, sentH = null;
+  const hidden = !!(S.set && S.set.hidden); let G = null, sentH = null, coinH = null;
   if (hidden) {
     const r = api ? await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, total: S.qs.length, duration: dur, qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => (S.st[i] ? S.st[i].ans ?? null : null)), setId: S.set.id, subject: S.set.subject, u: me.u || undefined, at: Date.now() }).catch(() => null) : null;
-    G = r && r.g; sentH = !!(r && r.sent); const cl = !!(r && !r.sent && r.cloud);
+    G = r && r.g; coinH = r && r.eco; sentH = !!(r && r.sent); const cl = !!(r && !r.sent && r.cloud);
     if (!G) { toast(sentH ? 'Đã nộp bài. Em đã hết lượt xem điểm – thầy cô sẽ công bố kết quả.' : cl ? 'Đã nộp qua mạng – thầy cô sẽ thấy bài và chấm điểm.' : 'Đã lưu bài làm – bài sẽ tự gửi và được chấm khi kết nối lại máy giáo viên.', 5000); return S.set ? viewSubject() : viewHome(); }
   }
   const res = hidden ? S.qs.map(() => null) : S.qs.map((q, i) => (exam ? isCorrect(q, S.st[i]) : !!S.checked[i]));
@@ -453,11 +441,11 @@ async function finishQuiz() {
   const newBadges = checkBadges(); save();
   const L1v = levelInfo(me.xp).lv;
   // gửi kết quả cho giáo viên
-  let sent = hidden ? sentH : null;
-  if (api && !hidden) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), ans: S.set ? S.qs.map((q, i) => ansOf(i)) : undefined, setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent ? true : r.cloud ? 'cloud' : false; } catch { sent = false; } }
+  let sent = hidden ? sentH : null, coinR = hidden ? coinH : null;
+  if (api && !hidden) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => ansOf(i)), /* máy thầy cô chấm lại để tính Coin */ setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent ? true : r.cloud ? 'cloud' : false; coinR = r.eco; } catch { sent = false; } }
   if (L1v > L0) { sfx.level(); setTimeout(() => toast(`🎉 Lên cấp ${L1v}: ${levelInfo(me.xp).title}!`, 3500), 600); } else if (score >= PASS) sfx.combo();
   newBadges.forEach((b, i) => setTimeout(() => toast(`${b.ic} Mở khoá huy hiệu: ${b.name}`, 3500), 1200 + i * 700));
-  viewResult({ score, correct, total, dur, doms, res, sent, newBadges, lvUp: L1v > L0, hidden });
+  viewResult({ score, correct, total, dur, doms, res, sent, newBadges, lvUp: L1v > L0, hidden, eco: coinR });
   if (exam) { const [ml, mb] = memeFor({}, score >= PASS); setTimeout(() => showMeme(ml, mb, score >= PASS, 4500, score >= PASS ? '🎉 Đạt rồi! ' + score + '/1000' : '💪 Cố lên lần sau nhé!'), 400); }
 }
 function gaugeSVG(score) {
@@ -482,6 +470,7 @@ function viewResult(R) {
     </div>
     <div class="rewards">
       <div class="card reward"><span class="ic">⭐</span><div><b>+${S.xp} XP</b><span class="muted">${R.lvUp ? `Lên cấp ${levelInfo(me.xp).lv}!` : `Cấp ${levelInfo(me.xp).lv} · ${levelInfo(me.xp).title}`}</span></div></div>
+      ${R.eco && (R.eco.a || R.eco.why) ? `<div class="card reward"><span class="ic">🪙</span><div><b>${R.eco.a ? `+${R.eco.a} IT Coin` : 'IT Coin'}</b><span class="muted">${esc(R.eco.why || 'Đã vào ví của em')}</span></div></div>` : ''}
       <div class="card reward"><span class="ic">🔥</span><div><b>${me.streak} ngày</b><span class="muted">học liên tiếp</span></div></div>
       ${R.newBadges.map((b) => `<div class="card reward"><span class="ic">${b.ic}</span><div><b>${b.name}</b><span class="muted">Huy hiệu mới!</span></div></div>`).join('')}
     </div>
@@ -571,3 +560,4 @@ if (k && profiles[k]) { me = track(profiles[k]); viewHome(); } else viewLogin();
 // đảo mở lại khung Ôn luyện: đọc lại hồ sơ mới nhất (XP vừa kiếm ở đảo) thay vì dùng bản cũ trong bộ nhớ
 function reload() { profiles = store.get('thl.ic3.profiles', {}); const kk = sessionStorage.getItem('thl.ic3.me'); if (kk && profiles[kk]) { me = track(profiles[kk]); viewHome(); } else viewLogin(); }
 window.__ic3 = { reload, get me() { return me; }, get S() { return S; }, startQuiz, viewHome, DOMAINS, BANK };
+addEventListener('thl-prof', (e) => { const u = e.detail.u; if (me && u === sessionStorage.getItem('thl.ic3.me')) { profiles = store.get('thl.ic3.profiles', {}); if (profiles[u]) me = track(profiles[u]); } }); // vừa gộp hồ sơ từ máy khác

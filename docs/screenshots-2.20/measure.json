@@ -1,0 +1,239 @@
+{
+ "may": "SwiftShader, không GPU: không dùng để kết luận FPS",
+ "tinh": [
+  {
+   "tro": "bell",
+   "muc": 2,
+   "luotVe": 219,
+   "tamGiac": 293182,
+   "hinhKhoi": 81,
+   "anh": 61
+  },
+  {
+   "tro": "race",
+   "muc": 2,
+   "luotVe": 34,
+   "tamGiac": 202016,
+   "hinhKhoi": 76,
+   "anh": 14
+  },
+  {
+   "tro": "tug",
+   "muc": 2,
+   "luotVe": 247,
+   "tamGiac": 388360,
+   "hinhKhoi": 121,
+   "anh": 25
+  },
+  {
+   "tro": "bell",
+   "muc": 1,
+   "luotVe": 132,
+   "tamGiac": 70420,
+   "hinhKhoi": 46,
+   "anh": 57
+  },
+  {
+   "tro": "race",
+   "muc": 1,
+   "luotVe": 34,
+   "tamGiac": 107116,
+   "hinhKhoi": 23,
+   "anh": 13
+  },
+  {
+   "tro": "tug",
+   "muc": 1,
+   "luotVe": 143,
+   "tamGiac": 99308,
+   "hinhKhoi": 78,
+   "anh": 19
+  },
+  {
+   "tro": "bell",
+   "muc": 0,
+   "luotVe": 64,
+   "tamGiac": 33516,
+   "hinhKhoi": 17,
+   "anh": 50
+  },
+  {
+   "tro": "race",
+   "muc": 0,
+   "luotVe": 34,
+   "tamGiac": 84030,
+   "hinhKhoi": 23,
+   "anh": 13
+  },
+  {
+   "tro": "tug",
+   "muc": 0,
+   "luotVe": 75,
+   "tamGiac": 46844,
+   "hinhKhoi": 54,
+   "anh": 14
+  }
+ ],
+ "doiTro": [
+  {
+   "vong": 1,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 2,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 3,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 4,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 5,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 6,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 7,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 8,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 9,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 10,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 11,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 12,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 13,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 14,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 15,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 16,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 17,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 18,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 19,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  },
+  {
+   "vong": 20,
+   "hinh": 14,
+   "anh": 3,
+   "ct": 8,
+   "heapMB": 15.4,
+   "canvas": 0
+  }
+ ]
+}

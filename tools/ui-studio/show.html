@@ -1,0 +1,12 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Sân thi đấu (chỉ cho người phát triển, học sinh giả)</title>
+<link rel="stylesheet" href="/src/ic3/world/world.css"><link rel="stylesheet" href="/src/ic3/world/show.css"><style>html,body{margin:0;height:100%;overflow:hidden;background:#222}#h{position:fixed;inset:0}</style>
+<script type="importmap">{"imports":{"three":"/src/vendor/three/three.module.js"}}</script><div id="h"></div>
+<script type="module">
+// ?mode=bell|race|tug &n=48 &view=stage|me &tier=0..2     điều khiển: B.set(...), B.show.step(giây)
+const q = new URLSearchParams(location.search), n = +(q.get('n') || 48), tier = q.has('tier') ? +q.get('tier') : 2; globalThis.THL_LOW = tier < 2; globalThis.THL_TINY = tier < 1;
+const N = ['An', 'Bình', 'Chi', 'Dũng', 'Hà', 'Khang', 'Linh', 'Minh', 'Ngọc', 'Phúc', 'Quân', 'Trang'], C = ['#ff9500', '#34c759', '#af52de', '#0a84ff', '#ff2d55', '#ffcc00'];
+window.seats = Array.from({ length: n }, (_, i) => ['p' + i, 'Thử ' + N[i % 12], i % 4 ? { skin: ['#ffe0c2', '#f6c9a0', '#e8b07f'][i % 3], top: i % 3 ? 'tee' : 'uniform', topColor: C[i % 6], hairColor: ['#1b1b1f', '#5b3a1e'][i % 2], hair: ['short', 'bob', 'pony'][i % 3], rideColor: C[(i * 5) % 6] } : { animal: ['fox', 'bear', 'rabbit', 'panda'][(i / 4) % 4 | 0], rideColor: C[(i * 5) % 6] }, '7A' + (i % 3 + 1)]);
+if (q.get('mode') === 'tug') { const { createTug3D } = await import('/src/ic3/world/tug3d.js'); window.B = createTug3D(document.querySelector('#h'), { tier }); await B.show.ready; B.show.fix = q.has('fix'); B.show.V.r.setPixelRatio(1); const L = seats.map((s, i) => ({ id: s[0], name: s[1], look: s[2], me: q.get('view') === 'me' && i === 5 })); B.setTeams(L.filter((_, i) => i % 2), L.filter((_, i) => !(i % 2))); window.ok = true; } else {
+const m = q.get('mode') || 'bell', M = m === 'race' ? await import('/src/ic3/world/race3d.js') : await import('/src/ic3/world/bell3d.js'), f = m === 'race' ? M.createRace3D : M.createBell3D;
+window.B = f(document.querySelector('#h'), { view: q.get('view') || 'stage', tier }); await B.ready; B.show.fix = q.has("fix"); B.show.V.r.setPixelRatio(1); B.setSeats(seats, q.get('view') === 'me' ? 'p0' : null); window.ok = true; }
+</script></html>

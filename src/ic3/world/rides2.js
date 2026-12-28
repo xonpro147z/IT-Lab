@@ -9,4 +9,6 @@ export function setRideDay(day) {
   const k = 0.08 + 0.92 * day; if (Math.abs(k - ENV.day) < 0.02) return; ENV.day = k;
   for (const m of ENV.mats) m.envMapIntensity = (m.userData.envK ?? 1) * k;
 }
+export const rideDay = () => ENV.day; // 0,08 đêm → 1 ngày
+export const dropEnv = (m) => { ENV.mats.delete(m); m.dispose(); };
 export const paint = (c) => env(new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.55, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }), 1);

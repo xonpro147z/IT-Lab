@@ -1,0 +1,75 @@
+// 2.21: Thông thường, Kiểm tra, Nhóm, Leo núi có giới hạn lượt, điều khiển chung, báo cáo học tập
+const { test } = require('node:test'); const assert = require('assert'); const os = require('os'), fs = require('fs'), path = require('path');
+const { TeacherServer } = require('../../lan.js'), RP = require('../../quiz/report.js'); const dirs = []; test.after(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+const Q = (n) => Array.from({ length: n }, (_, i) => ({ id: 'q' + i, t: 'one', q: 'Câu ' + i, o: ['a', 'b', 'c', 'd'], a: i % 4, e: 'LỜI GIẢI' }));
+let seq = 1;
+function room(n, o = {}) {
+  const dir = o.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'm221-')); dirs.push(dir); const T = new TeacherServer(dir, () => {}); T.arenaCreate({ title: 'x', dur: 10, qs: Q(o.q || 5), ...o }); const A = T.arena;
+  const P = Array.from({ length: n }, (_, i) => T.arenaJoin({ code: A.code, name: 'Em ' + String(i).padStart(2, '0'), class: '7A' }).pid), X = { T, A, P, dir, p: (i) => T.arena.players.get(P[i]), go() { T.arenaNext(); T.arena.qStart = Date.now() - 10; for (const p of T.arena.players.values()) if (p.qAt) p.qAt = Date.now(); for (const t of T.arena.th || []) t.at = Date.now(); },
+    do: (i, ans) => T.arenaAnswer({ code: A.code, pid: P[i], qi: ++seq, ans }), me: (i, need) => T.arenaStudentState(A.code, P[i], '', need) };
+  X.ans = (i, ok) => { const m = X.me(i).me, a = A.qs[m.cur].a; return X.do(i, { k: 'a', i: m.cur, n: m.qn, a: ok ? a : (a + 1) % 4 }); }; return X;
+}
+test('Thông thường: câu phục hồi được nửa điểm, ôn lại không cộng điểm trò chơi, điểm học tập chỉ tính lần đầu', () => {
+  const X = room(1, { mode: 'solo', q: 5, opt: { items: false, streak: false } }); X.go(); assert.equal(X.me(0).me.stage, 'main'); X.ans(0, false); X.ans(0, true); X.ans(0, true); X.ans(0, true); let m = X.me(0).me; assert.equal(m.kind, 'again'); X.ans(0, true); assert.equal(X.p(0).score, 3500); X.ans(0, false); m = X.me(0).me; assert.equal(m.kind, 'again'); X.ans(0, false);
+  m = X.me(0).me; assert.equal(m.kind, 'review'); X.ans(0, true); assert.equal(X.T.arena.phase, 'end'); assert.equal(X.p(0).score, 3500); const r = X.T.results[0]; assert.deepEqual([r.correct, r.total], [3, 5]); const R = JSON.parse(fs.readFileSync(path.join(X.dir, 'matches', fs.readdirSync(path.join(X.dir, 'matches'))[0]))); assert.deepEqual([R.players[0].first, R.players[0].master, R.players[0].study], [3, 5, 6]);
+});
+test('Thông thường: đáp án của câu đang hỏi không gửi xuống; tắt giải thích thì cũng không gửi sau khi trả lời; tắt bảng hạng thì không gửi hạng', () => {
+  const X = room(2, { mode: 'solo', opt: { explain: false, board: false } }); X.go(); let s = X.me(0); assert.ok(!JSON.stringify(s).includes('LỜI GIẢI') && s.me.q.a === undefined); X.ans(0, false); s = X.me(0); assert.equal(s.me.last.ok, false); assert.ok(!JSON.stringify(s).includes('LỜI GIẢI')); assert.equal(s.top, undefined); assert.equal(s.me.rank, undefined);
+});
+test('Thông thường: vật phẩm chỉ có khi đúng 3 câu liền, dùng hết là hết, thầy cô tắt thì không dùng được; gói thừa không trả lời hộ câu sau', () => {
+  const X = room(1, { mode: 'solo', q: 9, opt: { redeem: false } }); X.go(); assert.equal(X.do(0, { k: 'item', t: 'double' }).ok, false); X.ans(0, true); X.ans(0, true); X.ans(0, true); const inv = X.me(0).me.inv; assert.equal(Object.values(inv).reduce((a, b) => a + b), 1);
+  X.p(0).inv = { half: 1, double: 1, shield: 1 }; assert.ok(X.do(0, { k: 'item', t: 'half' }).ok); const h = X.me(0).me.q.hide; assert.ok(h.length && !h.includes(X.A.qs[X.p(0).cur].a)); assert.equal(X.do(0, { k: 'item', t: 'half' }).ok, false); X.do(0, { k: 'item', t: 'double' }); const b = X.p(0).score; X.ans(0, true); assert.equal(X.p(0).score - b, 2200);
+  X.ans(0, false); assert.equal(X.p(0).streak, 4); const m = X.me(0).me, n = X.p(0).answered; X.do(0, { k: 'a', i: m.cur, n: m.qn - 1, a: 0 }); assert.equal(X.p(0).answered, n); X.T.arenaCtl('items', false); X.p(0).inv.half = 1; assert.equal(X.do(0, { k: 'item', t: 'half' }).ok, false);
+});
+test('Kiểm tra: không lộ đáp án, điểm, hạng khi đang làm và khi chưa cho phép; tự nộp khi hết giờ; chấm trên máy thầy cô theo thang 10', () => {
+  const X = room(2, { mode: 'test', q: 4, scale: 10, opt: { show: 'none' } }); X.go(); const s = X.me(0, '1'), leak = (z) => /LỜI GIẢI|"a":\d/.test(JSON.stringify(z)); assert.equal(s.paper.qs.length, 4); assert.ok(!leak(s)); assert.equal(s.top, undefined);
+  for (let i = 0; i < 4; i++) X.do(0, { k: 'save', i, a: i < 3 ? i % 4 : 0, v: 1 }); X.do(0, { k: 'save', i: 3, a: 3, v: 2 }); X.do(0, { k: 'flag', i: 2, v: 1 }); let m = X.me(0, '1'); assert.equal(m.me.answered, 4); assert.deepEqual(m.paper.ans, { 0: 0, 1: 1, 2: 2, 3: 3 }); assert.equal(m.me.score, undefined); X.do(0, { k: 'submit' }); assert.equal(X.do(0, { k: 'save', i: 0, a: 1 }).ok, false); m = X.me(0); assert.equal(m.me.score, undefined);
+  X.do(1, { k: 'save', i: 1, a: 1 }); X.T.arena.endAt = Date.now() - 1; X.T.arenaTick(); assert.equal(X.T.arena.phase, 'end'); assert.equal(X.p(0).score, 10); assert.equal(X.p(1).score, 2.5); assert.equal(X.p(1).how, 'auto'); m = X.me(1, '1'); assert.equal(m.me.score, undefined); assert.ok(!leak(m)); assert.ok(m.players.every((p) => p.score === undefined && p.rank === undefined));
+  X.T.arenaOp('open'); m = X.me(1, '1'); assert.equal(m.me.score, 2.5); assert.ok(leak(m)); const R = X.T.results; assert.equal(R.length, 2); assert.ok(R.every((r) => r.mode === 'exam' && r.xp === 0)); assert.ok(X.A.log.some((l) => l.e === 'auto') && X.A.log.some((l) => l.e === 'submit'));
+});
+test('Kiểm tra: mật khẩu, danh sách, khoá phòng, vào muộn; em đã vào thì vào lại được', () => {
+  const X = room(0, { mode: 'test', pw: 'abc', late: false }), j = (o) => X.T.arenaJoin({ code: X.A.code, name: 'An', class: '7A', ...o }); assert.ok(j({}).needPw); assert.ok(j({ pw: 'x' }).needPw); assert.ok(j({ pw: 'abc' }).ok); assert.ok(j({}).ok); X.T.arenaCtl('lock', true); assert.match(j({ name: 'B', pw: 'abc' }).msg, /khoá/); X.T.arenaCtl('lock', false); X.go(); assert.match(j({ name: 'B', pw: 'abc' }).msg, /muộn/); X.T.arenaCtl('late', true); assert.ok(j({ name: 'B', pw: 'abc' }).ok);
+  const Y = room(0, { mode: 'test', allow: ['hs1'] }); assert.match(Y.T.arenaJoin({ code: Y.A.code, name: 'C', class: '7A', u: 'hs2' }).msg, /danh sách/); assert.ok(Y.T.arenaJoin({ code: Y.A.code, name: 'C', class: '7A', u: 'hs1' }).ok);
+});
+test('Kiểm tra 48 em: tắt nóng máy thầy cô giữa giờ, bài đã lưu còn nguyên, giờ không trôi; chỉ ghi kết quả một lần', async () => {
+  const X = room(48, { mode: 'test', q: 6 }); X.go(); X.P.forEach((_, i) => { for (let k = 0; k <= i % 6; k++) X.do(i, { k: 'save', i: k, a: k % 4 }); }); await new Promise((r) => setTimeout(r, 1200)); const left = X.T.arena.endAt - Date.now(); X.T.saveRes = () => {};
+  const T2 = new TeacherServer(X.dir, () => {}), B = T2.arena; assert.ok(B && B.paused && B.back); assert.equal([...B.players.values()].filter((p) => p.answered).length, 48); assert.equal(T2.arenaStudentState(B.code, X.P[5], '', '1').paper.ans[5], 1); T2.arenaPause(false); assert.ok(Math.abs(B.endAt - Date.now() - left) < 1500); assert.ok(T2.arenaAnswer({ code: B.code, pid: X.P[0], qi: ++seq + 1e6, ans: { k: 'save', i: 1, a: 1 } }).ok); T2.arenaEnd('stop'); T2.arenaEnd('stop'); assert.equal(T2.results.length, 48); assert.equal(B.players.get(X.P[5]).correct, 6);
+});
+test('Nhóm: 48 em chia 7 đội chênh nhau không quá 1; cộng điểm quy về cùng sĩ số; đội vắng người không bị thiệt', () => {
+  const X = room(48, { mode: 'group', teams: 7, form: 'sum', q: 2, opt: { items: false, streak: false, redeem: false, review: false } }); X.T.arenaOp('deal', 'random'); const n = X.T.arenaTeacherState().teams.map((t) => t.n); assert.ok(Math.max(...n) - Math.min(...n) <= 1); X.go(); X.P.forEach((_, i) => { X.ans(i, true); X.ans(i, true); }); const T = X.T.arenaTeacherState().teams; assert.equal(new Set(T.map((t) => t.avg)).size, 1); assert.equal(X.T.arena.phase, 'end'); assert.equal(X.T.arena.gw.length, 7);
+});
+test('Nhóm: chia cân bằng theo kết quả đã có, thiếu dữ liệu thì nói rõ; thầy cô chuyển đội, đổi tên, đổi đội trưởng', () => {
+  const X = room(8, { mode: 'group', teams: 2 }); assert.match(X.T.arenaOp('deal', 'balance').err, /0\/8/); X.P.forEach((_, i) => X.T.results.push({ name: 'Em ' + String(i).padStart(2, '0'), class: '7A', correct: i, total: 10 })); assert.equal(X.T.arenaOp('deal', 'balance').err, undefined); const s = [0, 0]; X.P.forEach((_, i) => (s[X.p(i).team] += i)); assert.deepEqual(s, [14, 14]);
+  X.T.arenaOp('move', { pid: X.P[0], i: 1 }); assert.equal(X.p(0).team, 1); X.T.arenaOp('team', { i: 1, name: '<b>Sao</b> Biển', color: '#112233', cap: X.P[0] }); const t = X.T.arenaTeacherState().teams.find((q) => q.i === 1); assert.ok(!/[<>]/.test(t.name) && t.color === '#112233' && t.cap === X.P[0]); X.go(); assert.ok(X.T.arenaOp('deal', 'random').err);
+});
+test('Tiếp sức: chỉ em tới lượt được trả lời, hết giờ thì chuyền, em rớt mạng được bỏ qua', () => {
+  const X = room(3, { mode: 'group', teams: 2, form: 'relay', q: 4, opt: { mix: false } }); X.P.forEach((_, i) => (X.p(i).team = 0)); X.p(2).team = 0; X.T.arenaJoin({ code: X.A.code, name: 'Z', class: '7B' }); X.go(); const A = X.T.arena, on = () => X.P.findIndex((_, i) => X.me(i).me.turn.me), a = on(); const o = (a + 1) % 3, T = A.th[0]; assert.match(X.do(o, { k: 'a', i: T.cur, n: T.n, a: 0 }).msg, /lượt/);
+  X.do(a, { k: 'a', i: T.cur, n: T.n, a: A.qs[T.cur].a }); assert.equal(T.right, 1); const b = on(); assert.notEqual(b, a); T.at = Date.now() - 1e6; X.T.arenaTick(); const c = on(); assert.notEqual(c, b); X.p(c).seen = 0; const d = X.P.findIndex((_, i) => i !== c && X.me(i).me.turn.me); assert.ok(d >= 0); assert.equal(T.i, 1);
+});
+test('Thảo luận: quá nửa số em chọn giống nhau thì chốt; đội trưởng chốt được khi chưa thống nhất', () => {
+  const X = room(4, { mode: 'group', teams: 2, form: 'agree', q: 3, opt: { mix: false } }); X.P.forEach((_, i) => (X.p(i).team = 0)); X.go(); const A = X.T.arena, T = A.th[0], v = (i, a) => X.do(i, { k: 'a', i: T.cur, n: T.n, a }); v(0, 0); v(1, 0); assert.equal(T.i, 0); v(2, 0); assert.equal(T.i, 1); assert.equal(T.right, 1); assert.equal(X.p(3).answered, 0);
+  const cap = X.P.findIndex((p) => p === A.td[0].cap), other = (cap + 1) % 4; v(cap, 1); v(other, 2); assert.equal(T.i, 1); assert.match(X.do(other, { k: 'lock', i: T.cur, n: T.n }).msg, /đội trưởng/); X.do(cap, { k: 'lock', i: T.cur, n: T.n }); assert.equal(T.i, 2); assert.equal(T.right, 2);
+});
+test('Đối đầu: số đội lẻ được làm tròn chẵn, thắng theo từng cặp. Hợp tác: đủ mốc là cả lớp thắng', () => {
+  const X = room(8, { mode: 'group', teams: 3, form: 'duel', q: 1, opt: { redeem: false, review: false } }); assert.equal(X.A.nTeams, 4); X.go(); X.P.forEach((_, i) => X.ans(i, [0, 3].includes(X.p(i).team))); assert.deepEqual(X.T.arena.gw, [0, 3]);
+  const C = room(4, { mode: 'group', teams: 2, form: 'coop', goalK: 50, q: 2 }); C.go(); for (let i = 0; i < 4; i++) C.ans(i, true); assert.equal(C.T.arena.phase, 'end'); assert.ok(C.P.every((_, i) => C.me(i).me.win));
+});
+test('Leo núi: mốc tự chọn; hết lượt luyện thì đi tiếp, không kẹt; chưa đủ mốc thì không tính là lên đỉnh', () => {
+  const X = room(1, { mode: 'mastery', q: 4, goal: 0.7, tries: 2, items: false }); X.T.arenaNext(); assert.equal(X.A.goal, 0.7); for (let k = 0; k < 40 && !X.p(0).done; k++) { const c = X.p(0).cur; X.do(0, { k: 'a', i: c, a: c < 2 ? X.A.qs[c].a : 9 }); } assert.ok(X.p(0).done); assert.equal(X.p(0).peak, false); assert.equal(X.p(0).wrongN, 4); assert.equal(X.T.arena.players.get(X.P[0]).hist[2].n, 2);
+});
+test('Điều khiển chung: thêm bớt giờ, tạm dừng không làm trôi giờ, tắt tiếng gửi tới máy em', () => {
+  const X = room(1, { mode: 'solo' }); X.go(); const e = X.A.endAt; X.T.arenaCtl('time', 60); assert.equal(X.A.endAt, e + 60000); X.T.arenaPause(true); X.A.pauseAt -= 5000; X.T.arenaPause(false); assert.ok(X.A.endAt >= e + 64900); X.T.arenaCtl('mute', true); assert.equal(X.me(0).mute, true); assert.ok(X.T.arenaCtl('gì đó').err);
+});
+test('Báo cáo: câu cần ôn của lớp và của từng em, tiến độ qua các lần, trang tính đủ cột', () => {
+  const X = room(2, { mode: 'solo', q: 3, tn: { q0: 'Phần cứng', q1: 'Phần cứng', q2: 'Mạng' }, opt: { redeem: false, review: false, mix: false } }); X.go(); for (let k = 0; k < 3; k++) { X.ans(0, true); X.ans(1, k === 2); } const f = path.join(X.dir, 'matches'), R = JSON.parse(fs.readFileSync(path.join(f, fs.readdirSync(f)[0])));
+  assert.deepEqual(RP.redo(R).map((q) => q.id), ['q0', 'q1']); assert.deepEqual(RP.redo(R, { who: 'Em 01|7A' }).map((q) => q.id), ['q0', 'q1']); assert.deepEqual(R.players.find((p) => p.name === 'Em 01').weak, ['Phần cứng']); const P = RP.progress([{ ...R, at: 2 }, { ...R, at: 1 }]); assert.equal(P.runs.length, 2); assert.equal(P.runs[0].mean, 0.667); const S = RP.sheets(R, P).map((s) => s.name); for (const n of ['Kết quả', 'Câu sai nhiều', 'Từng câu', 'Theo chủ đề', 'Bài làm', 'Tiến độ']) assert.ok(S.includes(n), n);
+});
+test('Tiếp sức: báo cáo chỉ tính những câu tới lượt em; xem lại bài kiểm tra: câu ghép nối trả về đúng thứ tự gốc', () => {
+  const X = room(2, { mode: 'group', teams: 2, form: 'relay', q: 4, opt: { mix: false } }); X.P.forEach((_, i) => (X.p(i).team = 0)); X.go(); const T = X.T.arena.th[0]; for (let k = 0; k < 4; k++) { const i = X.P.findIndex((_, j) => X.me(j).me.turn.me); X.do(i, { k: 'a', i: T.cur, n: T.n, a: X.A.qs[T.cur].a }); }
+  const f = path.join(X.dir, 'matches'), R = JSON.parse(fs.readFileSync(path.join(f, fs.readdirSync(f)[0]))); assert.deepEqual(R.players.map((p) => [p.of, p.blank, p.study]), [[2, 0, 10], [2, 0, 10]]); assert.ok(R.qs.every((q) => q.miss === 0)); assert.ok(X.T.results.every((r) => r.total === 2));
+  const Y = room(1, { mode: 'test', q: 1, qs: [{ id: 'm', t: 'match', q: 'Ghép', L: ['1', '2', '3'], R: ['một', 'hai', 'ba'], a: [0, 1, 2] }], opt: { show: 'answers' } }); Y.go(); const q = Y.me(0, 1).paper.qs[0], a = ['một', 'hai', 'ba'].map((x) => q.R.indexOf(x)); Y.do(0, { k: 'save', i: 0, a, v: 1 }); assert.deepEqual(Y.me(0, 1).paper.ans[0], a); Y.do(0, { k: 'submit' }); const p = Y.me(0, 1).paper; assert.deepEqual([p.ans[0], p.ok[0]], [[0, 1, 2], true]);
+});
+test('Thảo luận: ý kiến chia đều quá 15 giây thì lấy ý đội trưởng; Leo núi mở lại sau khi máy tắt còn nguyên tiến độ', () => {
+  const X = room(2, { mode: 'group', teams: 2, form: 'agree', q: 2, opt: { mix: false } }); X.P.forEach((_, i) => (X.p(i).team = 0)); X.go(); const A = X.T.arena, T = A.th[0], cap = X.P.indexOf(A.td[0].cap); X.do(cap, { k: 'a', i: T.cur, n: T.n, a: 0 }); X.do(1 - cap, { k: 'a', i: T.cur, n: T.n, a: 2 }); assert.equal(T.i, 0); T.full -= 16000; X.T.arenaTick(); assert.deepEqual([T.i, T.right], [1, 1]);
+  const M = room(1, { mode: 'mastery', q: 6, items: false }); M.go(); for (let k = 0; k < 3; k++) M.do(0, { k: 'a', i: M.p(0).cur, a: M.A.qs[M.p(0).cur].a }); const E = require('../../quiz/engine.js'), B = E.thaw(E.freeze(M.T.arena)); assert.ok(B.paused); assert.equal([...B.players.values()][0].mast.length, 3);
+});

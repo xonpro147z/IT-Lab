@@ -2,6 +2,8 @@
 // dừa có tàu lá rủ, lửa bằng hạt sáng bay lên + tàn lửa + khói, đài phun nước nhiều tầng với tia nước hạt.
 import * as THREE from 'three';
 import { kitTree, put } from './isle.js';
+import { water2 } from './sea2.js';
+import { inlandMat, fountainJets } from './ocean2.js';
 
 // ---------- tiện ích ----------
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -87,17 +89,6 @@ const rnd = (a) => { let s = a * 9301 + 49297; return () => ((s = (s * 9301 + 49
 function speckle(g, w, h, r, n) { for (let i = 0; i < n; i++) { const v = r(); g.fillStyle = v < 0.5 ? `rgba(70,62,52,${0.05 + r() * 0.12})` : `rgba(255,252,245,${0.06 + r() * 0.14})`; const s = r() < 0.92 ? 1 + r() * 2 : 3 + r() * 4; g.fillRect(r() * w, r() * h, s, s); } }
 function stoneShade(r, base) { const k = (r() - 0.5) * 26; return `rgb(${base[0] + k + (r() - 0.5) * 8 | 0},${base[1] + k | 0},${base[2] + k + (r() - 0.5) * 8 | 0})`; }
 const TEX = {};
-// khối đá xây (bồn đài phun nước): các viên so le, cạnh hơi bo, vữa sẫm
-export function blockTex() {
-  if (TEX.block) return TEX.block;
-  const W = 1024, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = rnd(7);
-  g.fillStyle = '#8f877b'; g.fillRect(0, 0, W, H);
-  const rows = 4, rh = H / rows;
-  for (let y = 0; y < rows; y++) { let x = (y % 2) * -64; while (x < W) { const bw = 100 + r() * 60; g.fillStyle = stoneShade(r, [214, 205, 190]); g.beginPath(); g.roundRect(x + 3, y * rh + 3, bw - 6, rh - 6, 6); g.fill();
-    const gr = g.createLinearGradient(0, y * rh, 0, y * rh + rh); gr.addColorStop(0, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(0,0,0,.14)'); g.fillStyle = gr; g.fill(); x += bw; } }
-  speckle(g, W, H, r, 9000);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (TEX.block = t);
-}
 // sân lát đá quanh đài phun nước: các vòng tròn đồng tâm, mỗi vòng chia nhiều phiến đá
 export function pavingTex() {
   if (TEX.pave) return TEX.pave;
@@ -116,16 +107,19 @@ export function pavingTex() {
 export function pavingMat() { return new THREE.MeshStandardMaterial({ map: pavingTex(), roughness: 0.9 }); }
 export function makeFountain() {
   const g = new THREE.Group();
-  const bt = blockTex(); const t1 = bt.clone(); t1.repeat.set(14, 1.5); t1.needsUpdate = true; const t2 = bt.clone(); t2.repeat.set(4, 2); t2.needsUpdate = true;
-  const stone = new THREE.MeshStandardMaterial({ map: t1, roughness: 0.8 }), stone2 = new THREE.MeshStandardMaterial({ map: t2, color: '#e8e0d2', roughness: 0.8 });
+  const stone = new THREE.MeshStandardMaterial({ color: '#fff4e2', roughness: 0.55 }), stone2 = new THREE.MeshStandardMaterial({ color: '#ffb7a0', roughness: 0.55 });
   const lathe = (pts, m, segs = 48) => { const o = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), segs), m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   lathe([[0, 0], [2.75, 0], [2.8, 0.08], [2.8, 0.62], [2.62, 0.72], [2.45, 0.7], [2.42, 0.2], [0, 0.2]], stone); // bồn dưới, có gờ
   lathe([[0, 0.2], [0.42, 0.2], [0.36, 0.6], [0.3, 1.3], [0.34, 1.55], [0.2, 1.62], [0, 1.62]], stone2, 24); // trụ
   lathe([[0, 1.55], [0.3, 1.5], [1.15, 1.72], [1.25, 1.86], [1.15, 1.9], [0.25, 1.74], [0, 1.76]], stone); // bát giữa
   lathe([[0, 1.85], [0.16, 1.85], [0.12, 2.5], [0.2, 2.62], [0.08, 2.72], [0, 2.75]], stone2, 20); // trụ trên
   lathe([[0, 2.55], [0.15, 2.52], [0.55, 2.66], [0.6, 2.75], [0.12, 2.68], [0, 2.7]], stone); // bát trên
+  if (water2()) { // nước mới: mặt bể và tia nước tính trên card đồ hoạ. Vòng sóng đặt theo toạ độ thế giới nên lấy vị trí ở khung đầu
+    const disc = (r, y, k) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), inlandMat({ hits: [[0, 0, k]], tint: 0.35, a: 0.8, foam: 0.75 })); m.position.y = y; m.renderOrder = 2; g.add(m); return m; }, D = [disc(2.43, 0.58, 1.5), disc(1.12, 1.84, 0.4)], jets = fountainJets(); g.add(jets); let set = false; const p = new THREE.Vector3(), sc = new THREE.Vector3();
+    return { group: g, update() { if (set) return; set = true; g.updateWorldMatrix(true, false); g.getWorldPosition(p); g.getWorldScale(sc); for (const d of D) { const u = d.material.uniforms.uH.value[0]; u.set(p.x, p.z, u.z * sc.x); } } };
+  }
   // mặt nước gợn sóng
-  const mkWater = (r, y) => { const geo = new THREE.CircleGeometry(r, 48, 0, Math.PI * 2); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#2f8fb8', roughness: 0.06, metalness: 0.1, transmission: 0, transparent: true, opacity: 0.85, clearcoat: 1, clearcoatRoughness: 0.05 })); m.position.y = y; g.add(m); geo.userData.base = geo.attributes.position.array.slice(); return m; };
+  const mkWater = (r, y) => { const geo = new THREE.CircleGeometry(r, 48, 0, Math.PI * 2); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#4cc4ff', roughness: 0.06, metalness: 0.1, transmission: 0, transparent: true, opacity: 0.85, clearcoat: 1, clearcoatRoughness: 0.05 })); m.position.y = y; g.add(m); geo.userData.base = geo.attributes.position.array.slice(); return m; };
   const w1 = mkWater(2.43, 0.58), w2 = mkWater(1.12, 1.84);
   // tia nước: hạt bay theo đường parabol
   const tex = glowTex([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(210,240,255,0.75)'], [1, 'rgba(190,230,255,0)']]);

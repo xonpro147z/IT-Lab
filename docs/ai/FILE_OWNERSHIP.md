@@ -1,0 +1,12 @@
+# Ai sửa tệp nào
+Mỗi tệp một chủ. Muốn sửa tệp của bên khác thì ghi vào bảng việc, không tự sửa.
+| Tệp | Chủ | Ghi chú |
+|---|---|---|
+| `lan.js`, `ic3main.js`, `quiz/*` | Claude | Chấm điểm, lưu trận. AI khác chỉ đọc |
+| `src/ic3/world/play-client.js`, `src/ic3/play-*.js`, `arena-*.js`, `modes-hub.js` | Claude | |
+| `src/ic3/world/{grid3d,summit3d,vault3d,energy3d}.js` | Claude, giao cho Antigravity khi A-01 bắt đầu | Không hai bên sửa cùng lúc |
+| `tools/blender-architecture/play5.py` | Claude | Nguồn của `play5.glb` |
+| `docs/ai/*` | Claude | |
+| `cloud.json`, `.env`, hồ sơ, ví | Thầy cô | Không AI nào đọc |
+
+Bản này chỉ Claude ghi tệp, nên không có xung đột và không cần nhánh riêng.

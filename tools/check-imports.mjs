@@ -17,8 +17,8 @@ const EXP = new Map();
 function exportsOf(f) {
   if (EXP.has(f)) return EXP.get(f);
   const s = strip(fs.readFileSync(f, 'utf8')), names = new Set();
-  for (const m of s.matchAll(/^export\s+(?:async\s+)?(?:function\*?|class)\s+([\w$]+)/gm)) names.add(m[1]);
-  for (const m of s.matchAll(/^export\s+(?:const|let|var)\s+([\w$]+)/gm)) names.add(m[1]);
+  for (const m of s.matchAll(/(?:^|;[ \t]*)export\s+(?:async\s+)?(?:function\*?|class)\s+([\w$]+)/gm)) names.add(m[1]);
+  for (const m of s.matchAll(/(?:^|;[ \t]*)export\s+(?:const|let|var)\s+([\w$]+)/gm)) names.add(m[1]);
   for (const m of s.matchAll(/^export\s+(?:const|let|var)\s+([\s\S]*?);\s*$/gm)) { // export const A = …, B = …;  (tên ở mức ngoặc 0)
     let d = 0, tok = '', start = true;
     for (const ch of m[1]) {

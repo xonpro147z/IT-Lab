@@ -1,5 +1,5 @@
 // Giữ 60 khung/giây ở MỌI mức đồ hoạ: chọn "Đẹp" hay "Nhẹ" chỉ đổi điểm bắt đầu và trần chất lượng;
-// máy không kịp thì tự hạ dần (độ nét → hậu kỳ → bóng → cỏ → tầm nhìn), dư sức thì nâng lại.
+// máy không kịp thì tự hạ dần (độ nét → hậu kỳ → bóng → cỏ → tầm nhìn).
 // createGov không đụng tới 3D nên thử được bằng test/unit/perf.test.js.
 
 // pr: trần độ nét | post: 2 đủ hậu kỳ, 1 rút gọn, 0 tắt | sh: mấy khung tính bóng một lần (0 = tắt) | det: cỏ, hoa | far: tầm sương | npc: tầm vẽ người (m)
@@ -15,31 +15,28 @@ export const LEVELS = [
   { pr: 0.5, post: 0, sh: 0, det: 0.1, far: 0.46, npc: 22, lite: true },
 ];
 // [mức bắt đầu, mức đẹp nhất được phép] theo lựa chọn và sức máy
-export const rangeOf = (pref, low, tiny) => (pref === 'high' ? [1, 0] : pref === 'low' ? [tiny && low ? 6 : 5, 5] : tiny ? [6, 4] : low ? [5, 4] : [2, 1]);
+// weak: máy yếu thật. Máy khoẻ chọn "Nhẹ" vẫn bắt đầu nét (pr 1), không kịp mới hạ như mọi mức
+export const rangeOf = (pref, weak, tiny) => (pref === 'high' ? [1, 0] : pref === 'low' ? (!weak ? [4, 4] : [tiny ? 6 : 5, 5]) : tiny ? [6, 4] : weak ? [5, 4] : [1, 1]);
 
-export function createGov({ start, best, worst = LEVELS.length - 1, now = 0 }) {
-  const BAD = 18.2, OK = 17.6; // ms: dưới ~55 khung/giây là hụt; 60 khung/giây = 16,7
-  let lv = start, sum = 0, n = 0, t = now, rest = now + 2500, okSince = now, upAt = -1, first = null, locked = false;
-  const retry = {}, fails = {};
-  const go = (to, wait) => { lv = to; sum = n = 0; rest = t + wait; okSince = t + wait; return lv; };
+// Chỉ dò mức trong ~15 giây đầu, xong thì ĐỨNG YÊN: đổi mức giữa lúc chơi làm hình nhảy và máy khựng.
+// Sau đó chỉ hạ khi tụt hẳn dưới ~42 hình/giây suốt 3 giây, và không bao giờ tự nâng trong cùng một lần chơi.
+// Máy dư sức lâu (easy) → world.js nhớ lại để lần vào sau thử đẹp hơn một bậc.
+export function createGov({ start, best = 0, worst = LEVELS.length - 1, now = 0, locked = false }) {
+  const BAD = 18.2, OK = 17.6, DROP = 24; // ms mỗi khung; 60 khung/giây = 16,7
+  let lv = start, sum = 0, n = 0, t = now, rest = now + 1500, good = 0, calm = 0, settled = false, first = null, last = now;
+  const go = (to) => { lv = to; sum = n = good = calm = 0; last = t; rest = t + 700; return lv; };
   return {
-    get level() { return lv; }, get locked() { return locked; },
+    get level() { return lv; }, get locked() { return locked; }, get settled() { return settled; }, get easy() { return !locked && lv > best && calm > 90000; },
     // gọi mỗi khung với ms giữa hai khung; trả về mức mới khi cần đổi, không thì null
-    tick(ms, busy) { // busy: em đang xoay camera / đang đi → khoan nâng mức, để lúc đứng yên
+    tick(ms) {
       t += ms; if (locked || ms > 250 || t < rest) return null; // vừa mở lại cửa sổ, đang nạp cảnh, vừa đổi mức: bỏ qua
-      sum += ms; n++; if (sum < 800) return null;
-      const avg = sum / n; sum = n = 0;
-      if (avg > BAD) {
-        okSince = t;
-        if (upAt >= 0 && t - upAt < 9000) { fails[lv] = (fails[lv] || 0) + 1; retry[lv] = fails[lv] > 1 ? Infinity : t + 90000; } // vừa nâng đã hụt: lâu nữa mới thử lại, hụt lần hai thì thôi
-        upAt = -1; if (!first) first = { lv, avg };
-        if (lv >= worst) { if (first.lv < worst && avg > first.avg * 0.92) { locked = true; return go(first.lv, 0); } return null; } // hạ hết cỡ vẫn thế → không phải do đồ hoạ (màn 30 Hz, máy đang bận): trả lại hình đẹp
-        return go(Math.min(worst, lv + (avg > 40 ? 3 : avg > 26 ? 2 : 1)), 700);
-      }
-      if (avg > OK) { okSince = t; return null; }
-      first = null;
-      if (!busy && lv > best && t - okSince > 12000 && t > (retry[lv - 1] || 0)) { const r = go(lv - 1, 700); upAt = t; return r; }
-      return null;
+      sum += ms; n++; if (sum < (settled ? 3000 : 800)) return null;
+      const avg = sum / n, span = sum; sum = n = 0;
+      if (settled) { calm = avg <= OK ? calm + span : 0; return avg > DROP && t - last > 20000 && lv < worst ? go(lv + 1) : null; }
+      if (avg <= BAD) { if (++good >= 3) settled = true; return null; }
+      good = 0; if (!first) first = { lv, avg };
+      if (lv >= worst) { settled = true; if (first.lv < worst && avg > first.avg * 0.92) { locked = true; return go(first.lv); } return null; } // hạ hết cỡ vẫn thế → không phải do đồ hoạ (màn 30 Hz, máy đang bận): trả lại hình đẹp
+      const to = Math.min(worst, lv + (avg > 40 ? 3 : avg > 26 ? 2 : 1)), r = go(to); if (t - now > 15000) settled = true; return r;
     },
   };
 }
@@ -54,6 +51,17 @@ export function autoRes(rr, { max = 2, low = !!globalThis.THL_LOW, onShadow } = 
   set(start);
   return (now) => { const ms = now - last, first = !last; last = now; if (first || ms <= 0) return false; const lv = g.tick(ms); if (lv === null) return false; set(lv); return true; };
 }
+
+// Tủ đồ, trạm xe: mở lại nhiều lần thì dùng lại đúng một bộ vẽ (tạo mới mỗi lần là phải biên dịch lại shader → chờ lâu).
+// slot: thẻ canvas trong cửa sổ vừa dựng; được thay bằng canvas của bộ vẽ.
+const STAGES = new Map();
+export const stageInfo = () => [...STAGES].map(([k, r]) => [k, r.info.memory.geometries, r.info.memory.textures, r.info.programs.length]); // cho kiểm thử bộ nhớ
+export function stage(THREE, name, slot) {
+  let r = STAGES.get(name); if (!r) STAGES.set(name, (r = new THREE.WebGLRenderer({ canvas: document.createElement('canvas'), antialias: !globalThis.THL_LOW, alpha: true, powerPreference: 'high-performance' })));
+  const c = r.domElement; c.id = slot.id; c.className = slot.className; c.removeAttribute('style'); c.onpointerdown = c.onpointermove = c.onpointerup = c.onclick = c.onwheel = null; slot.replaceWith(c); r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = false; r.outputColorSpace = THREE.SRGBColorSpace; r.setRenderTarget(null); r.setScissorTest(false); return r;
+}
+// trả bộ nhớ của một cảnh dùng nhờ bộ vẽ chung; hình và vật liệu đánh dấu dùng chung (kit, keep) thì để lại
+export function clearStage(sc) { const kept = new Set(); sc.traverse((o) => { if (o.userData.kit || o.userData.keep) for (const m of [].concat(o.material || [])) kept.add(m); }); sc.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } if (!o.geometry || o.userData.kit || o.userData.keep) return; o.geometry.dispose(); for (const m of [].concat(o.material)) if (m && !kept.has(m)) { if (m.map && m.map.isCanvasTexture) m.map.dispose(); m.dispose(); } }); sc.clear(); }
 
 // ---- Đèn điểm: Three.js tính mọi đèn cho từng điểm ảnh, kể cả đèn đang tắt. Cảnh có hơn 10 đèn → chỉ giữ 2 đèn thật,
 // mỗi lúc gán cho 2 đèn sáng gần nhất. Mã cũ vẫn chỉnh intensity / vị trí trên đèn gốc như trước.
@@ -78,7 +86,7 @@ export function createLightPool(THREE, scene, max = 2) {
 const BAKED = new Map();
 export const plainKey = (m) => (m.userData.plain ? [m.userData.plain, m.roughness.toFixed(1), m.flatShading, m.side].join('|') : '');
 export function bakedMat(m) {
-  const k = plainKey(m); if (!BAKED.has(k)) { const c = m.clone(); c.color.set('#ffffff'); c.vertexColors = true; c.userData = { baked: true }; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; BAKED.set(k, c); }
+  const k = plainKey(m); if (!BAKED.has(k)) { const c = m.clone(); c.color.set('#ffffff'); c.vertexColors = true; c.userData = { baked: true }; if (Object.hasOwn(m, 'onBeforeCompile')) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; } /* không có thì đừng gán: mức nhẹ dựa vào đó để đổi sang vật liệu rẻ */ BAKED.set(k, c); }
   return BAKED.get(k);
 }
 // gộp danh sách [geometry, matrix, color] thành một hình có chỉ số
@@ -87,7 +95,8 @@ export function mergeColored(THREE, list) {
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new (nv > 65535 ? Uint32Array : Uint16Array)(ni), v = new THREE.Vector3(), nm = new THREE.Matrix3(); let o = 0, q = 0;
   for (const [g, mx, c] of list) {
     const P = g.attributes.position, N = g.attributes.normal, n = P.count, flip = mx.determinant() < 0; nm.getNormalMatrix(mx);
-    for (let i = 0; i < n; i++) { const j = (o + i) * 3; v.fromBufferAttribute(P, i).applyMatrix4(mx); pos[j] = v.x; pos[j + 1] = v.y; pos[j + 2] = v.z; if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[j] = v.x; nor[j + 1] = v.y; nor[j + 2] = v.z; } col[j] = c.r; col[j + 1] = c.g; col[j + 2] = c.b; }
+    for (let i = 0; i < n; i++) { const j = (o + i) * 3; v.fromBufferAttribute(P, i).applyMatrix4(mx); pos[j] = v.x; pos[j + 1] = v.y; pos[j + 2] = v.z; if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm); if (c) v.normalize(); /* c rỗng: độ dài pháp tuyến = độ dài lông (mascot.js) */ nor[j] = v.x; nor[j + 1] = v.y; nor[j + 2] = v.z; } if (c) { col[j] = c.r; col[j + 1] = c.g; col[j + 2] = c.b; } }
+    if (!c) col.set(g.attributes.color.array.subarray(0, n * 3), o * 3); // không đưa màu: giữ màu tô sẵn từng đỉnh
     const m = g.index ? g.index.count : n; for (let i = 0; i < m; i++) { const k = flip ? i - (i % 3) + 2 - (i % 3) : i; idx[q + i] = o + (g.index ? g.index.getX(k) : k); }
     o += n; q += m;
   }

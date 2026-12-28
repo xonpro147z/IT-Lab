@@ -3,6 +3,7 @@ import { ico } from '../ui/icons.js';
 import { renderQ, isAnswered, isCorrect, mediaEl, showMeme, pickMeme, TYPE_LABEL, qText, fmt, plain, answerText, QCOL } from './qrender.js';
 import { extractPdf, extractDocx, extractText, extractHtml, csvRows, parseRows, rowsToText, parseQuestions } from './pdfimport.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, topicOf, isLesson, subjOptions, topicOptions, cover } from './subjects.js';
+import { drawBank, metaFields, importFiles, template } from './qbank-ui.js';
 import L1 from './bank-l1.js';
 import L2 from './bank-l2.js';
 
@@ -20,8 +21,13 @@ export async function paneSets(ctx) {
   if (view === 'edit' && lib.sets.find((s) => s.id === editId)) return drawEdit();
   if (view === 'import') return drawImport();
   if (view === 'memes') return drawMemes();
+  if (view === 'bank') return openBank();
   view = 'list'; drawList();
 }
+
+// phần dùng chung với trang Ngân hàng câu hỏi
+const bankX = () => ({ C, lib: () => lib, h, rid, qModal, problems, newSet, saveUrl, saveFile, preview, back: () => { view = 'list'; drawList(); }, openSet: async (s, isNew) => { if (isNew && !lib.sets.includes(s)) lib.sets.unshift(s); s.updated = Date.now(); await C.T.putSet(JSON.parse(JSON.stringify(s))); importState = null; view = 'edit'; editId = s.id; openQ = s.qs.findIndex((q) => problems(q).length); drawEdit(); } });
+function openBank() { view = 'bank'; drawBank(bankX()); }
 
 // ================= LƯU =================
 function cur() { return lib.sets.find((s) => s.id === editId); }
@@ -60,7 +66,7 @@ export function problems(q) {
   const p = [], empty = (a) => !a || a.some((x) => !String(x).trim());
   if (!String(q.q || '').trim()) p.push('Chưa có nội dung câu hỏi');
   if (q.t === 'drop' && !/_{3,}|…{2,}|\.{5,}/.test(q.q || '')) p.push('Câu hỏi cần có chỗ trống “____” để đặt ô thả xuống');
-  if (q.t === 'one' || q.t === 'multi' || q.t === 'drop') { if (q.o.length < 2) p.push('Cần ít nhất 2 phương án'); if (empty(q.o)) p.push('Có phương án đang trống'); }
+  if (q.t === 'one' || q.t === 'multi' || q.t === 'drop') { if (q.o.length < 2) p.push('Cần ít nhất 2 phương án'); if (empty(q.o)) p.push('Có phương án đang trống'); if (q.t !== 'multi' && !(q.a >= 0 && q.a < q.o.length)) p.push('Chưa chọn đáp án đúng'); }
   if (q.t === 'multi' && q.a.length < 2) p.push('Dạng nhiều đáp án cần ít nhất 2 đáp án đúng');
   if (q.t === 'yesno') { if (!q.s.length) p.push('Cần ít nhất 1 ý'); if (empty(q.s)) p.push('Có ý đang trống'); }
   if (q.t === 'match') { if (q.L.length < 2) p.push('Cần ít nhất 2 cặp'); if (empty(q.L) || empty(q.R)) p.push('Có ô ghép đang trống'); } // vế phải được trùng nhau: nhiều mục cùng một đáp án (vd: Hệ thống / Ứng dụng)
@@ -203,7 +209,7 @@ function drawList() {
       <button data-sj="*" class="${LF.subject === '*' ? 'on' : ''}"><i>${ico('book', 18)}</i>Tất cả đề<em>${S.length}</em></button>
       ${GROUPS.map((g) => `<div class="lib-grp">${g.n}</div>` + g.subs.map((x) => `<button data-sj="${x.id}" class="${LF.subject === x.id ? 'on' : ''}">${cover(x, "sm")}<span class="sjn">${x.n}<small>${x.k}</small></span><em>${S.filter((s) => subjOf(s).id === x.id).length || ''}</em></button>`).join('')).join('')}
       ${S.some((s) => subjOf(s) === OTHER) ? `<button data-sj="other" class="${LF.subject === 'other' ? 'on' : ''}"><i class="sjb" style="--c:#8e8e93">?</i>Chưa xếp môn<em>${S.filter((s) => subjOf(s) === OTHER).length}</em></button>` : ''}
-      <hr><button id="imp"><i>${ico('upload', 18)}</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="offAsg"><i>${ico('brief', 18)}</i>Giao dự án Office</button><button id="notiAdd"><i>${ico('pin', 18)}</i>Ghim thông báo cho học sinh</button><button id="mm"><i>${ico('smile', 18)}</i>Meme chung</button></aside>
+      <hr><button id="qbk"><i>${ico('search', 18)}</i>Ngân hàng câu hỏi</button><button id="imp"><i>${ico('upload', 18)}</i>Nhập từ tệp (PDF, Word, Excel…)</button><button id="offAsg"><i>${ico('brief', 18)}</i>Giao dự án Office</button><button id="notiAdd"><i>${ico('pin', 18)}</i>Ghim thông báo cho học sinh</button><button id="mm"><i>${ico('smile', 18)}</i>Meme chung</button></aside>
     <section class="lib-main"><div class="lib-top"><div class="lib-search">${ico('search', 18)}<input id="lq" placeholder="Tìm kiếm theo tên đề" value="${C.esc(LF.q)}"></div><button class="btn qzb" id="nw">Tạo đề mới</button></div>
       <h1>${sj ? sj.n + (sj.k ? ` <small class="muted">${sj.k}</small>` : '') : 'Tất cả đề'}</h1>
       ${C.syncBar()}<div class="lib-tabs">${[['all', 'Tất cả', cnt(() => true)], ['pub', 'Đã xuất bản', cnt((s) => s.published)], ['draft', 'Bản nháp', cnt((s) => !s.published)]].map(([k, n, c]) => `<button data-st="${k}" class="${LF.st === k ? 'on' : ''}">${n} (${c})</button>`).join('')}</div>
@@ -213,7 +219,7 @@ function drawList() {
         <div class="lib-tt"><b>${C.esc(s.title)}</b>${s.published ? '<em class="pubtag">Đã xuất bản</em>' : '<em class="drafttag">Nháp</em>'}<small>${s.kind === 'notice' ? 'Thông báo' : s.kind === 'office' ? `${(s.office || []).length + (s.officeCustom || []).length} dự án Office` : `${s.qs.length} câu`} · ${x.n}${topicOf(s) ? ' · ' + C.esc(topicOf(s).n) : ''}${s.grade ? ' · ' + C.esc(s.grade) : ''}${s.byName && s.by !== (C.ME && C.ME.u) ? ' · ' + C.esc(s.byName) : ''}${bad ? ` · <span class="warnline">${bad} câu cần sửa</span>` : ''}</small></div>
         <span class="lib-at">${ago(s.updated)}</span>
         <span class="lib-act"><button class="btn sm ghost" data-play title="Tổ chức trò chơi với đề này">${ico('play', 15)} Chơi</button><button class="btn sm ghost" data-pv title="Xem thử" aria-label="Xem thử">${ico('eye', 16)}</button><button class="btn sm ghost" data-d title="Nhân bản" aria-label="Nhân bản">${ico('copy', 16)}</button><button class="btn sm ghost" data-x title="Xoá" aria-label="Xoá">${ico('trash', 16)}</button></span></div>`; }).join('') || `<div class="lib-empty"><div class="emp">${ico('book', 30)}</div><h3>${S.length ? 'Không có đề nào khớp' : 'Chưa có đề nào'}</h3><p class="muted">Tạo đề mới hoặc nhập nhanh từ PDF/Word. Đề <b>xuất bản</b> sẽ hiện trong phần Ôn luyện của học sinh, đúng tab môn.</p><button class="btn qzb" data-nw2>Tạo đề mới</button></div>`}</div>
-      <p class="muted" style="font-size:13px">Mẫu soạn đề để nhập nhanh: <a href="#" data-sample="pdf">tải mẫu PDF</a> · <a href="#" data-sample="docx">tải mẫu Word</a></p></section></div>`;
+      <p class="muted" style="font-size:13px">Mẫu soạn đề để nhập nhanh: <a href="#" data-sample="pdf">tải mẫu PDF</a> · <a href="#" data-sample="docx">tải mẫu Word</a> · <a href="#" data-xl>tải mẫu Excel</a></p></section></div>`;
   const P = pane(); C.syncBind(P);
   P.querySelectorAll('[data-sj]').forEach((b) => (b.onclick = () => { LF.subject = b.dataset.sj; drawList(); }));
   P.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { LF.st = b.dataset.st; drawList(); }));
@@ -221,9 +227,11 @@ function drawList() {
   const lc = C.$('#libClean'); if (lc) lc.onclick = async () => { if (!(await C.sure(`Xoá ${empties.length} bản nháp trống?`, 'Chỉ xoá đề chưa xuất bản và chưa có câu hỏi nào.', 'Xoá', true))) return; for (const s of empties) await C.T.delSet(s.id); lib.sets = lib.sets.filter((s) => !empties.includes(s)); drawList(); C.toast('Đã dọn ' + empties.length + ' bản nháp trống'); };
   C.$('#nw').onclick = createSet; const n2 = P.querySelector('[data-nw2]'); if (n2) n2.onclick = createSet;
   C.$('#imp').onclick = () => { view = 'import'; importState = null; drawImport(); };
+  C.$('#qbk').onclick = openBank;
   C.$('#offAsg').onclick = () => officeModal();
   C.$('#notiAdd').onclick = () => noticeModal();
   C.$('#mm').onclick = () => { view = 'memes'; drawMemes(); };
+  P.querySelector('[data-xl]').onclick = (e) => { e.preventDefault(); template(C); };
   P.querySelectorAll('[data-sample]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); const p = await C.T.sample(b.dataset.sample); if (p) C.toast('Đã lưu: ' + p, 4000); }));
   P.querySelectorAll('.lib-row').forEach((row) => {
     const s = lib.sets.find((x) => x.id === row.dataset.id);
@@ -393,7 +401,7 @@ export async function aiAuto(T, toast, quiet) {
 
 // ---------- hộp soạn một câu (kiểu Quizizz): sửa trên bản sao, bấm Lưu mới ghi vào đề ----------
 const OPTC = ['#2d70ae', '#2e9da6', '#efa929', '#d5546d', '#9a4292', '#5bb75b', '#e26c3c', '#7d5ba6'];
-function qModal(s, i, fresh) {
+function qModal(s, i, fresh, onSave) { // onSave: nơi gọi tự lưu (ngân hàng câu hỏi, màn xem trước khi nhập)
   let q = JSON.parse(JSON.stringify(fresh || s.qs[i]));
   const d = h(`<div class="qzm-wrap"><div class="qzm"></div></div>`); document.body.appendChild(d);
   const M = d.firstChild, isNew = i < 0;
@@ -403,10 +411,11 @@ function qModal(s, i, fresh) {
         ${q.t === 'multi' ? '<span class="qzm-tip">Tích ✓ mọi đáp án đúng</span>' : choice ? '<span class="qzm-tip">Bấm ✓ để chọn đáp án đúng</span>' : ''}<span style="flex:1"></span>
         <button class="btn ghost" data-pv>👁 Xem thử</button><button class="btn qzb" data-save>💾 Lưu câu hỏi</button><button class="wg-x" data-x title="Đóng không lưu">✕</button></div>
       <div class="qzm-body"><div class="qzm-qrow"><div class="qzm-media"></div><div class="qzm-qcol">${FMTBAR}<textarea class="qzm-q" placeholder="Nhập câu hỏi ở đây${q.t === 'drop' ? ' – viết ____ ở chỗ cần chọn từ' : ''}">${C.esc(q.q)}</textarea><div class="fmtprev" ${/\*|==|\{/.test(q.q || '') ? '' : 'hidden'}></div></div></div>
-        <div class="qzm-ans"></div>
+        <div class="qzm-ans"></div><div data-meta></div>
         <details class="qzm-more" ${q.e || q.okm || q.nom ? 'open' : ''}><summary>💡 Lời giải / mẹo & meme riêng (không bắt buộc)</summary><div class="aiq"><button class="btn sm ghost" data-ai>✨ AI viết lời giải</button><span class="muted">AI đọc đề, viết lời giải + mẹo nhớ; học sinh thấy sau khi chọn đáp án.</span></div><textarea class="field" id="qe" rows="3" placeholder="Vì sao đáp án này đúng? (hiện sau khi học sinh trả lời)">${C.esc(q.e || '')}</textarea><div class="mm2"></div></details></div>
       <div class="qzm-foot">${p.length ? `<span class="warnline">⚠ ${p.map(C.esc).join(' · ')}</span>` : '<span class="okline">✓ Câu hợp lệ</span>'}</div>`;
-    M.querySelector('#qt').onchange = (e) => { q = convertQ(q, e.target.value); draw(); };
+    M.querySelector('[data-meta]').replaceWith(metaFields(q, s, h));
+    M.querySelector('#qt').onchange = (e) => { const m = { sj: q.sj, tp: q.tp, lv: q.lv, gr: q.gr }; q = convertQ(q, e.target.value); for (const k in m) if (m[k]) q[k] = m[k]; draw(); };
     const pv = M.querySelector('.fmtprev'), showPv = () => { pv.hidden = !/\*|==|\{/.test(q.q || ''); pv.innerHTML = '<small>Học sinh sẽ thấy:</small> ' + fmt(q.q || '').replace(/\n/g, '<br>'); };
     M.querySelector('.qzm-q').oninput = (e) => { q.q = e.target.value; foot(); showPv(); }; showPv(); fmtTools(M);
     M.querySelector('[data-ai]').onclick = async (e) => { const b = e.target; if (problems(q).length) return C.toast('Hoàn thiện câu hỏi (đáp án đúng…) trước khi nhờ AI'); b.disabled = true; b.textContent = '✨ AI đang viết…'; const r = await aiExplain([q]); b.disabled = false; b.textContent = '✨ AI viết lời giải'; if (!r.ok || !r.list[0]) return C.toast('⚠️ ' + (r.msg || 'AI chưa trả lời – thử lại')); q.e = r.list[0]; q.eAI = 1; M.querySelector('#qe').value = q.e; };
@@ -430,7 +439,7 @@ function qModal(s, i, fresh) {
     [['okm', '🎉 Meme khi làm đúng'], ['nom', '😅 Meme khi làm sai']].forEach(([k, l]) => { const w = h(`<div><span class="lbl">${l}</span></div>`); w.appendChild(mediaSlot({ small: !q[k], value: q[k], label: l, onSet: (m) => { q[k] = m; draw(); }, onClear: () => { delete q[k]; draw(); } })); mm2.appendChild(w); });
     M.querySelector('[data-x]').onclick = () => d.remove();
     M.querySelector('[data-pv]').onclick = () => preview({ ...s, qs: [q] }, 0);
-    M.querySelector('[data-save]').onclick = () => { if (isNew) s.qs.push(q); else s.qs[i] = q; touch(); d.remove(); drawEdit(); if (isNew) setTimeout(() => { const el = pane().querySelector(`.wg-q[data-i="${s.qs.length - 1}"]`); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50); };
+    M.querySelector('[data-save]').onclick = () => { if (onSave) { d.remove(); return onSave(q); } if (isNew) s.qs.push(q); else s.qs[i] = q; touch(); d.remove(); drawEdit(); if (isNew) setTimeout(() => { const el = pane().querySelector(`.wg-q[data-i="${s.qs.length - 1}"]`); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50); };
     const ta = M.querySelector('.qzm-q'); if (!q.q) ta.focus();
   };
   const foot = () => { const p = problems(q), f = M.querySelector('.qzm-foot'); if (f) f.innerHTML = p.length ? `<span class="warnline">⚠ ${p.map(C.esc).join(' · ')}</span>` : '<span class="okline">✓ Câu hợp lệ</span>'; };
@@ -587,7 +596,7 @@ function drawImport() {
       <div><b>Sắp xếp</b>: ghi “Sắp xếp…” trong câu hỏi, liệt kê các bước theo đúng thứ tự (hoặc ghi <code>Đáp án: 3, 1, 2</code>).</div>
       <div><b>Bảng đáp án cuối đề</b> kiểu <code>ĐÁP ÁN: 1.B 2.C 3.A</code> cũng được. Có thể ghi rõ dạng câu bằng nhãn <code>[Nhiều đáp án]</code> <code>[Đúng/Sai]</code> <code>[Ghép nối]</code> <code>[Sắp xếp]</code>. Dòng <code>Giải thích:</code> là tuỳ chọn.</div>
     </div><p class="muted" style="font-size:13px">PDF dạng ảnh chụp/scan không đọc được chữ. Word tự đánh số (danh sách tự động) có thể mất số “Câu 1” – khi đó hãy Lưu thành PDF rồi nhập. Câu “bấm vào hình” và ảnh minh hoạ thêm sau trong trình soạn đề.</p>
-    <div style="display:flex;gap:8px"><button class="btn sm ghost" data-sample="pdf">⬇ Tải mẫu PDF</button><button class="btn sm ghost" data-sample="docx">⬇ Tải mẫu Word</button></div></details>
+    <div style="display:flex;gap:8px"><button class="btn sm ghost" data-sample="pdf">⬇ Tải mẫu PDF</button><button class="btn sm ghost" data-sample="docx">⬇ Tải mẫu Word</button><button class="btn sm ghost" data-xl>Tải mẫu Excel</button></div></details>
     <div class="aigen"><div class="aigh"><b>✨ AI soạn đề từ bài học</b><span class="muted">Dán nội dung bài (hoặc chọn tệp bài giảng PDF/Word) – AI đọc và tự viết câu hỏi kèm đáp án, lời giải. Thầy cô xem lại trước khi lưu.</span></div>
       <textarea class="field" id="aiSrc" rows="5" placeholder="Dán nội dung bài học, ví dụ: Bài 5 – Định dạng văn bản trong Word: căn lề, giãn dòng, phông chữ…"></textarea>
       <div class="aigo"><label>Số câu <select class="field mini" id="aiN">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -598,6 +607,7 @@ function drawImport() {
   pane().appendChild(c);
   C.$('#bk').onclick = () => { view = 'list'; drawList(); };
   c.querySelectorAll('[data-sample]').forEach((b) => (b.onclick = async () => { const p = await C.T.sample(b.dataset.sample); if (p) C.toast('Đã lưu: ' + p, 4000); }));
+  c.querySelector('[data-xl]').onclick = () => template(C);
   const drop = C.$('#drop'), fi = C.$('#fi');
   C.$('#pick').onclick = () => fi.click();
   fi.onchange = () => fi.files[0] && readFile(fi.files[0]);
@@ -668,6 +678,7 @@ async function readFile(f) {
   const prog = C.$('#prog'), name = f.name.replace(/\.[a-z0-9]+$/i, '');
   try {
     prog.textContent = 'Đang đọc tệp…';
+    if (/\.(xlsx|xlsm|csv)$/i.test(f.name) && (await importFiles(bankX(), [f], true))) { view = 'bank'; return; } // bảng theo mẫu ngân hàng: xem trước, báo lỗi theo dòng
     const r = await readAny(f, (t) => (prog.textContent = t));
     if (r.rows) { const pre = parseRows(r.rows); return pre ? finishImport(null, name, pre) : finishImport(rowsToText(r.rows), name); } // bảng đúng mẫu → mỗi hàng 1 câu
     if (r.ex.scanned) { prog.innerHTML = '<span style="color:#d70015">PDF này là ảnh chụp/scan nên không đọc được chữ. Hãy dùng tệp Word gốc hoặc PDF xuất từ Word.</span>'; return; }

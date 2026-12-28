@@ -24,3 +24,10 @@ test('trần XP, nhiệm vụ, hồ sơ trong bộ nhớ', () => {
   assert.ok(X.record('space', 'c1', 10, 10) > 0);
 });
 test('chưa đăng nhập thì không cộng', () => { const { X } = env(null); assert.strictEqual(X.award('typing', 10), 0); assert.strictEqual(X.state(), null); });
+test('nhiệm vụ tuần và mốc cả lớp: thưởng đúng một lần, sang tuần mới tính lại', () => {
+  const { X, mem, prof } = env('em'); mem.set('thl.ic3.profiles', JSON.stringify({ em: { name: 'Em', xp: 0 } })); const me = { xp: 0 };
+  X.bump('table', 1, me); X.bump('table', 1, me); assert.strictEqual(me.xp, 0); X.bump('table', 1, me); assert.strictEqual(me.xp, 40); X.bump('table', 1, me); assert.strictEqual(me.xp, 40);
+  X.bump('keys', 1, me); X.bump('net', 1, me); assert.strictEqual(X.week().quests.find((q) => q.id === 'wskill').have, 2);
+  const b = me.xp; assert.strictEqual(X.classGoal(499, me), 0); assert.strictEqual(X.classGoal(1600, me), 2); assert.strictEqual(me.xp, b + 50); assert.strictEqual(X.classGoal(1600, me), 0); assert.strictEqual(prof().em.xp, me.xp);
+  const W = JSON.parse(mem.get('thl.xp.week')); W.em.w = '2000-1-3'; mem.set('thl.xp.week', JSON.stringify(W)); assert.strictEqual(X.week().goal, 0); assert.ok(X.week().quests.every((q) => !q.done && !q.have));
+});

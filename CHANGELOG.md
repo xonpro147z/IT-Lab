@@ -1,4 +1,221 @@
 # CHANGELOG
+
+## 2.21.1 – Năm trò mới cho Sân chơi
+- **Bảng ô tri thức**: các đội chiếm quần đảo bằng câu trả lời đúng. Bàn 3×3 đến 6×6, 2 đến 8 đội, bảy cách thắng, sáu loại đảo đặc biệt. Chơi được chỉ với màn chiếu, không cần máy học sinh.
+- **Kéo co 1vs1**: 24 cặp thi cùng lúc, sáu cách ghép cặp, thử thách bấm nhịp giữa hai hiệp. Thầy cô thấy mọi cặp trên một màn.
+- **Đường đua đỉnh núi**: ngọn núi 3D bảy vùng, cầu treo hoặc dây leo, bệ nhảy, phao cứu hộ, cờ trên đỉnh.
+- **Bí mật két sắt**: suy luận mã bằng biểu tượng, sổ tay tự ghi, manh mối, khiên, cửa két mở thật.
+- **Đấu trường năng lượng**: nhìn từ trên xuống, 2 đến 48 em, tám kỹ năng, năm trạm, bản đồ nhỏ. Năng lượng chỉ đến từ câu đúng.
+- **Máy thầy cô tắt đột ngột không còn làm mất câu trả lời đã báo nhận.** Mọi chế độ mở lại được giữa trận, kể cả Kéo co, Truy tìm mật khẩu, Quán cà phê.
+- **Báo cáo**: thêm cột kết quả trong trò chơi, cả trong Excel. Với năm trò mới, câu em chưa gặp không bị tính là bỏ trống.
+- Cảnh báo trên màn thầy cô khi ổ đĩa không ghi được bản lưu trận.
+- Sửa: câu trả lời gửi sau khi hết giờ vẫn có thể được nhận.
+- Sửa: bài kiểm tra gửi lại từ bản nháp cũ có thể đè lên bản mới hơn.
+- Sửa: gói mã nguồn 2.21.0 ghi nhầm số phiên bản 2.20.0-beta.1.
+
+## 2.21.0-beta.1 – Trung tâm chọn chế độ
+- **Chọn đề một lần, chơi năm chế độ**: Thông thường, Đỉnh cao tinh thông, Sân chơi, Kiểm tra, Nhóm. Đổi chế độ không phải chọn lại đề.
+- **Thông thường (mới)**: mỗi em làm theo tốc độ riêng, có chuỗi đúng, vật phẩm, câu phục hồi, ôn lại câu sai, bục vinh danh. Từng phần bật tắt được.
+- **Kiểm tra (mới)**: màn hình yên tĩnh, đảo câu, đánh dấu câu, tự lưu, mật khẩu phòng, danh sách dự thi, nhật ký, thang 10 hoặc 100. Điểm và đáp án chỉ hiện khi thầy cô cho phép.
+- **Nhóm (mới)**: 2 đến 12 đội, sáu cách thi, chia tự động, ngẫu nhiên, cân bằng hoặc kéo thả từng em.
+- **Leo núi**: nhân vật của chính em trên núi, chọn mốc lên đỉnh, giới hạn lượt luyện, mở lại được sau khi máy thầy cô tắt.
+- **Cụm điều khiển chung**: mời lại cả lớp, khoá phòng, vào muộn, thêm bớt giờ, tắt âm thanh, tắt vật phẩm.
+- **Báo cáo học tập**: đúng lần đầu, thành thạo, chủ đề yếu, tiến độ qua các lần, tạo đề ôn từ câu sai, chơi lại bằng chế độ khác.
+- Sửa: vật phẩm Gợi ý của Leo núi trước đây không bỏ bớt phương án.
+
+## 2.20.0-beta.1 – Sân thi đấu 3D
+- **Rung chuông vàng dựng lại**: sân khấu, chuông lớn, màn LED, 48 bục có số, khán đài, sân cứu trợ. Em thắng bước lên rung chuông. Cách chấm giữ nguyên.
+- **Đua xe kiến thức (mới)**: trả lời đúng thì xe tăng tốc, không phải lái. Cá nhân hoặc 2 đến 4 đội, chọn màu xe, bản đồ nhỏ, bảng hạng trực tiếp, đủ 48 em.
+- **Kéo co dựng lại**: khán giả hò reo theo đội, vạch thắng rõ hơn, tay nắm đúng dây, đội đông đội ít vẫn cân sức.
+- **Hiệu ứng dùng chung** cho đếm ngược, đúng, sai, chuỗi đúng, thắng, thưởng. Có nút Bớt hiệu ứng trên máy thầy cô.
+- **Trình chiếu** bỏ thanh bên, sân và câu hỏi nằm gọn hơn trong một màn hình.
+- Sửa: cuối trận kéo co, màn chiếu cho đội thua ăn mừng.
+- Sửa: đổi thẳng từ trò này sang trò khác có thể mất hình hoặc hình bị kéo giãn.
+- Gói mã nguồn nay đủ mô hình 3D, âm thanh, bài kiểm thử và tự kiểm sau khi nén.
+
+## 2.19.0-beta.1 – Rung chuông vàng và Ngân hàng câu hỏi
+- **Rung chuông vàng**: cả lớp lên sàn trên đảo, sai thì về khán đài, có cứu trợ, em trụ lại tới cuối được rung chuông.
+- **Lời mời vào sân**: thầy cô tạo phòng thì học sinh trên đảo bấm một nút là vào, không phải gõ mã.
+- **Tạm dừng** trận ở mọi chế độ.
+- **Mở lại trận** các chế độ hỏi từng câu sau khi máy thầy cô tắt đột ngột: giữ nguyên điểm, chỗ và giờ.
+- **Báo cáo trận**: câu nhiều em sai nhất, các trận đã chơi, xuất Excel.
+- **Ngân hàng câu hỏi**: lọc theo chương trình, chủ đề, độ khó, khối; tìm câu trùng; tạo đề từ câu đã chọn.
+- **Nhập Excel theo mẫu**: xem trước, báo lỗi theo từng ô, sửa tại chỗ, nhận ảnh chèn trong bảng.
+- Đáp án, điểm và thứ hạng của câu đang hỏi không còn gửi xuống máy học sinh trước khi hết giờ.
+
+## 2.18.7 – Đồng bộ hồ sơ trong mạng LAN (phát hành chung với 2.19.0)
+- **Chuyển máy không mất dữ liệu**: máy thầy cô giữ hồ sơ, thú cưng, trang phục và bố trí nhà, không cần Internet.
+- Kết quả chờ gửi của em trước không còn bị tính cho em đăng nhập sau.
+- Hồ sơ dài không còn bị cắt hỏng khi đồng bộ.
+- XP trận đấu không cộng lại khi tải lại trang.
+
+## 2.18.6-beta.1 – Thú cưng và Nhà của em
+- **Thú cưng nặn mới**: 15 loài thú bông có lông, tai, đuôi và dáng đi riêng, thêm thỏ, rùa, cánh cụt, gấu trúc, capybara, khủng long. Các bạn thấy thú của nhau trên đảo.
+- **Chăm bé**: vuốt ve, cho ăn, ném bóng, chụp ảnh; 10 cấp thân thiết mở động tác và màu lông. Bé không đói, không ốm, không giảm thân thiết khi em nghỉ.
+- **12 phụ kiện** cho bé; đón thêm bé bằng IT Coin. Hai bé đầu vẫn miễn phí, bé cũ của em giữ nguyên.
+- **Bày nhà**: 53 món nội thất, kéo thả, xoay, hoàn tác, giữ bố cục trước. Đồ cũ vẫn đủ.
+- **6 kiểu nhà mới** cùng màu tường, mái, vườn, hàng rào, bảng tên.
+- **Phòng thành tích** treo bằng khen, cúp, huy hiệu.
+- **Thăm nhà bạn** cùng lớp: mời, mở cửa, khoá cửa. Thầy cô khoá được cho cả lớp trong thẻ Phòng chơi.
+- **IT Coin**: chỉ người thật sự chơi mới có Coin tham gia; sửa 8 lỗi của sổ Coin.
+
+## 2.17.5-beta.1 – IT Coin, Cửa hàng và khen thưởng
+- **IT Coin**: học xong bài, làm bài thầy cô giao, đủ ba bài trong tuần, chơi cùng bạn đều có Coin. Không mua bằng tiền thật, không vòng quay, không bị trừ khi trả lời sai. XP và cấp độ giữ như cũ.
+- **Cửa hàng**: xem, mặc thử, xoay nhân vật, so với bộ cũ rồi mới mua. 16 món mới và 5 điệu biểu cảm; đồ mở theo cấp vẫn miễn phí khi đủ cấp, Coin chỉ giúp có sớm hơn.
+- **Tủ đồ** chỉ còn đồ em đã có: đánh dấu yêu thích, lưu tới 8 bộ, về bộ mặc định. Đồ cũ của em giữ nguyên.
+- **Ví** có lịch sử từng khoản; mất mạng thì vẫn xem được và báo chưa đồng bộ.
+- **12 danh hiệu mới** cùng trang Huy hiệu.
+- **Thầy cô** có thẻ Khen thưởng: tặng Coin, huy hiệu, món đồ cho một em hay cả lớp, duyệt bài thực hành, hoàn tác, chỉnh trần Coin trò chơi, sao lưu và gộp sổ hai máy.
+
+## 2.16.5-beta.1 – Chơi cùng bạn trong phòng máy
+- **Chơi cùng bạn**: mở phòng, mời bạn cùng lớp, chia đội, sẵn sàng, xem trận. Vào từ Điện thoại đảo hoặc Nhà trò chơi. Cần máy thầy cô đang mở, không cần Internet.
+- **Bóng đá**: cả lớp chung một quả bóng và một tỉ số, tới 6 đấu 6. **Phao Lăn** 2 đến 4 bạn. **Đường đua** 2 đến 8 xe. Thiếu người thì thêm bạn ảo, có ghi rõ.
+- **Thi pha màu** cho cả lớp: cá nhân, 2 hoặc 4 đội, cùng một màu mẫu. Đúng màu quan trọng hơn nhanh tay; mất mạng không bị tính là sai.
+- **Thầy cô** có trang Trò chơi nhiều người: xem phòng, mở cuộc thi, chia đội, tạm dừng, kết thúc, khoá trò, chuyển sang Giờ học, gọi cả lớp ra quảng trường.
+- **Mất mạng** thì giữ chỗ 30 giây và tự vào lại đúng trận. Không cộng thưởng hai lần.
+- **Rủ bạn**: chào, nhảy cùng, ngồi cùng, chụp ảnh chung. Bạn được hỏi trước và chặn được.
+- Sửa: nhãn tên thỉnh thoảng phình thành tấm tối che màn hình (lỗi từ 2.13.0).
+- Sửa: hai trường có cùng tên lớp thấy nhau trên đảo; đóng giả bạn khác trên đảo; tặng quà mất hoặc nhận hai lần khi mạng chập chờn; nối lại sau khi mất mạng thì bạn bè thấy em ngay.
+
+## 2.15.0-beta.1 – Âm thanh, nhạc và hiệu ứng
+- **Nhạc theo nơi và lúc**: bài chủ đề Đảo Rùa Đồng, nhạc riêng cho quảng trường, sân trường, góc học bài, đường đua, đấu trường; nhạc cụ nghe thật hơn. Đi qua ranh giới hai khu nhạc không còn nhảy qua lại.
+- **Tiếng thiên nhiên thật**: sóng, chim, lá, suối, thác, mưa, dế, hải âu, ếch. Vào nhà thì tiếng ngoài trời nhỏ và đục lại; phòng tin học có tiếng quạt máy, gõ phím.
+- **Bước chân** theo 9 loại mặt đất, khớp đúng nhịp chân. **Xe** có tiếng theo vòng tua, xe điện, xe đạp, ván trượt khác nhau; nghe được xe và bước chân của bạn ở gần.
+- **Trò chơi, nút bấm** có bộ tiếng riêng thay cho tiếng bíp. Trả lời sai chỉ là hai nốt nhẹ.
+- **Cài đặt âm thanh** mới: 8 thanh, 5 mẫu, nghe thử, tắt tất cả. Lựa chọn cũ của em được giữ.
+- **Giáo viên** đặt được chế độ âm thanh cho cả lớp trong LAN: Giờ học, Cả lớp im lặng, Sự kiện, Đeo tai nghe. Không bật lại tiếng em đã tắt; rời lớp thì trả như cũ.
+- **Hiệu ứng**: lên cấp, xong nhiệm vụ, sao XP, thẻ đồ mới có nút Mặc ngay, bụi và nước dưới chân, vòng dẫn đường.
+- **Màn cảm ứng**: Đường đua và Phao Lăn có cần ảo và nút.
+- **Trợ năng**: ít hạt, giảm rung, phụ đề âm thanh.
+- Sửa: lúc đếm ngược Đường đua và Phao Lăn có tấm trắng che màn hình (lỗi từ 2.14.0).
+- Sửa: tắt tiếng mà khung Ôn luyện vẫn kêu; chuyển cửa sổ nhạc vẫn chạy; kéo âm lượng làm nhạc bắt đầu lại; tắt tiếng rồi máy vẫn phải tính âm thanh.
+
+## 2.14.0-beta.1 – Trò chơi, xe và công trình trên đảo
+- **Đường đua linh kiện** làm lại: đường có rào, cầu vượt, cổng xuất phát, khán đài, linh kiện máy tính khổng lồ; lướt cua, tự thoát khi kẹt; bản đồ nhỏ, đếm ngược, thứ hạng, kỷ lục.
+- **Phòng RGB** pha đúng từng điểm màu, giải thích thừa hay thiếu màu nào, dùng được chuột, bàn phím và không cần phân biệt màu.
+- **Phao Lăn**: đảo phao nổi trên biển, phao có màu và ký hiệu, rơi xuống nước thì nổi và xem tiếp, xếp hạng từng hiệp.
+- **Bài Màu, Cờ vua, Tỉ phú Đảo, Ma Sói** có hình mới, quân và bài chuyển động, đồng hồ, kết quả. Cờ vua chọn được quân khi phong cấp, lặp thế ba lần thì hoà.
+- **Câu cá**: ném cần, dây cong, sóng, bóng cá lại gần, cá nhảy lên khỏi nước. Tỉ lệ ra cá giữ nguyên.
+- **Bóng đá**: mặt sân, lưới, bảng tỉ số, trận 3 phút, cú đá, bóng bật cột. **Ném rổ** có cột và thanh lực mới.
+- **Cầu Rồng** có đầu, vảy, vây, chân mới; lửa và nước mềm hơn. Đu quay, cầu trượt, xích đu, bập bênh, hố cát, khán đài, đàn piano, ô che nắng, làng trên cây dựng lại (cần bật Nhà cửa mới).
+- **Xe**: bánh trước bẻ lái, nghiêng khi vào cua, đèn trước, đèn phanh, xe đạp và ván trượt mới. Xe của bạn khác dùng bản nhẹ nên đông người đỡ nặng.
+- Tên bạn bè ở chỗ đông: ưu tiên bạn ở gần, không che mặt nhau.
+- 45 biểu tượng mới thay emoji trong hộp thoại và trò luyện một mình. Nhà của em, Nông trại, Chuồng thú theo cùng bộ khung.
+- Sửa: tải lại đảo ngay sau khi đổi mức đồ hoạ không còn bị hiểu là lỗi; Đoàn tàu và Phòng tranh không cộng XP nhiều lần; phím dính khi chuyển cửa sổ; Shelby GT500 không còn lơ lửng.
+
+## 2.13.0-beta.1 – Giao diện mới trong đảo và trang giáo viên
+- **Màn chơi gọn hơn:** ảnh, cấp và XP trong vành mai rùa; một nhiệm vụ đang theo dõi có nút dẫn đường; thanh nút dưới có chú thích và phím tắt. Ẩn được toàn bộ, bấm Esc để hiện lại.
+- **69 biểu tượng nổi khối** dựng riêng cho IT Island, nằm chung một ảnh.
+- **Làm lại:** Tủ đồ (tìm, lọc, mặc thử món chưa mở, so bộ cũ), Túi đồ, Nhiệm vụ, Hồ sơ, Bản đồ (tìm không dấu, lọc, xoay, phóng, nhãn không đè nhau), Điện thoại, Bảng vàng, Đấu trường, Cách chơi, Cài đặt.
+- **Đồ hoạ:** năm mức dễ hiểu và mức Tự động. Đổi mức chỉ mở lại đảo một lần; máy không chạy nổi thì tự trả thiết lập cũ.
+- **Màn chờ** báo đúng bước đang tải, có mẹo và nút Thử lại. Đăng nhập hiện tình trạng mạng.
+- **Giáo viên, Đang online:** tìm, lọc lớp và trạng thái, chọn nhiều em, lưới hoặc danh sách, em nào chưa vào, bài hôm nay, xuất Excel. Đổi bầu trời cho cả lớp thì hỏi lại trước.
+- Dùng được bằng bàn phím; thêm Tăng tương phản và Giảm chuyển động.
+- Sửa: gõ tiếng Việt trong ô tìm không làm nhân vật chạy; bấm nhận thưởng nhiều lần chỉ cộng một lần; danh sách Bạn bè chỉ hiện một người.
+
+## 2.12.0-beta.1 – Ánh sáng, vật liệu và màu mới (thử nghiệm, mặc định tắt)
+- **Khuôn mặt luôn rõ:** dưới bóng cây, ngược nắng, ban đêm. Da, tóc, vải bắt sáng khác nhau.
+- **Ban đêm:** đèn đường rọi ánh ấm xuống đường, cây và nhân vật; bầu trời xanh sâu thay cho lớp xám.
+- **Trong nhà:** có đèn trần, sáng cạnh cửa sổ và vệt nắng qua ô cửa; bước vào, bước ra thì sáng chuyển dần.
+- Nắng và bóng đổ xoay theo giờ; bóng nằm sát chân.
+- Gỗ, gạch, ngói, kim loại, kính có độ bóng riêng. Cỏ bớt gắt. Chỉ đèn thật mới có quầng sáng.
+- Bật trong Cài đặt → Ánh sáng và màu mới. Máy 2 GB giữ bản cũ. Máy yếu vẽ nặng hơn trước, nên thử trước khi bật cho cả lớp.
+- Sửa cho cả bản cũ: màn hình nổi chấm li ti khi camera sát tường hoặc tán cây.
+- Visual Studio cho người phát triển: sáu bộ màu, thanh kéo so cũ và mới, biểu đồ sáng, lưu bộ màu, xuất ảnh.
+
+## 2.11.0-beta.1 – Biển, bầu trời và thời tiết mới (thử nghiệm, mặc định tắt)
+- **Biển và nước mới:** nước trong ở bờ rồi xanh dần theo khoảng cách tới bờ, thấy đáy, san hô, đàn cá; sóng bốn hướng; bọt ôm bờ cát, đá, cọc cầu; vệt nắng và vệt trăng; vệt nước sau thuyền và người bơi; giọt bắn khi nhảy xuống nước.
+- Bãi cát dốc thoải xuống nước, có cát ướt; ô che nắng, ghế nằm, khăn, lâu đài cát, vỏ sò, sao biển, gỗ trôi, phao cứu sinh, ván lướt, cua. Cá heo, cá voi dựng lại; thêm rùa biển và hải âu.
+- Hồ, ao, suối, thác, đài phun nước cùng một bộ màu. Suối nay chảy ra tới biển. Tia nước đài phun chuyển sang card đồ hoạ.
+- **Bầu trời mới:** màu trời, mây, biển, nắng đổi liên tục theo 15 mốc giờ; mây khối ba tầng, mây ti, sao lấp lánh, hoàng hôn có mây hồng và vệt nắng.
+- Thêm Trời trong, Âm u, Mưa nhỏ, Tuyết. Thời tiết chuyển dần. Mưa dừng ở mái nhà, giọt vỡ trên nền, nhỏ giọt mép mái, mặt đất ướt dần rồi khô.
+- Giáo viên: Học sinh → Đang online có ô chọn giờ và thời tiết chung cho lớp (qua mạng LAN).
+- Hai công tắc riêng trong Cài đặt: Biển và nước mới, Bầu trời mới. Máy 2 GB giữ bản cũ.
+- Sửa cho cả bản cũ: khi bơi, nhân vật nay quạt tay đạp chân (trước bị đứng yên).
+- Visual Studio (visual-studio.html) cho người phát triển: chỉnh giờ, thời tiết, gió, sóng, mây; so cũ và mới; đo tải.
+
+## 2.10.0-beta.1 – Kiến trúc mới (thử nghiệm, mặc định tắt)
+- Trường học dựng lại: ba dãy ba màu, tháp đồng hồ, cửa sổ lùi sâu, lan can có bồn hoa, sân lát hoa văn. Bảy kiểu phòng: lớp học, âm nhạc, mĩ thuật, thí nghiệm, thư viện, văn phòng, y tế.
+- Phòng tin học 48 máy có bàn điều khiển, tủ mạng, góc lắp ráp; màn hình hiện bốn nội dung khác nhau. Nhà thi đấu mái vòm; hàng ghế thấp nay nằm sát sân.
+- Cổng trường, thư viện mái sách mở, đấu trường, tủ đồ, bảng vàng, sân khấu, nhà trò chơi, ba cổng trò chơi, cửa hàng, cối xay, năm chuồng thú, trạm xe, cầu, bến câu, nhà riêng: mỗi nơi một dáng.
+- Quảng trường: biểu tượng quả cầu đảo trên đài phun nước, tháp đồng hồ, bảng tin chạy giờ thật, chữ nổi IT ISLAND, cột chỉ đường.
+- Đường vòng thành đường nhựa có vạch và bảy lối sang đường (khi bật cả môi trường mới). Đảo nhà riêng có cỏ và hoa.
+- Cây, tường, mái che nhân vật sẽ tự thưa ra. Vào nhà thì tường phía camera mở ra, kính thành trong suốt. Cây và hoa không còn mọc trong nhà.
+- Bật trong Cài đặt → Kiến trúc mới. Máy 2 GB giữ công trình cũ. Vật cản, cầu thang, chỗ ngồi, điểm bấm E giữ nguyên.
+- Xưởng xem kiến trúc (arch-studio.html) cho người phát triển.
+
+## 2.9.0-beta.1 – Môi trường mới (thử nghiệm, mặc định tắt)
+- 11 loài cây, 26 biến thể dựng bằng Blender: phượng, bằng lăng, bàng, dừa, thông, anh đào, cây tán tròn, cây ăn quả, cây ven đường, bụi và dương xỉ, lau sậy; bốn loại hoa; 26 đạo cụ và đá.
+- Mặt đất mới: cỏ, đất, cát, đá, gạch lát có đá viền trộn vào nhau theo vân, mép chuyển mềm; cánh hoa và lá rụng dưới gốc cây; bóng tiếp xúc.
+- Cỏ mọc quanh người chơi, tự chừa đường, sân, ghế và điểm tương tác. Gió, bướm, chim, đom đóm, cánh hoa bay chạy trong shader.
+- Mỗi khu một bộ cây riêng. Mọi cây và đạo cụ vẽ trong một lượt; bốn mức chi tiết theo khoảng cách.
+- Bật trong Cài đặt → Môi trường mới. Máy 2 GB giữ môi trường cũ. Vị trí tính từ hạt giống cố định, không gửi gì thêm qua mạng.
+- Phòng xem môi trường (env-studio.html) cho người phát triển.
+
+## 2.8.0-beta.1 – Nhân vật học sinh thế hệ mới (thử nghiệm, mặc định tắt)
+- Nhân vật "Bạn học sinh" dựng lại bằng Blender: mặt có hốc mắt, mắt nhiều lớp, mi, tai, mũi; bàn tay đủ ngón; sơ mi có cổ, nẹp, cúc, túi; khăn quàng 3D; hoodie, quần có nếp, giày có dây; balô; ba kiểu tóc mới. Các kiểu tóc, mũ, kính, cánh, đồ cầm tay khác giữ nguyên hình cũ và gắn lên nhân vật mới.
+- 14 khớp (thêm khuỷu, gối, cổ chân, mí mắt): đi, chạy, ngồi, đạp xe gập đúng khớp; chớp mắt; miệng đổi theo động tác.
+- 3 mức chi tiết; mỗi nhân vật là một lưới. Máy 2 GB dùng nhân vật cũ.
+- Bật trong Cài đặt → Nhân vật mới. Phòng xem nhân vật: xoay 360°, đổi đồ, xem động tác, so cũ và mới, đo tải 1–48 bạn.
+- Giày, balô và ba kiểu tóc do Antigravity (Gemini) viết script tạo hình; mã dựng ở tools/blender-hero.
+
+## 2.7.0 – Ba trò riêng của đảo
+- **Đường đua Bo Mạch** (cổng vàng gần Nông trại): đua 3 vòng với 3 bạn ảo giữa linh kiện khổng lồ, có đệm tăng tốc và 3 vật phẩm.
+- **Phòng pha Ánh sáng** (cổng cầu vồng cạnh Khu ôn luyện): pha 5 màu bằng ba đèn Đỏ, Lục, Lam, học mã màu #RRGGBB.
+- **Đảo Phao Lăn** (cổng phao ở Bãi biển): húc 3 bạn ảo khỏi sàn nổi đang thu nhỏ, 3 hiệp.
+- Cả ba vào được từ cổng trên đảo, bản đồ, Điện thoại → Đi chơi, hoặc bảng Nhà trò chơi; có kỷ lục riêng từng em trên máy; tính vào nhiệm vụ tuần. Luật, đường đua, màu và độ khó do Antigravity (Gemini) thiết kế.
+
+## 2.6.0 – Cả lớp cùng chơi
+- **Nhà trò chơi** (ô lớn bên trái quảng trường, hoặc Điện thoại → Trò chơi): Bài Màu 2–6 bạn, Cờ vua 2 bạn, Tỉ phú Đảo 2–6 bạn, Ma Sói 5–12 bạn. Thiếu người thì thêm bạn ảo; bạn rời bàn hoặc hết giờ thì máy đi thay. Bài trên tay và vai chỉ gửi cho đúng bạn đó.
+- **Điện thoại đảo**: Bảng tin (đăng bài bằng câu có sẵn, thả tim), nhiệm vụ, chỗ các bạn đang chơi kèm nút "Đến chỗ bạn", lối tắt tới các mục khác. Không có chat tự do.
+- **Cầu Rồng** sang Đảo Học đường: rồng vàng phun lửa rồi phun nước khi bấm E ở đầu cầu; buổi tối tự diễn 10 phút một lần.
+- **Thuyền**: du thuyền hai tầng và thuyền buồm chạy trên vịnh, thuyền neo và thuyền thúng quanh đảo.
+- **Nhiệm vụ tuần** và **điểm chung của lớp**: lớp chạm 500, 1500, 3000, 6000 XP trong tuần thì mỗi bạn có góp đều được thưởng.
+- **7 hình in áo mới** của các thương hiệu tự nghĩ ra trên đảo và áo số 7, số 10.
+- Khối 1–5 cần 600 điểm (thay vì 850) để mở khoá trò chơi trong Phòng tin học.
+- Sửa: XP từ Sổ nhiệm vụ và Nhà của em nay được tính vào lịch học và XP tuần.
+
+## 2.5.2 – Nét hơn mà vẫn mượt
+- **Nhẹ – mượt** trên máy khoẻ: bắt đầu ở độ nét 1 (trước 0,75), có khử răng cưa; không giữ được 60 hình/giây mới hạ dần.
+- **Tự động** trên máy khoẻ: bắt đầu ở độ nét 1,5 (trước 1,25).
+- Máy từ 4 GB RAM hoặc 4 nhân trở xuống giữ như cũ. Lần vào đảo đầu tiên sẽ dò lại mức hợp với máy.
+
+## 2.5.1 – Máy yếu vẽ cây nhẹ hơn
+- Sửa: đảo dựng cây trước khi biết máy yếu hay mạnh nên máy yếu vẫn nhận cây chi tiết cao. Nay máy yếu dùng cây ít mặt hơn.
+
+## 2.5.0 – Đảo đồ chơi 3D
+- **Cả đảo đổi sang phong cách đồ chơi mềm**: cây tán tròn, thông kẹo, dừa mập, hoa năm cánh; công trình nhựa mịn, mỗi khu một màu mái; đường lát phiến bo tròn; quảng trường ngôi sao; biển hiệu bo tròn chữ đậm; trời và biển sáng hơn. Đảo trường, đảo nhà, sân kéo co, bàn cờ, bản đồ 2D/3D đổi theo.
+- **50 biểu tượng nhiều màu** thay cho nét mảnh một màu ở thanh nút, nhãn địa điểm, ghim bản đồ và hộp thoại (nhóm đầu do Codex vẽ).
+- **Giao diện trên đảo**: thẻ trắng bo lớn, tiêu đề xanh đậm, nút dày có gờ; tủ đồ, sổ nhiệm vụ, thú cưng, cài đặt, trạm xe cùng một kiểu.
+- Vị trí, vật cản, nhiệm vụ, mùa tuyết, ban đêm, ba mức đồ hoạ và ba góc nhìn giữ nguyên.
+
+## 2.4.0 – Đu quay, sưu tập cá, bản đồ 3D, cờ thám hiểm
+- **Đu quay** 16 chỗ gần bãi biển. Đang nắm tay thì bạn mình tự lên ngồi cùng và xuống cùng.
+- **Sổ cá** 24 loài (12 nước ngọt, 12 biển) có cỡ, độ hiếm, kỷ lục và một điều có thật về từng loài. Số loài hiện trên thẻ người chơi.
+- **Bản đồ 3D** kéo để xoay, lăn để phóng; vẫn chuyển về 2D được, máy yếu mặc định 2D.
+- **Cờ thám hiểm** trong Đấu trường: cả phòng cùng trả lời, ai đúng thì tung xúc xắc. 2–8 bạn, thêm được bạn ảo.
+- Sửa lỗi: kẹt nắm tay khi rớt mạng, lời mời cũ vẫn có hiệu lực sau khi buông tay, thưởng XP phòng đấu cộng lặp khi có bạn rời màn kết quả, rời phòng làm câu hỏi kết thúc sớm.
+
+## 2.3.0 – Nhân vật thú bông và chơi cùng nhau
+- 12 nhân vật thú bông lông mềm: gấu trúc, cáo, thỏ, mèo mướp, cún, gấu, hổ, trâu, sao la, voọc chà vá, cánh cụt, heo. Đội mũ, mặc áo, đeo cánh, lái xe được như nhân vật cũ; nhân vật cũ vẫn còn.
+- Bấm vào một bạn trên đảo để mở **Thẻ người chơi**: cấp, số lần thu hoạch, cho thú ăn, thời gian ở đảo.
+- **Nắm tay** đi theo nhau (tối đa 6 bạn), **nhảy đôi**, **xoa đầu**, đập tay. Nắm tay và nhảy đôi phải được bạn kia đồng ý.
+- Nhắn tin riêng bằng câu soạn sẵn, kết bạn, danh sách bạn đang ở trên đảo.
+- Mùa Giáng sinh: tuyết phủ đảo, cây và mái nhà; ném bóng tuyết (nút hoặc phím X).
+- Giao diện trên đảo: chữ tròn dễ đọc, thanh chức năng trắng có màu theo nút, bảng tên mới.
+
+## 2.2.0 – Ba góc nhìn trên đảo
+- Điều khiển nhân vật theo ba góc: **trên cao** (như cũ), **thứ ba** (sau lưng nhân vật) và **thứ nhất** (qua mắt nhân vật).
+- Đổi góc bằng phím P, nút "Góc nhìn", trong Cài đặt, hoặc lăn chuột vào gần / ra xa. Game nhớ góc nhìn đã chọn.
+- Góc thứ nhất: bấm vào cảnh để nhìn bằng chuột, Esc để lấy lại chuột. Mở bảng nào thì chuột tự nhả. Khi đi xe thì nhìn từ sau xe.
+- Góc thứ ba: camera tự né nhà, cây và mặt đất; lái xe thì tự quay về sau đuôi xe.
+- Hai góc mới nhìn gần hơn và bỏ qua vật quá nhỏ để đỡ nặng máy.
+- 2.1.3 (Nạp theo vùng, đồ hoạ đứng yên, sửa phím V):
+  - Sửa lỗi: đi bằng W A S D khi bật UniKey mà hiện thông báo nút V. UniKey kiểu "dùng clipboard" gõ chữ bằng Ctrl+V; nay đọc đúng chữ được dán. Chạm nhẹ V không còn hiện thông báo, phải giữ.
+  - three.js không còn hỏi lỗi sau từng shader: trước đây bước này chiếm khoảng 13 trên 20 giây chờ vào đảo ở máy thử.
+  - Đảo chỉ nạp vùng quanh nhân vật (stream.js), đi tới đâu nạp tiếp tới đó, gần trước xa sau. Vật ngoài tầm nhìn không vẽ.
+  - Đồ hoạ chỉ dò mức trong khoảng 15 giây đầu rồi đứng yên. Đang chơi chỉ hạ khi tụt hẳn dưới khoảng 42 hình/giây; không tự nâng giữa chừng.
+  - Trạm xe, Tủ đồ mở ngay, ảnh món đồ điền dần, mở lại dùng bộ vẽ cũ. Mô hình xe nhẹ hơn, gộp mảnh (1558 còn 599 lượt vẽ cho 12 xe). Khi mở cửa sổ có 3D riêng thì đảo phía sau thôi vẽ.
 - 2.1.2 (Hết khựng khi lướt camera):
   - Hình, ảnh, shader của cả đảo nạp sẵn ở màn "Đang dựng đảo". Trước đây lướt tới góc nào mới nạp góc đó nên khựng.
   - Đổi mức đồ hoạ không còn biên dịch lại shader (trước: 27–39 shader một lần, đứng hình). Chỉ nâng mức khi em đứng yên.

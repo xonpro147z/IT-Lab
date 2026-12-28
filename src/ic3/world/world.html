@@ -7,32 +7,34 @@
 <link rel="stylesheet" href="../../common.css">
 <link rel="stylesheet" href="../ic3.css">
 <link rel="stylesheet" href="world.css">
+<link rel="stylesheet" href="show.css">
+<link rel="stylesheet" href="flow.css">
+<link rel="stylesheet" href="play.css">
+<link rel="stylesheet" href="game.css"><link rel="stylesheet" href="mini.css"><link rel="stylesheet" href="eco.css"><link rel="stylesheet" href="petui.css"><link rel="stylesheet" href="home.css">
 <script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.js" } }</script>
 </head>
 <body class="world">
 <canvas id="cv"></canvas>
 <div id="labels"></div>
 
-<!-- HUD -->
-<div class="hud hud-me" id="hudMe" hidden></div>
-<div class="hud hud-quest" id="hudQuest" hidden></div>
-<div class="hud hud-top" id="hudTop" hidden>
-  <button class="chip sky" id="hudSky" title="Giờ & thời tiết – bấm để đổi"></button>
-  <span class="chip" id="hudNet" title="Kết nối máy giáo viên"></span>
-  <button class="rb" id="bHelp" title="Hướng dẫn (H)" data-ico="help"></button>
-  <button class="rb" id="bSound" title="Âm thanh, thời gian, thời tiết">🔊</button>
+<!-- HUD: nội dung do hud.js vẽ -->
+<button class="hud g-me" id="hudMe" hidden></button>
+<section class="hud g-quest" id="hudQuest" aria-label="Nhiệm vụ đang theo dõi" hidden></section>
+<div class="hud g-top" id="hudTop" hidden>
+  <button class="g-chip" id="hudCoin" hidden></button>
+  <button class="g-chip" id="hudSky"></button>
+  <button class="g-chip" id="hudNet"></button>
+  <button class="g-chip sq" id="bBell" data-tip="Thông báo"></button>
+  <button class="g-chip sq" id="bSound"></button>
+  <button class="g-chip sq" id="bSet" data-tip="Cài đặt"></button>
 </div>
-<div class="hud hud-map" id="hudMap" hidden><canvas id="mini" width="180" height="180"></canvas><b>IT ISLAND</b></div>
-<div class="hud hud-skills" id="hudSkills" hidden>
-  <button data-go="closet"><i data-ico="shirt"></i><span>Tủ đồ</span><kbd>T</kbd></button>
-  <button data-go="study"><i data-ico="book"></i><span>Ôn luyện</span><kbd>O</kbd></button>
-  <button data-go="arena"><i data-ico="swords"></i><span>Đấu trường</span><kbd>B</kbd></button>
-  <button data-go="board"><i data-ico="trophy"></i><span>Bảng vàng</span><kbd>L</kbd></button>
-  <button data-go="farm"><i data-ico="leaf"></i><span>Nông trại</span><kbd>N</kbd></button>
-</div>
-<div class="hud hud-acts" id="hudActs" hidden></div>
+<div class="hud g-map" id="hudMap" hidden><canvas id="mini" width="180" height="180" role="img" aria-label="Bản đồ nhỏ, bấm để mở bản đồ lớn"></canvas></div>
+<nav class="hud g-dock" id="hudDock" aria-label="Chức năng" hidden></nav>
+<div class="g-more" id="hudMore" role="menu" aria-label="Chức năng khác" hidden></div>
+<button class="g-show" id="hudShow" hidden>Hiện lại giao diện</button>
+<div class="g-news" id="hudNews" role="alert" hidden></div>
+<div id="gTip" role="tooltip" hidden></div>
 <div class="pop" id="pop" hidden></div>
-<div class="hud hud-home" id="hudHome" hidden><button data-nav="../../index.html"><i data-ico="home"></i>IT Island</button></div>
 <div class="prompt" id="prompt" hidden></div>
 <div class="bubble" id="bubble" hidden></div>
 
@@ -44,7 +46,27 @@
 <div class="ov" id="ovMap" hidden></div>
 <div class="ov ovFrame" id="ovFrame" hidden></div>
 <div id="arenaUI" hidden></div>
-<div id="loading"><div class="ld"><b>IT Island</b><span>Đang dựng đảo…</span><i></i></div></div>
+<div id="loading" role="status" aria-live="polite">
+  <div class="ld"><div class="ld-ring" id="ldRing"><i></i><img src="../../ui/logo.png" alt=""></div>
+    <div><b>IT Island</b><span id="ldT">Đang mở hòn đảo…</span><p id="ldTip"></p><button class="btn" id="ldRe" hidden>Thử lại</button></div></div>
+</div>
+<script>
+// Màn chờ chạy trước mọi mô-đun: bước nào xong thật thì một tấm mai sáng lên (ldStep), lỗi hoặc quá lâu thì có nút thử lại
+(() => {
+  const N = 6, $ = (i) => document.getElementById(i), TIPS = ['Giữ Shift để chạy nhanh hơn.', 'Bấm M để mở bản đồ, chọn một nơi là nhân vật tự đi tới.', 'Bấm P để đổi góc nhìn.', 'Ctrl + Z hoàn tác việc vừa làm, ở hầu hết phần mềm.', 'Ctrl + S để lưu bài. Lưu thường xuyên thì mất điện cũng không lo.', 'Mật khẩu tốt: dài, có chữ, có số, và không cho ai biết.', 'RAM là nơi máy tính nhớ tạm việc đang làm. Tắt máy là quên hết.', 'Windows + L khoá màn hình khi em rời máy.'];
+  const S = $('ldRing').style, set = (k, t) => { S.setProperty('--p', Math.min(1, k / N)); if (t) $('ldT').textContent = t; }; let k = 0;
+  $('ldTip').textContent = 'Mẹo: ' + TIPS[Math.floor(Date.now() / 6e4) % TIPS.length];
+  const fail = (t) => { if ($('loading').classList.contains('done')) return; $('ldT').textContent = t; $('ldRe').hidden = false; window.gfxFail = true; $('loading').classList.add('err'); }; $('ldRe').onclick = () => location.reload();
+  window.ldStep = (n, t) => { k = Math.max(k, n); set(k, t); }; let slow = setTimeout(() => fail('Đảo mở lâu hơn bình thường. Em chờ thêm hoặc bấm Thử lại.'), 60000);
+  window.ldDone = () => { clearTimeout(slow); set(N); $('loading').classList.add('done'); };
+  addEventListener('error', (e) => { if (e.message || (e.target && e.target.tagName === 'SCRIPT')) fail('Chưa mở được đảo. Em bấm Thử lại, vẫn lỗi thì báo thầy cô.'); }, true);
+  // Đổi đồ hoạ mà lần mở sau không vào nổi đảo: tự trả lại lựa chọn cũ (settings.js ghi 'thl.ic3.gfxTry' trước khi tải lại)
+  try { const t = JSON.parse(localStorage.getItem('thl.ic3.gfxTry')); if (t && t.n) { localStorage.setItem('thl.ic3.prefs', JSON.stringify(t.prev)); localStorage.removeItem('thl.ic3.gfxTry'); window.gfxBack = true; } else if (t) { t.n = 1; localStorage.setItem('thl.ic3.gfxTry', JSON.stringify(t));
+    // Rời trang bình thường (tải lại, đổi đồ hoạ lần nữa, về trang chủ) trước 6 giây không phải là lỗi: bộ vẽ sập thì trang không kịp chạy pagehide.
+    // Đã vào được đảo thì bỏ đánh dấu; còn đang tải thì cho qua một lần, lần thứ hai vẫn chưa vào nổi mới coi là hỏng.
+    addEventListener('pagehide', () => { try { const q = JSON.parse(localStorage.getItem('thl.ic3.gfxTry')); if (!q || !q.n || window.gfxFail) return; const inside = document.getElementById('loading').classList.contains('done'); if (inside || !q.early) localStorage.setItem('thl.ic3.gfxTry', JSON.stringify({ ...q, n: 0, early: inside ? 0 : 1 })); } catch {} }); } } catch {}
+})();
+</script>
 <div id="toast"></div>
 
 <script src="../../common.js"></script>

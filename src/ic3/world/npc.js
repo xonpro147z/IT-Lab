@@ -21,9 +21,9 @@ export function createNPCs(C) {
   const { W, nav, P } = C; const list = []; let names = [...NAMES].sort(() => Math.random() - 0.5), ni = 0;
   const v = new THREE.Vector3();
   function make(kind, o = {}) {
-    const look = randomLook(); look.back = 'none'; look.aura = 'none'; look.ride = 'none'; if (Math.random() < 0.75) { look.hat = 'none'; look.acc = 'none'; }
+    const look = randomLook(); look.back = 'none'; look.aura = 'none'; look.ride = 'none'; look.wear = Math.random() < 0.6 ? 'on' : 'off'; if (Math.random() < 0.75) { look.hat = 'none'; look.acc = 'none'; }
     if (Math.random() < 0.7) { look.top = 'uniform'; look.topColor = '#ffffff'; look.print = 'none'; look.bottomColor = pick(['#1a237e', '#263238', '#0d47a1', '#37474f']); }
-    if (kind === 'foot') { look.top = 'jersey'; look.topColor = o.team > 0 ? '#e53935' : '#1e88e5'; look.hat = 'none'; }
+    if (kind === 'foot') { look.top = 'jersey'; look.topColor = o.team > 0 ? '#e53935' : '#1e88e5'; look.hat = 'none'; look.wear = 'on'; }
     const name = names[ni++ % names.length], cls = o.cls || `Lớp ${6 + Math.floor(Math.random() * 4)}${'ABCDEF'[Math.floor(Math.random() * 6)]}`;
     const av = makeAvatar(look, { name, cls }); (o.grp || C.scene).add(av); av.userData.pose = 'idle';
     const n = { i: list.length, kind, av, name, cls, x: 0, z: 0, y: 0, face: 0, wait: Math.random() * 4, path: null, speed: 2.3 + Math.random() * 0.9, poseT: 0, talkT: 0, hiT: 0, ...o };
@@ -74,7 +74,8 @@ export function createNPCs(C) {
     for (const n of list) {
       n.mv = 0; const u = n.av.userData; n.talkT -= dt; n.hiT -= dt;
       const dp = Math.hypot(P.pos.x - n.x, P.pos.z - n.z);
-      if (n.kind === 'walk' && campLogic(n, dt)) { /* đang ở lửa trại */ }
+      if (n.hold) { const h = n.hold, dx = h.at[0] - n.x, dz = h.at[1] - n.z, d = Math.hypot(dx, dz), s = h.snap ? d : Math.min(d, Math.min(14, d * 9) * dt); if (d > 0.02) { n.x += (dx / d) * s; n.z += (dz / d) * s; } n.y = h.y; n.path = null; n.mv = h.mps; if (n.poseT <= 0) { n.face = h.f; u.pose = h.pose; } } /* đang nắm tay người chơi */
+      else if (n.kind === 'walk' && campLogic(n, dt)) { /* đang ở lửa trại */ }
       else if (n.kind === 'walk') {
         if (n.talkT > 0) { face(n, P.pos.x, P.pos.z, dt); }
         else if (n.path && n.path.length) { const w = n.path[0]; if (moveTo(n, w[0], w[1], n.speed, dt)) n.path.shift(); if (!n.path.length) { n.path = null; n.wait = 3 + Math.random() * 8; } }
@@ -82,7 +83,9 @@ export function createNPCs(C) {
           if (n.wait <= 0) { const s = spots[Math.floor(Math.random() * spots.length)]; n.path = nav.find(n.x, n.z, s[0] + (Math.random() - 0.5) * 2, s[1] + (Math.random() - 0.5) * 2); if (!n.path) n.wait = 2; } }
       } else if (n.kind === 'foot') {
         const F = n.F, B = balls.find((b) => b.F === F);
-        if (B && dp < 75) {
+        if (B && B.sh && dp < 75) { // các bạn thật đang đá chung: bạn máy ra ngoài biên xem, không chắn bóng
+          const sx = F.x + n.team * (n.role === 'def' ? 6 : 3), sz = F.z + F.d + 2.2; if (Math.hypot(sx - n.x, sz - n.z) > 0.4) moveTo(n, sx, sz, n.speed, dt); else face(n, B.p.x, B.p.z, dt);
+        } else if (B && dp < 75) {
           const gx = F.x + n.team * (F.w + 0.5), gz = F.z, bx = B.p.x, bz = B.p.z, dgx = gx - bx, dgz = gz - bz, dl = Math.hypot(dgx, dgz) || 1, ux = dgx / dl, uz = dgz / dl;
           let tx, tz, sp = n.speed;
           if (n.role === 'def' && Math.sign(bx - F.x) !== -n.team) { const ox = F.x - n.team * (F.w - 3); tx = (ox + bx) / 2; tz = (F.z + bz) / 2; sp *= 0.8; }
@@ -97,7 +100,7 @@ export function createNPCs(C) {
       // chỉ vẽ khi ở gần và tầng đang hiện
       const vis = !opts.hide && dp < (opts.far || 46) && (!n.grp || n.grp.visible);
       n.av.visible = vis;
-      if (vis) { n.av.position.set(n.x, n.y + (W.hAt ? W.hAt(n.x, n.z) : 0), n.z); n.av.rotation.y = n.face; u.speed = n.mv / 7.2; u.mps = n.mv; u.groundY = n.y; animate(n.av, dt); }
+      if (vis) { n.av.position.set(n.x, n.y + (W.hAt && !n.hold ? W.hAt(n.x, n.z) : 0), n.z); n.av.rotation.y = n.face; u.speed = n.mv / 7.2; u.mps = n.mv; u.groundY = n.y; animate(n.av, dt); }
     }
   }
   function talk(i) {
@@ -107,5 +110,5 @@ export function createNPCs(C) {
     const line = Math.random() < 0.25 ? `${pick(HI)} Mình là ${n.name}, ${n.cls.toLowerCase()}.` : pick(TIPS);
     C.bubble(n.av, line); return n;
   }
-  return { list, update, talk, kickers: () => list.filter((n) => n.kind === 'foot' || n.kind === 'walk').map((n) => ({ id: 'npc' + n.i, x: n.x, z: n.z })), get: (i) => list[i] };
+  return { list, update, talk, kickers: () => list.filter((n) => n.kind === 'foot' || n.kind === 'walk').map((n) => ({ id: 'npc' + n.i, av: n.av, x: n.x, z: n.z })), get: (i) => list[i] };
 }

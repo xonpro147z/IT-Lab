@@ -25,15 +25,19 @@ contextBridge.exposeInMainWorld('desktop', {
     hello: (p) => ipcRenderer.invoke('ic3:hello', p),
     leaderboard: (cls, period, kind) => ipcRenderer.invoke('ic3:leaderboard', { cls, period, kind }),
     accOut: () => ipcRenderer.invoke('ic3:acc:out'),
+    prof: (u, d) => ipcRenderer.invoke('ic3:prof', u, d), // tủ hồ sơ trên máy thầy cô
     bagSave: (u, bag) => ipcRenderer.invoke('ic3:bag:save', { u, bag }),
     bagLoad: (u) => ipcRenderer.invoke('ic3:bag:load', u),
+    eco: (d) => ipcRenderer.invoke('ic3:eco', d), // ví IT Coin ở máy thầy cô
     rank: (d) => ipcRenderer.invoke('ic3:rank', d),
     setHost: (h) => ipcRenderer.invoke('ic3:setHost', h),
     sets: () => ipcRenderer.invoke('ic3:sets'),
     season: () => ipcRenderer.invoke('ic3:season'),
+    sky: () => ipcRenderer.invoke('ic3:sky'),
+    aud: () => ipcRenderer.invoke('ic3:aud'),
     exportOutbox: (items) => ipcRenderer.invoke('ic3:exportOutbox', items),
     arenaJoin: (d) => ipcRenderer.invoke('ic3:arena:join', d),
-    arenaState: (code, pid) => ipcRenderer.invoke('ic3:arena:state', { code, pid }),
+    arenaState: (code, pid, rv, need) => ipcRenderer.invoke('ic3:arena:state', { code, pid, rv, need }),
     arenaAnswer: (d) => ipcRenderer.invoke('ic3:arena:answer', d),
     cloudInfo: () => ipcRenderer.invoke('ic3:cloud:info'),
     cloudSet: (text) => ipcRenderer.invoke('ic3:cloud:set', text),
@@ -49,6 +53,9 @@ contextBridge.exposeInMainWorld('desktop', {
     accGoogle: () => ipcRenderer.invoke('ic3:acc:google'),
     accPull: (u) => ipcRenderer.invoke('ic3:acc:pull', u),
     accPush: (d) => ipcRenderer.invoke('ic3:acc:push', d),
+    rt: (op, d) => ipcRenderer.invoke('ic3:rt', op, d), // trò chơi nhiều người (LAN)
+    rtPut: (d) => ipcRenderer.send('ic3:rt:put', d),
+    onRT: (cb) => ipcRenderer.on('ic3:rt', (_e, d) => cb(d)),
     onStudent: (cb) => ipcRenderer.on('ic3:student', (_e, d) => cb(d)),
     t: {
       hasPassword: () => ipcRenderer.invoke('ic3:t:hasPassword'),
@@ -77,6 +84,10 @@ contextBridge.exposeInMainWorld('desktop', {
         changePw: (old, next) => ipcRenderer.invoke('ic3:t:acct:pw', { old, next }),
       },
       season: (v) => ipcRenderer.invoke('ic3:t:season', v),
+      sky: (v) => ipcRenderer.invoke('ic3:t:sky', v),
+      aud: (v) => ipcRenderer.invoke('ic3:t:aud', v),
+      eco: (op, arg) => ipcRenderer.invoke('ic3:t:eco', { op, arg }),
+      rt: (op, arg) => ipcRenderer.invoke('ic3:t:rt', { op, arg }),
       login: (p) => ipcRenderer.invoke('ic3:t:login', p),
       setPassword: (o) => ipcRenderer.invoke('ic3:t:setPassword', o),
       info: () => ipcRenderer.invoke('ic3:t:info'),
@@ -105,6 +116,8 @@ contextBridge.exposeInMainWorld('desktop', {
       cloudPub: (id) => ipcRenderer.invoke('ic3:t:cloudPub', id),
       delSet: (id) => ipcRenderer.invoke('ic3:t:delSet', id),
       setMemes: (m) => ipcRenderer.invoke('ic3:t:setMemes', m),
+      match: (op, id, opt) => ipcRenderer.invoke('ic3:t:match', { op, id, opt }), // báo cáo các trận
+      bank: (op, d) => ipcRenderer.invoke('ic3:t:bank', { op, ...d }), // đọc, ghi Excel cho ngân hàng câu hỏi
       saveMedia: (bytes) => ipcRenderer.invoke('ic3:t:saveMedia', bytes),
       mediaFromUrl: (u) => ipcRenderer.invoke('ic3:t:mediaFromUrl', u),
       sample: (k) => ipcRenderer.invoke('ic3:t:sample', k),

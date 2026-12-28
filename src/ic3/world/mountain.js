@@ -51,7 +51,7 @@ export function createMountain(cv, opt = {}) {
       seen.add(p.pid); let c = C.get(p.pid);
       if (!c) { c = { pid: p.pid, t: p.t, shown: p.t, hop: 0, hue: p.hue ?? hueOf(p.pid) }; C.set(p.pid, c); }
       if (p.t > c.t + 1e-6) { c.hop = 1; if (p.me) burst(at(p.t), c.hue, 12); }
-      Object.assign(c, { t: p.t, name: p.name, me: !!p.me, done: p.done });
+      Object.assign(c, { t: p.t, name: p.name, me: !!p.me, done: p.done }); if (p.pic && p.pic !== c.src) { c.src = p.pic; c.img = new Image(); c.img.src = p.pic; }
     }
     for (const id of [...C.keys()]) if (!seen.has(id)) C.delete(id);
   }
@@ -142,7 +142,10 @@ export function createMountain(cv, opt = {}) {
     const moving = Math.abs(c.t - c.shown) > 0.002, hop = c.hop > 0 ? Math.sin((1 - c.hop) * Math.PI) * 40 : 0, bob = moving ? Math.abs(Math.sin(now / 85)) * 6 : 0;
     const x = p.x, y = p.y - hop - bob;
     g.fillStyle = 'rgba(20,40,50,.22)'; g.beginPath(); g.ellipse(x, p.y + 4, s * 0.95, s * 0.3, 0, 0, TAU); g.fill();
-    if (c.me) { g.strokeStyle = '#ffd34d'; g.lineWidth = 5; g.beginPath(); g.arc(x, y - s * 0.95, s * 1.25, 0, TAU); g.stroke(); }
+    if (c.me && !c.img) { g.strokeStyle = '#ffd34d'; g.lineWidth = 5; g.beginPath(); g.arc(x, y - s * 0.95, s * 1.25, 0, TAU); g.stroke(); }
+    const pic = c.img && c.img.complete && c.img.naturalWidth; if (pic) { // nhân vật của chính em, trong phù hiệu tròn viền màu riêng
+      const r = s * 1.12, cy = y - s * 1.05; g.fillStyle = '#eaf6ff'; g.beginPath(); g.arc(x, cy, r, 0, TAU); g.fill(); g.save(); g.clip(); g.drawImage(c.img, x - r, cy - r, r * 2, r * 2); g.restore(); g.strokeStyle = c.me ? '#ffb52b' : `hsl(${c.hue},62%,42%)`; g.lineWidth = c.me ? 6 : 4; g.beginPath(); g.arc(x, cy, r, 0, TAU); g.stroke();
+    } else {
     g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x, y - s * 0.8, s * 1.02, s * 0.92, 0, 0, TAU); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#1f2430'; g.beginPath(); g.ellipse(x - s * 0.3, y - s * 0.62, s * 0.11, s * 0.16, 0, 0, TAU); g.ellipse(x + s * 0.3, y - s * 0.62, s * 0.11, s * 0.16, 0, 0, TAU); g.fill();
@@ -151,6 +154,7 @@ export function createMountain(cv, opt = {}) {
     if (kind === 0) { g.strokeStyle = '#ffd84d'; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y - s * 2.05, s * 0.6, s * 0.17, 0, 0, TAU); g.stroke(); }
     if (kind === 1) { g.fillStyle = '#fff'; for (const d of [-0.5, 0, 0.5]) { const b = y - s * 1.65 + Math.abs(d) * s * 0.3; g.beginPath(); g.moveTo(x + d * s - s * 0.13, b); g.lineTo(x + d * s, b - s * 0.4); g.lineTo(x + d * s + s * 0.13, b); g.fill(); } }
     if (kind === 2) { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(x - s * 0.12, y - s * 1.8, s * 0.24, s * 0.75); }
+    }
     if (c.done) { g.fillStyle = '#ffd34d'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? s * 0.18 : s * 0.4; g.lineTo(x + s * 1.1 + Math.cos(a) * r, y - s * 1.9 + Math.sin(a) * r); } g.fill(); }
     if (c.me || C.size <= 16) { // đông người thì chỉ ghi tên em, tránh chữ chồng chữ
       const lab = c.me ? 'Em' : String(c.name || '').split(' ').pop(); g.font = `${c.me ? 800 : 700} 18px Inter,system-ui,sans-serif`; const w = g.measureText(lab).width + 16;

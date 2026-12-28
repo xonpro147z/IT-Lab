@@ -25,13 +25,14 @@ function rideThumb(id, col) {
 const CROP = { head: [1.72, 2.86, 0.62, 0.32], hat: [1.85, 3.45, 0.95, 0.35], acc: [1.5, 2.75, 0.55, 0.3], top: [0.72, 1.98, 0.72, 0.35], print: [0.85, 1.9, 0.5, 0.12], bottom: [0.02, 1.12, 0.62, 0.4], shoes: [0, 0.42, 0.44, 0.7], back: [0.4, 2.7, 1.7, Math.PI + 0.35], hand: [0.42, 1.62, 0.55, -0.55, 0.3] };
 const PRINTS = ['tee', 'hoodie', 'jacket', 'jersey', 'polo', 'sweater'];
 function avThumb(cat, id, L) {
-  const P = { ...L, aura: 'none', ride: 'none', back: 'none', hand: 'none', badge: 'off' }; if (cat !== 'head') { P[cat] = id; if (cat !== 'hat') P.hat = 'none'; } if (cat === 'print' && !PRINTS.includes(P.top)) P.top = 'tee';
+  const P = { ...L, aura: 'none', ride: 'none', back: 'none', hand: 'none', badge: 'off' }; if (cat !== 'head') { P[cat] = id; if (cat !== 'hat') P.hat = 'none'; if (cat === 'animal') P.acc = 'none'; } if (cat === 'print' && !PRINTS.includes(P.top)) P.top = 'tee';
   if (cat === 'bottom' || cat === 'shoes') P.top = 'tee'; if (cat === 'shoes') P.bottom = 'pants';
+  if (cat !== 'head' && cat !== 'animal') P.animal = 'none'; const pet = P.animal !== 'none';
   const k = cat + JSON.stringify(P); if (thumbs.has(k)) return thumbs.get(k);
   let url = '';
   try {
-    initTR(); const sq = cat === 'head'; TR.r.setSize(sq ? 160 : 192, sq ? 160 : 144, false); TR.cm.aspect = sq ? 1 : 4 / 3; TR.cm.updateProjectionMatrix();
-    const [y0, y1, hw, rot, ox = 0] = CROP[cat], av = makeAvatar(P); av.rotation.y = rot; TR.sc.add(av);
+    initTR(); const sq = cat === 'head' || cat === 'animal'; TR.r.setSize(sq ? 160 : 192, sq ? 160 : 144, false); TR.cm.aspect = sq ? 1 : 4 / 3; TR.cm.updateProjectionMatrix();
+    const [y0, y1, hw, rot, ox = 0] = pet ? [1.5, 3.3, 0.9, 0.25] : CROP[cat === 'animal' ? 'head' : cat], av = makeAvatar(P); av.rotation.y = rot; TR.sc.add(av);
     const f = Math.tan(THREE.MathUtils.degToRad(14)), dist = Math.max((y1 - y0) / 2 / f, hw / f / TR.cm.aspect) + 0.4, cy = (y0 + y1) / 2;
     TR.cm.position.set(ox, cy + dist * 0.12, dist); TR.cm.lookAt(ox, cy, 0);
     TR.r.render(TR.sc, TR.cm); url = TR.r.domElement.toDataURL('image/png'); TR.sc.remove(av); disposeAvatar(av);
@@ -43,6 +44,7 @@ function avThumb(cat, id, L) {
 const img3d = (u) => `<img src="${u}" alt="" style="width:100%;height:100%;object-fit:contain" draggable="false">`;
 // Ảnh đại diện 2D (SVG) vẽ từ bộ đồ của nhân vật – dùng cho danh sách người chơi, trang giáo viên
 const SKIN = '#f6c9a0';
+export const portraitURL = (look = {}) => avThumb('head', '', sanitize(look)) || '';
 export function portrait(look = {}, size = 44) {
   const u = avThumb('head', '', sanitize(look)); if (u) return `<img class="av3d" src="${u}" width="${size}" height="${size}" alt="" draggable="false">`;
   // không có WebGL: vẽ phẳng
@@ -117,17 +119,19 @@ export function portrait(look = {}, size = 44) {
 export function itemIcon(cat, id, L = {}, size = 58) {
   const svg = (inner) => `<svg viewBox="0 0 48 48" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
   if (id === 'none' && ['acc', 'back', 'hand', 'print'].includes(cat)) return svg('<path d="M15 15l18 18M33 15L15 33" stroke="#9aa3b5" stroke-width="4" stroke-linecap="round"/>');
-  if (['hat', 'top', 'print', 'bottom', 'shoes', 'acc', 'back', 'hand'].includes(cat)) { const u = avThumb(cat, id, L); return u ? img3d(u) : svg(''); }
+  if (['animal', 'hat', 'top', 'print', 'bottom', 'shoes', 'acc', 'back', 'hand'].includes(cat)) { const u = avThumb(cat, id, L); return u ? img3d(u) : svg(''); }
   if (cat === 'aura') {
     const ac = L.auraColor || '#ffe066';
-    const AU = { none: ['', '✖️'], glow: [ac, '✨'], sparkle: ['#ffffff', '✨'], hearts: ['#ff7eb6', '💗'], leaves: ['#7cb342', '🍃'], bubbles: ['#80d8ff', '🫧'], stars: ['#ffd400', '⭐'], ice: ['#81d4fa', '❄️'], fire: ['#ff6d00', '🔥'], electric: ['#40c4ff', '⚡'], rainbow: ['url(#ar)', '🌈'], galaxy: ['#7c4dff', '🌌'], divine: ['#ffd54f', '🌟'] };
+    const AU = { none: ['', '✖️'], glow: [ac, '✨'], sparkle: ['#ffffff', '✨'], hearts: ['#ff7eb6', '💗'], leaves: ['#7cb342', '🍃'], bubbles: ['#80d8ff', '🫧'], stars: ['#ffd400', '⭐'], ice: ['#81d4fa', '❄️'], fire: ['#ff6d00', '🔥'], electric: ['#40c4ff', '⚡'], rainbow: ['url(#ar)', '🌈'], galaxy: ['#7c4dff', '🌌'], divine: ['#ffd54f', '🌟'], pixels: ['#4fd6c0', '🟨'], notes: ['#a58aff', '🎵'] };
     const [c, e] = AU[id] || AU.none;
     return svg(`${id === 'rainbow' ? '<defs><linearGradient id="ar"><stop offset="0" stop-color="#ff5252"/><stop offset=".5" stop-color="#ffd400"/><stop offset="1" stop-color="#7c4dff"/></linearGradient></defs>' : ''}${c ? `<ellipse cx="24" cy="36" rx="19" ry="7" fill="none" stroke="${c}" stroke-width="4"/>` : ''}<text x="24" y="${c ? 26 : 33}" font-size="${c ? 18 : 24}" text-anchor="middle">${e}</text>`);
   }
+  if (cat === 'wear') return svg(`<path d="M16 9l-10 6 4 9 4-2v18h20V22l4 2 4-9-10-6q-8 6-16 0z" fill="${id === 'on' ? L.topColor || '#1e88e5' : 'none'}" stroke="#9aa3b5" stroke-width="2.5" stroke-linejoin="round"/>`);
   if (cat === 'badge') {
     const E = { on: '🪪', off: '🚫' };
     return svg(`<text x="24" y="34" font-size="28" text-anchor="middle">${E[id] || '❔'}</text>`);
   }
+  if (cat === 'frame') return `<span class="fr-ic" data-frame="${id}"></span>`;
   if (cat === 'ride') {
     const R = { none: '✖️', skate: '🛹', bike: '🚲', scooter: '🛴', moto: '🛵', kart: '🏎️', car: '🚗', cloud: '☁️', ufo: '🛸' };
     if (id !== 'none') { const u = rideThumb(id, L.rideColor || '#e53935'); if (u) return `<img src="${u}" alt="" style="width:100%;height:100%;object-fit:contain" draggable="false">`; }

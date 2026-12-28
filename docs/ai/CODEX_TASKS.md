@@ -1,0 +1,34 @@
+# Việc của Codex
+Codex đọc được thư mục `~/IT-Lab` trên máy thầy cô và trả lời bằng chữ, không sửa tệp.
+## X-01: Rà soát mất dữ liệu khi máy thầy cô tắt
+- **AI phụ trách:** Codex
+- **Được sửa:** Không sửa tệp, chỉ báo cáo
+- **Tệp liên quan:** `lan.js`, `quiz/engine.js`, `quiz/test.js`, `flow-client.js`
+- **Phụ thuộc:** Không
+- **Yêu cầu:** Chỉ ra nơi mất, tệp và lý do
+- **Nghiệm thu:** Mỗi nhận định có chỗ trong mã
+- **Lệnh kiểm thử:** Không
+- **Trạng thái:** DONE
+- **Kết quả thực tế:** Tìm ra: báo nhận trước khi ghi đĩa, bản lưu bị xoá trước khi ghi xong kết quả, nhận đáp án sau giờ, bản cũ ghi đè bản mới, hàng đợi của máy em bỏ bớt bài, bài thử tải kiểm quá lỏng. Claude đã sửa và viết bài thử
+
+## X-02: Rà soát cân bằng năm trò
+- **AI phụ trách:** Codex
+- **Được sửa:** Không sửa tệp
+- **Tệp liên quan:** Bản mô tả luật
+- **Phụ thuộc:** Không
+- **Yêu cầu:** Con số cụ thể, lý do
+- **Nghiệm thu:** Có phương án thay thế
+- **Lệnh kiểm thử:** Không
+- **Trạng thái:** DONE
+- **Kết quả thực tế:** Các con số được dùng: lực kéo, bệ nhảy, dây leo, số chìa khoá, thời gian bảo vệ, điểm hạ gục, điều kiện cướp ô
+
+## X-03: Đọc lại mã 2.21.1
+- **AI phụ trách:** Codex
+- **Được sửa:** Không sửa tệp
+- **Tệp liên quan:** `quiz/{play,grid,duel,summit,safe,energy,keep}.js`, `play-client.js`
+- **Phụ thuộc:** Thầy cô giải nén 2.21.1 vào `~/IT-Lab` trước, vì Codex chỉ đọc được bản trên máy đó
+- **Yêu cầu:** Tìm lỗi thật, không góp ý phong cách
+- **Nghiệm thu:** Danh sách lỗi kèm cách tái hiện
+- **Lệnh kiểm thử:** `node --test test/unit/*.test.js`
+- **Trạng thái:** TODO
+- **Kết quả thực tế:** Chưa làm

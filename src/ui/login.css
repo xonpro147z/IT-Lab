@@ -13,3 +13,4 @@
 @media (max-width: 900px) { .login .isle { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .login .steps .on i { animation-duration: 3s !important; } }
 .login .ds-container { position: relative; z-index: 1; }
+.login .brand .net { margin-left: auto; font-size: 13px; font-family: var(--font); }

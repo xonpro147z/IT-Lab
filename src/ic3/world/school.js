@@ -5,10 +5,14 @@
 import * as THREE from 'three';
 import { makeFire, makeFountain, pavingMat } from './nature.js';
 import { plantIsland2, chunked } from './scenery.js';
+import { env2, addGround, GCOL, cutable } from './envkit.js';
+import { placeProps } from './env2.js';
 import { plainKey } from './perf.js';
 import { bakeInto } from './map.js';
 import { fbm } from './terrain.js';
-import { put, flushKit, grain, groundMat, roadAttr, tileRoof, solarRoof, kmat } from './isle.js';
+import { arch2 } from './archkit.js';
+import { pitchTex, hoopNet } from './ballgame.js';
+import { put, ARCH, flushKit, grain, groundMat, roadAttr, tileRoof, solarRoof, kmat } from './isle.js';
 
 export const ISLAND2 = { x: 140, z: -140, r: 72 };
 export const BRIDGE = { a: [60, -60], b: [94, -94], w: 2.7, y: 0.3 };
@@ -77,7 +81,7 @@ function mergeGroup(grp) {
 
 const LANES = [[94, -94, PLAZA.x, PLAZA.z, 6], [104, -167, 104, -228, 3.4], [172, -167, 172, -228, 3.4], [84, -228.5, 208, -228.5, 4], [PLAZA.x, PLAZA.z, 93, -142, 3.2], [PLAZA.x, PLAZA.z, 111, -128, 3.2], [111, -128, 111, -167, 3.2], [111, -132, 182, -133, 3.2], [PLAZA.x, PLAZA.z, 130, -111, 3.2]];
 export function buildSchool(W, H) {
-  const { scene, root, dyn, mesh, mat, col, wallCol, label, seat, tree, rnd } = H;
+  const { scene, root, dyn, mesh, mat, col, wallCol, label, seat, tree, rnd } = H, A2 = arch2(), AR = ARCH.set, ghost = () => new THREE.Object3D(); // A2: kiến trúc mới lo phần nhìn, ở đây chỉ còn va chạm, chỗ ngồi, nhãn
   const I = ISLAND2, bg = new THREE.Group(); scene.add(bg);
   W.roofs = []; W.hoops = []; W.pcs = []; W.floors = []; W.ramps = []; W.classSeats = []; W.labSeats = []; W.standSeats = [];
   const colY = (x, z, r, y0, y1) => W.colliders.push({ x, z, r, y0, y1 });
@@ -91,11 +95,12 @@ export function buildSchool(W, H) {
   { // mặt đất liền một tấm cho cả đảo ghép: cỏ thảo nguyên ấm, lốm đốm cỏ khô
     const bx0 = Math.min(...CIRC.map((c) => c.x - c.r - 2)), bx1 = Math.max(...CIRC.map((c) => c.x + c.r + 2)), bz0 = Math.min(...CIRC.map((c) => c.z - c.r - 2)), bz1 = Math.max(...CIRC.map((c) => c.z + c.r + 2));
     const geo = new THREE.PlaneGeometry(bx1 - bx0, bz1 - bz0, Math.ceil(bx1 - bx0), Math.ceil(bz1 - bz0)).rotateX(-Math.PI / 2); geo.translate((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2);
-    const P = geo.attributes.position, C = new Float32Array(P.count * 3), g1 = new THREE.Color('#79ad4c'), g2 = new THREE.Color('#a3c45a'), dry = new THREE.Color('#c9b862'), c = new THREE.Color();
+    const P = geo.attributes.position, C = new Float32Array(P.count * 3), g1 = new THREE.Color(env2() ? GCOL.G1 : '#86cf55'), g2 = new THREE.Color(env2() ? GCOL.G2 : '#a6e06a'), dry = new THREE.Color(env2() ? GCOL.DRY : '#c4e66c'), c = new THREE.Color();
     for (let k = 0; k < P.count; k++) { const x = P.getX(k), z = P.getZ(k); c.copy(g1).lerp(g2, Math.min(1, Math.max(0, (fbm(x * 0.05, z * 0.05) - 0.35) * 3))).lerp(dry, Math.max(0, fbm(x * 0.025 + 9, z * 0.025) - 0.55) * 2.2); C.set([c.r, c.g, c.b], k * 3); }
     geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); const ix = geo.index.array, keep = [];
     for (let t = 0; t < ix.length; t += 3) if ([0, 1, 2].every((q) => inU(P.getX(ix[t + q]), P.getZ(ix[t + q]), -1.2))) keep.push(ix[t], ix[t + 1], ix[t + 2]);
     geo.setIndex(keep); geo.computeVertexNormals(); roadAttr(geo, { paths: LANES, rects: [[YARD.x0, YARD.z0, YARD.x1, YARD.z1]], discs: [[PLAZA.x, PLAZA.z, 9]] }); const gm = new THREE.Mesh(geo, groundMat()); gm.receiveShadow = true; gm.position.y = -0.005; gm.userData.noMerge = true; scene.add(gm);
+    if (env2()) addGround(W, gm, { x: (bx0 + bx1) / 2, z: (bz0 + bz1) / 2, s: Math.max(bx1 - bx0, bz1 - bz0) + 2 }, { hAt: () => 0, inside: (x, z) => inU(x, z, 1.6), bare: () => false, road: (x, z) => { let d = Math.min(Math.hypot(x - PLAZA.x, z - PLAZA.z) - 9, Math.max(YARD.x0 - x, x - YARD.x1, YARD.z0 - z, z - YARD.z1)); for (const [a, b, c, e, w] of LANES) { const dx = c - a, dz = e - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - a - dx * t, z - b - dz * t) - w / 2); } return d; } });
   }
   // ---------- cầu ----------
   {
@@ -107,7 +112,7 @@ export function buildSchool(W, H) {
   // ---------- cổng trường & quảng trường ----------
   {
     // cổng trường kiểu bảng tên mái cong: 2 trụ lớn màu kem, chân đá xám, bảng tên chữ vàng nổi, cờ trên đỉnh
-    const gx = 97.6, gz = -97.6, g = new THREE.Group(); g.position.set(gx, 0, gz); g.rotation.y = -Math.PI / 4; root.add(g);
+    const mesh = A2 ? ghost : H.mesh, gx = 97.6, gz = -97.6, g = new THREE.Group(); g.position.set(gx, 0, gz); g.rotation.y = -Math.PI / 4; root.add(g);
     const cream = mat('#efe3c2', { flatShading: false }), cream2 = mat('#e2d3ad', { flatShading: false }), granite = mat('#3f4448'), gold = mat('#d4a62a', { metalness: 0.6, roughness: 0.35 });
     for (const s of [-1, 1]) { const px = s * 6.2;
       mesh(new THREE.BoxGeometry(2.6, 1.3, 2.6), granite, px, 0.65, 0, g); mesh(new THREE.BoxGeometry(2.2, 6.6, 2.2), cream, px, 4.6, 0, g);
@@ -119,24 +124,24 @@ export function buildSchool(W, H) {
     const sh = new THREE.Shape(); sh.moveTo(-8.2, 0); sh.lineTo(8.2, 0); sh.quadraticCurveTo(8.9, 0.6, 9.3, 2.6); sh.quadraticCurveTo(8.4, 2.4, 7.6, 2.9); sh.lineTo(1.6, 3.3); sh.quadraticCurveTo(0, 3.9, -1.6, 3.3); sh.lineTo(-7.6, 2.9); sh.quadraticCurveTo(-8.4, 2.4, -9.3, 2.6); sh.quadraticCurveTo(-8.9, 0.6, -8.2, 0);
     const board = mesh(new THREE.ExtrudeGeometry(sh, { depth: 1.1, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2, curveSegments: 10 }), cream, 0, 8.6, -0.55, g);
     mesh(new THREE.BoxGeometry(16, 0.35, 1.5), cream2, 0, 8.45, 0, g); for (let k = -3; k <= 3; k++) mesh(new THREE.BoxGeometry(0.4, 0.9, 1.0), cream2, k * 2.1, 7.95, 0.1, g); // dầm & con sơn
-    const T = canvasTex(1536, 360, (q, Wd, Hd) => { q.fillStyle = '#efe3c2'; q.fillRect(0, 0, Wd, Hd); q.strokeStyle = '#c9b78c'; q.lineWidth = 6; q.strokeRect(14, 14, Wd - 28, Hd - 28);
-      const txt = (t, size, y, w = 0.9) => { q.font = `800 ${size}px Georgia, 'Times New Roman', serif`; let s = size; while (q.measureText(t).width > Wd * w && s > 20) { s -= 4; q.font = `800 ${s}px Georgia, 'Times New Roman', serif`; } q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#8a6418'; q.fillText(t, Wd / 2 + 3, y + 4); const gr = q.createLinearGradient(0, y - s / 2, 0, y + s / 2); gr.addColorStop(0, '#ffe58a'); gr.addColorStop(0.5, '#d9a52a'); gr.addColorStop(1, '#a9781a'); q.fillStyle = gr; q.fillText(t, Wd / 2, y); };
+    const T = canvasTex(1536, 360, (q, Wd, Hd) => { q.fillStyle = A2 ? '#fff6e2' : '#efe3c2'; q.fillRect(0, 0, Wd, Hd); q.strokeStyle = A2 ? '#3f8ee6' : '#c9b78c'; q.lineWidth = 6; q.strokeRect(14, 14, Wd - 28, Hd - 28);
+      const txt = (t, size, y, w = 0.9) => { q.font = `800 ${size}px Georgia, 'Times New Roman', serif`; let s = size; while (q.measureText(t).width > Wd * w && s > 20) { s -= 4; q.font = `800 ${s}px Georgia, 'Times New Roman', serif`; } q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = A2 ? '#ffd98a' : '#8a6418'; q.fillText(t, Wd / 2 + 3, y + 4); const gr = q.createLinearGradient(0, y - s / 2, 0, y + s / 2); gr.addColorStop(0, '#ffe58a'); gr.addColorStop(0.5, '#d9a52a'); gr.addColorStop(1, '#a9781a'); q.fillStyle = A2 ? '#2f4a86' : gr; q.fillText(t, Wd / 2, y); };
       txt('PHÒNG GIÁO DỤC – ĐÀO TẠO IT ISLAND', 42, 62, 0.6); txt('TRƯỜNG TRUNG HỌC CƠ SỞ', 66, 132, 0.75); txt('IT ISLAND', 150, 255, 0.7); });
-    const panel = mesh(new THREE.PlaneGeometry(14.2, 3.3), new THREE.MeshStandardMaterial({ map: T, roughness: 0.6 }), 0, 10.25, 0.64, g, false);
-    const back = panel.clone(); back.rotation.y = Math.PI; back.position.z = -0.64; g.add(back);
+    const panel = H.mesh(new THREE.PlaneGeometry(14.2, 3.3), new THREE.MeshStandardMaterial({ map: T, roughness: 0.6 }), 0, 10.25, 0.64, g, false); if (A2) { AR.at('cong', gx, 0, gz, -Math.PI / 4); panel.scale.set(0.6, 0.52, 1); panel.position.set(0, 7.42, 0.27); }
+    const back = panel.clone(); back.rotation.y = Math.PI; back.position.z = -panel.position.z; g.add(back);
     // cờ trên đỉnh bảng
-    for (const s of [-1, 1]) { mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.4, 6), mat('#dfe3e6', { metalness: 0.6 }), s * 0.7, 13.7, 0, g); const f = mesh(new THREE.BoxGeometry(1.4, 0.93, 0.03), new THREE.MeshStandardMaterial({ map: flagTex(s < 0 ? 'vn' : 'dang'), roughness: 0.8, emissive: '#3a0000', emissiveIntensity: 0.15 }), s * 0.7 + 0.72, 14.9, 0, dyn); f.position.applyMatrix4(g.matrixWorld.compose(g.position, g.quaternion, g.scale)); f.rotation.y = -Math.PI / 4; W.updaters.push((t) => { f.rotation.y = -Math.PI / 4 + Math.sin(t * 2.6 + s) * 0.2; }); }
+    for (const s of [-1, 1]) { mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.4, 6), mat('#dfe3e6', { metalness: 0.6 }), s * 0.7, 13.7, 0, g); const f = H.mesh(new THREE.BoxGeometry(1.4, 0.93, 0.03), new THREE.MeshStandardMaterial({ map: flagTex(s < 0 ? 'vn' : 'dang'), roughness: 0.8, emissive: '#3a0000', emissiveIntensity: 0.15 }), A2 ? s * 6.2 + 0.72 : s * 0.7 + 0.72, A2 ? 10.9 : 14.9, 0, dyn); if (A2) H.mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.2, 8), mat('#fff6e6'), s * 6.2, 9.9, 0, g); f.position.applyMatrix4(g.matrixWorld.compose(g.position, g.quaternion, g.scale)); f.rotation.y = -Math.PI / 4; W.updaters.push((t) => { f.rotation.y = -Math.PI / 4 + Math.sin(t * 2.6 + s) * 0.2; }); }
     // hai cánh cổng sắt mở vào trong
     for (const s of [-1, 1]) { const leaf = new THREE.Group(); leaf.position.set(s * 4.95, 0, 0); leaf.rotation.y = s * 1.25; g.add(leaf); mesh(new THREE.BoxGeometry(4.6, 0.12, 0.1), gold, -s * 2.3, 0.4, 0, leaf); mesh(new THREE.BoxGeometry(4.6, 0.12, 0.1), gold, -s * 2.3, 3.4, 0, leaf); for (let k = 0; k < 14; k++) mesh(new THREE.BoxGeometry(0.06, 3.3, 0.06), mat('#c9cdd1', { metalness: 0.7 }), -s * (0.2 + k * 0.32), 1.9, 0, leaf); }
   }
   mesh(new THREE.CylinderGeometry(9, 9, 0.12, 48), pavingMat(), PLAZA.x, 0.02, PLAZA.z, root, false);
   { // đài phun nước: cùng mẫu với quảng trường đảo chính (bồn đá 2 tầng, tia nước, gợn sóng)
-    const { x, z } = PLAZA, F = makeFountain(); F.group.position.set(x, 0, z); dyn.add(F.group); let lt = 0;
+    const { x, z } = PLAZA, F = makeFountain(); F.group.position.set(x, 0, z); dyn.add(F.group); if (A2) { AR.at('be_phun', x, 0, z); } let lt = 0;
     W.updaters.push((t) => { const dt = Math.min(0.05, t - lt || 0.016); lt = t; F.update(dt, t); }); col(x, z, 2.9);
   }
   // sân trường lát gạch trước toà nhà
   // cột cờ giữa sân trường
-  { const fx = 138, fz = -173; mesh(new THREE.CylinderGeometry(1.6, 1.9, 0.5, 14), mat('#cfc6b6'), fx, 0.25, fz, root); mesh(new THREE.CylinderGeometry(0.12, 0.14, 9, 8), mat('#eceff1', { metalness: 0.5 }), fx, 4.8, fz, root); const f = mesh(new THREE.BoxGeometry(2.4, 1.6, 0.05), new THREE.MeshStandardMaterial({ map: flagTex('vn'), roughness: 0.8, side: THREE.DoubleSide }), fx + 1.25, 8.4, fz, dyn); W.updaters.push((t) => { f.rotation.y = Math.sin(t * 2) * 0.2; }); col(fx, fz, 1.9); }
+  { const mesh = A2 ? ghost : H.mesh, fx = 138, fz = -173; if (A2) { AR.at('cot_co', fx, 0, fz); AR.at('san', (YARD.x0 + YARD.x1) / 2, 0, (YARD.z0 + YARD.z1) / 2); } mesh(new THREE.CylinderGeometry(1.6, 1.9, 0.5, 14), mat('#cfc6b6'), fx, 0.25, fz, root); mesh(new THREE.CylinderGeometry(0.12, 0.14, 9, 8), mat('#eceff1', { metalness: 0.5 }), fx, 4.8, fz, root); const f = H.mesh(new THREE.BoxGeometry(2.4, 1.6, 0.05), new THREE.MeshStandardMaterial({ map: flagTex('vn'), roughness: 0.8, side: THREE.DoubleSide }), fx + 1.25, 8.4, fz, dyn); W.updaters.push((t) => { f.rotation.y = Math.sin(t * 2) * 0.2; }); col(fx, fz, 1.9); }
   // ghế đá & bồn cây quanh sân trường
   for (const x of [116, 126, 150, 160]) { put('bench', root, x, 0, -169.5); seatF(x - 0.5, -169.5, 0.6, 0, 'bench', 0); seatF(x + 0.5, -169.5, 0.6, 0, 'bench', 0); col(x, -169.5, 0.6); }
   for (const x of [121, 155]) { mesh(new THREE.CylinderGeometry(1.5, 1.6, 0.6, 12), mat('#a1887f'), x, 0.3, -176, root); tree(x, -176, 'round', 1.0); col(x, -176, 1.6); }
@@ -239,6 +244,7 @@ export function buildSchool(W, H) {
     const sg = new THREE.Mesh(new THREE.BoxGeometry(Math.min(12, w - 4), 1.3, 0.2), new THREE.MeshStandardMaterial({ map: signTex(sign, wallCol0 === '#ffffff' ? '#1565c0' : '#c62828', '#ffffff', 1024, 120, 80), roughness: 0.8 })); sg.position.set((d0 + d1) / 2, h + 0.2, B.z1 + 0.35); g.add(sg);
     const roof = new THREE.Group(); g.add(roof); const R = roofKind === 'gable' ? tileRoof(d + 2.4, w + 2.6, 4.2, roofCol, kmat('cream')) : solarRoof(w + 1.6, d + 1.8, 4.6); R.position.set(cx, h + 0.05, cz); if (roofKind === 'gable') R.rotation.y = Math.PI / 2; roof.add(R);
     for (const s2 of [-1, 1]) for (let k = -w / 2 + 2; k < w / 2; k += 4.2) if (s2 < 0 || Math.abs(cx + k - (d0 + d1) / 2) > 8) put('creeper', roof, cx + k, h + 0.1, cz + s2 * (d / 2 + 0.7), s2 > 0 ? 0 : Math.PI);
+    if (A2) { while (g.children.length) g.remove(g.children[0]); g.add(roof); roof.clear(); const K = name === 'lab' ? 'tin' : 'thi'; for (const [p, q, i] of [['_tuong', ''], ['_sanh', ''], ['_mai', 'mai'], ['_noi', '', true]]) AR.at(K + p, cx, 0, cz, 0, { grp: name + q, int: !!i, tint: roofCol }); sg.position.y = name === 'lab' ? 3.86 : 4.3; sg.position.z = B.z1 + (name === 'lab' ? 2.82 : 3.62); cutable(sg.material); sg.scale.set(name === 'lab' ? 0.5 : 0.72, name === 'lab' ? 0.44 : 0.5, 1); g.add(sg); }
     wallCol(B.x0, B.z0, B.x1, B.z0, 0.4); wallCol(B.x0, B.z0, B.x0, B.z1, 0.4); wallCol(B.x1, B.z0, B.x1, B.z1, 0.4); wallCol(B.x0, B.z1, d0 - 0.2, B.z1, 0.4); wallCol(d1 + 0.2, B.z1, B.x1, B.z1, 0.4);
     W.roofs.push({ B, roof, wallM, trimM, glassM, name });
     return g;
@@ -246,7 +252,7 @@ export function buildSchool(W, H) {
 
   // ======================= PHÒNG TIN HỌC (48 máy) =======================
   {
-    const B = LAB; shell(B, 4.4, '#ffffff', 'gable', '#1565c0', 'lab', '💻 PHÒNG TIN HỌC');
+    const mesh = A2 ? ghost : H.mesh, B = LAB; shell(B, 4.4, '#ffffff', 'gable', '#1565c0', 'lab', '💻 PHÒNG TIN HỌC');
     const floorT = canvasTex(64, 64, (g) => { g.fillStyle = '#eceff1'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#cfd8dc'; g.fillRect(0, 0, 64, 2); g.fillRect(0, 0, 2, 64); g.fillStyle = '#e3e8ea'; g.fillRect(2, 2, 30, 30); g.fillRect(34, 34, 30, 30); }, [(B.x1 - B.x0) / 2, (B.z1 - B.z0) / 2]);
     const fl = mesh(new THREE.PlaneGeometry(B.x1 - B.x0, B.z1 - B.z0), new THREE.MeshStandardMaterial({ map: floorT, roughness: 0.6 }), (B.x0 + B.x1) / 2, 0.05, (B.z0 + B.z1) / 2, root, false); fl.rotation.x = -Math.PI / 2;
     // bảng, màn chiếu, máy chiếu, bàn giáo viên
@@ -255,11 +261,12 @@ export function buildSchool(W, H) {
     mesh(new THREE.BoxGeometry(0.6, 0.25, 0.5), mat('#eeeeee'), 94.5, 4.0, B.z0 + 5, root);
     mesh(new THREE.BoxGeometry(3, 0.8, 1.1), mat('#8d6e63'), 88, 0.4, B.z0 + 2.6, root); mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), mat('#212121'), 88, 1.05, B.z0 + 2.3, root); col(87.2, B.z0 + 2.6, 0.75); col(88.8, B.z0 + 2.6, 0.75);
     // 6 dãy × 8 máy (2 khối 4 máy, lối đi ở giữa)
-    const scrM = new THREE.MeshBasicMaterial({ map: screenTex('lock') });
+    const scrM = new THREE.MeshBasicMaterial({ map: screenTex('lock') }); if (A2) labScreens(bg, W);
     const XS = [82.9, 84.5, 86.1, 87.7, 92.3, 93.9, 95.5, 97.1], ZS = [-160, -157.3, -154.6, -151.9, -149.2, -146.5];
     for (const z of ZS) {
-      for (const [a, b] of [[82.1, 88.5], [91.5, 97.9]]) { mesh(new THREE.BoxGeometry(b - a, 0.08, 0.9), mat('#f5f5f5'), (a + b) / 2, 0.76, z, root); for (const lx of [a + 0.06, (a + b) / 2, b - 0.06]) mesh(new THREE.BoxGeometry(0.06, 0.74, 0.84), mat('#9e9e9e'), lx, 0.37, z, root); mesh(new THREE.BoxGeometry(b - a, 0.5, 0.04), mat('#cfd8dc'), (a + b) / 2, 0.45, z - 0.4, root); { const n0 = W.colliders.length; wallCol(a + 0.35, z, b - 0.35, z, 0.42); for (let q = n0; q < W.colliders.length; q++) W.colliders[q].soft = true; } }
+      for (const [a, b] of [[82.1, 88.5], [91.5, 97.9]]) { if (A2) AR.at('tin_ban', (a + b) / 2, 0, z, 0, { grp: 'lab', int: true }); mesh(new THREE.BoxGeometry(b - a, 0.08, 0.9), mat('#f5f5f5'), (a + b) / 2, 0.76, z, root); for (const lx of [a + 0.06, (a + b) / 2, b - 0.06]) mesh(new THREE.BoxGeometry(0.06, 0.74, 0.84), mat('#9e9e9e'), lx, 0.37, z, root); mesh(new THREE.BoxGeometry(b - a, 0.5, 0.04), mat('#cfd8dc'), (a + b) / 2, 0.45, z - 0.4, root); { const n0 = W.colliders.length; wallCol(a + 0.35, z, b - 0.35, z, 0.42); for (let q = n0; q < W.colliders.length; q++) W.colliders[q].soft = true; } }
       for (const x of XS) {
+        if (A2) AR.at('tin_may', x, 0, z, 0, { grp: 'lab', int: true });
         mesh(new THREE.BoxGeometry(0.95, 0.6, 0.05), mat('#212121'), x, 1.22, z - 0.22, root); const sc = mesh(new THREE.PlaneGeometry(0.88, 0.53), scrM, x, 1.22, z - 0.19, root, false); sc.userData.keep = true;
         mesh(new THREE.BoxGeometry(0.1, 0.3, 0.1), mat('#424242'), x, 0.92, z - 0.25, root); mesh(new THREE.BoxGeometry(0.6, 0.03, 0.22), mat('#424242'), x, 0.81, z + 0.08, root); mesh(new THREE.BoxGeometry(0.1, 0.03, 0.15), mat('#616161'), x + 0.45, 0.81, z + 0.1, root);
         mesh(new THREE.BoxGeometry(0.26, 0.55, 0.55), mat('#37474f'), x + 0.58, 0.36, z - 0.1, root); mesh(new THREE.BoxGeometry(0.02, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: '#69f0ae' }), x + 0.44, 0.56, z + 0.18, root, false);
@@ -281,12 +288,12 @@ export function buildSchool(W, H) {
     for (const [z, t, c] of [[-158, '🖱️ CHUỘT', '#ffcdd2'], [-150, '⌨️ BÀN PHÍM', '#c8e6c9']]) mesh(new THREE.BoxGeometry(0.06, 1.2, 2.6), new THREE.MeshStandardMaterial({ map: signTex(t, c, '#1d1d1f', 512, 240, 90), roughness: 0.8 }), B.x0 + 0.25, 2.2, z, root);
     W.triggers.push({ id: 'lab', x: 93, z: B.z1 + 2.4, r: 2.6 });
     label('lab', 'Phòng tin học · 48 máy', '💻', 93, 9, (B.z0 + B.z1) / 2);
-    W.labSeats = W.pcs.map((p) => p.i);
+    W.labSeats = W.pcs.map((p) => p.i); if (A2) W.labScreens();
   }
 
   // ======================= NHÀ THI ĐẤU ĐA NĂNG =======================
   {
-    const B = HALL; shell(B, 9, '#eceff1', 'arc', '#c62828', 'hall', '🏟️ NHÀ THI ĐẤU ĐA NĂNG');
+    const mesh = A2 ? ghost : H.mesh, B = HALL; shell(B, 9, '#eceff1', 'arc', '#c62828', 'hall', '🏟️ NHÀ THI ĐẤU ĐA NĂNG');
     const w = B.x1 - B.x0 - 1, d = B.z1 - B.z0 - 1, cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2;
     const ft = canvasTex(1024, 800, (g, Wd, Hd) => {
       for (let i = 0; i < 36; i++) { g.fillStyle = i % 2 ? '#d9a066' : '#d19356'; g.fillRect(0, (i * Hd) / 36, Wd, Hd / 36 + 1); }
@@ -298,11 +305,11 @@ export function buildSchool(W, H) {
       for (const [x, s] of [[mx, 1], [Wd - mx, -1]]) { g.strokeRect(Math.min(x, x + s * 170), my + Hc / 2 - 100, 170, 200); g.beginPath(); g.arc(x + s * 170, my + Hc / 2, 80, s > 0 ? -Math.PI / 2 : Math.PI / 2, s > 0 ? Math.PI / 2 : Math.PI * 1.5); g.stroke(); g.beginPath(); g.arc(x, my + Hc / 2, 260, -Math.PI / 2 + (s < 0 ? Math.PI : 0), Math.PI / 2 + (s < 0 ? Math.PI : 0)); g.stroke(); }
       g.strokeStyle = '#ffd54f'; g.lineWidth = 3; g.strokeRect(mx + 70, my + 50, Wc - 140, Hc - 100);
     });
-    const fl = mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.35, metalness: 0.05 }), cx, 0.05, cz, root, false); fl.rotation.x = -Math.PI / 2;
+    const fl = H.mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.35, metalness: 0.05 }), cx, 0.05, cz, root, false); fl.rotation.x = -Math.PI / 2;
     // khán đài phía bắc 4 bậc (ngồi được)
-    for (let t = 0; t < 4; t++) { const z = B.z0 + 1.2 + t * 1.1, y = 0.45 + t * 0.6; mesh(new THREE.BoxGeometry(w - 6, 0.5 + t * 0.6, 1.1), mat('#90a4ae'), cx, (0.5 + t * 0.6) / 2, z, root); for (let x = cx - (w - 8) / 2; x <= cx + (w - 8) / 2; x += 2.0) { mesh(new THREE.BoxGeometry(0.9, 0.12, 0.6), mat(['#e53935', '#1e88e5', '#ffd400', '#43a047'][t]), x, y + 0.36, z, root); W.standSeats.push(seatF(x, z, y + 0.42, 0, 'stand', 0.5 + t * 0.6)); } W.floors.push({ x0: cx - (w - 6) / 2, x1: cx + (w - 6) / 2, z0: z - 0.55, z1: z + 0.55, y: 0.5 + t * 0.6 }); }
+    for (let t = 0; t < 4; t++) { const z = B.z0 + 1.2 + (A2 ? 3 - t : t) * 1.1, y = 0.45 + t * 0.6; /* bản mới: hàng thấp nằm sát sân nên hàng nào cũng nhìn thấy sân */ mesh(new THREE.BoxGeometry(w - 6, 0.5 + t * 0.6, 1.1), mat('#90a4ae'), cx, (0.5 + t * 0.6) / 2, z, root); for (let x = cx - (w - 8) / 2; x <= cx + (w - 8) / 2; x += 2.0) { mesh(new THREE.BoxGeometry(0.9, 0.12, 0.6), mat(['#e53935', '#1e88e5', '#ffd400', '#43a047'][t]), x, y + 0.36, z, root); W.standSeats.push(seatF(x, z, y + 0.42, 0, 'stand', 0.5 + t * 0.6)); } W.floors.push({ x0: cx - (w - 6) / 2, x1: cx + (w - 6) / 2, z0: z - 0.55, z1: z + 0.55, y: 0.5 + t * 0.6 }); }
     wallCol(cx - (w - 6) / 2, B.z0 + 4.4, cx + (w - 6) / 2, B.z0 + 4.4, 0.2);
-    mesh(new THREE.BoxGeometry(6, 2, 0.2), new THREE.MeshStandardMaterial({ map: signTex('NHÀ  0 : 0  KHÁCH', '#111111', '#ff5252', 768, 256, 110), roughness: 0.6 }), cx, 7, B.z0 + 0.4, root);
+    H.mesh(new THREE.BoxGeometry(6, 2, 0.2), new THREE.MeshStandardMaterial({ map: signTex('NHÀ  0 : 0  KHÁCH', '#111111', '#ff5252', 768, 256, 110), roughness: 0.6 }), cx, 7, B.z0 + 0.4, root);
     for (const x of [B.x0 + 4, B.x1 - 4]) { mesh(new THREE.BoxGeometry(2.6, 0.08, 1.5), mat('#1565c0'), x, 0.76, B.z1 - 3, root); mesh(new THREE.BoxGeometry(0.03, 0.16, 1.5), mat('#ffffff'), x, 0.88, B.z1 - 3, root); for (const [lx, lz] of [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]]) mesh(new THREE.BoxGeometry(0.06, 0.74, 0.06), mat('#424242'), x + lx, 0.37, B.z1 - 3 + lz, root); col(x - 0.7, B.z1 - 3, 0.8); col(x + 0.7, B.z1 - 3, 0.8); }
     for (let k = 0; k < 6; k++) mesh(new THREE.BoxGeometry(2.2, 0.15, 0.6), mat('#fffde7', { emissive: '#fff59d', emissiveIntensity: 0.5 }), B.x0 + 4 + k * 5.6, 8.4, cz, root, false);
     hoop(B.x0 + 1.4, cz + 1, Math.PI / 2, true); hoop(B.x1 - 1.4, cz + 1, -Math.PI / 2, true);
@@ -313,10 +320,10 @@ export function buildSchool(W, H) {
   // ---------- cột rổ ----------
   function hoop(x, z, face) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = face; root.add(g);
-    mesh(new THREE.CylinderGeometry(0.12, 0.15, 3.6, 8), mat('#455a64'), 0, 1.8, -0.9, g); mesh(new THREE.BoxGeometry(0.12, 0.12, 1.0), mat('#455a64'), 0, 3.5, -0.45, g);
-    mesh(new THREE.BoxGeometry(1.8, 1.05, 0.06), mat('#ffffff'), 0, 3.5, 0, g); mesh(new THREE.BoxGeometry(0.6, 0.45, 0.07), mat('#e53935'), 0, 3.35, 0.005, g); mesh(new THREE.BoxGeometry(0.5, 0.35, 0.08), mat('#ffffff'), 0, 3.35, 0.01, g);
+    if (A2) W.arch.at('cot_ro', x, 0, z, face); else { mesh(new THREE.CylinderGeometry(0.12, 0.15, 3.6, 8), mat('#455a64'), 0, 1.8, -0.9, g); mesh(new THREE.BoxGeometry(0.12, 0.12, 1.0), mat('#455a64'), 0, 3.5, -0.45, g);
+    mesh(new THREE.BoxGeometry(1.8, 1.05, 0.06), mat('#ffffff'), 0, 3.5, 0, g); mesh(new THREE.BoxGeometry(0.6, 0.45, 0.07), mat('#e53935'), 0, 3.35, 0.005, g); mesh(new THREE.BoxGeometry(0.5, 0.35, 0.08), mat('#ffffff'), 0, 3.35, 0.01, g); }
     const rim = mesh(new THREE.TorusGeometry(0.23, 0.02, 6, 18), mat('#ff6d00'), 0, 3.05, 0.3, g); rim.rotation.x = Math.PI / 2;
-    const net = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.15, 0.4, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.8 })); net.position.set(0, 2.83, 0.3);
+    const net = new THREE.LineSegments(hoopNet(), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 })); net.position.set(0, 2.83, 0.3);
     const gd = new THREE.Group(); gd.position.copy(g.position); gd.rotation.y = face; dyn.add(gd); gd.add(net);
     col(x - Math.sin(face) * 0.9, z - Math.cos(face) * 0.9, 0.3);
     const fwd = new THREE.Vector3(Math.sin(face), 0, Math.cos(face)), rimW = new THREE.Vector3(x, 3.05, z).addScaledVector(fwd, 0.3), spot = new THREE.Vector3(x, 0, z).addScaledVector(fwd, 4.6);
@@ -340,15 +347,16 @@ export function buildSchool(W, H) {
     const S = STADIUM, FW = S.w * 2, FD = S.d * 2;
     const tr = mesh(new THREE.PlaneGeometry(FW + 7, FD + 6), mat('#c0533a', { roughness: 1 }), S.x, 0.035, S.z - 0.5, root, false); tr.rotation.x = -Math.PI / 2;
     for (let k = 1; k < 4; k++) for (const s of [-1, 1]) { const l = mesh(new THREE.PlaneGeometry(FW + 7, 0.06), mat('#ffffff'), S.x, 0.04, S.z - 0.5 + s * (FD / 2 + k * 0.75), root, false); l.rotation.x = -Math.PI / 2; }
-    const ft = canvasTex(512, 320, (g, Wd, Hd) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#43a047' : '#4caf50'; g.fillRect((i * Wd) / 16, 0, Wd / 16 + 1, Hd); } g.strokeStyle = '#fff'; g.lineWidth = 3; const m = 10; g.strokeRect(m, m, Wd - 2 * m, Hd - 2 * m); g.beginPath(); g.moveTo(Wd / 2, m); g.lineTo(Wd / 2, Hd - m); g.stroke(); g.beginPath(); g.arc(Wd / 2, Hd / 2, 40, 0, 7); g.stroke(); for (const [x, s] of [[m, 1], [Wd - m, -1]]) { g.strokeRect(s > 0 ? x : x - 70, Hd / 2 - 80, 70, 160); g.strokeRect(s > 0 ? x : x - 26, Hd / 2 - 40, 26, 80); } });
+    const ft = pitchTex(FW, FD, 2.4);
     const f = mesh(new THREE.PlaneGeometry(FW, FD), new THREE.MeshStandardMaterial({ map: ft, roughness: 1 }), S.x, 0.05, S.z, root, false); f.rotation.x = -Math.PI / 2;
-    const line = mat('#ffffff');
-    for (const s of [-1, 1]) { const gx = S.x + s * (S.w + 0.2); put('goal', root, gx, 0, S.z, (-s * Math.PI) / 2, 1.36); for (const gz of [-2.4, 2.4]) col(gx, S.z + gz, 0.2); wallCol(gx + s * 1.4, S.z - 2.4, gx + s * 1.4, S.z + 2.4, 0.2); }
-    for (let t = 0; t < 4; t++) { const z = S.z + S.d + 3.4 + t * 1.1, y = 0.4 + t * 0.55; mesh(new THREE.BoxGeometry(FW - 2, 0.4 + t * 0.55, 1.1), mat('#b0bec5'), S.x, (0.4 + t * 0.55) / 2, z, root); for (let x = S.x - FW / 2 + 2.5; x <= S.x + FW / 2 - 2.5; x += 2.4) { mesh(new THREE.BoxGeometry(0.9, 0.12, 0.6), mat(['#43a047', '#ffd400', '#1e88e5', '#e53935'][t]), x, y + 0.3, z, root); W.standSeats.push(seatF(x, z, y + 0.38, Math.PI, 'stand', 0.4 + t * 0.55)); } W.floors.push({ x0: S.x - FW / 2 + 1, x1: S.x + FW / 2 - 1, z0: z - 0.55, z1: z + 0.55, y: 0.4 + t * 0.55 }); }
+    W.goals = W.goals || [];
+    for (const s of [-1, 1]) { const gx = S.x + s * (S.w + 0.2); put('goal', root, gx, 0, S.z, (-s * Math.PI) / 2, 1.36); W.goals.push({ x: gx, z: S.z, ry: (-s * Math.PI) / 2, s: 1.36 }); for (const gz of [-2.4, 2.4]) col(gx, S.z + gz, 0.2); wallCol(gx + s * 1.4, S.z - 2.4, gx + s * 1.4, S.z + 2.4, 0.2); }
+    if (A2) W.arch.at('khan_dai_bong', S.x, 0, S.z + S.d + 3.4); const m1 = A2 ? ghost : mesh;
+    for (let t = 0; t < 4; t++) { const z = S.z + S.d + 3.4 + t * 1.1, y = 0.4 + t * 0.55; m1(new THREE.BoxGeometry(FW - 2, 0.4 + t * 0.55, 1.1), mat('#b0bec5'), S.x, (0.4 + t * 0.55) / 2, z, root); for (let x = S.x - FW / 2 + 2.5; x <= S.x + FW / 2 - 2.5; x += 2.4) { m1(new THREE.BoxGeometry(0.9, 0.12, 0.6), mat(['#43a047', '#ffd400', '#1e88e5', '#e53935'][t]), x, y + 0.3, z, root); W.standSeats.push(seatF(x, z, y + 0.38, Math.PI, 'stand', 0.4 + t * 0.55)); } W.floors.push({ x0: S.x - FW / 2 + 1, x1: S.x + FW / 2 - 1, z0: z - 0.55, z1: z + 0.55, y: 0.4 + t * 0.55 }); }
     // khán đài là bậc thang: bước lên từng bậc và ngồi ở hàng nào cũng được (bỏ tường chắn phía trước)
     wallCol(S.x - FW / 2 + 1, S.z + S.d + 3.4 + 3 * 1.1 + 0.75, S.x + FW / 2 - 1, S.z + S.d + 3.4 + 3 * 1.1 + 0.75, 0.25);
-    for (const [x, z] of [[S.x - S.w - 3, S.z - S.d - 3.5], [S.x + S.w + 3, S.z - S.d - 3.5]]) { mesh(new THREE.CylinderGeometry(0.2, 0.25, 9, 8), mat('#78909c'), x, 4.5, z, root); mesh(new THREE.BoxGeometry(2.4, 1.4, 0.4), mat('#fff8e1', { emissive: '#fff59d', emissiveIntensity: 0.6 }), x, 9, z, root); col(x, z, 0.4); W.lamps.push({ x, z, y: 9 }); }
-    W.fields = W.fields || []; W.fields.push({ x: S.x, z: S.z, w: S.w, d: S.d, goal: 2.4 });
+    for (const [x, z] of [[S.x - S.w - 3, S.z - S.d - 3.5], [S.x + S.w + 3, S.z - S.d - 3.5]]) { if (A2) W.arch.at('den_san', x, 0, z); m1(new THREE.CylinderGeometry(0.2, 0.25, 9, 8), mat('#78909c'), x, 4.5, z, root); m1(new THREE.BoxGeometry(2.4, 1.4, 0.4), mat('#fff8e1', { emissive: '#fff59d', emissiveIntensity: 0.6 }), x, 9, z, root); col(x, z, 0.4); W.lamps.push({ x, z, y: 9 }); }
+    W.fields = W.fields || []; W.fields.push({ x: S.x, z: S.z, w: S.w, d: S.d, goal: 2.4, board: [S.x, S.z - S.d - 4.6] }); if (A2) W.arch.at('bang_ti_so', S.x, 0, S.z - S.d - 4.6); for (const o of [-2.3, 2.3]) if (A2) col(S.x + o, S.z - S.d - 4.6, 0.3);
     label('stadium', 'Sân bóng đá', '⚽', S.x, 6, S.z - S.d - 1);
   }
 
@@ -365,7 +373,7 @@ export function buildSchool(W, H) {
       const y = k * h, g = new THREE.Group(); bg.add(g); groups.push(g);
       const wallM = grain(new THREE.MeshStandardMaterial({ color: '#ffe08a', roughness: 0.85, transparent: true, opacity: 1 })), trimM = grain(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, transparent: true, opacity: 1 }));
       wallMs.push(wallM); trimMs.push(trimM);
-      const box = (w, hh, d, m, x, yy, z, cast = true) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(x, yy, z); o.castShadow = cast; o.receiveShadow = true; g.add(o); return o; };
+      const box = (w, hh, d, m, x, yy, z, cast = true) => { if (A2 && !m.map) return null; const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(x, yy, z); o.castShadow = cast; o.receiveShadow = true; g.add(o); return o; };
       const wallX = (x0, x1, z, hh = h, y0 = y) => box(x1 - x0, hh, 0.3, wallM, (x0 + x1) / 2, y0 + hh / 2, z);
       const wallZ = (z0, z1, x, hh = h, y0 = y) => box(0.3, hh, z1 - z0, wallM, x, y0 + hh / 2, (z0 + z1) / 2);
       // sàn
@@ -383,9 +391,9 @@ export function buildSchool(W, H) {
         wallX(x0, d0, ZC); wallX(d1, x0 + RW, ZC); wallX(d0, d1, ZC, h - 2.4, y + 2.4);
         box(2.4, 0.06, 0.06, trimM, (d0 + d1) / 2, y + 2.4, ZC + 0.16);
         box(1.2, 2.3, 0.06, mat('#8d6e63'), d0 - 0.6 + 0.05, y + 1.15, ZC + 0.1); // cánh cửa mở sát tường
-        for (const gx of [x0 + 2.6]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 0.36), glassM); gw.position.set(gx, y + 1.7, ZC); g.add(gw); }
-        if (S.sea) { for (const gx of [x0 + 2.5, x0 + 7.1]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.4, 0.36), glassM); gw.position.set(gx, y + 1.75, Z0); g.add(gw); box(4.2, 0.12, 0.25, trimM, gx, y + 0.5, Z0 - 0.2); box(0.08, 2.4, 0.38, trimM, gx, y + 1.75, Z0); } } // cửa kính lớn nhìn ra biển
-        else for (const gx of [x0 + 2.2, x0 + 5.0, x0 + 7.8]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.36), glassM); gw.position.set(gx, y + 1.8, Z0); g.add(gw); box(2.4, 0.12, 0.2, trimM, gx, y + 1.05, Z0 - 0.2); }
+        for (const gx of [x0 + 2.6]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 0.36), glassM); gw.position.set(gx, y + 1.7, ZC); A2 || g.add(gw); }
+        if (S.sea) { for (const gx of [x0 + 2.5, x0 + 7.1]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.4, 0.36), glassM); gw.position.set(gx, y + 1.75, Z0); A2 || g.add(gw); box(4.2, 0.12, 0.25, trimM, gx, y + 0.5, Z0 - 0.2); box(0.08, 2.4, 0.38, trimM, gx, y + 1.75, Z0); } } // cửa kính lớn nhìn ra biển
+        else for (const gx of [x0 + 2.2, x0 + 5.0, x0 + 7.8]) { const gw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.36), glassM); gw.position.set(gx, y + 1.8, Z0); A2 || g.add(gw); box(2.4, 0.12, 0.2, trimM, gx, y + 1.05, Z0 - 0.2); }
         // biển tên phòng
         const sm = new THREE.MeshStandardMaterial({ map: signTex(roomName(k, r), '#1565c0', '#ffffff', 512, 128, 70), roughness: 0.7 });
         box(1.7, 0.42, 0.06, sm, (d0 + d1) / 2, y + 2.78, ZC + 0.2, false);
@@ -444,20 +452,22 @@ export function buildSchool(W, H) {
         }
       }
       // chậu cây hành lang
-      for (let x = X0 + 4; x < X1 - 2; x += 8) { box(0.6, 0.5, 0.6, mat('#a1887f'), x, y + 0.25, Z1 - 0.6); const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), mat('#4caf50')); lf.position.set(x, y + 0.9, Z1 - 0.6); g.add(lf); colY(x, Z1 - 0.6, 0.4, y - 0.3, y + 2.5); W.colliders[W.colliders.length - 1].soft = true; }
+      for (let x = X0 + 4; x < X1 - 2; x += 8) { box(0.6, 0.5, 0.6, mat('#a1887f'), x, y + 0.25, Z1 - 0.6); const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), mat('#4caf50')); lf.position.set(x, y + 0.9, Z1 - 0.6); A2 || g.add(lf); colY(x, Z1 - 0.6, 0.4, y - 0.3, y + 2.5); W.colliders[W.colliders.length - 1].soft = true; }
       if (k === 0) { // ghế chờ ở hành lang tầng trệt
         for (const x of [CX0 + 12, CX0 + 36]) { box(2, 0.42, 0.5, mat('#90a4ae'), x, 0.3, ZC + 0.6); seatF(x - 0.5, ZC + 0.6, 0.56, Math.PI, 'bench', 0); seatF(x + 0.5, ZC + 0.6, 0.56, Math.PI, 'bench', 0); colY(x - 0.5, ZC + 0.6, 0.4, -0.3, 2.5); colY(x + 0.5, ZC + 0.6, 0.4, -0.3, 2.5); }
       }
+      if (A2) { storeyV2(AR, S, k, (r) => roomName(k, r)); if (!k) AR.rect({ x0: X0 - 0.4, x1: X1 + 0.4, z0: Z0 - 0.4, z1: Z1 + 0.3 }); }
       mergeGroup(g);
     }
     // mái + biển trường
     const roofG = new THREE.Group(); bg.add(roofG); const top = N * h, rd = Z1 - Z0 + 1.6;
-    { const o = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0 + 0.8, 0.4, Z1 - Z0 + 0.8), new THREE.MeshStandardMaterial({ color: '#eeeeee', roughness: 0.8 })); o.position.set((X0 + X1) / 2, top + 0.2, (Z0 + Z1) / 2); o.castShadow = true; roofG.add(o); }
-    { const R = tileRoof(X1 - X0 + 2.6, rd + 1.6, 4.4, '#c4452f', kmat('cream'), 0.42); R.position.set((X0 + X1) / 2, top + 0.4, (Z0 + Z1) / 2); roofG.add(R);
+    { const o = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0 + 0.8, 0.4, Z1 - Z0 + 0.8), new THREE.MeshStandardMaterial({ color: '#eeeeee', roughness: 0.8 })); o.position.set((X0 + X1) / 2, top + 0.2, (Z0 + Z1) / 2); o.castShadow = true; A2 || roofG.add(o); }
+    if (A2) AR.at(S.name === 'A' ? 'tr_maiA' : 'tr_mai', X0, top, Z0, 0, { grp: S.name + 'mai', tint: WCOL[S.name][1] });
+    else { const R = tileRoof(X1 - X0 + 2.6, rd + 1.6, 4.4, '#c4452f', kmat('cream'), 0.42); R.position.set((X0 + X1) / 2, top + 0.4, (Z0 + Z1) / 2); roofG.add(R);
       for (let x = X0 + 2; x < X1; x += 4.1) if (Math.abs(x - (X0 + X1) / 2) > 12) put('creeper', roofG, x, top + 0.45, Z1 + 0.5); }
-    { const m = new THREE.Mesh(new THREE.BoxGeometry(22, 2.0, 0.3), new THREE.MeshStandardMaterial({ map: signTex(S.name === 'A' ? 'DÃY A · TRƯỜNG THCS IT ISLAND' : 'DÃY ' + S.name, '#1565c0', '#ffffff', 1024, 96, 72), roughness: 0.7 })); m.position.set((X0 + X1) / 2, top + 1.4, Z1 + 0.6); roofG.add(m);
-      put('crest', roofG, (X0 + X1) / 2, top + 4.1, Z1 + 0.55); }
-    W.wings.push({ name: S.name, B: { x0: X0, x1: X1, z0: Z0, z1: Z1 + 0.3 }, nav: { x0: X0 + 0.3, x1: X1 - 0.3, z0: Z0 + 0.3, z1: Z1 - 0.3 }, groups, roof: roofG, wallMs, trimMs, h, n: N });
+    { const m = new THREE.Mesh(new THREE.BoxGeometry(22, 2.0, 0.3), new THREE.MeshStandardMaterial({ map: signTex(S.name === 'A' ? 'DÃY A · TRƯỜNG THCS IT ISLAND' : 'DÃY ' + S.name, '#1565c0', '#ffffff', 1024, 96, 72), roughness: 0.7 })); m.position.set((X0 + X1) / 2, top + 1.4, Z1 + 0.6); roofG.add(m); if (A2) { m.position.set((X0 + X1) / 2, top + (S.name === 'A' ? 1.75 : 1.05), Z1 + (S.name === 'A' ? 0.62 : 0.5)); m.scale.set(S.name === 'A' ? 0.92 : 0.45, S.name === 'A' ? 0.95 : 0.55, 1); }
+      else put('crest', roofG, (X0 + X1) / 2, top + 4.1, Z1 + 0.55); }
+    W.wings.push({ name: S.name, zc: S.zc, B: { x0: X0, x1: X1, z0: Z0, z1: Z1 + 0.3 }, nav: { x0: X0 + 0.3, x1: X1 - 0.3, z0: Z0 + 0.3, z1: Z1 - 0.3 }, groups, roof: roofG, wallMs, trimMs, h, n: N });
     if (S.name === 'A') W.triggers.push({ id: 'school', x: (X0 + X1) / 2, z: Z1 + 2.2, r: 2.4, fy: 0 });
     label(S.name === 'A' ? 'school' : 'school' + S.name, S.name === 'A' ? 'Dãy A' : 'Dãy ' + S.name, '🏫', (X0 + X1) / 2, N * h + 5.5, (Z0 + Z1) / 2);
   }
@@ -465,8 +475,37 @@ export function buildSchool(W, H) {
   // điểm dạo chơi cho học sinh NPC (mặt đất)
   W.npcSpots = [[PLAZA.x + 6, PLAZA.z - 4], [112, -120], [126, -172], [150, -171], [138, -179], [118, -185], [156, -185], [130, -185.5], [111, -150], [134, -138], [156, -134], [90, -144], [90, -153], [172, -140], [190, -142], [128, -108], [170, -112], [148, -129], [100, -112], [160, -176]];
   W.npcSpots.push(...(W.npcSpots2 || []));
-  W.plant2();
+  W.plant2(); if (env2()) placeProps(W, { lanes: LANES, seat, area: 'school', discs: [[PLAZA.x, PLAZA.z, 9]], rects: [[YARD.x0, YARD.z0, YARD.x1, YARD.z1]] });
   for (const g of bg.children) if (g.isGroup) flushKit(g, chunked); // giàn hoa, đèn, tượng trên mái: mỗi loại một lượt vẽ
   W.school = { roofs: W.roofs };
   return bg;
+}
+
+// ---------- kiến trúc mới ----------
+const WCOL = { A: ['#ffe3a3', '#d9603f'], B: ['#ffd0b8', '#2f9f95'], C: ['#cfe6fb', '#e58a2e'] }; // màu tường, màu ngói riêng từng dãy
+// một tầng: mỗi phòng gồm mặt sau, tường hành lang, sàn, nội thất; hai buồng thang; mặt trước là nhịp cột 8 m
+function storeyV2(AR, S, k, nameOf) {
+  const y = k * S.h, grp = S.name + k, CX0 = S.x0 + S.tw, CX1 = S.x1 - S.tw, RW = (CX1 - CX0) / S.rooms, tint = WCOL[S.name][0], o = { grp, tint }, g0 = k ? '' : '0';
+  for (let r = 0; r < S.rooms; r++) { const x = CX0 + r * RW, n = nameOf(r);
+    AR.at(S.sea ? 'tr_bien' : 'tr_sau', x + RW, y, S.z0, Math.PI, o); AR.at('tr_hl', x, y, S.zc, 0, o); AR.at('tr_san' + g0, x, y, S.z0, 0, o); if (r) AR.at('tr_vach', x, y, S.z0, 0, { ...o, int: true });
+    AR.at(/Văn phòng/.test(n) ? 'p_vp' : /Y tế/.test(n) ? 'p_yte' : /Thư viện/.test(n) ? 'p_tv' : /Âm nhạc/.test(n) ? 'p_nhac' : /Mĩ thuật/.test(n) ? 'p_ve' : /Thí nghiệm/.test(n) ? 'p_tn' : 'p_lop', x, y, S.z0, 0, { grp, int: true }); }
+  for (const x of [S.x0, CX1]) { if (!k) AR.at('tr_san0', x, y, S.z0, 0, { ...o, s: [6 / 9.6, 1, 1] }); AR.at(k < S.n - 1 ? 'tr_thang' : 'tr_thangt', x, y, S.z0, 0, { grp }); AR.at('tr_sau', x + 6, y, S.z0, Math.PI, { ...o, s: [6 / 9.6, 1, 1] }); }
+  for (const x of [CX0, CX1]) AR.at('tr_vach', x, y, S.z0, 0, o);
+  AR.at('tr_hoi', S.x1, y, S.z0, 0, o); AR.at('tr_hoi', S.x0, y, S.z1, Math.PI, o);
+  AR.at('tr_hls' + g0, S.x0, y, S.zc, 0, { ...o, s: [(S.x1 - S.x0) / 60, 1, 1] }); for (let x = S.x0; x < S.x1 - 4; x += 8) AR.at('tr_cot' + g0, x, y, S.z1, 0, x + 8 > S.x1 ? { ...o, s: [(S.x1 - x) / 8, 1, 1] } : o);
+  if (!k && S.name === 'A') AR.at('tr_sanh', (S.x0 + S.x1) / 2, 0, S.z1, 0, o);
+}
+// 48 màn hình chung một ảnh: biểu trưng, bài học, soạn thảo, màn hình nghỉ; mỗi máy lấy một ô
+function labScreens(parent, W) {
+  const t = canvasTex(1024, 640, (g) => {
+    const F = (s) => `800 ${s}px system-ui, sans-serif`, cell = (i, f) => { g.save(); g.translate((i % 2) * 512, (i >> 1) * 320); g.beginPath(); g.rect(0, 0, 512, 320); g.clip(); f(); g.restore(); }, bg = (a, b) => { const q = g.createLinearGradient(0, 0, 512, 320); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, 512, 320); };
+    cell(0, () => { bg('#2f7de0', '#5b4bd6'); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.beginPath(); g.roundRect(206, 60, 100, 100, 22); g.fill(); g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(256, 128, 32, Math.PI, 0); g.fill(); g.fillStyle = '#4fae57'; g.beginPath(); g.arc(256, 100, 20, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = F(46); g.fillText('IT-Lab', 256, 220); g.font = '24px system-ui, sans-serif'; g.fillText('Ngồi vào ghế để đăng nhập', 256, 262); });
+    cell(1, () => { bg('#eaf4ff', '#d7e9ff'); g.fillStyle = '#2f4a86'; g.fillRect(0, 0, 512, 44); g.fillStyle = '#fff'; g.font = F(24); g.fillText('Bài học hôm nay', 18, 31); ['#ff7a62', '#ffc93c', '#58b368', '#3f8ee6', '#8b6cf0', '#2fb5a5'].forEach((c, i) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(22 + (i % 3) * 160, 62 + (i >> 0 > 2 ? 124 : 0), 146, 110, 12); g.fill(); g.fillStyle = c; g.beginPath(); g.roundRect(34 + (i % 3) * 160, 74 + (i > 2 ? 124 : 0), 122, 58, 8); g.fill(); g.fillStyle = '#9fb4d0'; g.fillRect(34 + (i % 3) * 160, 144 + (i > 2 ? 124 : 0), 90, 10); }); });
+    cell(2, () => { bg('#ffffff', '#f3f6fb'); g.fillStyle = '#3f8ee6'; g.fillRect(0, 0, 512, 56); g.fillStyle = '#e4ebf5'; g.fillRect(0, 56, 512, 36); g.fillStyle = '#fff'; g.fillRect(90, 108, 332, 212); g.strokeStyle = '#cfd9e8'; g.strokeRect(90, 108, 332, 212); g.fillStyle = '#2f4a86'; g.fillRect(150, 128, 212, 18); g.fillStyle = '#9aa9c2'; for (let i = 0; i < 6; i++) g.fillRect(116, 164 + i * 22, i % 3 === 2 ? 170 : 280, 8); });
+    cell(3, () => { bg('#141b3c', '#2c2362'); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + (i % 5) * 0.13})`; g.fillRect((i * 97) % 512, (i * 61) % 320, 3, 3); } ['#ff7a62', '#ffc93c', '#6fd0ff'].forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 9; g.beginPath(); g.arc(256, 160, 40 + i * 28, i, i + 4.2); g.stroke(); }); });
+  });
+  const m = new THREE.MeshBasicMaterial({ map: t }); let mesh = null; m.name = 'màn hình';
+  W.labScreens = () => { const P = [], V = [], I = [], w = 0.45, h = 0.27; W.pcs.forEach((p, i) => { const c = [0, 1, 0, 2, 0, 3, 1][(i * 5) % 7], u = (c % 2) / 2, v = c < 2 ? 0.5 : 0, n = P.length / 3, z = p.mz - 0.006; P.push(p.x - w, p.my - h, z, p.x + w, p.my - h, z, p.x + w, p.my + h, z, p.x - w, p.my + h, z); V.push(u, v, u + 0.5, v, u + 0.5, v + 0.5, u, v + 0.5); I.push(n, n + 1, n + 2, n, n + 2, n + 3); });
+    for (const [x, y, z, a, b, c] of [[86.5, 2.2, LAB.z0 + 0.37, 3.2, 1.04, 1], [94.5, 2.4, LAB.z0 + 0.37, 2.5, 1.36, 0]]) { const n = P.length / 3, u = (c % 2) / 2; P.push(x - a, y - b, z, x + a, y - b, z, x + a, y + b, z, x - a, y + b, z); V.push(u, 0.5, u + 0.5, 0.5, u + 0.5, 1, u, 1); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); g.setIndex(I); mesh = new THREE.Mesh(g, m); mesh.name = 'màn hình'; parent.add(mesh); };
 }

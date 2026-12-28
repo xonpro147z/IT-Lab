@@ -1,184 +1,79 @@
-// 🪢 Sân kéo co 3D dùng chính nhân vật của học sinh: đội Xanh bên trái, đội Đỏ bên phải.
-// setRope(p): p ∈ [-1, 1], dương = dây lệch về đội Đỏ (phải). intro() chạy màn giới thiệu 2 đội + đếm ngược.
-import * as THREE from 'three';
-import { autoRes } from './perf.js';
-import { makeAvatar, animate, disposeAvatar } from './avatar.js';
+// Sân kéo co 3D "Bãi Dây Thừng" (dựng lại ở 2.20 trên showkit.js): đội Xanh bên trái, đội Đỏ bên phải, dây lệch theo lượt trả lời đúng.
+// setRope(p): p ∈ [-1, 1], dương = dây lệch về đội Đỏ (phải). intro() chạy màn giới thiệu 2 đội + đếm ngược. Thắng thua do máy thầy cô (lan.js) quyết định, ở đây chỉ vẽ.
+import { createShow, createCrowd, many, geoOf, tintMat, drawTex, bake, THREE, calm, tierNow } from './showkit.js';
 
-const SIDES = [{ n: 'ĐỘI XANH', c: '#0a84ff', e: '🔵' }, { n: 'ĐỘI ĐỎ', c: '#ff3b30', e: '🔴' }];
-const GOAL = 3.2; // khoảng cách từ giữa sân tới vạch thắng
+const SIDES = [{ n: 'Đội Xanh', c: '#0a84ff', k: '#0866c6' }, { n: 'Đội Đỏ', c: '#ff3b30', k: '#c22a21' }];
+const GOAL = 3.2, HY = 0.94, LAT = 0.22, CAP = 40, PAN = 3.6; // GOAL: từ giữa sân tới vạch thắng; HY, LAT: dây cao bao nhiêu và cách người bao nhiêu (khớp tay của figpull)
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-function labelTex(txt, col) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
-  g.font = '700 30px system-ui, sans-serif'; const w = Math.min(248, g.measureText(txt).width + 28);
-  g.fillStyle = col; g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 48, 24); g.fill();
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 128, 33, 230);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function bannerTex() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 1024, 0); gr.addColorStop(0, '#0a84ff'); gr.addColorStop(0.5, '#ffb300'); gr.addColorStop(1, '#ff3b30'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 128);
-  g.fillStyle = '#fff'; g.font = '900 72px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🪢 ĐẤU TRƯỜNG KÉO CO', 512, 68);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-export function createTug3D(host, opt = {}) {
-  const wrap = document.createElement('div'); wrap.className = 'tug3d'; host.appendChild(wrap);
-  wrap.innerHTML = '<canvas></canvas><div class="t3-intro" hidden></div>';
-  const cv = wrap.querySelector('canvas'), introEl = wrap.querySelector('.t3-intro');
-  const rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); let sunOn = () => {}; const res = autoRes(rr, { max: 1.5, onShadow: (v) => sunOn(v) }); rr.outputColorSpace = THREE.SRGBColorSpace; rr.shadowMap.enabled = true;
-  const sc = new THREE.Scene(); sc.background = new THREE.Color('#9fd3ff'); sc.fog = new THREE.Fog('#9fd3ff', 28, 70);
-  sc.add(new THREE.HemisphereLight('#ffffff', '#5d7a3a', 1.5));
-  const sun = new THREE.DirectionalLight('#fff3dc', 1.6); sun.position.set(-6, 14, 9); sun.castShadow = true; sunOn = (v) => { sun.castShadow = v; }; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 8, bottom: -8 }); sc.add(sun);
-  const M = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o });
-  const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.receiveShadow = true; sc.add(m); return m; };
-  // sân: cỏ, nền đất, hai thảm màu đội, vũng bùn giữa sân, vạch giữa và 2 vạch thắng
-  const lawn = add(new THREE.PlaneGeometry(160, 90), M('#79b24a'), 0, 0, 0, -Math.PI / 2);
-  const dirt = add(new THREE.PlaneGeometry(26, 6.5), M('#c9a46a'), 0, 0.01, 0, -Math.PI / 2);
-  const mats = [add(new THREE.PlaneGeometry(10, 5.6), M('#2f6fd6', { roughness: 1 }), -8.2, 0.02, 0, -Math.PI / 2), add(new THREE.PlaneGeometry(10, 5.6), M('#d63a2f', { roughness: 1 }), 8.2, 0.02, 0, -Math.PI / 2)];
-  const mud = add(new THREE.CircleGeometry(1.6, 40), M('#6b4a2b', { roughness: 0.35, metalness: 0.1 }), 0, 0.025, 0, -Math.PI / 2); mud.scale.set(1.3, 1, 1);
-  add(new THREE.PlaneGeometry(0.12, 6.5), M('#ffffff'), 0, 0.03, 0, -Math.PI / 2);
-  add(new THREE.PlaneGeometry(0.16, 6.5), M('#0a84ff', { emissive: '#0a84ff', emissiveIntensity: 0.3 }), -GOAL, 0.03, 0, -Math.PI / 2);
-  add(new THREE.PlaneGeometry(0.16, 6.5), M('#ff3b30', { emissive: '#ff3b30', emissiveIntensity: 0.3 }), GOAL, 0.03, 0, -Math.PI / 2);
-  // khán đài + băng rôn phía sau, cờ hai đội
-  const stands = []; for (let r = 0; r < 3; r++) { const s = add(new THREE.BoxGeometry(30, 0.6, 1.4), M(['#e0e0e0', '#cfd8dc', '#b0bec5'][r]), 0, 0.3 + r * 0.6, -8.5 - r * 1.4); s.castShadow = true; stands.push(s); }
-  const fans = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.16, 0.3, 3, 8), M('#ffffff'), 54); const tmp = new THREE.Object3D(), FC = ['#0a84ff', '#ff3b30', '#ffcc00', '#34c759', '#af52de', '#ff9500'];
-  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 14, 10), M('#ffffff'), 54);
-  const fanPos = (k) => { for (let i = 0; i < 54; i++) { const r = i % 3; tmp.position.set((-13.5 + (i / 3 | 0) * 1.55 + (r % 2) * 0.6) * k, 0.9 + r * 0.6, -8.5 - r * 1.4); tmp.updateMatrix(); fans.setMatrixAt(i, tmp.matrix); fans.setColorAt(i, new THREE.Color(FC[i % 6])); tmp.position.y += 0.42; tmp.updateMatrix(); heads.setMatrixAt(i, tmp.matrix); heads.setColorAt(i, new THREE.Color(['#2a1c1a', '#5a3524', '#1b1b1f'][i % 3])); } fans.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true; }; fanPos(1);
-  sc.add(fans, heads);
-  const ban = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.75), new THREE.MeshBasicMaterial({ map: bannerTex() })); ban.position.set(0, 3.6, -12.8); sc.add(ban);
-  const flagG = [], flags = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * 12.6, 0, -2.6); sc.add(g); flagG.push(g); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.2), M('#eeeeee', { metalness: 0.5 })); pole.position.y = 2.1; g.add(pole);
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1, 8, 1), M(s < 0 ? '#0a84ff' : '#ff3b30', { side: THREE.DoubleSide })); f.position.set(-s * 0.8, 3.6, 0); g.add(f); return f; });
-  // cảnh vật từ bộ mô hình của đảo: tải nền, trận đấu không phải chờ
-  if (!opt.lite) import('./isle.js').then(({ put, kmat, tex }) => {
-    const gt = tex('grass_D.jpg'); gt.repeat.set(26, 15); lawn.material.map = gt; lawn.material.color.set('#c4f08a'); lawn.material.needsUpdate = true;
-    for (const s of stands) { s.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(s.geometry.attributes.position.count * 3).fill(1), 3)); s.material = kmat('cream'); }
-    let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 26; i++) { const x = -39 + i * 3.1 + rnd() * 1.4; put(['tree0', 'tree1', 'tree2'][i % 3], sc, x, 0, -17 - rnd() * 7, rnd() * 6, 1 + rnd() * 0.4, i % 6 === 2 ? '!#ff9cc0' : i % 7 === 3 ? '!#f09a3e' : undefined); }
-    for (const [n, x, z, s] of [['karst0', -30, -48, 1.1], ['karst1', 26, -52, 1.1], ['karst2', 2, -56, 1.3]]) put(n, sc, x, -2, z, x, s);
-    for (const s of [-1, 1]) { put('gtower', sc, s * 8.6, 0, -13.4, 0, 0.62); for (let k = 0; k < 4; k++) { put('hedge', sc, s * (2.3 + k * 4.1), 0, 4.6); } put('palm' + (s < 0 ? 0 : 1), sc, s * 17, 0, -7, s, 1); }
-    put('crest', sc, 0, 5.4, -12.7, 0, 0.62);
-    for (let i = 0; i < 46; i++) { const x = -22 + rnd() * 44, z = rnd() < 0.5 ? -5 - rnd() * 2 : 5.3 + rnd() * 2; put(rnd() < 0.6 ? 'flower' : 'bush0', sc, x, 0, z, rnd() * 6, 0.5 + rnd() * 0.3); }
-  }).catch(() => {}); // thiếu mô hình thì vẫn chơi với sân cũ
-  // dây thừng + nơ đỏ ở giữa
-  const rope = new THREE.Group(); sc.add(rope);
-  const ropeM = M("#c8a165", { roughness: 0.8 }), RL = 22, HY = 0.94;
-  const line = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, RL, 10), ropeM); line.rotation.z = Math.PI / 2; line.position.y = HY; line.castShadow = true; rope.add(line);
-  const knot = new THREE.Group(); knot.position.y = HY; rope.add(knot);
-  const bowM = M('#ff1744', { roughness: 0.5 });
-  knot.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), bowM));
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 10), bowM); w.rotation.z = (s * Math.PI) / 2; w.position.x = s * 0.2; knot.add(w); const tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.02), bowM); tail.position.set(s * 0.08, -0.3, 0); tail.rotation.z = s * 0.25; knot.add(tail); }
-  // hai đội: mỗi đội 1 nhóm, cả nhóm trượt theo dây
-  const teams = [new THREE.Group(), new THREE.Group()]; teams.forEach((g) => sc.add(g));
-  let kids = [[], []], half = 13, meK = null, focusT = 0; const extra = [], fitN = [1, 1], SP = 0.85;
+export function createTug3D(host, { tier = tierNow(), duo = false } = {}) {
+  const S = createShow(host, { cls: 'tug3d', tier, light: 'day', eye: [0, 5, 20], at: [0, 1.2, 0], fov: 40, span: 22 }, build), introEl = document.createElement('div'); introEl.className = 't3-intro'; introEl.hidden = true; S.el.appendChild(introEl);
+  let ok = false, teams = [[], []], crowd, fanM, rope, knot, line, mats, posts, drums, half = 13, SP = 0.85, me = null, key = '', ropeX = 0, ropeT = 0, effort = [0, 0], result = null, intro = null, focusT = 0, camK = '', vel = 0, cheer = [0, 0], t = 0;
+  const O = new THREE.Object3D(), col = new THREE.Color(), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  function build() {
+    const { sc } = S, M = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92, ...o }), flat = (w, h, m, x, y, z) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), m); q.position.set(x, y, z); q.receiveShadow = true; sc.add(q); return q; };
+    const sea = flat(500, 260, M('#2f9fb0', { roughness: 0.4 }), 0, -1.4, -120), beach = new THREE.Mesh(new THREE.CylinderGeometry(46, 52, 2, 48), M('#eed9a6')); beach.position.y = -1.08; beach.scale.z = 0.72; beach.receiveShadow = true; sea.receiveShadow = false; flat(500, 200, sea.material, 0, -1.42, 90);
+    const hexT = drawTex(512, 512, (g) => { g.fillStyle = '#8fce72'; g.fillRect(0, 0, 512, 512); g.lineWidth = 7; for (let i = -1; i < 5; i++) for (let j = -1; j < 7; j++) { const x = i * 148 + (j & 1 ? 74 : 0), y = j * 85.3; g.beginPath(); for (let a = 0; a < 7; a++) g.lineTo(x + Math.sin((a * Math.PI) / 3) * 80, y + Math.cos((a * Math.PI) / 3) * 55); g.fillStyle = (i + j) % 3 ? '#95d478' : '#86c769'; g.fill(); g.strokeStyle = '#7fbf63'; g.stroke(); } }, { repeat: [6, 4] });
+    const lawn = new THREE.Mesh(new THREE.CircleGeometry(41, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: hexT, roughness: 1 })); lawn.scale.z = 0.7; lawn.position.y = -0.04; lawn.receiveShadow = true; sc.add(lawn);
+    // đường kéo: cát, thảm màu của mỗi đội từ vạch thắng trở ra
+    const sand = flat(1, 5.6, M('#dcb978'), 0, 0, 0), pit = flat(GOAL * 2, 5.6, M('#c79a5c'), 0, 0.012, 0); mats = SIDES.map((s, i) => { const m = flat(1, 4.6, M(s.c, { emissive: s.c, emissiveIntensity: 0 }), 0, 0.012, 0); m.userData.s = i ? 1 : -1; return m; }); mats.sand = sand; pit.receiveShadow = true; flat(0.14, 5.6, M('#fffaf0'), 0, 0.024, 0);
+    // vạch thắng: vạch sáng kẻ ngang sân, hai cọc cờ hai đầu
+    posts = SIDES.map((s, i) => { const x = (i ? 1 : -1) * GOAL, m = M(s.c, { emissive: s.c, emissiveIntensity: 0.4 }), g = new THREE.Group(); g.position.x = x; const a = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 5.6).rotateX(-Math.PI / 2), m); a.position.y = 0.03; g.add(a); for (const z of [-2.8, 2.8]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, z < 0 ? 2.7 : 0.9, 12), M('#0d3f45', { roughness: 0.5 })); p.position.set(0, z < 0 ? 1.35 : 0.45, z); p.castShadow = tier > 1; const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), m); b.position.set(0, z < 0 ? 2.8 : 1.0, z); g.add(p, b); } const f = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8, 8, 1).translate((i ? 1 : -1) * 0.7, 0, 0), M(s.c, { side: THREE.DoubleSide })); f.position.set(0, 2.2, -2.8); g.add(f); g.userData = { m, f }; sc.add(g); return g; });
+    { const tx = drawTex(1024, 160, (g) => { g.fillStyle = '#0d3f45'; g.fillRect(0, 0, 1024, 160); g.fillStyle = SIDES[0].c; g.fillRect(0, 0, 90, 160); g.fillStyle = SIDES[1].c; g.fillRect(934, 0, 90, 160); g.fillStyle = '#ffc53d'; g.font = '900 104px Grandstander, Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HỘI KÉO CO', 512, 88); }), b = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.5), new THREE.MeshBasicMaterial({ map: tx })); b.position.set(0, 5.15, -9.35); sc.add(b); const fr = new THREE.Mesh(new THREE.BoxGeometry(10, 1.8, 0.3), M('#ffc53d', { roughness: 0.5 })); fr.position.set(0, 5.15, -9.55); sc.add(fr); for (const x of [-4.4, 4.4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 5, 14), M('#e2604a')); p.position.set(x, 2.5, -9.6); p.castShadow = tier > 1; sc.add(p); } }
+    const L = []; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) L.push(['tiers', null, s * (8.2 + k * 6.2), -0.1, -6.2]); for (const [x, z, k] of [[-27, -6, 1.1], [27, -6, 1.2]]) L.push(['globe', null, x, 0, z, 0.4, k]); L.push(['shell', null, 0, -2.4, -44, 0.4, 1.15], ['beacon', null, 34, -1, -34, 0, 1.3]);
+    if (tier) for (let i = 0; i < 16; i++) { const x = -34 + i * 4.6; if (Math.abs(x) > 3) L.push([i % 4 === 1 ? 'blossom' : 'tree', null, x, -0.1, -13.5 - ((i * 7) % 5) * 0.9, i, 1.1 + (i % 3) * 0.25]); } S.add(L, { lod: tier > 1 ? 0 : 1 }); S.add([[-40, 20, -80, 3], [18, 26, -100, 3.6], [58, 18, -70, 2.4]].map(([x, y, z, k]) => ['cloud', null, x, y, z, x, k]), { lod: 1, shadow: false });
+    drums = [-1, 1].map((s) => { const d = bake([['drum']], { lod: tier > 1 ? 0 : 1 }); d.position.set(s * 2.1, 0, -7.4); sc.add(d); return d; });
+    // cổ động viên mỗi bên mặc màu đội mình, đứng dậy hò reo khi đội đang thắng thế
+    fanM = ['figbody', 'figarm', 'figup', 'fighead', 'fighair'].map((n) => many(sc, geoOf(n, 2), 144, tintMat())); let i = 0; const SK = ['#ffe0c2', '#f6c9a0', '#c98d5c'], step = tier > 1 ? 1 : tier ? 2 : 4; fanM.at = []; for (const s of [0, 1]) for (let k = 0; k < 3; k++) for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c += 1) { if ((c + r) % step) continue; fanM.at.push([(s ? 1 : -1) * (8.2 + k * 6.2) + (c - 3.5) * 0.72, 0.42 + 1.1 * r, -6.3 - 1.35 * r, s, i * 1.7]); const top = c % 3 ? SIDES[s].c : '#fffaf0'; [top, top, top, SK[(c + r) % 3], (c + k) % 2 ? '#1b1b1f' : '#5b3a1e'].forEach((v, j) => fanM[j].setColorAt(i, col.set(v))); i++; } for (const m of fanM) m.count = i;
+    // dây thừng xoắn và nơ ở giữa
+    rope = new THREE.Group(); sc.add(rope); const twist = drawTex(64, 64, (g) => { g.fillStyle = '#d2ab6c'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#a87f45'; g.lineWidth = 9; for (let k = -1; k < 3; k++) { g.beginPath(); g.moveTo(0, k * 32); g.lineTo(64, k * 32 + 32); g.stroke(); } }, { repeat: [2, 60] }); line = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1, 12), new THREE.MeshStandardMaterial({ map: twist, roughness: 0.9 })); line.rotation.z = Math.PI / 2; line.position.y = HY; line.castShadow = tier > 1; rope.add(line);
+    knot = new THREE.Group(); knot.position.y = HY; const bow = M('#ffc53d', { roughness: 0.5 }); knot.add(new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), bow)); for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.46, 12), bow); w.rotation.z = (s * Math.PI) / 2; w.position.x = s * 0.27; const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.03), bow); tail.position.set(s * 0.1, -0.4, 0.08); tail.rotation.z = s * 0.22; knot.add(w, tail); } rope.add(knot);
+    crowd = createCrowd(S, { real: [1, 5, 12][tier], names: true, tug: true }); crowd.tagOn = (id) => { const s = crowd.D.get(id); return !!s && s.no < 8 && (s.no % 2 === 0 || SP > 0.8); }; S.onFrame(frame); ok = true; key = ''; setTeams(...teams); fans(0);
+  }
   function setTeams(L, R) {
-    const key = JSON.stringify([L.map((p) => p.id), R.map((p) => p.id)]); if (key === setTeams.key) return; setTeams.key = key;
-    for (const t of extra.splice(0)) { t.material.map.dispose(); t.material.dispose(); t.parent && t.parent.remove(t); }
-    for (const side of kids) for (const k of side) { if (k.av) { const g = k.av.userData.ring; if (g) { g.parent && g.parent.remove(g); g.geometry.dispose(); g.material.dispose(); } k.av.parent && k.av.parent.remove(k.av); disposeAvatar(k.av); } if (k.tag) { k.tag.material.map.dispose(); k.tag.material.dispose(); k.tag.parent && k.tag.parent.remove(k.tag); } }
-    // cả lớp đứng MỘT hàng dọc theo dây (không chồng lên nhau), sân và khán đài dài ra theo số người
-    const cap = opt.lite ? 12 : 40; fitN[0] = Math.min(L.length, cap); fitN[1] = Math.min(R.length, cap); layout(Math.max(fitN[0], fitN[1])); meK = null;
-    kids = [L, R].map((list, s) => { const sign = s ? 1 : -1, show = list.slice(0, cap); const mi = list.findIndex((p) => p.me); if (mi >= cap) show[cap - 1] = list[mi]; // em luôn có mặt trên sân
-      const out = show.map((p, i) => {
-        const x = sign * (1.4 + i * SP), z = i % 2 ? 0.1 : -0.1;
-        const av = makeAvatar(p.look || {}, p.name);
-        av.scale.setScalar(0.66); av.position.set(x, 0, z); av.rotation.y = -sign * Math.PI / 2; // nhìn vào giữa sân
-        if (i < 10 || p.me) av.traverse((o) => { if (o.isMesh) o.castShadow = true; }); // bóng đổ cho 10 bạn đầu: đỡ nặng máy
-        av.userData.pose = 'pull'; av.userData.grip = { x: (-sign * z) / 0.66, y: HY / 0.66 }; av.userData.speed = 0; av.userData.t = Math.random() * 3; teams[s].add(av);
-        const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.me ? '⭐ Em' : String(p.name || '').trim().split(' ').pop(), p.me ? '#ff9500' : SIDES[s].c), depthTest: false }));
-        tag.scale.set(p.me ? 1.3 : 1.05, p.me ? 0.33 : 0.27, 1); tag.position.set(x, p.me ? 2.25 : i % 2 ? 2.25 : 1.95, z); tag.renderOrder = p.me ? 2 : 1; teams[s].add(tag); // so le cao thấp: tên không đè nhau
-        const k = { av, tag, p, s };
-        if (p.me) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: '#ffcc00' })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.05, z); teams[s].add(ring); av.userData.ring = ring; meK = k; }
-        return k;
-      });
-      if (list.length > show.length) { const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(`+${list.length - show.length} bạn`, SIDES[s].c), depthTest: false })); t.scale.set(1.6, 0.4, 1); t.position.set(sign * (1.4 + show.length * SP + 0.6), 1.2, 0); teams[s].add(t); extra.push(t); }
-      return out; });
+    teams = [L, R]; if (!ok) return; const k = JSON.stringify([L.map((p) => p.id), R.map((p) => p.id)]); if (k === key) return; key = k; const n = Math.max(L.length, R.length, 1); SP = n > 14 ? 0.56 : 0.85; half = 1.4 + (Math.min(n, CAP) - 1) * SP + 1.4;
+    // cả lớp đứng một hàng dọc theo dây; hai đội xen kẽ trong danh sách để đội nào cũng có nhân vật thật. Em luôn có mặt trên sân
+    const show = teams.map((t0) => { const a = t0.slice(0, CAP), i = t0.findIndex((p) => p.me); if (i >= CAP) a[CAP - 1] = t0[i]; return a; }), all = []; for (let i = 0; i < CAP; i++) for (const s of [0, 1]) if (show[s][i]) all.push([show[s][i], s, i]); const m = all.find((x) => x[0].me); me = m ? m[0].id : null;
+    crowd.set(all.map(([p]) => [p.id, p.name, p.look]), me); for (const [p, s, i] of all) { const d = crowd.D.get(p.id); Object.assign(d, { side: s, no: i, bx: (s ? 1 : -1) * (1.4 + i * SP), z: s ? LAT : -LAT, y: 0, face: s ? -Math.PI / 2 : Math.PI / 2, jig: Math.random() * 6 }); d.ry = d.face; d.x = d.bx + ropeX; d.to = [d.x, 0, d.z]; if (d.av) d.av.userData.grip = { x: -LAT / 0.62, y: HY / 0.62 }; }
+    line.scale.y = 2 * half + 3; line.material.map.repeat.y = (2 * half + 3) * 2.2; const w = Math.max(9, half - GOAL + 0.8); for (const q of mats) { q.scale.x = w; q.position.x = q.userData.s * (GOAL + w / 2); } mats.sand.scale.x = 2 * (GOAL + w) + 1.6; camK = '';
   }
-  // sân dài theo đội đông nhất: nền đất, thảm, dây, khán đài, cờ, sương mù, vùng đổ bóng
-  function layout(n) {
-    half = 1.4 + Math.max(0, n - 1) * SP + 1.6; const k = Math.max(1, (half + 1) / 13);
-    dirt.scale.x = k; stands.forEach((m) => (m.scale.x = k)); fanPos(k); flagG.forEach((g, i) => (g.position.x = (i ? 1 : -1) * 12.6 * k));
-    const mw = Math.max(10, half + 0.8 - GOAL); mats.forEach((m, i) => { m.scale.x = mw / 10; m.position.x = (i ? 1 : -1) * (GOAL + mw / 2); });
-    line.scale.y = Math.max(1, (2 * half + 6) / RL); sc.fog.near = 28 * k; sc.fog.far = 70 * k;
-    Object.assign(sun.shadow.camera, { left: -14 * k, right: 14 * k }); sun.shadow.camera.updateProjectionMatrix();
-  }
-  // bụi tung khi đội dồn sức
-  const dustM = new THREE.MeshBasicMaterial({ color: '#d7c19a', transparent: true, opacity: 0.6, depthWrite: false }), dust = [];
-  function puff(s) { for (const k of kids[s].slice(0, 9)) for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), dustM.clone()); const w = new THREE.Vector3(); k.av.getWorldPosition(w); m.position.set(w.x + (s ? 0.3 : -0.3), 0.1, w.z + (Math.random() - 0.5) * 0.4); m.userData.v = new THREE.Vector3((s ? 1 : -1) * (0.5 + Math.random()), 0.8 + Math.random(), (Math.random() - 0.5) * 0.6); m.userData.t = 0; sc.add(m); dust.push(m); } }
-
-  const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-  const WIDE = { p: new THREE.Vector3(0, 3.4, 9), l: new THREE.Vector3(0, 1.1, 0) };
-  let lift = 0, liftT = 0;
-  // khoảng cách camera vừa đủ thấy cả 2 đội (đội đông thì lùi xa hơn)
-  const fitD = () => Math.max(7, (half + GOAL * 0.6) / (Math.tan((cam.fov * Math.PI) / 360) * Math.max(0.8, cam.aspect)));
-  const camP = WIDE.p.clone(), camL = WIDE.l.clone(); let camTo = WIDE, shake = 0;
-  let ropeX = 0, ropeT = 0, effort = [0, 0], result = null, intro = null, raf, last = performance.now(), dead = false;
-  function frame(now) {
-    if (dead) return; raf = requestAnimationFrame(frame); res(now); const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
-    if (cv.width !== Math.floor(w * rr.getPixelRatio()) || cv.height !== Math.floor(h * rr.getPixelRatio())) { rr.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-    if (intro) runIntro(now);
-    const prev = ropeX; ropeX += (ropeT - ropeX) * Math.min(1, dt * 2.2); const vel = (ropeX - prev) / Math.max(dt, 1e-3);
-    rope.position.x = ropeX; teams[0].position.x = ropeX; teams[1].position.x = ropeX;
-    for (let s = 0; s < 2; s++) {
-      effort[s] = Math.max(0, effort[s] - dt * 0.7);
-      const pulling = s ? vel > 0.05 : vel < -0.05; // đội đang thắng thế ngả mạnh hơn
-      for (const k of kids[s]) { const u = k.av.userData; if (!result && !intro?.cheer) { u.pose = 'pull'; u.pullK = Math.min(1, effort[s] + (pulling ? 0.5 : 0)); } animate(k.av, dt); }
+  function fans(time) { fanM.at.forEach(([x, y, z, s, ph], i) => { const k = result ? (result.win === s ? 1 : result.win === null ? 0.6 : 0) : cheer[s], j = calm() ? 0 : Math.abs(Math.sin(time * 6.5 + ph)) * 0.34 * k, up = k > 0.35 + ((i * 7) % 5) * 0.1; O.position.set(x, y + j, z); O.rotation.set(0, 0, 0); O.scale.setScalar(0.92); O.updateMatrix(); for (const n of [0, 3, 4]) fanM[n].setMatrixAt(i, O.matrix); fanM[up ? 2 : 1].setMatrixAt(i, O.matrix); O.scale.setScalar(0.001); O.updateMatrix(); fanM[up ? 1 : 2].setMatrixAt(i, O.matrix); }); for (const m of fanM) m.instanceMatrix.needsUpdate = true; }
+  function dust(s) { if (!ok) return; for (const d of crowd.D.values()) if (d.side === s && d.no < 10) S.sparks(d.x + (s ? 0.35 : -0.35), 0.12, d.z, '#ecd2a0', 2); }
+  function frame(dt, time) {
+    t = time; const prev = ropeX; ropeX += (ropeT - ropeX) * (1 - Math.exp(-dt * 2.2)); vel += ((ropeX - prev) / Math.max(dt, 1e-3) - vel) * Math.min(1, dt * 8); rope.position.x = ropeX; if (intro) runIntro();
+    for (let s = 0; s < 2; s++) { effort[s] = Math.max(0, effort[s] - dt * 0.6); const push = (s ? vel > 0.05 : vel < -0.05) ? 0.5 : 0, k = Math.min(1, effort[s] + push), lead = Math.max(0, (s ? 1 : -1) * ropeX) / GOAL; cheer[s] += (Math.max(k * 0.9, lead > 0.6 ? 0.7 : 0.12) - cheer[s]) * Math.min(1, dt * 3); mats[s].material.emissiveIntensity = k * 0.45; posts[s].userData.m.emissiveIntensity = 0.35 + (lead > 0.65 && !calm() ? 0.5 + Math.sin(t * 7) * 0.4 : 0); posts[s].userData.f.rotation.y = calm() ? 0 : Math.sin(t * 2.4 + s) * 0.28; effort['k' + s] = k; }
+    for (const d of crowd.D.values()) {
+      const k = effort['k' + d.side], s = d.side, w = result && result.win; d.x = d.bx + ropeX; d.to = [d.x, 0, d.z]; d.y = 0;
+      if (result || (intro && intro.hi === s)) { d.pose = result ? (w === null ? 'clap' : w === s ? 'cheer' : 'sad') : 'cheer'; d.lean = (d.lean || 0) * (1 - Math.min(1, dt * 6)); if (result && !(w === null)) d.face = s ? -0.5 : 0.5; }
+      else { d.pose = 'pull'; d.lean = 0.3 + k * 0.14 + (calm() ? 0 : Math.sin(t * (5 + k * 7) + d.jig) * (0.015 + k * 0.03)); d.face = s ? -Math.PI / 2 : Math.PI / 2; } if (d.av) d.av.userData.pullK = k;
     }
-    for (const m of dust) { m.userData.t += dt; m.position.addScaledVector(m.userData.v, dt); m.userData.v.y -= dt * 2; m.material.opacity = Math.max(0, 0.6 - m.userData.t); m.scale.setScalar(1 + m.userData.t * 2); if (m.userData.t > 0.8) { sc.remove(m); m.geometry.dispose(); m.material.dispose(); m.userData.gone = true; } }
-    for (let i = dust.length - 1; i >= 0; i--) if (dust[i].userData.gone) dust.splice(i, 1);
-    flags.forEach((f, i) => (f.rotation.y = Math.sin(now / 400 + i) * 0.25));
-    knot.rotation.z = Math.sin(now / 160) * 0.06;
-    const D = fitD(); WIDE.p.set(0, 1.4 + D * 0.17, D);
-    const meX = meK ? teams[meK.s].position.x + meK.av.position.x : 0;
-    if (!intro && !result && meK && now < focusT) camTo = { p: new THREE.Vector3(meX + (meK.s ? 2.2 : -2.2), 1.9, 4.2), l: new THREE.Vector3(meX * 0.7, 1.1, 0) }; // vừa trả lời đúng: máy quay lại gần em đang kéo
-    else if (!intro) camTo = result ? { p: new THREE.Vector3(ropeX + Math.sin(now / 2200) * 4, 2.6, D * 0.75), l: new THREE.Vector3(ropeX, 1.1, 0) } : { p: new THREE.Vector3(ropeX * 0.5, WIDE.p.y, D), l: new THREE.Vector3(ropeX * 0.6, 1.1, 0) };
-    lift += (liftT - lift) * Math.min(1, dt * 3); if (lift > 0.002) cam.setViewOffset(w, h, 0, h * lift, w, h); else cam.clearViewOffset();
-    camP.lerp(camTo.p, Math.min(1, dt * (intro ? 3 : 1.6))); camL.lerp(camTo.l, Math.min(1, dt * (intro ? 3 : 1.6)));
-    shake = Math.max(0, shake - dt * 1.5);
-    cam.position.copy(camP).add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0)); cam.lookAt(camL);
-    rr.render(sc, cam);
+    crowd.update(dt); knot.rotation.x = calm() ? 0 : Math.sin(t * 6) * 0.12; const b = cheer[0] + cheer[1]; drums.forEach((d, i) => d.scale.setScalar(1 + (calm() ? 0 : Math.max(0, Math.sin(t * 9 + i * Math.PI)) * 0.05 * Math.min(1, b)))); fans(t); shoot();
   }
-  raf = requestAnimationFrame(frame);
-
-  // ---------- màn giới thiệu: đội Xanh → đội Đỏ → VS → 3, 2, 1, KÉO! ----------
-  // lia máy quay dọc hàng đội Xanh (từ cuối hàng vào giữa) → đội Đỏ → VS → 3, 2, 1, KÉO! (≈12 giây, khớp giờ chờ của máy GV)
-  const PAN = 3.6;
-  function runIntro(now) {
-    const t = (now - intro.t0) / 1000, step = t < PAN ? 0 : t < PAN * 2 ? 1 : t < PAN * 2 + 1.2 ? 2 : t < PAN * 2 + 5 ? 3 : 4;
+  // máy quay: thấy đủ hai đội; em vừa trả lời đúng thì lại gần em; kết quả thì về phía đội thắng
+  function shoot() {
+    if (intro) return; const d = me && crowd.D.get(me), near = d && !result && performance.now() < focusT, k = result ? 'end' : near ? 'me' : 'all' + (duo ? ropeT.toFixed(1) : ''); if (k === camK) return; camK = k; const w = 2 * (half + 0.6);
+    if (near) return S.go([d.x + (d.side ? -2.6 : 2.6), 2.4, 6.2], [d.x, 1.1, 0], 0.8, { sw: 0.3 }); if (result) { const c = result.win === null ? 0 : (result.win ? 1 : -1) * Math.min(half * 0.5, 6); return duo ? S.go([c * 0.4, 2.3, 7.4], [c * 0.6 + ropeT * 0.6, 1.3, 0], 1.4, { wide: 7.5 }) : S.go([c * 0.55, 3.2, 11.5], [c, 1.7, -1.4], 1.8, { wide: 15 }); } duo ? S.go([ropeT * 0.6, 2.5, 8.8], [ropeT * 0.6, 1.55, 0], 1, { wide: 8.6, sw: 0.4 }) : S.go([0, 4.4, 17], [0, 2.3, -0.6], 1.6, { wide: w });
+  }
+  // ---------- màn giới thiệu: lia hàng đội Xanh → đội Đỏ → hai đội → 3, 2, 1, Kéo! (khoảng 12 giây, khớp giờ chờ của máy thầy cô) ----------
+  function runIntro() {
+    const q = (performance.now() - intro.t0) / 1000, step = q < PAN ? 0 : q < PAN * 2 ? 1 : q < PAN * 2 + 1.2 ? 2 : q < PAN * 2 + 5 ? 3 : 4, sfx = (n) => intro.sfx && intro.sfx(n);
     if (step !== intro.step) {
       intro.step = step; introEl.hidden = step === 4; introEl.className = 't3-intro s' + step;
-      if (step < 2) {
-        const s = step, list = kids[s];
-        list.forEach((k) => (k.av.userData.pose = 'cheer')); kids[1 - s].forEach((k) => (k.av.userData.pose = 'pull')); intro.cheer = true;
-        introEl.innerHTML = `<div class="t3-team" style="--c:${SIDES[s].c}"><small>${s ? 'Bên phải' : 'Bên trái'} · ${list.length} bạn</small><h2>${SIDES[s].e} ${SIDES[s].n}</h2><div class="t3-names">${list.map((k, i) => `<span style="animation-delay:${0.1 + i * (2.6 / Math.max(1, list.length))}s">${esc(k.p.name)}</span>`).join('')}</div></div>`;
-        intro.sfx && intro.sfx('whoosh');
-      }
-      if (step === 2) { camTo = WIDE; intro.cheer = false; introEl.innerHTML = `<div class="t3-vs"><b style="--c:${SIDES[0].c}">${SIDES[0].n}</b><i>VS</i><b style="--c:${SIDES[1].c}">${SIDES[1].n}</b></div>`; shake = 0.35; intro.sfx && intro.sfx('star'); }
-      if (step === 3) intro.n = -1;
-      if (step === 4) { const r = intro.res; intro = null; r(); return; }
+      if (step < 2) { const L = teams[step], g = step ? 1 : -1, far = Math.max(3, half - 2.5); intro.hi = step; S.go([g * (far + 1.5), 2.7, 8.2], [g * far, 1.1, 0], 0.01); intro.pan = [[g * 4.2, 2.7, 8.2], [g * 3.2, 1.1, 0]]; introEl.innerHTML = `<div class="t3-team" style="--c:${SIDES[step].k}"><h2>${SIDES[step].n}</h2><small>${L.length} bạn</small><div class="t3-names">${L.map((p, i) => `<span style="animation-delay:${0.1 + i * (2.4 / Math.max(1, L.length))}s">${esc(p.name)}</span>`).join('')}</div></div>`; sfx('whoosh'); }
+      if (step === 2) { intro.hi = -1; S.go([0, 4.4, 17], [0, 2.3, -0.6], 1.1, { wide: 2 * (half + 0.6) }); introEl.innerHTML = `<div class="t3-vs"><b style="--c:${SIDES[0].k}">${SIDES[0].n}</b><b style="--c:${SIDES[1].k}">${SIDES[1].n}</b></div>`; sfx('star'); }
+      if (step === 3) intro.n = -1; if (step === 4) { const r = intro.res; intro = null; camK = duo ? '' : 'all'; r(); return; }
     }
-    if (step < 2) { // máy quay trượt từ đầu hàng vào giữa sân, thấp ngang mặt các bạn
-      const sign = step ? 1 : -1, u = Math.min(1, (t - step * PAN) / (PAN * 0.9)), e = u * u * (3 - 2 * u), x = sign * (half - 0.4 - e * (half - 1.8)) + teams[step].position.x;
-      camTo = { p: new THREE.Vector3(x + sign * 2.4, 2.7, 9.5), l: new THREE.Vector3(x - sign * 2.4, 1.0, 0) };
-      if (t - step * PAN < 0.05) { camP.copy(camTo.p); camL.copy(camTo.l); } // vào cảnh: cắt thẳng tới đầu hàng
-    }
-    if (step === 3) { const n = Math.min(3, Math.floor(t - PAN * 2 - 1.2)); if (n !== intro.n) { intro.n = n; introEl.innerHTML = `<div class="t3-cnt" key="${n}">${['3', '2', '1', 'KÉO!'][n]}</div>`; intro.sfx && intro.sfx(n === 3 ? 'star' : 'pop'); if (n === 3) { effort = [1, 1]; puff(0); puff(1); shake = 0.25; } } }
+    if (step < 2 && intro.pan && q - step * PAN > 0.05) { S.go(intro.pan[0], intro.pan[1], PAN * 0.9); intro.pan = null; }
+    if (step === 3) { const n = Math.min(3, Math.floor(q - PAN * 2 - 1.2)); if (n !== intro.n) { intro.n = n; introEl.innerHTML = `<div class="t3-cnt">${['3', '2', '1', 'Kéo!'][n]}</div>`; sfx(n === 3 ? 'star' : 'pop'); if (n === 3) { effort[0] = effort[1] = 1; dust(0); dust(1); S.shake(0.2); } } }
   }
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-
   return {
-    el: wrap,
-    setTeams,
-    intro(sfx) { return new Promise((res) => { intro = { t0: performance.now(), step: -1, res, sfx }; }); },
-    lift(v) { liftT = v; }, // đẩy khung hình lên khi bảng câu hỏi che nửa dưới
-    skipIntro() { if (intro) { const r = intro.res; intro = null; introEl.hidden = true; camTo = WIDE; r(); } },
-    setRope(p) { const v = Math.max(-1, Math.min(1, +p || 0)) * GOAL; if (Math.abs(v - ropeT) > 0.01) { const s = v > ropeT ? 1 : 0; effort[s] = 1; puff(s); shake = 0.12; } ropeT = v; },
-    pull(s) { effort[s] = 1; puff(s); },
-    focusMe(ms = 1600) { focusT = performance.now() + ms; },
-    playing: () => !!intro,
-    end(win) { // win: 0 | 1 | null (hoà)
-      result = { win }; for (let s = 0; s < 2; s++) for (const k of kids[s]) k.av.userData.pose = win === null ? 'clap' : s === win ? 'cheer' : 'sad';
-    },
-    dispose() { dead = true; cancelAnimationFrame(raf); for (const side of kids) for (const k of side) disposeAvatar(k.av); rr.dispose(); wrap.remove(); },
+    el: S.el, show: S, setTeams, playing: () => !!intro, lift: (v, x) => S.lift(v, x), info: S.info,
+    intro(sfx) { return new Promise((res) => { S.ready.then(() => { intro = { t0: performance.now(), step: -1, res, sfx, hi: -1 }; }, res); }); },
+    skipIntro() { if (intro) { const r = intro.res; intro = null; introEl.hidden = true; camK = ''; r(); } },
+    setRope(p) { const v = Math.max(-1, Math.min(1, +p || 0)) * GOAL; if (Math.abs(v - ropeT) > 0.01) { const s = v > ropeT ? 1 : 0; effort[s] = 1; dust(s); S.shake(0.08); } ropeT = v; },
+    pull(s) { effort[s] = 1; dust(s); }, focusMe(ms = 1600) { focusT = performance.now() + ms; },
+    end(win) { if (result) return; result = { win }; S.ready.then(() => { S.mood('win'); const x = win === null ? 0 : (win ? 1 : -1) * 5; S.party(x - 3, 6, 0, 60); S.party(x + 3, 6, 0, 60); }, () => {}); }, // win: 0 Xanh, 1 Đỏ, null hoà
+    reset() { if (!result) return; result = null; camK = ''; S.mood('day'); },
+    dispose() { S.dispose(); },
   };
 }

@@ -3,6 +3,9 @@
 // đồi chỉ mọc ở vùng trống, cao dần theo khoảng cách tới công trình gần nhất.
 import * as THREE from 'three';
 import { groundMat } from './isle.js';
+import { env2, addGround, GCOL } from './envkit.js';
+import { water2 } from './sea2.js';
+import { inlandMat } from './ocean2.js';
 
 const S = 1; // ô lưới 1 m
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -101,7 +104,8 @@ export function buildTerrain(W, { root, scene, R, lanes, roadR, keep, beach }) {
   // 3) lưới + màu đỉnh: cỏ nhiều sắc, đá trên dốc, đất trên đường, cát bờ biển, bóng ở chỗ trũng (AO)
   const geo = new THREE.PlaneGeometry((N - 1) * S, (N - 1) * S, N - 1, N - 1).rotateX(-Math.PI / 2);
   const P = geo.attributes.position, C = new Float32Array(P.count * 3), RD = new Float32Array(P.count), col = new THREE.Color(), tmp = new THREE.Color();
-  const G1 = new THREE.Color('#7fb043'), G2 = new THREE.Color('#a9cc58'), G3 = new THREE.Color('#5f9a3c'), DRY = new THREE.Color('#bcc45c'), ROCK = new THREE.Color('#b3a78c'), ROCK2 = new THREE.Color('#8f8268'), DIRT = new THREE.Color('#c9a576'), DIRT2 = new THREE.Color('#a9845a'), SAND = new THREE.Color('#ecd4a0'), WET = new THREE.Color('#8b7a5c'), MOSS = new THREE.Color('#7f9a52');
+  const G1 = new THREE.Color('#86cf55'), G2 = new THREE.Color('#a6e06a'), G3 = new THREE.Color('#6cbd50'), DRY = new THREE.Color('#bfe56c'), ROCK = new THREE.Color('#d3c6e2'), ROCK2 = new THREE.Color('#b9aacd'), DIRT = new THREE.Color('#f0cd98'), DIRT2 = new THREE.Color('#a9845a'), SAND = new THREE.Color('#ffe7b0'), WET = new THREE.Color('#8b7a5c'), MOSS = new THREE.Color('#7f9a52');
+  const V2 = env2(), MIX = V2 && new Float32Array(P.count * 3), SOIL = new THREE.Color('#b98a5c'); if (V2) { G1.set(GCOL.G1); G2.set(GCOL.G2); G3.set(GCOL.G3); DRY.set(GCOL.DRY); ROCK.set(GCOL.ROCK); ROCK2.set(GCOL.ROCK2); DIRT.set(GCOL.DIRT); SAND.set(GCOL.SAND); WET.set(GCOL.WET); }
   for (let k = 0; k < P.count; k++) {
     const x = P.getX(k), z = P.getZ(k), i = ci(x), j = ci(z), id = idx(i, j), h = H[id];
     P.setY(k, h);
@@ -112,15 +116,15 @@ export function buildTerrain(W, { root, scene, R, lanes, roadR, keep, beach }) {
     // đường: vòng chính lát đá đất, nhánh đất nén, đường mòn đất nhạt
     let ld = Math.abs(Math.hypot(x, z) - roadR) - 2.6; for (const L of lanes) ld = Math.min(ld, segD(x, z, L[0], L[1], L[2], L[3]) - L[4] / 2);
     RD[k] = beach(x, z) ? 9 : Math.min(9, ld);
-    const td = trailD(x, z); if (td < 1.6) col.lerp(DIRT, ss(1.6, 0.3, td) * 0.85);
-    if (beach(x, z)) { const r = Math.hypot(x, z); col.lerp(SAND, ss(R - 30, R - 24, r)); col.lerp(WET, ss(R - 2.5, R + 0.5, r) * 0.5); }
-    if (bank[id] > 0) col.lerp(new THREE.Color('#9c9a7a'), bank[id] * 0.55);
+    const td = trailD(x, z); if (V2) { const r = Math.hypot(x, z); MIX[k * 3] = ss(0.7, 1.25, slope); MIX[k * 3 + 1] = Math.max(ss(1.7, 0.3, td), bank[id] * 0.75); MIX[k * 3 + 2] = beach(x, z) ? ss(R - 29, R - 23, r) : ss(R - 2.6, R - 0.6, r) * 0.9; } if (td < 1.6 && !V2) col.lerp(DIRT, ss(1.6, 0.3, td) * 0.85);
+    if (beach(x, z)) { const r = Math.hypot(x, z); col.lerp(SAND, ss(R - 30, R - 24, r)); if (!water2()) col.lerp(WET, ss(R - 2.5, R + 0.5, r) * 0.5); }
+    if (bank[id] > 0) col.lerp(new THREE.Color(V2 ? GCOL.BANK : '#cfe0a0'), bank[id] * 0.55);
     // AO: chỗ trũng & chân dốc tối hơn, đỉnh đồi sáng hơn
     let lap = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) lap += H[idx(Math.max(0, Math.min(N - 1, i + a)), Math.max(0, Math.min(N - 1, j + b)))]; lap = lap / 4 - h;
     col.multiplyScalar(Math.max(0.78, Math.min(1.06, 1 - lap * 0.28)));
     C[k * 3] = col.r; C[k * 3 + 1] = col.g; C[k * 3 + 2] = col.b;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.setAttribute('aRoad', new THREE.BufferAttribute(RD, 1));
+  geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.setAttribute('aRoad', new THREE.BufferAttribute(RD, 1)); if (V2) geo.setAttribute('aMix', new THREE.BufferAttribute(MIX, 3));
   // chỉ giữ phần trong đảo (viền răng cưa được nắp đảo bên dưới che)
   const keepTri = (a) => { for (let k = 0; k < 3; k++) if (Math.hypot(P.getX(a[k]), P.getZ(a[k])) > R + 1.6) return false; return true; };
   const ix = geo.index.array, keepIx = []; for (let t = 0; t < ix.length; t += 3) if (keepTri([ix[t], ix[t + 1], ix[t + 2]])) keepIx.push(ix[t], ix[t + 1], ix[t + 2]);
@@ -131,16 +135,19 @@ export function buildTerrain(W, { root, scene, R, lanes, roadR, keep, beach }) {
   // 4) nước suối + hồ (dải mặt nước theo đường suối, có hoạ tiết chảy)
   const wt = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#4fb6dc'; g.fillRect(0, 0, 64, 256); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + Math.random() * 0.3})`; g.fillRect(Math.random() * 64, Math.random() * 256, 2 + Math.random() * 10, 2); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const wmat = new THREE.MeshStandardMaterial({ map: wt, transparent: true, opacity: 0.88, roughness: 0.15, metalness: 0.05 });
-  { const pts = [], uvs = [], ixs = []; let acc = 0; const n = 80, curve = new THREE.CatmullRomCurve3(rv.map(([x, z, y]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
-    for (let k = 0; k <= n; k++) { const t = k / n, p = curve.getPointAt(t), tg = curve.getTangentAt(t), sx = -tg.z, sz = tg.x, L = Math.hypot(sx, sz) || 1, w = 1.7 + (t < 0.15 ? -0.6 : 0) + (k / n > 0.85 ? 1.5 : 0); if (k) acc += p.distanceTo(curve.getPointAt((k - 1) / n));
-      const y = riverY(p.x, p.z)[1] + 0.02; pts.push(p.x + (sx / L) * w, y, p.z + (sz / L) * w, p.x - (sx / L) * w, y, p.z - (sz / L) * w); uvs.push(0, acc / 6, 1, acc / 6); if (k) { const a = (k - 1) * 2; ixs.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const WA = water2(); { const pts = [], uvs = [], ixs = [], flow = [], side = []; let acc = 0; const n = 80, curve = new THREE.CatmullRomCurve3(rv.map(([x, z, y]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
+    for (let k = 0; k <= n; k++) { const t = k / n, p = curve.getPointAt(t); if (WA && Math.hypot(p.x, p.z) > R + 1.6) break; /* ra tới biển thì nhường mặt biển */ const tg = curve.getTangentAt(t), sx = -tg.z, sz = tg.x, L = Math.hypot(sx, sz) || 1, w = 1.7 + (t < 0.15 ? -0.6 : 0) + (k / n > 0.85 ? 1.5 : 0); if (k) acc += p.distanceTo(curve.getPointAt((k - 1) / n));
+      const y = riverY(p.x, p.z)[1] + 0.02; pts.push(p.x + (sx / L) * w, y, p.z + (sz / L) * w, p.x - (sx / L) * w, y, p.z - (sz / L) * w); uvs.push(0, acc / 6, 1, acc / 6); { const q = curve.getPointAt(Math.min(1, t + 0.004)), dl = Math.hypot(q.x - p.x, q.z - p.z) || 1, dy = Math.min(1, Math.max(0, (riverY(p.x, p.z)[1] - riverY(q.x, q.z)[1]) / dl)), fl = Math.hypot(tg.x, tg.z) || 1, e = [tg.x / fl, tg.z / fl, t > 0.98 ? 0.2 : dy]; flow.push(...e, ...e); side.push(1, -1); } if (k) { const a = (k - 1) * 2; ixs.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(ixs); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, wmat); scene.add(m); m.renderOrder = 1;
-    const pm = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 0.4, 32).rotateX(-Math.PI / 2), wmat); pm.position.set(POND.x, rv[FALL + 1][2] + 0.03, POND.z); scene.add(pm);
+    if (WA) { g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 3)); g.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1)); }
+    const m = new THREE.Mesh(g, WA ? inlandMat({ flow: true, tint: 0.3, a: 0.72 }) : wmat); scene.add(m); m.renderOrder = 1;
+    const pm = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 0.4, 32).rotateX(-Math.PI / 2), WA ? (W.pondMat = inlandMat({ hits: [[POND.x, POND.z, 0]], tint: 0.62, a: 0.66 })) : wmat); pm.position.set(POND.x, rv[FALL + 1][2] + 0.03, POND.z); scene.add(pm); pm.renderOrder = WA ? 1 : 0;
     W.updaters.push((t) => { wt.offset.y = -t * 0.45; }); }
 
   W.hAt = hAt; W.occD = (x, z) => { const i = ci(x), j = ci(z); return i < 0 || j < 0 || i >= N || j >= N ? 0 : occ[idx(i, j)]; };
   W.river = { pts: rv, riverY, fallAt: [(rv[FALL][0] + rv[FALL + 1][0]) / 2, (rv[FALL][1] + rv[FALL + 1][1]) / 2], top: rv[FALL][2], bottom: rv[FALL + 1][2] };
-  W.trailD = trailD;
+  W.trailD = trailD; W.roadD = (x, z) => { let d = Math.abs(Math.hypot(x, z) - roadR) - 2.6; for (const L of lanes) d = Math.min(d, segD(x, z, L[0], L[1], L[2], L[3]) - L[4] / 2); return d; };
+  if (V2) addGround(W, terrain, { x: 0, z: 0, s: 2 * R + 6 }, { main: true, hAt, inside: (x, z) => Math.hypot(x, z) < R - 1.4, bare: (x, z) => beach(x, z) || riverY(x, z)[0] < 2.1 || trailD(x, z) < 0.8, sandy: (x, z) => beach(x, z) && Math.hypot(x, z) < R - 2 && Math.hypot(x, z) > R - 23,
+    road: W.roadD });
   return terrain;
 }

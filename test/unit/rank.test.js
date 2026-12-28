@@ -11,7 +11,7 @@ test('nextRow: mốc đầu tuần', () => {
 });
 test('boards: hạng bằng nhau, em ngoài 10 bạn đầu vẫn thấy hạng mình, không lộ tên đăng nhập', () => {
   const rows = Array.from({ length: 14 }, (_, i) => ({ u: 'u' + i, n: 'Em ' + i, c: i % 2 ? '7a' : '7A', x: 200 - i * 10, b: 0, wk: 'w' })); rows[1].x = 200;
-  const B = boards(rows, 'u13', 'w'); assert.strictEqual(B.cls.week.n, 14); assert.deepStrictEqual(B.school.all.top.slice(0, 3).map((r) => r.r), [1, 1, 3]);
+  const B = boards(rows, 'u13', 'w'); assert.strictEqual(B.cls.week.n, 14); assert.strictEqual(B.cls.week.sum, rows.reduce((q, r) => q + r.x, 0)); assert.deepStrictEqual(B.school.all.top.slice(0, 3).map((r) => r.r), [1, 1, 3]);
   assert.strictEqual(B.school.all.mine.r, 14); assert.ok(!JSON.stringify(B).includes('"u"')); assert.strictEqual(boards(rows, 'u13', 'w2').cls.week.n, 0);
 });
 test('LAN: hai trường cùng lớp 7A không thấy nhau; chưa ghi trường thì báo rõ', () => {

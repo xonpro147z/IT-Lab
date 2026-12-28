@@ -1,0 +1,3 @@
+// lấy một tệp trong .zip (dùng chung cho kiểm thử)
+const zlib = require('zlib');
+module.exports = (buf, want) => { let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; let p = buf.readUInt32LE(e + 16); for (let i = 0, n = buf.readUInt16LE(e + 10); i < n; i++) { const m = buf.readUInt16LE(p + 10), z = buf.readUInt32LE(p + 20), a = buf.readUInt16LE(p + 28), b = buf.readUInt16LE(p + 30), c = buf.readUInt16LE(p + 32), o = buf.readUInt32LE(p + 42); if (buf.toString('utf8', p + 46, p + 46 + a) === want) { const s = o + 30 + buf.readUInt16LE(o + 26) + buf.readUInt16LE(o + 28), d = buf.subarray(s, s + z); return m === 8 ? zlib.inflateRawSync(d) : Buffer.from(d); } p += 46 + a + b + c; } return null; };

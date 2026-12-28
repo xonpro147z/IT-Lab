@@ -1,0 +1,13 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Năm trò Sân chơi (chỉ cho người phát triển, học sinh giả)</title>
+<link rel="stylesheet" href="/src/ic3/world/world.css"><link rel="stylesheet" href="/src/ic3/world/show.css"><link rel="stylesheet" href="/src/ic3/world/play.css"><style>html,body{margin:0;height:100%;overflow:hidden;background:#222}#h{position:fixed;inset:0}</style>
+<script type="importmap">{"imports":{"three":"/src/vendor/three/three.module.js"}}</script><div id="h"></div>
+<script type="module">
+// ?mode=grid|summit|safe|energy|models &view=stage|me &tier=0..2 &n=48     điều khiển từ ngoài: B.show.step(giây)
+const q = new URLSearchParams(location.search), n = +(q.get('n') || 48), tier = q.has('tier') ? +q.get('tier') : 2, view = q.get('view') || 'me'; globalThis.THL_LOW = tier < 2; globalThis.THL_TINY = tier < 1; const h = document.querySelector('#h'), mode = q.get('mode') || 'grid';
+const N = ['An', 'Bình', 'Chi', 'Dũng', 'Hà', 'Khang', 'Linh', 'Minh', 'Ngọc', 'Phúc', 'Quân', 'Trang'], C = ['#ff9500', '#34c759', '#af52de', '#0a84ff', '#ff2d55', '#ffcc00'];
+window.seats = Array.from({ length: n }, (_, i) => ['p' + i, 'Thử ' + N[i % 12], i % 4 ? { skin: ['#ffe0c2', '#f6c9a0', '#e8b07f'][i % 3], top: i % 3 ? 'tee' : 'uniform', topColor: C[i % 6], hairColor: ['#1b1b1f', '#5b3a1e'][i % 2], hair: ['short', 'bob', 'pony'][i % 3] } : { animal: ['fox', 'bear', 'rabbit', 'panda'][(i / 4) % 4 | 0] }, '7A1', i % 4]);
+window.teams = [['Đội Đỏ', '#d8382b'], ['Đội Xanh', '#1673d1'], ['Đội Vàng', '#c98a00'], ['Đội Lục', '#2a8f4a'], ['Đội Tím', '#7a4fd0'], ['Đội Cam', '#d9660f']].map(([name, color], i) => ({ i, name, color }));
+if (mode === 'models') { const { createShow } = await import('/src/ic3/world/showkit.js'); const L = q.get('only').split(','); window.B = { show: createShow(h, { tier, sets: ['show', 'mini', 'play5'], eye: [0, +(q.get('y') || 6), +(q.get('z') || 14)], at: [0, 1.2, 0], fov: 34 }, (S) => S.add(L.map((m, i) => [m, C[i % 6], (i - (L.length - 1) / 2) * +(q.get('gap') || 2.6), 0, 0, +(q.get('ry') || 0.4), 1]), { lod: 0 })) }; await B.show.ready; }
+else { const F = { grid: ['grid3d', 'createGrid3D'], summit: ['summit3d', 'createSummit3D'], safe: ['vault3d', 'createVault3D'], energy: ['energy3d', 'createEnergy3D'] }[mode], M = await import(`/src/ic3/world/${F[0]}.js`); window.B = M[F[1]](h, { view, tier }); await B.show.ready; }
+B.show.fix = true; B.show.V.r.setPixelRatio(1); window.ok = true;
+</script></html>

@@ -1,0 +1,33 @@
+// Một máy học sinh mô phỏng: kết nối WebSocket riêng (đúng rt-client.js), tự hỏi vị trí trên đảo 4 lần mỗi giây như ứng dụng thật, và chơi theo luật thật.
+const http = require('http'), { RtClient, now } = require('../../rt-client.js'), { L, D } = require('../../rt-match.js');
+const zz = (ms) => new Promise((r) => setTimeout(r, ms)), agent = new http.Agent({ keepAlive: false });
+class Bot {
+  constructor(i, { port, host = '127.0.0.1', guest, slow }) {
+    Object.assign(this, { i, port, host, slow, want: 'walk', rtt: [], miss: [], hash: new Map(), res: [], again: 0, ev: 0, snaps: 0, q: 0, out: [], t: i, wid: 'w' + String(i).padStart(5, '0'), back: [], known: {} }); this.G = null;
+    this.c = new RtClient({ target: () => ({ host, port: this.port }), headers: () => (guest ? { 'x-thl-guest': Buffer.from(JSON.stringify({ g: 'thu-nghiem-' + String(i).padStart(6, '0'), n: 'Học sinh thử ' + (i + 1), c: 'THU' })).toString('base64url') } : { 'x-thl-tok': this.tok || 'x' }), login: async () => { if (guest) return false; const r = await this.post('/api/login', { u: 'thu' + i, h: 'h' + i }).catch(() => null); this.tok = r && r.tok; return !!this.tok; }, on: (m) => this.on(m) });
+  }
+  post(p, b) { return new Promise((ok, no) => { const d = Buffer.from(JSON.stringify(b)), r = http.request({ host: this.host, port: this.port, path: p, method: 'POST', agent, timeout: 5000, headers: { 'Content-Type': 'application/json', 'Content-Length': d.length, ...(this.tok ? { 'x-thl-tok': this.tok } : {}) } }, (s) => { let x = ''; s.on('data', (c) => (x += c)); s.on('end', () => { try { ok(JSON.parse(x)); } catch (e) { no(e); } }); }); r.on('error', no); r.on('timeout', () => r.destroy(new Error('timeout'))); r.end(d); }); }
+  async start() { this.c.open(); for (let k = 0; k < 400 && !this.c.wel; k++) await zz(25); await this.c.cmd('me', { w: this.wid, L: { animal: 'fox', top: 'uniform', topColor: '#fff' } }); this.loop = setInterval(() => this.tick(), 1000 / 30); this.world(); }
+  on(m) {
+    if (m.t === 'net') { if (m.st === 'again') this.lostAt = Date.now(); else if (m.st === 'ok' && this.lostAt) { this.back.push(Date.now() - this.lostAt); this.lostAt = 0; } return; }
+    if (m.t === 'ar') { this.ar = m; return; }
+    if (m.t === 'rm') { this.room = m.r; if (m.r && m.r.res && !this.res.some((x) => x.id === m.r.res.id)) this.res.push({ id: m.r.res.id, h: JSON.stringify(m.r.res), pay: m.r.res.pay.includes(this.c.wel.p) }); if (!m.r || m.r.ph !== 'play') { this.snap = null; this.G = null; } else if (this.no !== m.r.id + m.r.no) { this.no = m.r.id + m.r.no; this.q = 0; this.pend = []; this.c.cmd('loaded'); } return; }
+    if (m.t === 'wel' && m.re) { this.again++; this.c.cmd('sync'); if (this.want === 'ball') this.c.cmd('field', { f: 1 }); return; }
+    if (m.t === 'e' || m.t === 'be') { this.ev += m.l.length; return; }
+    if (m.t === 'bs' || (m.t === 's' && m.d)) { this.snaps++; const k = m.t + (m.r || '') + m.n; if (!m.me) { this.hash.set(k, JSON.stringify(m.d)); if (this.hash.size > 400) this.hash.delete(this.hash.keys().next().value); } if (m.t === 'bs') { this.ball = m; return; } this.snap = m; if (this.room && this.room.g === 'race') this.predict(m); if (this.room && this.room.g === 'mix') this.mix(m); }
+  }
+  // đo độ lệch giữa đoán trước và máy chủ, đúng cách ứng dụng làm
+  predict(m) { const i = this.room.seats.findIndex((s) => s.p === this.c.wel.p), r = m.d.c[i]; if (!r || r[12]) return; if (!this.G) { this.G = L.makeRace({ ...D.RACE, cars: [...D.RACE.cars, ...D.RACE_MORE].slice(0, m.d.c.length) }); this.G.ghost = true; this.G.me = i; } const c = this.G.cars[i], x = c.x, z = c.z, K = ['x', 'z', 'a', 'va', 'v', 'sm', 'k', 'prog', 'item', 'boost', 'shield', 'slow', 'fin', 'drift', 'wrong', 'stuck']; m.d.c.forEach((q, j) => { const o = this.G.cars[j]; K.forEach((f, n) => (o[f] = q[n])); const p = this.G.T.pts[o.k]; o.lat = (o.x - p[0]) * Math.cos(p[2]) - (o.z - p[1]) * Math.sin(p[2]); }); this.pend = (this.pend || []).filter((p) => p[0] > m.d.a[i]); for (const [, v] of this.pend) this.run(v); if (this.warm) this.miss.push(Math.hypot(c.x - x, c.z - z)); this.warm = m.go; this.mi = i; }
+  run(v) { const a = []; a[this.G.me] = v; L.stepRace(this.G, 1 / 60, a); }
+  mix(m) { if (m.d.ph !== 'ask' || (m.me && m.me.a) || this.asked === this.no + m.d.r) return; this.asked = this.no + m.d.r; setTimeout(() => this.c.cmd('color', { c: this.i % 3 ? m.d.q[0] : [17 * (this.i % 16), 85, 170] }), 500 + Math.random() * 4000); }
+  tick() {
+    if (this.c.rtt) this.rtt.push(this.c.rtts[this.c.rtts.length - 1]); const R = this.room, S = this.snap; this.t += 0.05;
+    if (this.want === 'ball' && this.ball) { const b = this.ball.d.b, x = b[0] + Math.sin(this.t * 1.7 + this.i) * 3, z = b[1] + Math.cos(this.t * 1.3 + this.i) * 3; this.bx = (this.bx ?? 148) + Math.max(-0.2, Math.min(0.2, x - (this.bx ?? 148))); this.bz = (this.bz ?? -114) + Math.max(-0.2, Math.min(0.2, z - (this.bz ?? -114))); if ((this.n = (this.n || 0) + 1) % 3 < 2) this.c.put({ t: 'b', x: +this.bx.toFixed(2), z: +this.bz.toFixed(2) }); return; }
+    if (!R || R.ph !== 'play' || !S || !S.go) return; const d = [], q0 = this.q + 1;
+    for (let k = 0; k < 2; k++) { this.q++; if (R.g === 'push') d.push([+Math.sin(this.t + this.i).toFixed(2), +Math.cos(this.t * 0.7 + this.i).toFixed(2), Math.random() < 0.03 ? 1 : 0]); else if (R.g === 'race' && this.G) { const c = this.G.cars[this.mi], T = this.G.T, p = T.pts[(c.k + 8 + Math.round(Math.max(0, c.v) * 0.5)) % T.n], e = Math.atan2(p[0] - c.x, p[1] - c.z) - c.a, a = Math.atan2(Math.sin(e), Math.cos(e)), v = { th: Math.abs(a) > 0.8 ? 0.4 : 1, st: +Math.max(-1, Math.min(1, a * 2.5)).toFixed(2), use: !!c.item && Math.random() < 0.02, reset: false }; this.pend.push([this.q, v]); this.run(v); d.push([v.th, v.st, v.use ? 1 : 0, 0]); } else { this.q--; return; } }
+    this.c.put({ t: 'i', q: q0, d });
+  }
+  async world() { while (!this.end) { const t = this.t, r = await this.post('/api/world', { id: this.wid, n: 'x', c: 'x', st: { x: +(Math.sin(t) * 30).toFixed(2), z: +(Math.cos(t) * 30).toFixed(2), y: 0, f: 1, p: 'idle', r: '', fl: 0, g: 0, ...(this.tb || {}) }, ev: this.mail || [], known: this.known, ...(this.sent ? {} : { L: { animal: 'fox', top: 'uniform' } }) }).catch(() => null); this.mail = []; if (!r) this.sent = false; if (r && r.ok) { this.sent = true; this.seen = r.players.length; for (const p of r.players) if (p.L) this.known[p.id] = p.lv; this.got = (this.got || 0) + (r.ev || []).length; } await zz(this.slow ? 1000 : 250); } }
+  stop() { this.end = true; clearInterval(this.loop); this.c.close(); }
+}
+module.exports = { Bot, zz, now };

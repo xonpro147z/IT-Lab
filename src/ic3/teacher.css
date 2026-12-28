@@ -28,10 +28,6 @@
 .sc { font-weight: 800; padding: 3px 9px; border-radius: 8px; font-variant-numeric: tabular-nums; }
 .sc.p { background: #e3f6e8; color: #1d6b33; } .sc.m { background: #fff4d6; color: #8a5a00; } .sc.f { background: #ffe5e3; color: #a1271f; }
 .tblwrap { max-height: calc(100vh - 430px); min-height: 260px; overflow: auto; }
-.onl { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.onl .card { padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
-.onl .av { width: 42px; height: 42px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 800; flex: none; }
-.onl b { display: block; } .onl small { color: var(--ink3); font-size: 12.5px; }
 .bars .br { display: grid; grid-template-columns: 240px 1fr 70px; gap: 12px; align-items: center; padding: 8px 0; font-size: 14px; }
 .bars .bt { height: 14px; border-radius: 8px; background: #eee; overflow: hidden; }
 .bars .bt i { display: block; height: 100%; border-radius: 8px; }
@@ -249,7 +245,7 @@ kbd { font: 600 11px var(--sf); background: #fff; border: 1px solid #d2d2d7; bor
 .acc-t td { padding: 8px; border-bottom: 1px solid #f2f2f7; } .acc-t td small { display: block; color: var(--ink2); font-size: 12px; } .acc-t tr:hover td { background: #fafafc; }
 .acc-u { cursor: pointer; } .acc-u:hover { background: #dbe8ff !important; } .acc-act { text-align: right; white-space: nowrap; }
 .acc-empty { text-align: center; padding: 40px; } .acc-empty .big { font-size: 48px; }
-.acc-modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: grid; place-items: center; z-index: 90; backdrop-filter: blur(4px); }
+.acc-modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: grid; place-items: center; z-index: 90; }
 .acc-mp { background: #fff; border-radius: 22px; padding: 22px 26px; width: min(820px, 94vw); max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.25); } .acc-mp.sm { width: min(460px, 94vw); } .acc-mp h2 { margin: 0 0 4px; }
 .acc-pv { overflow: auto; flex: 1; margin: 10px 0; border: 1px solid #e5e5ea; border-radius: 14px; } .acc-pv tr.dup td { color: #aeaeb2; }
 .acc-mb { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; } .acc-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .acc-mp label { display: block; font: 700 13px var(--sf); margin: 10px 0 4px; }
@@ -268,19 +264,6 @@ kbd { font: 600 11px var(--sf); background: #fff; border: 1px solid #d2d2d7; bor
 /* ---------- Kéo co 3D trên màn chiếu (dùng chung tug3d.js) ---------- */
 #arTug { position: relative; height: 340px; border-radius: 16px; overflow: hidden; margin-top: 10px; background: #9fd3ff; }
 #arTug.big { position: fixed; inset: 0; height: auto; z-index: 200; border-radius: 0; margin: 0; }
-.tug3d { position: absolute; inset: 0; overflow: hidden; } .tug3d canvas { width: 100%; height: 100%; display: block; }
-.t3-intro { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; }
-.t3-intro.s0, .t3-intro.s1 { place-items: end start; padding: 0 0 6vh; } .t3-intro.s1 { place-items: end end; }
-.t3-team { background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 40%, transparent)); color: #fff; padding: 18px 60px 22px 40px; clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); animation: t3in .5s cubic-bezier(.2,1.3,.4,1); min-width: 40vw; }
-.s1 .t3-team { background: linear-gradient(270deg, var(--c), color-mix(in srgb, var(--c) 40%, transparent)); clip-path: polygon(8% 0, 100% 0, 100% 100%, 0 100%); padding: 18px 40px 22px 60px; text-align: right; animation-name: t3inr; }
-.t3-team small { font-weight: 800; letter-spacing: 2px; opacity: .85; } .t3-team h2 { margin: 2px 0 8px; font: 900 clamp(34px, 5vw, 64px) var(--sf); text-shadow: 0 4px 0 rgba(0,0,0,.2); font-style: italic; }
-.t3-names { display: flex; flex-wrap: wrap; gap: 6px 8px; } .s1 .t3-names { justify-content: flex-end; }
-.t3-names span { background: rgba(255,255,255,.95); color: #222; border-radius: 99px; padding: 4px 14px; font-weight: 800; font-size: 16px; animation: t3pop .4s both; }
-.t3-vs { display: flex; align-items: center; gap: 4vw; } .t3-vs b { font: 900 italic clamp(26px, 4vw, 52px) var(--sf); color: #fff; background: var(--c); padding: 8px 26px; border-radius: 14px; box-shadow: 0 8px 0 rgba(0,0,0,.25); animation: t3in .45s both; } .t3-vs b:last-child { animation-name: t3inr; }
-.t3-vs i { font: 900 italic clamp(70px, 12vw, 160px) var(--sf); color: #ffd60a; -webkit-text-stroke: 4px #222; text-shadow: 0 10px 0 #222; animation: t3slam .5s cubic-bezier(.2,1.6,.4,1) both .2s; }
-.t3-cnt { font: 900 clamp(90px, 16vw, 220px) var(--sf); color: #fff; -webkit-text-stroke: 5px #222; text-shadow: 0 12px 0 #222; animation: t3slam .6s cubic-bezier(.2,1.6,.4,1) both; }
-@keyframes t3in { from { transform: translateX(-110%); } } @keyframes t3inr { from { transform: translateX(110%); } }
-@keyframes t3pop { from { transform: scale(0); opacity: 0; } } @keyframes t3slam { from { transform: scale(3); opacity: 0; } }
 /* =====================================================================
    IT Island Giáo viên – giao diện kiểu Quizizz/Wayground admin
    ===================================================================== */
@@ -608,3 +591,9 @@ body.qz .armodes button.on { border-color: var(--pk); background: var(--pkl); bo
 .tgc-star em { position: absolute; top: -6px; right: 18px; font-style: normal; font-size: 22px; } .tgc-star b { font-size: 14px; margin-top: 4px; } .tgc-star small { color: #6e6e73; }
 .tgc-all { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; } .tgc-all span { background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; } .tgc-all b { color: var(--c); }
 @media (max-width: 900px) { .artcols, .tgcards { grid-template-columns: 1fr; } .artug .tg-hud { grid-template-columns: 1fr 1fr; } .artug .tg-meter { grid-column: 1 / -1; order: 3; } }
+.aud-m { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 10px 0; } .aud-m button { text-align: left; padding: 12px 14px; border: 2px solid var(--line, #dfe3ea); border-radius: 14px; background: transparent; color: inherit; font: inherit; cursor: pointer; } .aud-m b, .aud-m small { display: block; } .aud-m small { opacity: .8; line-height: 1.4; margin-top: 3px; } .aud-m button.on { border-color: var(--pk, #1b7f79); box-shadow: inset 0 0 0 1px var(--pk, #1b7f79); } .aud-m button:focus-visible { outline: 3px solid var(--pk, #1b7f79); outline-offset: 2px; } .aud-x { display: flex; align-items: center; gap: 12px; max-width: 460px; } .aud-x input { flex: 1; }
+body.qz #skyC, body.qz #audC, #skyC, #audC { padding: 18px 22px; } #auX { accent-color: var(--pk, #1b7f79); }
+/* Trò chơi nhiều người */
+.pl-page { display: grid; gap: 12px; } .pl-page > .card { padding: 16px 20px; } .pl-page h3 { margin: 0 0 6px; } .pl-page .pl-form { padding: 0; margin: 8px 0; } .pl-top { display: flex; align-items: end; gap: 18px; flex-wrap: wrap; } .pl-top label { display: grid; gap: 4px; font-size: 13px; } .pl-n { font-size: 14px; } .pl-n b { font-size: 26px; margin-right: 4px; font-variant-numeric: tabular-nums; } .pl-lock { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 8px 0; } .pl-form { align-items: end; }
+.pl-r { border: 1px solid var(--line, #dfe3ea); border-radius: 14px; padding: 10px 14px; margin-top: 8px; } .pl-r.play { border-left: 6px solid #1a7f4b; } .pl-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; } .pl-x { border: 0; background: none; font: 700 15.5px inherit; font-weight: 700; color: inherit; cursor: pointer; padding: 6px 0; } .pl-x::before { content: '▸ '; } .pl-x[aria-expanded=true]::before { content: '▾ '; } .pl-ph { font-weight: 700; } .pl-live { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pl-s > div { flex-wrap: wrap; } .pl-s > div > b { flex: 1 1 100% !important; } .pl-s { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; margin-top: 10px; } .pl-s > div { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(127, 140, 160, .1); } .pl-s b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl-s .off { opacity: .55; } .pl-s select { width: auto; padding: 4px 6px; }

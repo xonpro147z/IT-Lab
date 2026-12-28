@@ -1,0 +1,8 @@
+# Bàn giao cho AI tiếp theo
+1. Đọc `PROJECT_CONTEXT.md`, `ARCHITECTURE.md`, `FILE_OWNERSHIP.md`.
+2. Xem `TASK_BOARD.md`. Việc mở: X-03 (Codex đọc lại mã), P-01 (ChatGPT), G-01 (Gemini), A-01 (Antigravity, từ 01/01/2027).
+3. Làm trên nhánh git riêng, chỉ sửa tệp ghi trong việc của mình.
+4. Trước khi trả bài: `node --test test/unit/*.test.js`. Đụng tới `quiz/` hay `lan.js` thì chạy thêm `npm run quiz:load:self`.
+5. Ghi kết quả thật vào tệp việc của mình. Điều chưa chạy thì ghi NOT TESTED.
+
+Hướng dẫn cho thầy cô nằm ở `docs/HANDOFF.md`.

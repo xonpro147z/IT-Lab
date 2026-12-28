@@ -28979,7 +28979,7 @@ class WebGLRenderer {
 			 * Enables error checking and reporting when shader programs are being compiled
 			 * @type {boolean}
 			 */
-			checkShaderErrors: true,
+			checkShaderErrors: false, // IT Island: hỏi lỗi sau từng shader buộc máy chờ tuần tự, mất hàng chục giây khi vào đảo
 			/**
 			 * Callback for custom error reporting.
 			 * @type {?Function}

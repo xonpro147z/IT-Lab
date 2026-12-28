@@ -22,3 +22,9 @@ All car/moto models were simplified (fewer triangles), textures resized to 1024 
 Đảo Rùa Đồng / Bronze Turtle Isle (models/isle)
 - kit.glb, plaza.jpg — tự dựng cho IT-Lab bằng Blender (mã nguồn: tools/blender-isle).
 - Ảnh vật liệu gốc (cỏ, đá lát, tường, đá, gỗ) — Poly Haven (polyhaven.com), CC0 1.0, đã đổi màu.
+
+Môi trường mới / Environment V2 (models/environment)
+- trees.glb, props.glb, ground_a.webp, ground_b.webp — tự dựng cho IT-Lab bằng Blender và Python (mã nguồn: tools/blender-environment). Số liệu thiết kế cây và mã đạo cụ, đá do Antigravity (Gemini) viết. Không dùng mô hình hay ảnh tải từ nơi khác.
+Kiến trúc 2.10 (models/architecture): tự dựng bằng mã trong tools/blender-architecture; vân detail.webp tạo bằng numpy. Không dùng tài nguyên ngoài.
+Biển, mây 2.11 (models/sea): tự dựng bằng mã trong tools/blender-sea; vân nước tính bằng công thức trong sea2.js. Không dùng tài nguyên ngoài.
+Thú bông, phụ kiện, nội thất, kiểu nhà 2.18 (models/pets/plush.glb, models/architecture/furn.glb, homes.glb, models/thumbs): tự dựng bằng mã trong tools/blender-pets và tools/blender-architecture. Không dùng tài nguyên ngoài.

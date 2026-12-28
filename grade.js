@@ -39,4 +39,4 @@ function regrade(set, qids, ans, hidden) {
   const score = Math.round((correct / total) * 1000);
   return { correct, total, score, wrong, xp: correct * 10 + (score >= PASS ? 50 : 0) + (score === 1000 ? 100 : 0) };
 }
-module.exports = { isCorrect, regrade, isOfficial, hideAnswers, PASS };
+module.exports = { perm, isCorrect, regrade, isOfficial, hideAnswers, PASS };

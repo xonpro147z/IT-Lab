@@ -4,6 +4,9 @@
 // Kèm các điểm nhấn: đền cổ, thác nước, cầu đá, cối xay gió, trại bỏ hoang, vòng đá cổ.
 import * as THREE from 'three';
 import { kit, leafShader, put, treeParts } from './isle.js';
+import { tuft } from './toy.js';
+import { env2 } from './envkit.js';
+import { plantEnv, envRock } from './env2.js';
 import { PLATEAUS, TRAILS, BRIDGES, POND, fbm } from './terrain.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -33,33 +36,24 @@ let GK = null;
 const GN = () => (globalThis.THL_LOW ? 0.45 : 1); // máy yếu: cỏ thưa hơn một nửa (đọc lúc dựng cảnh, sau khi world.js đặt cờ)
 function grassKit(W) {
   if (GK) return GK;
-  const grassTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
-  for (let i = 0; i < 46; i++) { const x = 6 + Math.random() * 116, hgt = 50 + Math.random() * 74, lean = (Math.random() - 0.5) * 26, w = 2 + Math.random() * 2.5, gold = Math.random();
-    const gr = g.createLinearGradient(0, 128, 0, 128 - hgt); gr.addColorStop(0, '#6f9a3a'); gr.addColorStop(0.55, gold > 0.5 ? '#a3c652' : '#8cba48'); gr.addColorStop(1, gold > 0.45 ? '#dfe58a' : '#c0dc70');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x + lean * 0.3, 128 - hgt * 0.6, x + lean, 128 - hgt); g.quadraticCurveTo(x + lean * 0.3 + w * 0.5, 128 - hgt * 0.6, x + w, 128); g.fill();
-    if (gold > 0.82) { g.fillStyle = '#e8d08a'; for (let k = 0; k < 6; k++) g.fillRect(x + lean - 1 + (k % 2) * 2, 128 - hgt + k * 3, 2.5, 3); } }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const tallG = (() => { const a = new THREE.PlaneGeometry(1.3, 0.95).translate(0, 0.47, 0), b = a.clone().rotateY(Math.PI / 2), c = a.clone().rotateY(Math.PI / 4), g = new THREE.BufferGeometry(), parts = [a, b, c].map((x) => x.toNonIndexed());
-  g.setAttribute('position', new THREE.Float32BufferAttribute(parts.flatMap((x) => [...x.attributes.position.array]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(parts.flatMap((x) => [...x.attributes.uv.array]), 2));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(0).flatMap(() => [0, 1, 0]), 3)); return g; })();
-const GRASS = new THREE.MeshLambertMaterial({ map: grassTex, alphaTest: 0.45, side: THREE.DoubleSide }), uWind = { value: 0 };
-GRASS.onBeforeCompile = (sh) => { sh.uniforms.uWind = uWind; leafShader(sh); sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 gp = instanceMatrix * vec4(0.,0.,0.,1.);\nfloat sw = sin(uWind * 1.6 + gp.x * 0.35 + gp.z * 0.22) * 0.5 + sin(uWind * 2.7 + gp.x * 0.9) * 0.2;\ntransformed.x += sw * 0.14 * uv.y * uv.y; transformed.z += sw * 0.07 * uv.y * uv.y;'); };
+  const GRASS = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uWind = { value: 0 };
+  GRASS.onBeforeCompile = (sh) => { sh.uniforms.uWind = uWind; leafShader(sh); sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 gp = instanceMatrix * vec4(0.,0.,0.,1.);\ntransformed.x += (sin(uWind * 1.6 + gp.x * 0.35 + gp.z * 0.22) * 0.5 + sin(uWind * 2.7 + gp.x * 0.9) * 0.2) * 0.2 * position.y * position.y;'); };
   W.updaters.push((t) => (uWind.value = t));
-  return (GK = { geo: tallG, mat: GRASS });
+  return (GK = { geo: tuft(), mat: GRASS });
 }
 const treeKinds = () => Object.fromEntries(['teal', 'teal2', 'olive', 'green', 'green2', 'autumn', 'fir', 'fir2', 'round', 'cherry', 'palm', 'palm2'].map((k) => [k, treeParts(k)]));
 // Cắt một loại cây/đá/cỏ thành từng ô 64 m, mỗi ô một InstancedMesh có khối bao riêng: Three.js bỏ qua ô ngoài tầm nhìn
 // và ngoài vùng đổ bóng. Trước đây mỗi loại là 1 khối phủ cả đảo nên luôn bị vẽ hết – kể cả trong lượt tính bóng mỗi khung hình.
 // Hình ảnh y hệt (cùng hình, cùng vị trí, cùng màu), chỉ bớt việc thừa.
 const CELL = 64;
-export const CHUNKS = []; // world.js ẩn ô nằm hẳn trong sương khi phải rút ngắn tầm nhìn
 export function chunked(parent, g, m, list, cast, colors) {
+  if (g.userData.env) return plantEnv(g.userData.env, list);
   const cells = new Map(), v = new THREE.Vector3(), out = [];
   list.forEach((mm, i) => { v.setFromMatrixPosition(mm); const k = Math.floor(v.x / CELL) + ',' + Math.floor(v.z / CELL); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); });
   for (const idx of cells.values()) {
     const im = new THREE.InstancedMesh(g, m, idx.length);
     idx.forEach((i, j) => { im.setMatrixAt(j, list[i]); if (colors) im.setColorAt(j, colors[i % colors.length]); });
-    im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); im.matrixAutoUpdate = false; im.updateMatrix(); parent.add(im); out.push(im); CHUNKS.push(im);
+    im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); im.matrixAutoUpdate = false; im.updateMatrix(); parent.add(im); out.push(im);
   }
   return out[0];
 }
@@ -73,12 +67,12 @@ export function plantIsland2(W, { dyn, rnd, circles, freeSpot, col }) {
   addInstances(dyn, KINDS, inst);
   const { geo, mat } = grassKit(W), tufts = [], flowers = [], fcolor = [];
   for (let i = 0; i < 40000 && tufts.length < 6000 * GN(); i++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (!inUnion(x, z, 2) || !freeSpot(x, z)) continue; const fl = meadow(x, z) && flowers.length < 1200 * GN() && rnd() < 0.5; if (!fl && rnd() > ss(0.25, 0.6, fbm(x * 0.07, z * 0.07)) + 0.15) continue; const s = 0.7 + rnd() * 0.7, m = new THREE.Matrix4().compose(V3(x, -0.04, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), rnd() * 6), V3(s, s, s)); if (fl) { flowers.push(m); fcolor.push(petal(x, z)); } else tufts.push(m); }
-  for (const [g, m, list, c] of [[geo, mat, tufts], [...kit('flower')[0], flowers, fcolor]]) { if (!list.length) continue; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((mm, i) => { im.setMatrixAt(i, mm); if (c) im.setColorAt(i, c[i % c.length]); }); im.receiveShadow = true; im.computeBoundingSphere(); dyn.add(im); }
+  if (!env2()) for (const [g, m, list, c] of [[geo, mat, tufts], [...kit('flower')[0], flowers, fcolor]]) { if (!list.length) continue; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((mm, i) => { im.setMatrixAt(i, mm); if (c) im.setColorAt(i, c[i % c.length]); }); im.receiveShadow = true; im.computeBoundingSphere(); dyn.add(im); }
 }
 
 export function plantWorld(W, { root, dyn, scene, mesh, mat, col, R, roadR, keep, lanes, beach, rnd }) {
   const h = W.hAt, occ = W.occD;
-  const ROCKM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+  const ROCKM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   const slopeAt = (x, z) => Math.hypot(h(x + 0.8, z) - h(x - 0.8, z), h(x, z + 0.8) - h(x, z - 0.8)) / 1.6;
   const riverD = (x, z) => (W.river ? W.river.riverY(x, z)[0] : 99);
   const landmarkD = (x, z) => Math.min(...Object.values(PLATEAUS).map(([px, pz, pr]) => Math.hypot(x - px, z - pz) - pr));
@@ -131,14 +125,14 @@ export function plantWorld(W, { root, dyn, scene, mesh, mat, col, R, roadR, keep
   // ----- đồng cỏ dại cao kiểu thảo nguyên: khóm cỏ 2 mặt bắt chéo, lá xanh ngọn vàng, lay theo gió -----
   const { geo: tallG, mat: GRASS } = grassKit(W);
   const tufts = [], flowers = [], fcolor = [];
-  for (let i = 0; i < 60000 && tufts.length < 15000 * GN(); i++) { const x = (rnd() - 0.5) * 2 * R, z = (rnd() - 0.5) * 2 * R, d = occ(x, z); if (Math.hypot(x, z) > R - 2 || beach(x, z) || d < 0.45 || riverD(x, z) < 2.2 || W.trailD(x, z) < 1.1) continue;
-    const fl = meadow(x, z) && flowers.length < 2600 * GN() && rnd() < 0.5;
+  for (let i = 0; i < 60000 && tufts.length < 3200 * GN(); i++) { const x = (rnd() - 0.5) * 2 * R, z = (rnd() - 0.5) * 2 * R, d = occ(x, z); if (Math.hypot(x, z) > R - 2 || beach(x, z) || d < 0.45 || riverD(x, z) < 2.2 || W.trailD(x, z) < 1.1) continue;
+    const fl = meadow(x, z) && flowers.length < 1400 * GN() && rnd() < 0.5;
     const n = fbm(x * 0.07 + 5, z * 0.07 - 2); if (!fl && rnd() > ss(0.22, 0.6, n) * ss(0.45, 2.2, d) + 0.2) continue; // mọc thành đám dày/thưa tự nhiên
     if (fl) { const s = 0.75 + rnd() * 0.5; fcolor.push(petal(x, z)); flowers.push(new THREE.Matrix4().compose(V3(x, h(x, z), z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), rnd() * 6), V3(s, s, s))); continue; }
     const s = 0.7 + rnd() * 0.75; tufts.push(new THREE.Matrix4().compose(V3(x, h(x, z) - 0.04, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), rnd() * 6), V3(s, s * (0.8 + rnd() * 0.5), s))); }
   const add = (g, m, list, cast, colors) => (list.length ? chunked(dyn, g, m, list, cast, colors) : undefined);
-  rocks.forEach((l, i) => add(rockG[i], ROCKM, l, true));
-  add(tallG, GRASS, tufts, false); add(...kit('flower')[0], flowers, false, fcolor);
+  if (env2()) rocks.forEach((l) => l.forEach((m) => { const p = V3(0, 0, 0).setFromMatrixPosition(m); envRock(m, h(p.x, p.z) > 1.5); })); else rocks.forEach((l, i) => add(rockG[i], ROCKM, l, true));
+  if (!env2()) add(tallG, GRASS, tufts, false); if (!env2()) add(...kit('flower')[0], flowers, false, fcolor);
   { const bushes = [], [bg, bm] = kit('bush0')[0]; for (let i = 0; i < 1500 && bushes.length < 260; i++) { const x = (rnd() - 0.5) * 2 * R, z = (rnd() - 0.5) * 2 * R, d = occ(x, z); if (d > 2.5 && d < 7 && freeSpot(x, z, 0.8)) bushes.push(MX(x, h(x, z) - 0.1, z, rnd() * 6, 0.8 + rnd() * 0.5)); } add(bg, bm, bushes, true); }
 
   buildLandmarks(W, { root, dyn, mesh, mat, col, rnd, h, addRock });
@@ -212,6 +206,7 @@ function buildLandmarks(W, { root, dyn, mesh, mat, col, rnd, h, addRock }) {
     const mist = Array.from({ length: 14 }, (_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); m.userData = { t: i / 14, a: rnd() * 6.28, r: rnd() }; dyn.add(m); return m; });
     // gợn sóng tròn lan ra trên mặt hồ
     const rings = Array.from({ length: 4 }, (_, i) => { const r = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(hx, bot + 0.06, hz); r.userData.t = i / 4; dyn.add(r); return r; });
+    if (W.pondMat) { W.pondMat.uniforms.uH.value[0].set(hx, hz, 1.25); rings.forEach((r) => dyn.remove(r)); rings.length = 0; }
     let lt = 0;
     W.updaters.push((t) => { const dt = Math.min(0.05, t - lt || 0.016); lt = t; fallU.uT.value = t; const lit = 1 - (W.fireLight || 0) * 0.72; fallM.uniforms.uLit.value = lit; fallM.uniforms.uT.value = t;
       for (let i = 0; i < n; i++) { const q = sp[i]; q.t += dt; if (q.t > q.l) { q.t = 0; q.a = rnd() * Math.PI * 2; q.v = 1.2 + rnd() * 2.4; q.u = 2 + rnd() * 2.8; } const k = q.t; pos[i * 3] = hx + Math.cos(q.a) * (0.3 + q.v * k); pos[i * 3 + 1] = bot + 0.1 + q.u * k - 4.9 * k * k; pos[i * 3 + 2] = hz + Math.sin(q.a) * (0.3 + q.v * k); }

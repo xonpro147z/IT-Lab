@@ -1,53 +1,66 @@
+import { LIGHT2 } from './light2.js';
+import { water2 } from './sea2.js';
 import { MODEL_RIDES, MODEL_LIST, MODEL_SPEED, RIDE_ALIAS, modelRide, rideReady, ensureRide } from './rides3.js';
 export { setRideEnv, setRideDay } from './rides2.js';
 // IT Island – nhân vật dạng khối (kiểu đồ chơi lắp ghép): tóc, mặt, áo, quần, giày, mũ, phụ kiện, đồ sau lưng (cánh…),
 // vòng hiệu ứng dưới chân và xe (xe đạp, ván trượt, xe hơi…).
 import * as THREE from 'three';
+import { SHOP, GIFT } from './eco-data.js';
 import { soft, limb, hairGeo, sharedHair, featherWing, capeGeo, drawFace, BLINKS } from './figure.js';
-import { env } from './rides2.js';
+import { env, dropEnv } from './rides2.js';
+import { SMALL_RIDES } from './smallrides.js';
+import { dressRide, farRide, farReady, driveRide } from './ridefx.js';
+import { MASCOTS, buildMascot, mascotGeos, shirtGeo, sleeveGeo } from './mascot.js';
 import { plainKey, bakedMat, mergeColored } from './perf.js';
+import { heroReady, heroJoints, buildHero, heroMotion, heroShoe } from './hero.js';
 
 // ---------- danh mục đồ ----------
 // Phần tử thứ 3 của mỗi món là điều kiện mở khoá: số = cấp IC3 (lấy từ XP ôn luyện),
 // 'h5' = thu hoạch rau 5 lần ở Nông trại, 'f5' = cho thú ăn 5 lần.
+// đồ chỉ có ở Cửa hàng ('$') hoặc thầy cô tặng ('!'): khai báo ở eco-data.js
+const own = (c) => [...Object.entries(SHOP[c] || {}).map(([id, x]) => [id, x[1], '$']), ...Object.entries(GIFT[c] || {}).map(([id, n]) => [id, n, '!'])];
 export const CATALOG = {
+  animal: { label: 'Nhân vật', items: [['none', 'Bạn học sinh'], ...Object.entries(MASCOTS).map(([id, m]) => [id, m.n])] },
+  wear: { label: 'Áo của thú bông', items: [['off', 'Không mặc'], ['on', 'Mặc áo (chọn ở mục Áo)']] },
   skin: { label: 'Màu da', colors: ['#ffe0c2', '#f6c9a0', '#e8b07f', '#c98d5c', '#9a6440', '#6b4128'] },
   hair: { label: 'Kiểu tóc', items: [['none', 'Trọc'], ['short', 'Ngắn'], ['spiky', 'Dựng'], ['side', 'Mái lệch'], ['bob', 'Bob'], ['long', 'Dài'], ['pony', 'Đuôi ngựa'], ['buns', 'Búi đôi'], ['curly', 'Xoăn'], ['twintail', 'Hai bím'], ['braid', 'Tóc tết'], ['afro', 'Xù bông', 2], ['undercut', 'Undercut', 2], ['mohawk', 'Mohican', 3], ['pixie', 'Tóc tém', 3], ['buzz', 'Đầu đinh', 4], ['quiff', 'Tóc vuốt ngược', 6], ['wavy', 'Tóc dài gợn sóng', 7], ['hime', 'Tóc mái ngố', 9], ['highpony', 'Đuôi ngựa cao', 11], ['sidepony', 'Đuôi ngựa lệch', 14], ['manbun', 'Búi tóc nam', 16], ['longbraids', 'Hai bím dài', 19], ['spacebuns', 'Búi cao xinh xắn', 22], ['rocker', 'Tóc rock', 25]] },
   hairColor: { label: 'Màu tóc', colors: ['#1b1b1f', '#4a2f1f', '#8a5a2b', '#e8c46a', '#c0392b', '#ff7eb6', '#4f7cff', '#8e5cf7', '#2fbf71', '#f2f2f2', '#ff9a3c', '#40e0d0'] },
   face: { label: 'Khuôn mặt', items: [['smile', 'Cười'], ['grin', 'Cười tươi'], ['wink', 'Nháy mắt'], ['cool', 'Ngầu'], ['wow', 'Ngạc nhiên'], ['cat', 'Mèo con'], ['focus', 'Quyết tâm'], ['sleepy', 'Buồn ngủ'], ['tongue', 'Lè lưỡi'], ['star', 'Mắt sao', 2], ['heart', 'Mắt tim', 3], ['robot', 'Rô-bốt', 5]] },
   top: { label: 'Áo', items: [['tee', 'Áo thun'], ['uniform', 'Đồng phục'], ['polo', 'Áo polo'], ['hoodie', 'Áo hoodie'], ['jacket', 'Áo khoác'], ['jersey', 'Áo thể thao'], ['sweater', 'Áo len'], ['dress', 'Váy liền'], ['raincoat', 'Áo mưa'], ['overalls', 'Yếm nông dân', 'h5'], ['aodai', 'Áo dài', 2], ['chef', 'Đầu bếp', 2], ['doctor', 'Bác sĩ', 3], ['ninja', 'Ninja', 3], ['suit', 'Vest', 4], ['hero', 'Siêu anh hùng', 4], ['pirate', 'Cướp biển', 5], ['astro', 'Phi hành gia', 6], ['tank', 'Áo ba lỗ', 3], ['shirt', 'Sơ mi cà vạt', 7], ['blouse', 'Áo blouse thắt nơ', 8], ['tracksuit', 'Bộ thể thao sọc', 10], ['cardigan', 'Áo cardigan', 12], ['vest', 'Áo gi-lê', 15], ['yukata', 'Áo yukata', 18], ['princess', 'Váy công chúa', 21], ['tuxedo', 'Vest dạ hội', 26], ['knight', 'Giáp hiệp sĩ', 33], ['flannel', 'Sơ mi caro', 5], ['sailor', 'Đồng phục thuỷ thủ', 6], ['hawaii', 'Áo hoa Hawaii', 8], ['varsity', 'Áo khoác bóng chày', 9], ['puffer', 'Áo phao mùa đông', 11], ['cheongsam', 'Áo sườn xám', 14], ['gown', 'Đầm dạ hội', 24]] },
   topColor: { label: 'Màu áo', colors: ['#ffffff', '#1d1d1f', '#e53935', '#ff9800', '#ffd400', '#43a047', '#1e88e5', '#3949ab', '#8e24aa', '#ec407a', '#00acc1', '#795548', '#b2ff59', '#ffab91'] },
-  print: { label: 'Hình in', items: [['none', 'Trơn'], ['ic3', 'Chữ IC3'], ['star', 'Ngôi sao'], ['heart', 'Trái tim'], ['bolt', 'Tia chớp'], ['stripe', 'Kẻ sọc'], ['pixel', 'Pixel'], ['flower', 'Bông hoa'], ['smile', 'Mặt cười'], ['wifi', 'Wi-Fi'], ['game', 'Tay cầm game'], ['cat', 'Mèo', 2], ['rocket', 'Tên lửa', 2], ['code', '</>', 3], ['chick', 'Gà con', 'f5'], ['oword', 'Logo Word', 'boff-word-2'], ['oexcel', 'Logo Excel', 'boff-excel-2'], ['oppt', 'Logo PowerPoint', 'boff-ppt-2'], ['omos', 'Huy chương MOS', 'boff-gold']] },
+  print: { label: 'Hình in', items: [['none', 'Trơn'], ['ic3', 'Chữ IC3'], ['star', 'Ngôi sao'], ['heart', 'Trái tim'], ['bolt', 'Tia chớp'], ['stripe', 'Kẻ sọc'], ['pixel', 'Pixel'], ['flower', 'Bông hoa'], ['smile', 'Mặt cười'], ['wifi', 'Wi-Fi'], ['game', 'Tay cầm game'], ['cat', 'Mèo', 2], ['rocket', 'Tên lửa', 2], ['code', '</>', 3], ['owlt', 'Trà Sữa Cú'], ['turtleship', 'Rùa Giao Hàng'], ['robopizza', 'Pizza Robot'], ['dragonfc', 'Rồng Vàng FC'], ['byte', 'Tiệm Bánh Byte'], ['num7', 'Số 7'], ['num10', 'Số 10'], ['chick', 'Gà con', 'f5'], ['oword', 'Logo Word', 'boff-word-2'], ['oexcel', 'Logo Excel', 'boff-excel-2'], ['oppt', 'Logo PowerPoint', 'boff-ppt-2'], ['omos', 'Huy chương MOS', 'boff-gold'], ...own('print')] },
   bottom: { label: 'Quần / váy', items: [['pants', 'Quần dài'], ['shorts', 'Quần short'], ['skirt', 'Váy'], ['jeans', 'Quần jean'], ['cargo', 'Quần túi hộp'], ['tutu', 'Váy xoè', 2], ['pleated', 'Váy xếp ly', 4], ['joggers', 'Quần jogger', 6], ['longskirt', 'Chân váy dài', 13], ['mini', 'Váy chữ A', 3], ['checkskirt', 'Váy caro', 7], ['flare', 'Quần ống loe', 9]] },
   bottomColor: { label: 'Màu quần', colors: ['#1d1d1f', '#3c4a6b', '#2f5fb3', '#6d4c41', '#9e9e9e', '#ffffff', '#c62828', '#2e7d32', '#ec407a', '#f5deb3', '#7e57c2', '#ffcc80'] },
-  shoes: { label: 'Giày', items: [['sneaker', 'Giày thể thao'], ['boot', 'Bốt'], ['sandal', 'Dép'], ['rain', 'Ủng đi mưa'], ['roller', 'Giày patin', 2], ['mary', 'Giày búp bê', 5], ['hightop', 'Giày cổ cao', 11], ['loafer', 'Giày lười', 17], ['glass', 'Giày pha lê', 30], ['slipper', 'Dép lê', 2], ['cleats', 'Giày đá bóng', 8], ['heels', 'Giày cao gót', 10]] },
+  shoes: { label: 'Giày', items: [['sneaker', 'Giày thể thao'], ['boot', 'Bốt'], ['sandal', 'Dép'], ['rain', 'Ủng đi mưa'], ['roller', 'Giày patin', 2], ['mary', 'Giày búp bê', 5], ['hightop', 'Giày cổ cao', 11], ['loafer', 'Giày lười', 17], ['glass', 'Giày pha lê', 30], ['slipper', 'Dép lê', 2], ['cleats', 'Giày đá bóng', 8], ['heels', 'Giày cao gót', 10], ...own('shoes')] },
   shoeColor: { label: 'Màu giày', colors: ['#ffffff', '#1d1d1f', '#e53935', '#1e88e5', '#ffd400', '#43a047', '#ff7eb6', '#8e24aa'] },
-  hat: { label: 'Mũ', items: [['none', 'Không'], ['cap', 'Mũ lưỡi trai'], ['beanie', 'Mũ len'], ['nonla', 'Nón lá'], ['helmet', 'Mũ bảo hiểm'], ['phones', 'Tai nghe'], ['bunny', 'Tai thỏ'], ['cat', 'Tai mèo'], ['flower', 'Kẹp hoa'], ['party', 'Mũ sinh nhật'], ['santa', 'Mũ Noel'], ['straw', 'Mũ rơm', 'h3'], ['chefhat', 'Mũ đầu bếp', 2], ['wizard', 'Mũ phù thuỷ', 3], ['dino', 'Mũ khủng long', 3], ['grad', 'Mũ tốt nghiệp', 4], ['crown', 'Vương miện', 5], ['starcrown', '✦ Vương miện Tinh tú', 35], ['pirate', 'Mũ cướp biển', 5], ['viking', 'Mũ Viking', 6], ['headband', 'Băng đô', 3], ['bow', 'Nơ to', 5], ['beret', 'Mũ nồi', 8], ['sunhat', 'Mũ rộng vành', 10], ['cowboy', 'Mũ cao bồi', 13], ['tiara', 'Vương miện công chúa', 20], ['royal', 'Vương miện hoàng gia', 36], ['bucket', 'Mũ tai bèo', 3], ['bandana', 'Khăn bandana', 4], ['antlers', 'Sừng tuần lộc', 6], ['fox', 'Tai cáo', 9], ['catheadset', 'Tai nghe tai mèo', 12]] },
+  hat: { label: 'Mũ', items: [['none', 'Không'], ['cap', 'Mũ lưỡi trai'], ['beanie', 'Mũ len'], ['nonla', 'Nón lá'], ['helmet', 'Mũ bảo hiểm'], ['phones', 'Tai nghe'], ['bunny', 'Tai thỏ'], ['cat', 'Tai mèo'], ['flower', 'Kẹp hoa'], ['party', 'Mũ sinh nhật'], ['santa', 'Mũ Noel'], ['straw', 'Mũ rơm', 'h3'], ['chefhat', 'Mũ đầu bếp', 2], ['wizard', 'Mũ phù thuỷ', 3], ['dino', 'Mũ khủng long', 3], ['grad', 'Mũ tốt nghiệp', 4], ['crown', 'Vương miện', 5], ['starcrown', '✦ Vương miện Tinh tú', 35], ['pirate', 'Mũ cướp biển', 5], ['viking', 'Mũ Viking', 6], ['headband', 'Băng đô', 3], ['bow', 'Nơ to', 5], ['beret', 'Mũ nồi', 8], ['sunhat', 'Mũ rộng vành', 10], ['cowboy', 'Mũ cao bồi', 13], ['tiara', 'Vương miện công chúa', 20], ['royal', 'Vương miện hoàng gia', 36], ['bucket', 'Mũ tai bèo', 3], ['bandana', 'Khăn bandana', 4], ['antlers', 'Sừng tuần lộc', 6], ['fox', 'Tai cáo', 9], ['catheadset', 'Tai nghe tai mèo', 12], ...own('hat')] },
   hatColor: { label: 'Màu mũ', colors: ['#e53935', '#1e88e5', '#ffd400', '#43a047', '#1d1d1f', '#ffffff', '#8e24aa', '#ff9800', '#ff7eb6', '#00acc1'] },
-  acc: { label: 'Phụ kiện', items: [['none', 'Không'], ['glasses', 'Kính cận'], ['shades', 'Kính râm'], ['aviator', 'Kính phi công'], ['scarf', 'Khăn choàng'], ['bowtie', 'Nơ cổ'], ['necklace', 'Vòng cổ'], ['mask', 'Khẩu trang'], ['mustache', 'Ria mép'], ['heartglass', 'Kính trái tim', 2], ['starglass', 'Kính ngôi sao', 3], ['medal', 'Huy chương', 5], ['halo', 'Vầng sáng', 6], ['blush', 'Má hồng', 4], ['earring', 'Bông tai', 6], ['pearl', 'Vòng ngọc trai', 12], ['goggles', 'Kính bơi', 15], ['monocle', 'Kính một tròng', 23], ['freckles', 'Tàn nhang', 2], ['bandaid', 'Băng cá nhân', 3], ['vr', 'Kính thực tế ảo', 20]] },
-  back: { label: 'Sau lưng', items: [['none', 'Không'], ['bag', 'Ba lô'], ['basket', 'Gùi rau', 'h12'], ['guitar', 'Đàn guitar', 2], ['cape', 'Áo choàng', 2], ['butterfly', 'Cánh bướm', 2], ['fairy', 'Cánh tiên', 3], ['angel', 'Cánh thiên thần', 4], ['bat', 'Cánh dơi', 4], ['jetpack', 'Ba lô phản lực', 5], ['dragon', 'Cánh rồng', 6], ['rainbow', 'Cánh cầu vồng', 8], ['bee', 'Cánh ong', 3], ['teddy', 'Gấu bông đeo lưng', 4], ['shell', 'Mai rùa', 5], ['leaf', 'Cánh lá', 7], ['sword', 'Kiếm sau lưng', 9], ['swan', 'Cánh thiên nga', 10], ['phoenix', 'Cánh phượng hoàng', 12], ['crystal', 'Cánh pha lê', 15], ['mecha', 'Cánh máy', 18], ['neon', 'Cánh neon', 22], ['starwing', 'Cánh dải ngân hà', 28], ['seraph', '✦ Cánh Thần Hoàng Kim', 32], ['aurora', '✦ Cánh Cực Quang', 36], ['cosmos', '✦ Cánh Vũ Trụ', 40]] },
+  acc: { label: 'Phụ kiện', items: [['none', 'Không'], ['glasses', 'Kính cận'], ['shades', 'Kính râm'], ['aviator', 'Kính phi công'], ['scarf', 'Khăn choàng'], ['bowtie', 'Nơ cổ'], ['necklace', 'Vòng cổ'], ['mask', 'Khẩu trang'], ['mustache', 'Ria mép'], ['heartglass', 'Kính trái tim', 2], ['starglass', 'Kính ngôi sao', 3], ['medal', 'Huy chương', 5], ['halo', 'Vầng sáng', 6], ['blush', 'Má hồng', 4], ['earring', 'Bông tai', 6], ['pearl', 'Vòng ngọc trai', 12], ['goggles', 'Kính bơi', 15], ['monocle', 'Kính một tròng', 23], ['freckles', 'Tàn nhang', 2], ['bandaid', 'Băng cá nhân', 3], ['vr', 'Kính thực tế ảo', 20], ...own('acc')] },
+  back: { label: 'Sau lưng', items: [['none', 'Không'], ['bag', 'Ba lô'], ['basket', 'Gùi rau', 'h12'], ['guitar', 'Đàn guitar', 2], ['cape', 'Áo choàng', 2], ['butterfly', 'Cánh bướm', 2], ['fairy', 'Cánh tiên', 3], ['angel', 'Cánh thiên thần', 4], ['bat', 'Cánh dơi', 4], ['jetpack', 'Ba lô phản lực', 5], ['dragon', 'Cánh rồng', 6], ['rainbow', 'Cánh cầu vồng', 8], ['bee', 'Cánh ong', 3], ['teddy', 'Gấu bông đeo lưng', 4], ['shell', 'Mai rùa', 5], ['leaf', 'Cánh lá', 7], ['sword', 'Kiếm sau lưng', 9], ['swan', 'Cánh thiên nga', 10], ['phoenix', 'Cánh phượng hoàng', 12], ['crystal', 'Cánh pha lê', 15], ['mecha', 'Cánh máy', 18], ['neon', 'Cánh neon', 22], ['starwing', 'Cánh dải ngân hà', 28], ['seraph', '✦ Cánh Thần Hoàng Kim', 32], ['aurora', '✦ Cánh Cực Quang', 36], ['cosmos', '✦ Cánh Vũ Trụ', 40], ...own('back')] },
   backColor: { label: 'Màu cánh / áo choàng', colors: ['#ffffff', '#ff7eb6', '#8ecbff', '#b388ff', '#ffd54f', '#e53935', '#43a047', '#1d1d1f'] },
-  aura: { label: 'Vòng hiệu ứng dưới chân', items: [['none', 'Không'], ['glow', 'Vòng sáng'], ['sparkle', 'Lấp lánh'], ['hearts', 'Trái tim', 2], ['leaves', 'Lá xanh', 2], ['bubbles', 'Bong bóng', 3], ['stars', 'Ngôi sao', 3], ['ice', 'Băng tuyết', 4], ['fire', 'Lửa', 5], ['electric', 'Tia điện', 6], ['rainbow', 'Cầu vồng', 7], ['galaxy', 'Thiên hà', 9], ['divine', '✦ Hào quang Thần thánh', 38]] },
+  aura: { label: 'Vòng hiệu ứng dưới chân', items: [['none', 'Không'], ['glow', 'Vòng sáng'], ['sparkle', 'Lấp lánh'], ['hearts', 'Trái tim', 2], ['leaves', 'Lá xanh', 2], ['bubbles', 'Bong bóng', 3], ['stars', 'Ngôi sao', 3], ['ice', 'Băng tuyết', 4], ['fire', 'Lửa', 5], ['electric', 'Tia điện', 6], ['rainbow', 'Cầu vồng', 7], ['galaxy', 'Thiên hà', 9], ['divine', '✦ Hào quang Thần thánh', 38], ...own('aura')] },
   auraColor: { label: 'Màu vòng sáng', colors: ['#ffe066', '#7cf7ff', '#ff7eb6', '#b388ff', '#69f0ae', '#ffffff'] },
-  hand: { label: 'Cầm trên tay', items: [['none', 'Không'], ['book', 'Sách giáo khoa'], ['pencil', 'Bút chì'], ['ruler', 'Thước kẻ'], ['flag', 'Cờ đỏ sao vàng'], ['balloon', 'Bóng bay'], ['icecream', 'Kem ốc quế', 2], ['magnifier', 'Kính lúp', 3], ['tablet', 'Máy tính bảng', 4], ['racket', 'Vợt cầu lông', 4], ['mic', 'Micro', 5], ['laptop', 'Laptop', 6], ['torch', 'Ngọn đuốc', 7], ['wand', 'Đũa phép', 8], ['trophy', 'Cúp vàng', 10], ['umbrella', 'Ô dù', 9], ['bouquet', 'Bó hoa', 12], ['brush', 'Cọ vẽ', 14], ['gamepad', 'Tay cầm game', 16], ['globe', 'Quả địa cầu', 24], ['saber', 'Kiếm ánh sáng', 31], ['bubbletea', 'Trà sữa', 3], ['sparkler', 'Que pháo hoa', 6], ['camera', 'Máy ảnh', 7], ['skate', 'Ván trượt', 11], ['rod', 'Cần câu', 13], ['robot', 'Robot mini', 25], ['starstaff', '✦ Gậy Sao Băng', 34]] },
+  hand: { label: 'Cầm trên tay', items: [['none', 'Không'], ['book', 'Sách giáo khoa'], ['pencil', 'Bút chì'], ['ruler', 'Thước kẻ'], ['flag', 'Cờ đỏ sao vàng'], ['balloon', 'Bóng bay'], ['icecream', 'Kem ốc quế', 2], ['magnifier', 'Kính lúp', 3], ['tablet', 'Máy tính bảng', 4], ['racket', 'Vợt cầu lông', 4], ['mic', 'Micro', 5], ['laptop', 'Laptop', 6], ['torch', 'Ngọn đuốc', 7], ['wand', 'Đũa phép', 8], ['trophy', 'Cúp vàng', 10], ['umbrella', 'Ô dù', 9], ['bouquet', 'Bó hoa', 12], ['brush', 'Cọ vẽ', 14], ['gamepad', 'Tay cầm game', 16], ['globe', 'Quả địa cầu', 24], ['saber', 'Kiếm ánh sáng', 31], ['bubbletea', 'Trà sữa', 3], ['sparkler', 'Que pháo hoa', 6], ['camera', 'Máy ảnh', 7], ['skate', 'Ván trượt', 11], ['rod', 'Cần câu', 13], ['robot', 'Robot mini', 25], ['starstaff', '✦ Gậy Sao Băng', 34], ...own('hand')] },
   badge: { label: 'Bảng tên trên áo', items: [['on', 'Hiện bảng tên'], ['off', 'Ẩn bảng tên']] },
+  frame: { label: 'Khung hồ sơ', items: [['none', 'Không khung'], ...own('frame')] },
   ride: { label: 'Xe (bấm V để lên/xuống xe)', items: [['none', 'Không'], ['skate', 'Ván trượt'], ['bike', 'Xe đạp'], ['scooter', 'Xe trượt scooter', 2], ...MODEL_LIST, ['cloud', 'Mây bay', 6], ['ufo', 'Đĩa bay', 8]] },
   rideColor: { label: 'Màu xe', colors: ['#e53935', '#1e88e5', '#ffd400', '#43a047', '#ff7eb6', '#1d1d1f', '#ffffff', '#ff9800', '#8e24aa'] },
 };
-export const DEFAULT = { skin: '#f6c9a0', hair: 'short', hairColor: '#1b1b1f', face: 'smile', top: 'uniform', topColor: '#ffffff', print: 'none', bottom: 'pants', bottomColor: '#3c4a6b', shoes: 'sneaker', shoeColor: '#ffffff', hat: 'none', hatColor: '#e53935', acc: 'none', back: 'none', backColor: '#ffffff', aura: 'none', auraColor: '#ffe066', ride: 'none', rideColor: '#e53935', hand: 'none', badge: 'on' };
+export const DEFAULT = { animal: 'none', wear: 'off', skin: '#f6c9a0', hair: 'short', hairColor: '#1b1b1f', face: 'smile', top: 'uniform', topColor: '#ffffff', print: 'none', bottom: 'pants', bottomColor: '#3c4a6b', shoes: 'sneaker', shoeColor: '#ffffff', hat: 'none', hatColor: '#e53935', acc: 'none', back: 'none', backColor: '#ffffff', aura: 'none', auraColor: '#ffe066', ride: 'none', rideColor: '#e53935', hand: 'none', badge: 'on', frame: 'none' };
 export const RIDE_SPEED = { skate: 10.5, bike: 12, scooter: 12, cloud: 13, ufo: 15, ...MODEL_SPEED };
 
 export function itemNeed(cat, id) {
   const it = (CATALOG[cat].items || []).find((x) => x[0] === id); const n = it && it[2];
   if (!n) return null; if (typeof n === 'number') return { lv: n };
+  if (n === '$' || n === '!') return { own: n };
   if (n[0] === 'b') return { b: n.slice(1) }; // huy hiệu Office (lộ trình Đồng/Bạc/Vàng)
   return n[0] === 'h' ? { h: +n.slice(1) } : { f: +n.slice(1) };
 }
 export function itemLv(cat, id) { const n = itemNeed(cat, id); return n && n.lv ? n.lv : 1; }
-// st = { lv, h (số lần thu hoạch), f (số lần cho thú ăn) }
-export function unlocked(cat, id, st) { const n = itemNeed(cat, id); if (!n) return true; if (n.lv) return (st.lv || 1) >= n.lv; if (n.b) return !!(st.badges && st.badges[n.b]); if (n.h) return (st.h || 0) >= n.h; return (st.f || 0) >= n.f; }
+// st = { lv, h (số lần thu hoạch), f (số lần cho thú ăn), inv (đồ đã mua hoặc được tặng) }. Đủ một trong hai: điều kiện cũ, hoặc đã sở hữu
+export function unlocked(cat, id, st) { const n = itemNeed(cat, id); if (!n) return true; if (st.inv && st.inv.has(cat + ':' + id)) return true; if (n.own) return false; if (n.lv) return (st.lv || 1) >= n.lv; if (n.b) return !!(st.badges && st.badges[n.b]); if (n.h) return (st.h || 0) >= n.h; return (st.f || 0) >= n.f; }
 const BADGE_TXT = { 'off-word-2': 'Huy hiệu Bạc Word', 'off-excel-2': 'Huy hiệu Bạc Excel', 'off-ppt-2': 'Huy hiệu Bạc PowerPoint', 'off-gold': 'Huy hiệu Vàng Office' };
-export const needText = (n) => (n.b ? BADGE_TXT[n.b] || 'Huy hiệu Office' : n.lv ? `Cấp ${n.lv}` : n.h ? `Thu hoạch ${n.h} lần` : `Cho thú ăn ${n.f} lần`);
+export const needText = (n) => (n.own ? (n.own === '$' ? 'Có ở Cửa hàng' : 'Thầy cô tặng') : n.b ? BADGE_TXT[n.b] || 'Huy hiệu Office' : n.lv ? `Cấp ${n.lv}` : n.h ? `Thu hoạch ${n.h} lần` : `Cho thú ăn ${n.f} lần`);
 export function randomLook() {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const o = {};
@@ -69,7 +82,7 @@ export function sanitize(look) {
 // ---------- vật liệu & hình khối ----------
 const MATS = new Map();
 // viền sáng nhẹ quanh người (ánh trời hắt vào mép): tách nhân vật khỏi nền, theo độ sáng thật của cảnh nên ban đêm không tự phát sáng
-const RIM = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0) * reflectedLight.indirectDiffuse * 1.3 + reflectedLight.indirectDiffuse * diffuseColor.r * vec3(0.05, 0.02, 0.0);\n#include <opaque_fragment>'); };
+const RIM = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0) * reflectedLight.indirectDiffuse * 1.3 + reflectedLight.indirectDiffuse * diffuseColor.r * vec3(0.05, 0.02, 0.0);\n' + (LIGHT2 ? '#ifdef USE_FOG\noutgoingLight += diffuseColor.rgb * uL2[5].w * uL2[3].a * (0.3 + 0.7 * saturate(dot(normalize(vViewPosition), normal)));\n#endif\n' : '') + '#include <opaque_fragment>'); };
 const rim = (m) => { if (!globalThis.THL_LOW) { m.onBeforeCompile = RIM; m.customProgramCacheKey = () => 'rim'; } return m; };
 function mat(color, opt = {}) {
   const key = color + JSON.stringify(opt);
@@ -129,12 +142,22 @@ function drawPrint(g, p, base, ink) {
   if (p === 'cat') { g.beginPath(); g.arc(32, 36, 10, 0, 7); g.moveTo(23, 30); g.lineTo(24, 20); g.lineTo(30, 27); g.moveTo(41, 30); g.lineTo(40, 20); g.lineTo(34, 27); g.fill(); g.fillStyle = base; g.fillRect(27, 34, 3, 3); g.fillRect(35, 34, 3, 3); }
   if (p === 'oword' || p === 'oexcel' || p === 'oppt') { const [c, l] = { oword: ['#185abd', 'W'], oexcel: ['#107c41', 'X'], oppt: ['#c43e1c', 'P'] }[p]; g.fillStyle = c; g.fillRect(21, 23, 22, 22); g.fillStyle = '#fff'; g.font = 'bold 17px sans-serif'; g.fillText(l, 32, 40); }
   if (p === 'omos') { g.fillStyle = '#1e88e5'; g.beginPath(); g.moveTo(26, 14); g.lineTo(32, 26); g.lineTo(38, 14); g.fill(); g.fillStyle = '#ffc107'; g.beginPath(); g.arc(32, 36, 11, 0, 7); g.fill(); g.fillStyle = '#b8860b'; g.font = 'bold 9px sans-serif'; g.fillText('MOS', 32, 39); }
+  if (p === 'chip') { g.fillStyle = '#ffc53d'; for (let i = 0; i < 4; i++) { g.fillRect(24 + i * 5, 19, 2, 30); g.fillRect(17, 26 + i * 5, 30, 2); } g.fillStyle = '#0d3f45'; g.fillRect(21, 23, 22, 22); g.fillStyle = '#4fd6c0'; g.fillRect(27, 29, 10, 10); }
+  if (p === 'turtle') { g.fillStyle = '#7ed957'; for (const [x, y, r] of [[32, 19, 5], [21, 27, 4], [43, 27, 4], [22, 43, 4], [42, 43, 4]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.fillStyle = '#0b7f76'; g.beginPath(); g.arc(32, 35, 12, 0, 7); g.fill(); g.strokeStyle = '#a9ded6'; g.lineWidth = 1.6; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * Math.PI / 3; g.lineTo(32 + Math.cos(a) * 6, 35 + Math.sin(a) * 6); } g.stroke(); g.fillStyle = '#22180f'; g.fillRect(29.5, 17, 1.6, 1.6); g.fillRect(33, 17, 1.6, 1.6); }
   if (p === 'code') { g.font = 'bold 18px monospace'; g.fillText('</>', 32, 40); }
   if (p === 'flower') { const cs = ['#ff5a7a', '#ff8a3d']; for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.fillStyle = cs[i % 2]; g.beginPath(); g.arc(32 + Math.cos(a) * 7, 34 + Math.sin(a) * 7, 5, 0, 7); g.fill(); } g.fillStyle = '#ffd400'; g.beginPath(); g.arc(32, 34, 4, 0, 7); g.fill(); }
   if (p === 'smile') { g.fillStyle = '#ffd400'; g.beginPath(); g.arc(32, 34, 12, 0, 7); g.fill(); g.fillStyle = '#1d1d1f'; g.fillRect(27, 29, 3, 4); g.fillRect(34, 29, 3, 4); g.lineWidth = 2; g.strokeStyle = '#1d1d1f'; g.beginPath(); g.arc(32, 35, 6, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke(); }
   if (p === 'wifi') { g.lineWidth = 3; for (const r of [6, 11, 16]) { g.beginPath(); g.arc(32, 44, r, 1.25 * Math.PI, 1.75 * Math.PI); g.stroke(); } g.beginPath(); g.arc(32, 44, 2.5, 0, 7); g.fill(); }
   if (p === 'game') { g.beginPath(); g.roundRect ? g.roundRect(16, 28, 32, 14, 6) : g.rect(16, 28, 32, 14); g.fill(); g.fillStyle = base; g.fillRect(21, 34, 8, 2); g.fillRect(24, 31, 2, 8); g.beginPath(); g.arc(40, 33, 1.8, 0, 7); g.arc(43, 37, 1.8, 0, 7); g.fill(); }
   if (p === 'rocket') { g.fillStyle = '#eceff1'; g.beginPath(); g.moveTo(32, 18); g.quadraticCurveTo(40, 28, 37, 42); g.lineTo(27, 42); g.quadraticCurveTo(24, 28, 32, 18); g.fill(); g.fillStyle = '#1e88e5'; g.beginPath(); g.arc(32, 30, 3, 0, 7); g.fill(); g.fillStyle = '#ff7043'; g.beginPath(); g.moveTo(28, 42); g.lineTo(32, 52); g.lineTo(36, 42); g.fill(); }
+  // thương hiệu riêng của đảo (tự nghĩ ra, không phải nhãn hiệu thật)
+  const disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, name = (t, c, y = 52) => { g.fillStyle = c; g.font = '900 8px Nunito, sans-serif'; g.fillText(t, 32, y); };
+  if (p === 'owlt') { disc(32, 29, 13, '#8a5a35'); disc(27, 27, 5, '#fff'); disc(37, 27, 5, '#fff'); disc(27, 27, 2.2, '#22180f'); disc(37, 27, 2.2, '#22180f'); g.fillStyle = '#ffb02e'; g.beginPath(); g.moveTo(29.5, 31); g.lineTo(34.5, 31); g.lineTo(32, 35.5); g.fill(); g.fillStyle = '#8a5a35'; g.beginPath(); g.moveTo(20, 22); g.lineTo(21, 12); g.lineTo(28, 18); g.moveTo(44, 22); g.lineTo(43, 12); g.lineTo(36, 18); g.fill(); name('TRÀ SỮA CÚ', ink); }
+  if (p === 'turtleship') { disc(47, 31, 5, '#7ed957'); disc(48.5, 30, 1.2, '#1d1d1f'); g.fillStyle = '#7ed957'; g.fillRect(20, 36, 6, 6); g.fillRect(36, 36, 6, 6); g.fillStyle = '#2b8a45'; g.beginPath(); g.arc(31, 37, 14, Math.PI, 0); g.fill(); g.fillStyle = '#d79a5e'; g.fillRect(24, 13, 14, 11); g.fillStyle = '#fff1d6'; g.fillRect(29.5, 13, 3, 11); name('RÙA GIAO', ink); }
+  if (p === 'robopizza') { g.fillStyle = '#ffcf3f'; g.beginPath(); g.moveTo(14, 20); g.quadraticCurveTo(32, 11, 50, 20); g.lineTo(32, 46); g.fill(); g.strokeStyle = '#c9773a'; g.lineWidth = 4; g.beginPath(); g.moveTo(14, 20); g.quadraticCurveTo(32, 11, 50, 20); g.stroke(); disc(26, 25, 4, '#fff'); disc(38, 25, 4, '#fff'); disc(26, 25, 1.8, '#1d1d1f'); disc(38, 25, 1.8, '#1d1d1f'); disc(32, 34, 3, '#e5484d'); name('ROBO PIZZA', ink, 55); }
+  if (p === 'dragonfc') { g.fillStyle = '#e5484d'; g.beginPath(); g.moveTo(18, 13); g.lineTo(46, 13); g.lineTo(46, 30); g.quadraticCurveTo(45, 41, 32, 46); g.quadraticCurveTo(19, 41, 18, 30); g.fill(); disc(32, 28, 9, '#ffcf3f'); g.fillStyle = '#ff7a2f'; for (let k = 0; k < 5; k++) { const a = -2.6 + k * 0.52; g.beginPath(); g.moveTo(32 + Math.cos(a - 0.2) * 8, 28 + Math.sin(a - 0.2) * 8); g.lineTo(32 + Math.cos(a) * 14, 28 + Math.sin(a) * 14); g.lineTo(32 + Math.cos(a + 0.2) * 8, 28 + Math.sin(a + 0.2) * 8); g.fill(); } disc(29, 27, 1.6, '#1d1d1f'); disc(35, 27, 1.6, '#1d1d1f'); name('RỒNG FC', ink, 56); }
+  if (p === 'byte') { disc(32, 28, 14, '#d79a5e'); for (const [x, y] of [[26, 23], [36, 21], [39, 31], [28, 34], [33, 28]]) { g.fillStyle = '#6b3f1f'; g.fillRect(x - 1.7, y - 1.7, 3.4, 3.4); } disc(45, 19, 5.5, base); name('BÁNH BYTE', ink); }
+  if (p === 'num7' || p === 'num10') { g.font = '900 34px Nunito, sans-serif'; g.lineWidth = 3; g.strokeStyle = ink === '#ffffff' ? '#24406b' : '#ffffff'; g.strokeText(p.slice(3), 32, 45); g.fillStyle = ink; g.fillText(p.slice(3), 32, 45); }
   if (p === 'chick') { g.fillStyle = '#ffd400'; g.beginPath(); g.arc(32, 38, 10, 0, 7); g.arc(32, 26, 7, 0, 7); g.fill(); g.fillStyle = '#ff8a3d'; g.beginPath(); g.moveTo(38, 26); g.lineTo(44, 28); g.lineTo(38, 30); g.fill(); g.fillStyle = '#1d1d1f'; g.fillRect(33, 23, 2.5, 2.5); }
 }
 function topBaseColor(L) {
@@ -172,6 +195,8 @@ function handItem(id, arm, anim) {
       const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshStandardMaterial({ color: '#b3e5fc', emissive: '#40c4ff', emissiveIntensity: 1.1, transparent: true, opacity: 0.9, roughness: 0.05 })); orb.position.set(0, 1.2, 0); g.add(orb);
       const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: '#fff59d' })); g.add(st); const rg = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.012, 6, 30), new THREE.MeshBasicMaterial({ color: '#ffe082' })); rg.position.set(0, 1.2, 0); g.add(rg);
       anim.push((t) => { orb.rotation.y = t; rg.rotation.set(1.2 + Math.sin(t) * 0.3, t * 1.5, 0); st.position.set(Math.cos(t * 3) * 0.26, 1.2 + Math.sin(t * 3) * 0.12, Math.sin(t * 3) * 0.26); }); break; }
+    case 'mouse': { const b = part(geo('mouseB', () => soft(0.2, 0.13, 0.34, 2.4)), M('#f4f6fb', { roughness: 0.35 }), 0, 0, 0.12, g); b.userData.x = 1; box(0.012, 0.03, 0.15, M('#aab4cc'), 0, 0.055, 0.2, g); part(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 12).rotateZ(Math.PI / 2), M('#14a89a'), 0, 0.068, 0.2, g); const c = part(new THREE.TorusGeometry(0.2, 0.014, 6, 24, Math.PI * 1.2), M('#5d6b86'), 0, -0.14, 0.32, g); c.rotation.y = Math.PI / 2; break; }
+    case 'lantern': { const st = part(new THREE.CylinderGeometry(0.02, 0.024, 0.9, 8), M('#8a5a2b'), 0, 0.05, 0.4, g); st.rotation.x = Math.PI / 2; const h = new THREE.Group(); h.position.set(0, 0.02, 0.84); g.add(h); box(0.012, 0.22, 0.012, M('#5d4037'), 0, -0.1, 0, h); const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.13 : 0.31, a = Math.PI / 2 + i * Math.PI / 5; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const q = part(new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: 2 }).translate(0, 0, -0.05), new THREE.MeshStandardMaterial({ color: '#ff5a4a', emissive: '#ff7a1a', emissiveIntensity: 0.85, roughness: 0.5 }), 0, -0.48, 0, h); q.userData.noShadow = true; const rg = part(new THREE.TorusGeometry(0.34, 0.018, 8, 32), M('#ffc53d'), 0, -0.48, 0, h); rg.userData.noShadow = true; for (const x of [-0.08, 0, 0.08]) box(0.02, 0.2, 0.02, M('#ffc53d'), x, -0.9, 0, h); anim.push((t, u) => { h.rotation.x = Math.sin(t * 2.6) * 0.1 + Math.min(1, u.speed || 0) * 0.25; }); break; }
     case 'book': box(0.08, 0.5, 0.38, M('#1e5bb8'), 0, -0.05, 0.05, g); box(0.07, 0.46, 0.34, M('#fdfaf0'), 0.02, -0.05, 0.05, g); box(0.09, 0.14, 0.3, M('#ffd54f'), -0.005, 0.05, 0.05, g); break;
     case 'pencil': { const p = part(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6), M('#ffc107'), 0, 0, 0.12, g); p.rotation.x = Math.PI / 2; const tip = part(new THREE.ConeGeometry(0.035, 0.1, 6), M('#e8c9a0'), 0, 0, 0.48, g); tip.rotation.x = Math.PI / 2; box(0.075, 0.075, 0.08, M('#ff8a80'), 0, 0, -0.22, g); break; }
     case 'ruler': box(0.02, 0.1, 0.9, M('#9be0ff', { transparent: true, opacity: 0.85 }), 0, 0, 0.3, g); break;
@@ -212,8 +237,12 @@ export function blobShadow(r = 0.78) {
 }
 // chân váy xếp nếp: gấu rộng, gợn sóng
 const skirtGeo = (r0, r1, h) => geo(`skirt${r0},${r1},${h}`, () => { const g = new THREE.CylinderGeometry(r0, r1, h, 72, 6, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i) / h, a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.055 * t * Math.sin(a * 14) + 0.05 * Math.sin(t * Math.PI); p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k * 0.82); } g.computeVertexNormals(); return g; });
-export function makeAvatar(lookIn, who) {
+// fur: lông sợi thật, chỉ dùng cho nhân vật của em / thẻ người chơi / tủ đồ (các bạn khác vẽ gọn cho nhẹ)
+// kind: 'old' | 'new' ép dùng bản cũ / mới (Phòng xem nhân vật); bình thường theo cài đặt
+export function makeAvatar(lookIn, who, fur, kind) {
   const L = sanitize(lookIn);
+  if (L.animal !== 'none') return makeMascot(L, fur);
+  const HERO = kind !== 'old' && heroReady(); // nhân vật mới lo thân, đầu, tóc, tay, chân; đồ trang trí bên dưới gắn vào như cũ
   const root = new THREE.Group(); root.name = 'avatar';
   const body = new THREE.Group(); root.add(body);
   const skinM = mat(L.skin);
@@ -228,20 +257,22 @@ export function makeAvatar(lookIn, who) {
   const anim = []; // các hàm chuyển động riêng của món đồ: (t, u, dt)
 
   const cuff = (m, r, t, y, p) => part(geo('cuff' + r + ',' + t, () => new THREE.TorusGeometry(r, t, 8, 22).rotateX(Math.PI / 2)), m, 0, y, 0, p);
-  const trunk = new THREE.Group(); trunk.scale.set(0.74, 1, 0.88); body.add(trunk); // áo + phụ kiện trên thân: thon vai lại
+  const trunk = new THREE.Group(); trunk.scale.set(0.74, 1, HERO ? 0.98 : 0.88); body.add(trunk); // áo + phụ kiện trên thân: thon vai lại
   // chân (xoay quanh hông)
-  const legs = [];
+  const legs = [], knees = [];
   for (const s of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(0.175 * s, 0.9, 0); body.add(hip);
-    if (bareLegs) part(geo('legS', () => limb(0.145, 0.108, 0.72, 0.012)), skinM, 0, 0.02, 0, hip); else part(geo('legP', () => limb(0.19, 0.155, 0.7)), botM, 0, 0.02, 0, hip);
-    if (L.bottom === 'shorts' && L.top !== 'dress') part(geo('legH', () => limb(0.19, 0.2, 0.36)), botM, 0, 0.02, 0, hip);
-    if (L.bottom === 'cargo' && !bareLegs) box(0.08, 0.24, 0.26, mat(darker(legCol, 0.8)), 0.2 * s, -0.38, 0, hip);
+    const top = new THREE.Group(); top.position.set(0.175 * s, 0.9, 0); body.add(top); legs.push(top);
+    let hip = top; if (HERO) { const k = new THREE.Group(), r = new THREE.Group(); k.position.y = -0.4; r.position.y = 0.4; top.add(k); k.add(r); k.ref = r; knees.push(k); hip = r; } // giày, gấu quần đi theo cẳng chân
+    if (!HERO) { if (bareLegs) part(geo('legS', () => limb(0.145, 0.108, 0.72, 0.012)), skinM, 0, 0.02, 0, hip); else part(geo('legP', () => limb(0.19, 0.155, 0.7)), botM, 0, 0.02, 0, hip); }
+    if (!HERO && L.bottom === 'shorts' && L.top !== 'dress') part(geo('legH', () => limb(0.19, 0.2, 0.36)), botM, 0, 0.02, 0, hip);
+    if (L.bottom === 'cargo' && !bareLegs) box(0.08, 0.24, 0.26, mat(darker(legCol, 0.8)), 0.2 * s, -0.38, 0, top);
     if (L.bottom === 'jeans' && !bareLegs) cuff(mat(lighter(legCol, 0.35)), 0.152, 0.03, -0.6, hip);
+    if (HERO && heroShoe(L.shoes)) { if (L.shoes === 'hightop') part(geo('shaftH', () => limb(0.15, 0.14, 0.2)), shoeM, 0, -0.52, 0, hip); if (L.bottom === 'flare' && !bareLegs) part(geo('legF', () => limb(0.19, 0.29, 0.3)), botM, 0, -0.36, 0, hip); continue; }
     const sh = L.shoes === 'boot' ? 0.3 : L.shoes === 'rain' ? 0.42 : L.shoes === 'hightop' ? 0.34 : L.shoes === 'mary' || L.shoes === 'loafer' || L.shoes === 'heels' ? 0.13 : L.shoes === 'slipper' ? 0.07 : 0.16;
     const sM = L.shoes === 'glass' ? mat('#cdeeff', { transparent: true, opacity: 0.75, metalness: 0.3, roughness: 0.1, emissive: '#7fd4ff', emissiveIntensity: 0.25 }) : shoeM;
     part(geo('shoe' + (L.shoes === 'slipper' ? 1 : 0), () => soft(0.32, L.shoes === 'slipper' ? 0.12 : 0.23, 0.56, 2.7, undefined, (v) => { const f = v.z / 0.28; v.y += f < 0 ? 0 : -0.035 * f * (v.y > 0 ? 1 : 0); v.x *= 1 + 0.08 * f; if (v.y < -0.07) v.y = -0.07; })), L.shoes === 'sandal' || L.shoes === 'slipper' ? skinM : sM, 0, -0.67, 0.07, hip);
     if (sh > 0.25) part(geo('shaft' + sh, () => limb(0.18, 0.17, sh - 0.1)), sM, 0, -0.78 + sh, 0, hip);
-    if (['sneaker', 'hightop', 'cleats'].includes(L.shoes)) { for (let i = 0; i < 3; i++) box(0.17, 0.025, 0.035, mat('#ffffff'), 0, -0.572 - i * 0.012, 0.09 + i * 0.065, hip); box(0.3, 0.1, 0.12, mat('#ffffff'), 0, -0.7, 0.3, hip); }
+    if (['sneaker', 'hightop', 'cleats', 'lightup'].includes(L.shoes)) { for (let i = 0; i < 3; i++) box(0.17, 0.025, 0.035, mat('#ffffff'), 0, -0.572 - i * 0.012, 0.09 + i * 0.065, hip); box(0.3, 0.1, 0.12, mat('#ffffff'), 0, -0.7, 0.3, hip); }
     if (L.shoes === 'slipper') box(0.4, 0.12, 0.18, sM, 0, -0.66, 0.18, hip);
     if (L.shoes === 'mary') box(0.34, 0.05, 0.07, mat(darker(L.shoeColor, 0.7)), 0, -0.575, 0.08, hip);
     if (L.shoes === 'hightop') cuff(mat('#ffffff'), 0.175, 0.03, -0.46, hip);
@@ -251,17 +282,16 @@ export function makeAvatar(lookIn, who) {
     if (L.shoes === 'cleats') for (const zz of [-0.15, 0.1, 0.3]) box(0.08, 0.05, 0.08, mat('#ffffff'), 0, -0.8, zz, hip);
     if (L.shoes === 'heels') box(0.12, 0.16, 0.12, mat(darker(L.shoeColor, 0.7)), 0, -0.86, -0.18, hip);
     if (L.bottom === 'joggers' && !bareLegs) cuff(mat(darker(legCol, 0.75)), 0.145, 0.03, -0.62, hip);
-    part(geo('sole', () => soft(0.335, 0.075, 0.57, 2.8)), ['sneaker', 'hightop', 'roller'].includes(L.shoes) ? mat('#f4f4f4') : soleM, 0, -0.755, 0.07, hip);
+    part(geo('sole', () => soft(0.335, 0.075, 0.57, 2.8)), L.shoes === 'lightup' ? mat('#7cf7ff', { emissive: '#19d3ff', emissiveIntensity: 1.1 }) : ['sneaker', 'hightop', 'roller'].includes(L.shoes) ? mat('#f4f4f4') : soleM, 0, -0.755, 0.07, hip);
     if (L.shoes === 'sandal') for (const z of [0.02, 0.2]) box(0.39, 0.13, 0.08, shoeM, 0, -0.655, z, hip);
     if (L.shoes === 'roller') for (const z of [-0.18, 0.04, 0.26]) part(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 8).rotateZ(Math.PI / 2), mat('#ffd400'), 0, -0.86, z, hip);
-    legs.push(hip);
   }
   // thân
   const tex = shirtTex(L);
   const wrap = ['flannel', 'hawaii'].includes(L.top); // vải hoạ tiết phủ kín quanh thân
   const torsoMats = [topM, topM, topM, topM, rim(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })), topM];
   if (wrap) torsoMats.fill(torsoMats[4]);
-  part(geo('torso', () => soft(0.98, 1.02, 0.5, 3, undefined, (v) => { const k = v.y / 0.51; v.x *= k > 0 ? 1 - 0.1 * k ** 3 : 1 + 0.02 * k; })), torsoMats, 0, 1.375, 0, trunk);
+  if (!HERO) part(geo('torso', () => soft(0.98, 1.02, 0.5, 3, undefined, (v) => { const k = v.y / 0.51; v.x *= k > 0 ? 1 - 0.1 * k ** 3 : 1 + 0.02 * k; })), torsoMats, 0, 1.375, 0, trunk);
   const skirt = (col, r0, r1, h, y) => part(skirtGeo(r0, r1, h), mat(col, { side: THREE.DoubleSide }), 0, y, 0, trunk);
   if (L.top === 'dress') skirt(topBase, 0.5, 0.72, 0.62, 0.72);
   else if (L.top === 'gown') { skirt(topBase, 0.5, 0.95, 1.0, 0.5); skirt(lighter(topBase), 0.51, 0.62, 0.18, 0.96); }
@@ -273,20 +303,20 @@ export function makeAvatar(lookIn, who) {
   else if (L.bottom === 'longskirt') skirt(legCol, 0.5, 0.7, 0.88, 0.56);
   else if (L.bottom === 'skirt') skirt(legCol, 0.5, 0.68, 0.48, 0.78);
   else if (L.bottom === 'tutu') { skirt(legCol, 0.52, 0.9, 0.3, 0.84); skirt(lighter(legCol), 0.5, 0.82, 0.2, 0.74); }
-  else part(geo('pelvis', () => soft(0.94, 0.34, 0.5, 3)), botM, 0, 0.9, 0, trunk);
+  else if (!HERO) part(geo('pelvis', () => soft(0.94, 0.34, 0.5, 3)), botM, 0, 0.9, 0, trunk);
   if (L.top === 'aodai') { box(0.9, 0.7, 0.06, topM, 0, 0.55, 0.24, trunk); box(0.9, 0.7, 0.06, topM, 0, 0.55, -0.24, trunk); }
   if (L.top === 'doctor' || L.top === 'raincoat') { const cm = L.top === 'doctor' ? mat('#ffffff') : topM; box(1.02, 0.5, 0.54, cm, 0, 0.68, 0, trunk); }
-  if (L.top === 'hoodie' || L.top === 'raincoat') box(0.8, 0.34, 0.24, mat(darker(topBase, 0.85)), 0, 1.82, -0.32, trunk);
+  if ((L.top === 'hoodie' && !HERO) || L.top === 'raincoat') box(0.8, 0.34, 0.24, mat(darker(topBase, 0.85)), 0, 1.82, -0.32, trunk);
   if (L.top === 'suit') box(1.0, 0.25, 0.52, topM, 0, 0.92, 0, trunk);
-  if (L.top === 'polo' || L.top === 'chef') box(0.62, 0.1, 0.56, mat(L.top === 'chef' ? '#e53935' : darker(topBase, 0.8)), 0, 1.86, 0, trunk);
+  if ((L.top === 'polo' && !HERO) || L.top === 'chef') box(0.62, 0.1, 0.56, mat(L.top === 'chef' ? '#e53935' : darker(topBase, 0.8)), 0, 1.86, 0, trunk);
   if (L.top === 'hero') box(1.0, 0.12, 0.52, mat('#ffd400'), 0, 0.98, 0, trunk);
   if (L.top === 'sailor') { box(0.9, 0.22, 0.53, mat('#1e3a8a'), 0, 1.74, 0, trunk); for (const s of [-1, 1]) { const t = box(0.07, 0.3, 0.03, mat('#e53935'), 0.08 * s, 1.5, 0.27, trunk); t.rotation.z = 0.3 * s; } }
   if (L.top === 'varsity') { const wm = mat('#ffffff'); for (const s of [-1, 1]) box(0.06, 0.95, 0.03, wm, 0.03 * s, 1.375, 0.258, trunk); box(1.01, 0.08, 0.51, wm, 0, 0.94, 0, trunk); box(0.22, 0.24, 0.03, mat('#ffd400'), -0.25, 1.6, 0.27, trunk); }
   if (L.top === 'puffer') for (const yy of [1.05, 1.35, 1.65]) box(1.06, 0.14, 0.58, mat(lighter(topBase)), 0, yy, 0, trunk);
   if (L.top === 'cheongsam') { box(0.5, 0.12, 0.53, mat('#ffd400'), 0.14, 1.78, 0, trunk); for (const yy of [1.3, 1.5]) box(0.06, 0.06, 0.03, mat('#ffd400'), 0.24, yy, 0.27, trunk); }
   if (L.top === 'gown') for (let i = 0; i < 7; i++) part(new THREE.OctahedronGeometry(0.04, 0), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), -0.3 + i * 0.1, 1.82, 0.27, trunk);
-  if (L.top === 'shirt' || L.top === 'tuxedo') { box(0.62, 0.08, 0.54, mat('#ffffff'), 0, 1.86, 0, trunk); if (L.top === 'tuxedo') { box(0.36, 0.95, 0.03, mat('#ffffff'), 0, 1.375, 0.255, trunk); for (const s of [-1, 1]) box(0.16, 0.1, 0.04, mat('#1d1d1f'), 0.09 * s, 1.74, 0.275, trunk); } else box(0.12, 0.62, 0.03, mat('#c62828'), 0, 1.5, 0.258, trunk); }
-  if (L.top === 'blouse') { box(0.6, 0.08, 0.54, mat(lighter(topBase)), 0, 1.86, 0, trunk); for (const s of [-1, 1]) box(0.18, 0.12, 0.04, mat('#ff7eb6'), 0.1 * s, 1.74, 0.27, trunk); box(0.08, 0.08, 0.05, mat('#ff4f8a'), 0, 1.74, 0.28, trunk); }
+  if (L.top === 'shirt' || L.top === 'tuxedo') { if (!HERO) box(0.62, 0.08, 0.54, mat('#ffffff'), 0, 1.86, 0, trunk); if (L.top === 'tuxedo') { box(0.36, 0.95, 0.03, mat('#ffffff'), 0, 1.375, 0.255, trunk); for (const s of [-1, 1]) box(0.16, 0.1, 0.04, mat('#1d1d1f'), 0.09 * s, 1.74, 0.275, trunk); } else box(0.12, 0.62, 0.03, mat('#c62828'), 0, 1.5, 0.258, trunk); }
+  if (L.top === 'blouse') { if (!HERO) box(0.6, 0.08, 0.54, mat(lighter(topBase)), 0, 1.86, 0, trunk); for (const s of [-1, 1]) box(0.18, 0.12, 0.04, mat('#ff7eb6'), 0.1 * s, 1.74, 0.27, trunk); box(0.08, 0.08, 0.05, mat('#ff4f8a'), 0, 1.74, 0.28, trunk); }
   if (L.top === 'tracksuit') for (const s of [-1, 1]) box(0.06, 0.95, 0.52, mat('#ffffff'), 0.47 * s, 1.375, 0, trunk);
   if (L.top === 'cardigan' || L.top === 'vest') { const pm = mat(L.top === 'vest' ? darker(topBase, 0.65) : darker(topBase, 0.85)); for (const s of [-1, 1]) box(0.36, 0.95, 0.03, pm, 0.31 * s, 1.375, 0.255, trunk); for (const yy of [1.2, 1.4, 1.6]) box(0.05, 0.05, 0.03, mat('#f5f5f5'), 0.12, yy, 0.275, trunk); }
   if (L.top === 'yukata') { box(1.02, 0.2, 0.54, mat('#c62828'), 0, 1.1, 0, trunk); const c = box(0.09, 0.7, 0.03, mat('#ffffff'), -0.06, 1.55, 0.258, trunk); c.rotation.z = 0.45; }
@@ -295,42 +325,65 @@ export function makeAvatar(lookIn, who) {
   // tay (xoay quanh vai)
   const arms = [];
   for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(0.4 * s, 1.69, 0); sh.scale.setScalar(0.92); body.add(sh);
+    const sh = new THREE.Group(); sh.position.set(0.4 * s, 1.69, 0); sh.scale.setScalar(0.92); body.add(sh); arms.push(sh); if (HERO) continue;
     if (sleeveM) { part(geo('slvL', () => limb(0.15, 0.13, 0.78)), sleeveM, 0, 0, 0, sh); cuff(L.top === 'astro' ? mat('#90a4ae') : L.top === 'doctor' ? mat('#e8eef2') : mat(darker(topBase, 0.86)), 0.118, 0.026, -0.78, sh); }
 else { const bare = L.top === 'dress' || L.top === 'tank'; part(geo('armS', () => limb(0.115, 0.088, 0.82, 0.008)), skinM, 0, bare ? 0.02 : 0, 0, sh); if (!bare) { part(geo('slvS', () => limb(0.152, 0.17, 0.32)), topM, 0, 0, 0, sh); cuff(mat(darker(topBase, 0.86)), 0.16, 0.016, -0.32, sh); } }
     if (L.top === 'astro') cuff(mat('#1e88e5'), 0.17, 0.03, -0.2, sh);
     if (L.top === 'hero') part(geo('glove', () => limb(0.16, 0.13, 0.2)), mat('#ffd400'), 0, -0.6, 0, sh);
     const hm = L.top === 'ninja' ? mat('#263238') : skinM; part(geo('palm', () => soft(0.2, 0.26, 0.24, 2.4)), hm, 0, -0.92, 0.01, sh); part(geo('thumb', () => soft(0.09, 0.17, 0.1, 2.2)), hm, -0.07 * s, -0.88, 0.11, sh).rotation.x = -0.5; // bàn tay + ngón cái
-    arms.push(sh);
   }
   // đầu
-  const neck = new THREE.Group(); neck.position.set(0, 1.82, 0); neck.scale.setScalar(1.1); body.add(neck); part(geo('neck', () => new THREE.CylinderGeometry(0.12, 0.14, 0.24, 16)), skinM, 0, 0, 0, neck);
+  const neck = new THREE.Group(); neck.position.set(0, 1.82, 0); neck.scale.setScalar(1.1); body.add(neck); if (!HERO) part(geo('neck', () => new THREE.CylinderGeometry(0.12, 0.14, 0.24, 16)), skinM, 0, 0, 0, neck);
+  let head = neck; if (!HERO) {
   const fm = rim(new THREE.MeshStandardMaterial({ map: faceTex(L.face, L.skin), roughness: 0.72 }));
-  const head = part(geo('head', () => soft(0.82, 0.8, 0.8, 2.35, globalThis.THL_LOW ? 8 : 16, (v) => { const k = Math.max(0, -v.y / 0.4); v.x *= 1 - 0.13 * k * k; v.z *= 1 - 0.05 * k; })), [skinM, skinM, skinM, skinM, fm, skinM], 0, 0.42, 0, neck);
+  head = part(geo('head', () => soft(0.82, 0.8, 0.8, 2.35, globalThis.THL_LOW ? 8 : 16, (v) => { const k = Math.max(0, -v.y / 0.4); v.x *= 1 - 0.13 * k * k; v.z *= 1 - 0.05 * k; })), [skinM, skinM, skinM, skinM, fm, skinM], 0, 0.42, 0, neck);
   part(geo('nose', () => soft(0.075, 0.06, 0.07, 2.1, 4)), skinM, 0, 0.36, 0.405, neck);
   for (const s of [-1, 1]) { const e = part(geo('ear', () => soft(0.09, 0.2, 0.15, 2.2, 6)), skinM, 0.41 * s, 0.38, -0.02, neck); e.rotation.z = -0.12 * s; }
   if (BLINKS.includes(L.face)) { let nx = 1 + Math.random() * 4, on = true; const a = fm.map, b = faceTex(L.face, L.skin, true); anim.push((t, u, dt) => { nx -= dt || 0; if (nx < 0) { on = !on; fm.map = on ? a : b; nx = on ? 2 + Math.random() * 4 : 0.13; } }); }
+  }
+  const J = HERO ? heroJoints(legs, arms, neck, knees) : null;
   if (L.top === 'astro') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 10), new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.25, roughness: 0.1 })); h.position.y = 0.42; neck.add(h); }
   if (L.top === 'ninja') box(0.88, 0.34, 0.86, mat('#263238'), 0, 0.2, 0.0, neck);
-  addHair(neck, L);
+  if (!HERO) addHair(neck, L);
   const hatG = new THREE.Group(); hatG.position.y = -0.09; neck.add(hatG); addHat(hatG, L, anim);
-  addAcc(trunk, neck, L, anim);
-  addBack(body, L, anim);
+  if (HERO) { const f = new THREE.Group(); f.position.set(0, -0.045, 0.022); neck.add(f); addAcc(trunk, f, L, anim); } else addAcc(trunk, neck, L, anim);
+  if (!HERO || L.back !== 'bag') addBack(body, L, anim);
   const aura = L.aura !== 'none' ? makeAura(L.aura, L.auraColor) : null;
   if (aura) root.add(aura);
 
   root.traverse((o) => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; });
-  handItem(L.hand, arms[1], anim);
-  if (L.badge !== 'off' && who && who.name) { const t = badgeTex(who), m = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 })); m.position.set(0.2, 1.56, 0.262); trunk.add(m); }
-  root.userData = { L, body, legs, arms, neck, head, anim, aura, t: Math.random() * 10, speed: 0, pose: 'idle', ride: null, baseY: 0 };
+  handItem(L.hand, HERO ? J.elbows[1].ref : arms[1], anim);
+  if (L.badge !== 'off' && who && who.name) { const t = badgeTex(who), m = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 })); m.position.set(HERO ? -0.27 : 0.2, HERO ? 1.32 : 1.56, HERO ? 0.262 : 0.262); if (HERO) { m.rotation.y = -0.34; m.scale.set(0.84, 0.72, 1); } trunk.add(m); }
+  const u0 = root.userData = { L, body, legs, arms, neck, head, anim, aura, t: Math.random() * 10, speed: 0, pose: 'idle', ride: null, baseY: 0 };
+  if (HERO) { // em nhìn gần: đủ ba mức; các bạn khác bắt đầu từ mức vừa để 48 bạn vẫn nhẹ
+    const low = globalThis.THL_LOW, far = low ? 9 : 20, tex = L.top === 'uniform' || L.top === 'tee' && L.print === 'none' ? null : shirtTex(L); u0.lod = buildHero(root, L, { body, neck, legs, arms, J, topBase, legCol, shirt: tex && tex.image, hatted: COVER.includes(L.hat), levels: fur && !low ? [[0, 0], [1, 13], [2, 42]] : [[1, 0], [2, far]] }); u0.J = J; u0.own = !!fur; u0.joints = [...J.knees, ...J.feet, ...J.elbows, ...J.lids]; if (tex) tex.dispose();
+  }
   bake(root);
   root.add(blobShadow()); /* chỉ hiện khi bóng thật đang tắt (blobOn) */
   return root;
 }
+function makeMascot(L, fur) {
+  const root = new THREE.Group(); root.name = 'avatar'; const body = new THREE.Group(); root.add(body); const anim = [];
+  const { legs, arms, neck, head } = buildMascot(L.animal, body, fur && !globalThis.THL_LOW);
+  if (L.wear === 'on') {
+    const m = part(geo('mShirt', shirtGeo), rim(new THREE.MeshStandardMaterial({ map: shirtTex(L), roughness: 0.85, side: THREE.DoubleSide })), 0, 0, 0, body); m.castShadow = true;
+    const sl = L.top === 'doctor' ? mat('#ffffff') : mat(topBaseColor(L)); [-1, 1].forEach((s, i) => { if (L.top !== 'tank') part(geo('mSlv' + s, () => sleeveGeo(s)), sl, 0, 0, 0, arms[i]); });
+  }
+  // mũ, kính, đồ đeo làm cho đầu và thân người: nới ra cho vừa đầu to, thân tròn
+  const fit = (p, k, x, y, z) => { const g = new THREE.Group(); g.scale.setScalar(k); g.position.set(x, y, z); p.add(g); return g; };
+  addHat(fit(neck, 1.14, 0, -0.02, -0.02), L, anim);
+  const chest = fit(body, 1, 0, -0.06, 0.02); chest.scale.set(0.98, 1, 1.45); addAcc(chest, fit(neck, 1.26, 0, -0.1, 0.02), L, anim);
+  addBack(fit(body, 1, 0, -0.1, -0.2), L, anim);
+  const aura = L.aura !== 'none' ? makeAura(L.aura, L.auraColor) : null; if (aura) root.add(aura);
+  root.traverse((o) => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; });
+  handItem(L.hand, fit(arms[1], 1, 0.22, 0.03, 0.06), anim);
+  root.userData = { L, body, legs, arms, neck, head, anim, aura, wide: true, t: Math.random() * 10, speed: 0, pose: 'idle', ride: null, baseY: 0 };
+  bake(root); root.add(blobShadow()); return root;
+}
 // Mỗi nhân vật có 25–40 khối nhỏ. Khối một màu gắn cùng một khớp (đầu, thân, tay, chân) thì gộp lại: còn khoảng 10 lượt vẽ.
 // Khối nào đồ trang trí tự làm chuyển động (cánh, tua mũ…) thì chạy thử hoạt hình để phát hiện và để nguyên.
 function bake(root) {
-  const u = root.userData, joints = new Set([u.body, ...u.legs, ...u.arms, u.neck, root]), all = [], moved = new Set();
+  const u = root.userData, joints = new Set([u.body, ...u.legs, ...u.arms, u.neck, root, ...(u.joints || [])]), all = [], moved = new Set();
   root.traverse((o) => { o.updateMatrix(); all.push([o, o.matrix.clone(), o.visible, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
   if (u.anim.length) {
     for (const [t, fly] of [[0.37, 0], [1.9, 1], [5.3, 0]]) { for (const f of u.anim) f(t, { ...u, fly, speed: 1, mps: 5 }, 0); for (const [o, m, v] of all) { o.updateMatrix(); if (o.visible !== v || !o.matrix.equals(m)) moved.add(o); } }
@@ -348,7 +401,7 @@ function bake(root) {
   }
 }
 
-const COVER = ['nonla', 'wizard', 'beanie', 'helmet', 'dino', 'viking', 'santa', 'chefhat', 'pirate', 'straw', 'cowboy', 'sunhat', 'beret', 'cap', 'bucket'];
+const COVER = ['nonla', 'wizard', 'beanie', 'helmet', 'dino', 'viking', 'santa', 'chefhat', 'pirate', 'straw', 'cowboy', 'sunhat', 'beret', 'cap', 'bucket', 'propeller', 'turtlecap'];
 function addHair(neck, L) {
   if (L.hair === 'none') return;
   part(hairGeo(L.hair, COVER.includes(L.hat)), mat(L.hairColor, { vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), 0, 0, 0, neck);
@@ -368,6 +421,10 @@ function addHat(neck, L, anim) {
     case 'cap': { const dome = geo('capDome', () => soft(1.0, 0.94, 0.98, 2.3, undefined, (v) => { if (v.y < 0) v.y *= 0.06; })); part(dome, m, 0, y + 0.3, -0.01, neck);
       part(geo('capBrim', () => soft(0.78, 0.05, 0.56, 2.6, 9, (v) => { v.y -= v.x * v.x * 0.38; })), mat(darker(L.hatColor, 0.86)), 0, y + 0.33, 0.55, neck); part(new THREE.SphereGeometry(0.05, 16, 12), mat(darker(L.hatColor, 0.86)), 0, y + 0.77, 0, neck); part(geo('capPat', () => soft(0.26, 0.2, 0.05, 2.4)), mat('#ffffff'), 0, y + 0.52, 0.4, neck).rotation.x = -0.42; break; }
     case 'beanie': { part(geo('beanie', () => soft(1.0, 1.0, 0.98, 2.2, 16, (v) => { if (v.y < 0) v.y *= 0.08; const k = 1 + 0.02 * Math.sin(Math.atan2(v.z, v.x) * 26); v.x *= k; v.z *= k; })), m, 0, y + 0.3, -0.01, neck); part(geo('beanieB', () => new THREE.TorusGeometry(0.44, 0.085, 10, 40).rotateX(Math.PI / 2).scale(1.05, 1.15, 1.03)), mat(darker(L.hatColor, 0.82)), 0, y + 0.31, -0.01, neck); part(new THREE.IcosahedronGeometry(0.13, 3), mat('#ffffff', { roughness: 1 }), 0, y + 0.86, 0, neck); break; }
+    case 'propeller': { part(geo('capDome', () => soft(1.0, 0.94, 0.98, 2.3, undefined, (v) => { if (v.y < 0) v.y *= 0.06; })), m, 0, y + 0.3, -0.01, neck); part(geo('beanieB', () => new THREE.TorusGeometry(0.44, 0.085, 10, 40).rotateX(Math.PI / 2).scale(1.05, 1.15, 1.03)), mat('#ffc53d'), 0, y + 0.31, -0.01, neck); cyl(0.03, 0.03, 0.2, 10, mat('#5d6b86'), 0, y + 0.86, 0);
+      const pr = new THREE.Group(); pr.position.set(0, y + 0.96, 0); neck.add(pr); for (const s of [-1, 1]) { const b = part(geo('blade', () => soft(0.42, 0.04, 0.17, 2.2, 8)), mat(s < 0 ? '#e53935' : '#1e88e5'), 0.23 * s, 0, 0, pr); b.rotation.x = 0.35 * s; } part(new THREE.SphereGeometry(0.06, 14, 10), mat('#ffc53d'), 0, 0, 0, pr); anim.push((t, u, dt) => { pr.rotation.y += (dt || 0) * (1.2 + Math.min(1.4, u.speed || 0) * 16); }); break; }
+    case 'turtlecap': { const g = mat('#2f9e62'), l = mat('#a6d85a'); part(geo('capDome', () => soft(1.0, 0.94, 0.98, 2.3, undefined, (v) => { if (v.y < 0) v.y *= 0.06; })), g, 0, y + 0.3, -0.01, neck); part(geo('beanieB', () => new THREE.TorusGeometry(0.44, 0.085, 10, 40).rotateX(Math.PI / 2).scale(1.05, 1.15, 1.03)), mat('#ffe3a0'), 0, y + 0.31, -0.01, neck);
+      const hex = geo('hexT', () => new THREE.CylinderGeometry(0.15, 0.17, 0.05, 6)); part(hex, l, 0, y + 0.77, 0, neck); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, h = part(hex, l, Math.sin(a) * 0.35, y + 0.62, Math.cos(a) * 0.34, neck); h.rotation.set(Math.cos(a) * 0.8, 0, -Math.sin(a) * 0.8); } break; }
     case 'nonla': cone(1.0, 0.62, 36, mat('#e9d59a'), y + 0.66); box(0.06, 0.5, 0.06, mat('#c0392b'), -0.4, y + 0.1, 0.1, neck); box(0.06, 0.5, 0.06, mat('#c0392b'), 0.4, y + 0.1, 0.1, neck); break;
     case 'helmet': { const h = part(new THREE.SphereGeometry(0.62, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, y + 0.12, 0, neck); h.scale.set(1, 0.95, 1.05); box(0.9, 0.06, 0.3, mat('#1d1d1f'), 0, y + 0.22, 0.52, neck); box(0.08, 0.5, 0.06, mat('#1d1d1f'), -0.42, y - 0.06, 0.1, neck); box(0.08, 0.5, 0.06, mat('#1d1d1f'), 0.42, y - 0.06, 0.1, neck); box(0.5, 0.06, 0.6, mat('#ffffff'), 0, y + 0.72, 0, neck); break; }
     case 'phones': { part(geo('phoneBand', () => new THREE.TorusGeometry(0.5, 0.045, 10, 36, Math.PI)), m, 0, y + 0.08, 0, neck); for (const s of [-1, 1]) { part(geo('cup', () => soft(0.16, 0.36, 0.34, 2.8)), m, 0.5 * s, y + 0.06, 0, neck); part(geo('cupIn', () => soft(0.12, 0.3, 0.28, 2.6)), mat('#26282e'), 0.44 * s, y + 0.06, 0, neck); } break; }
@@ -407,7 +464,7 @@ function addHat(neck, L, anim) {
 
 function addAcc(body, head, L, anim) {
   const neck = new THREE.Group(); head.add(neck); // kính, má hồng… thu lại theo khuôn mặt tròn
-  if (['glasses', 'shades', 'aviator', 'heartglass', 'starglass', 'vr', 'goggles', 'blush', 'freckles', 'bandaid'].includes(L.acc)) { neck.scale.x = 0.84; neck.position.z = ['blush', 'freckles', 'bandaid'].includes(L.acc) ? -0.065 : 0; }
+  if (['glasses', 'shades', 'aviator', 'heartglass', 'starglass', 'vr', 'goggles', 'blush', 'freckles', 'bandaid', 'roundglass', 'pixelglass'].includes(L.acc)) { neck.scale.x = 0.84; neck.position.z = ['blush', 'freckles', 'bandaid'].includes(L.acc) ? -0.065 : 0; }
   const y = 0.42;
   switch (L.acc) {
     case 'glasses': { const k = mat('#1d1d1f'); box(0.26, 0.04, 0.04, k, -0.2, y + 0.12, 0.42, neck); box(0.26, 0.04, 0.04, k, 0.2, y + 0.12, 0.42, neck); box(0.26, 0.04, 0.04, k, -0.2, y - 0.06, 0.42, neck); box(0.26, 0.04, 0.04, k, 0.2, y - 0.06, 0.42, neck); for (const x of [-0.33, -0.07, 0.07, 0.33]) box(0.04, 0.2, 0.04, k, x, y + 0.03, 0.42, neck); break; }
@@ -425,6 +482,8 @@ function addAcc(body, head, L, anim) {
       for (const sd of [-1, 1]) { box(0.035, 0.05, 0.46, fm, sd * 0.425, y + 0.13, 0.2, neck); box(0.04, 0.09, 0.05, fm, sd * 0.425, y + 0.08, -0.04, neck); } // càng kính vòng ra sau tai
       break;
     }
+    case 'roundglass': { const k = mat(L.hatColor === '#ffffff' ? '#8a5a2b' : L.hatColor, { metalness: 0.2, roughness: 0.35 }); for (const s of [-1, 1]) { const r = part(new THREE.TorusGeometry(0.15, 0.026, 10, 28), k, 0.2 * s, y + 0.03, 0.44, neck); r.userData.noShadow = true; box(0.03, 0.03, 0.44, k, 0.4 * s, y + 0.08, 0.2, neck); } box(0.1, 0.03, 0.03, k, 0, y + 0.06, 0.45, neck); break; }
+    case 'pixelglass': { const k = mat('#15151b'), w = mat('#ffffff'); box(0.86, 0.06, 0.05, k, 0, y + 0.14, 0.45, neck); for (const s of [-1, 1]) { box(0.32, 0.12, 0.05, k, 0.21 * s, y + 0.06, 0.45, neck); box(0.2, 0.06, 0.05, k, 0.21 * s, y - 0.02, 0.45, neck); box(0.05, 0.05, 0.012, w, 0.13 * s + 0.02, y + 0.08, 0.478, neck); box(0.05, 0.05, 0.012, w, 0.13 * s + 0.07, y + 0.03, 0.478, neck); box(0.03, 0.05, 0.44, k, 0.42 * s, y + 0.13, 0.22, neck); } break; }
     case 'heartglass': case 'starglass': {
       const c = document.createElement('canvas'); c.width = 128; c.height = 48; const g = c.getContext('2d');
       g.fillStyle = L.acc === 'heartglass' ? '#ff3b6b' : '#ffcc00';
@@ -499,6 +558,9 @@ function addBack(body, L, anim) {
     }
     case 'teddy': { const b = mat(col === '#ffffff' ? '#a1887f' : col), g = new THREE.Group(); g.position.set(0, 1.45, -0.5); body.add(g); part(new THREE.SphereGeometry(0.32, 16, 12), b, 0, 0, 0, g); part(new THREE.SphereGeometry(0.24, 16, 12), b, 0, 0.42, 0.02, g); for (const s of [-1, 1]) { part(new THREE.SphereGeometry(0.09, 16, 12), b, 0.17 * s, 0.62, 0, g); part(new THREE.SphereGeometry(0.11, 16, 12), b, 0.3 * s, 0.05, 0.12, g); } part(new THREE.SphereGeometry(0.08, 16, 12), mat('#d7ccc8'), 0, 0.38, -0.2, g); return; }
     case 'shell': { const g = new THREE.Group(); g.position.set(0, 1.35, -0.4); g.rotation.x = -Math.PI / 2; body.add(g); const sh = part(new THREE.SphereGeometry(0.62, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#558b2f', { flatShading: true }), 0, 0, 0, g); sh.scale.set(1, 0.55, 1.15); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; part(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 6), mat('#8bc34a'), Math.cos(a) * 0.33, 0.28, Math.sin(a) * 0.38, g); } return; }
+    case 'satchel': { const c = mat(col === '#ffffff' ? '#c0563b' : col, { roughness: 0.75 }), d = mat(darker(col === '#ffffff' ? '#c0563b' : col, 0.72)), g = new THREE.Group(); g.position.set(0, 1.36, -0.46); body.add(g); part(geo('satB', () => soft(0.82, 0.66, 0.3, 5)), c, 0, 0, 0, g); part(geo('satF', () => soft(0.84, 0.4, 0.06, 5)), d, 0, 0.13, -0.16, g); for (const s of [-1, 1]) { box(0.08, 0.34, 0.03, mat('#f2d9a0'), 0.22 * s, 0.02, -0.2, g); box(0.11, 0.08, 0.03, mat('#ffc53d', { metalness: 0.5 }), 0.22 * s, -0.1, -0.215, g); } part(new THREE.TorusGeometry(0.12, 0.03, 8, 18, Math.PI), d, 0, 0.32, 0, g); return; }
+    case 'turtlepack': { const g = new THREE.Group(); g.position.set(0, 1.36, -0.42); body.add(g); const sk = mat('#8fdc5f'), sh = mat('#2f9e62'), lt = mat('#a6d85a'); const s0 = part(new THREE.SphereGeometry(0.46, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), sh, 0, 0, 0, g); s0.rotation.x = -Math.PI / 2; s0.scale.set(1, 0.72, 1.08); const rim = part(new THREE.TorusGeometry(0.45, 0.055, 10, 32), mat('#ffe3a0'), 0, 0, 0, g); rim.scale.set(1, 1.08, 1); const hx = geo('hexP', () => new THREE.CylinderGeometry(0.13, 0.15, 0.05, 6).rotateX(-Math.PI / 2)); part(hx, lt, 0, 0, -0.32, g); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, h = part(hx, lt, Math.sin(a) * 0.27, Math.cos(a) * 0.29, -0.23, g); h.rotation.set(-Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0); }
+      const hd = new THREE.Group(); hd.position.set(0, 0.62, -0.05); g.add(hd); part(new THREE.SphereGeometry(0.18, 18, 14), sk, 0, 0, 0, hd); for (const s of [-1, 1]) { part(new THREE.SphereGeometry(0.03, 10, 8), mat('#22180f'), 0.08 * s, 0.04, -0.155, hd); part(new THREE.SphereGeometry(0.1, 14, 10), sk, 0.42 * s, 0.24, 0, g); part(new THREE.SphereGeometry(0.1, 14, 10), sk, 0.38 * s, -0.36, 0, g); } anim.push((t) => { hd.rotation.z = Math.sin(t * 2.2) * 0.14; }); return; }
     case 'sword': { const g = new THREE.Group(); g.position.set(0, 1.45, -0.34); g.rotation.z = 0.7; body.add(g); box(0.1, 1.3, 0.04, mat('#cfd8dc', { metalness: 0.8, roughness: 0.2 }), 0, 0.2, 0, g); box(0.42, 0.08, 0.1, mat('#ffd54f', { metalness: 0.6 }), 0, -0.47, 0, g); box(0.08, 0.32, 0.08, mat('#5d4037'), 0, -0.68, 0, g); return; }
     case 'none': return;
   }
@@ -547,6 +609,8 @@ const AURA = {
   electric: { ring: 'electric', part: 'spark', n: 20, speed: 1.2, h: 2.4, size: 30, swirl: 4, cols: ['#40c4ff', '#ffffff', '#b388ff'], add: true },
   rainbow: { ring: 'rainbow', part: 'star', n: 18, speed: 0.4, h: 2.6, size: 32, swirl: 1.2, cols: ['#ff5252', '#ffd400', '#69f0ae', '#40c4ff', '#b388ff'], add: true },
   divine: { ring: 'rainbow', part: 'spark', n: 36, speed: 0.55, h: 3.8, size: 36, swirl: 2.6, cols: ['#ffd54f', '#ffffff', '#ff80ab', '#80d8ff'], add: true },
+  pixels: { ring: 'pixels', part: 'pixel', n: 18, speed: 0.35, h: 2.4, size: 24, swirl: 0.6, cols: ['#4fd6c0', '#ffc53d', '#ff6f5b', '#54a8ff'] },
+  notes: { ring: 'notes', part: 'note', n: 14, speed: 0.32, h: 2.8, size: 40, swirl: 1.4, cols: ['#ff85ab', '#ffc53d', '#54c0ff', '#a58aff'] },
   galaxy: { ring: 'galaxy', part: 'star', n: 30, speed: 0.2, h: 3.2, size: 28, swirl: 3, cols: ['#ffffff', '#b388ff', '#82b1ff', '#ff80ab'], add: true },
 };
 const TEXC = new Map();
@@ -562,6 +626,8 @@ function ringTex(kind, col) {
     else if (kind === 'dots') { rg([[0, 'rgba(0,0,0,0)'], [0.6, 'rgba(255,255,255,.4)'], [1, 'rgba(0,0,0,0)']]); g.fillStyle = '#fff'; around(16, R * 0.78, (x, y) => { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }); }
     else if (kind === 'hearts') { rg([[0, 'rgba(0,0,0,0)'], [0.6, 'rgba(255,90,130,.45)'], [1, 'rgba(0,0,0,0)']]); g.fillStyle = '#ff3b6b'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; around(10, R * 0.8, (x, y) => g.fillText('♥', x, y)); }
     else if (kind === 'leaf') { ring(R * 0.8, 6, 'rgba(76,175,80,.75)'); g.fillStyle = '#7cb342'; around(12, R * 0.8, (x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, 9, 4, 0, 0, 7); g.fill(); g.restore(); }); }
+    else if (kind === 'pixels') { const cs = ['#4fd6c0', '#ffc53d', '#ff6f5b', '#54a8ff']; for (let i = 0; i < 44; i++) { const a = i * 2.4, r = R * (0.62 + (i % 5) * 0.07); g.fillStyle = cs[i % 4]; g.fillRect(Math.round((cx + Math.cos(a) * r) / 5) * 5, Math.round((cx + Math.sin(a) * r) / 5) * 5, 5, 5); } }
+    else if (kind === 'notes') { for (let i = 0; i < 5; i++) ring(R * (0.62 + i * 0.07), 1.6, 'rgba(255,255,255,.75)'); g.fillStyle = '#ffc53d'; around(9, R * 0.76, (x, y) => { g.beginPath(); g.ellipse(x, y, 5, 3.6, -0.4, 0, 7); g.fill(); }); }
     else if (kind === 'water') { rg([[0, 'rgba(0,0,0,0)'], [0.55, 'rgba(79,195,247,.7)'], [0.8, 'rgba(225,245,254,.6)'], [1, 'rgba(0,0,0,0)']]); }
     else if (kind === 'stars') { rg([[0, 'rgba(0,0,0,0)'], [0.6, 'rgba(255,212,0,.5)'], [1, 'rgba(0,0,0,0)']]); g.fillStyle = '#fff59d'; g.font = '15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; around(12, R * 0.8, (x, y) => g.fillText('★', x, y)); }
     else if (kind === 'ice') { rg([[0, 'rgba(0,0,0,0)'], [0.55, 'rgba(129,212,250,.7)'], [1, 'rgba(0,0,0,0)']]); g.strokeStyle = '#ffffff'; g.lineWidth = 2; around(8, R * 0.78, (x, y, a) => { g.beginPath(); for (let k = 0; k < 3; k++) { const b = a + (k * Math.PI) / 3; g.moveTo(x - Math.cos(b) * 6, y - Math.sin(b) * 6); g.lineTo(x + Math.cos(b) * 6, y + Math.sin(b) * 6); } g.stroke(); }); }
@@ -580,6 +646,8 @@ function partTex(kind) {
     if (kind === 'star') { g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? S * 0.2 : S * 0.47, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); } g.fill(); }
     if (kind === 'leaf') { g.beginPath(); g.ellipse(c, c, S * 0.44, S * 0.2, Math.PI / 4, 0, 7); g.fill(); }
     if (kind === 'bubble') { g.lineWidth = S * 0.08; g.beginPath(); g.arc(c, c, S * 0.4, 0, 7); g.stroke(); g.globalAlpha = 0.3; g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(c - S * 0.14, c - S * 0.14, S * 0.08, 0, 7); g.fill(); }
+    if (kind === 'pixel') g.fillRect(S * 0.2, S * 0.2, S * 0.6, S * 0.6);
+    if (kind === 'note') { g.beginPath(); g.ellipse(S * 0.36, S * 0.76, S * 0.19, S * 0.14, -0.4, 0, 7); g.fill(); g.fillRect(S * 0.49, S * 0.14, S * 0.07, S * 0.62); g.beginPath(); g.moveTo(S * 0.52, S * 0.14); g.quadraticCurveTo(S * 0.6, S * 0.34, S * 0.8, S * 0.4); g.quadraticCurveTo(S * 0.74, S * 0.26, S * 0.56, S * 0.36); g.fill(); }
     if (kind === 'snow') { g.lineWidth = S * 0.07; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { const a = (k * Math.PI) / 3; g.beginPath(); g.moveTo(c - Math.cos(a) * S * 0.42, c - Math.sin(a) * S * 0.42); g.lineTo(c + Math.cos(a) * S * 0.42, c + Math.sin(a) * S * 0.42); g.stroke(); } }
   }, 64);
 }
@@ -617,24 +685,13 @@ export function makeAura(kind, col = '#ffe066') {
 // ======================= XE =======================
 function wheel(r, w, col, x, y, z, parent) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); part(new THREE.CylinderGeometry(r, r, w, 14).rotateZ(Math.PI / 2), mat('#263238'), 0, 0, 0, g); part(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 8).rotateZ(Math.PI / 2), mat(col), 0, 0, 0, g); box(w + 0.03, r * 1.6, 0.06, mat('#cfd8dc'), 0, 0, 0, g); g.userData.r = r; return g; }
 // Trả về nhóm xe + thông số: seat (độ cao mông/đứng), mode: 'stand' | 'bike' | 'sit'
-export function makeRide(kind, col) {
+export function makeRide(kind, col, far = false) { // far: xe của bạn khác, dùng bản nhẹ (ridefx.js)
   const g = new THREE.Group(); g.name = 'ride';
   const c = mat(col), dk = mat(darker(col, 0.6)), metal = mat('#b0bec5', { metalness: 0.6, roughness: 0.35 }), wheels = [];
   let seat = 0, mode = 'stand', float = false;
-  const mr = MODEL_RIDES[kind] && modelRide(g, kind, col, wheels);
-  if (mr) { seat = mr.seat; mode = mr.mode; g.userData.rider = mr.rider; }
-  if (kind === 'skate') { box(0.7, 0.08, 1.5, c, 0, 0.22, 0, g); box(0.72, 0.03, 1.52, dk, 0, 0.27, 0, g); for (const z of [-0.5, 0.5]) for (const x of [-0.26, 0.26]) wheels.push(wheel(0.1, 0.1, '#ffd400', x, 0.1, z, g)); seat = 0.28; }
-  if (kind === 'scooter') { box(0.5, 0.1, 1.4, c, 0, 0.2, 0, g); wheels.push(wheel(0.16, 0.1, '#ffffff', 0, 0.16, 0.7, g), wheel(0.16, 0.1, '#ffffff', 0, 0.16, -0.65, g)); const st = box(0.1, 1.5, 0.1, metal, 0, 0.95, 0.72, g); st.rotation.x = -0.15; box(0.9, 0.08, 0.08, metal, 0, 1.68, 0.82, g); seat = 0.25; }
-  if (kind === 'bike') {
-    wheels.push(wheel(0.42, 0.08, col, 0, 0.42, 0.85, g), wheel(0.42, 0.08, col, 0, 0.42, -0.8, g));
-    const bar = (x0, y0, z0, x1, y1, z1, m = c) => { const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), L = a.distanceTo(b); const mm = new THREE.Mesh(boxGeo(0.08, 0.08, 1), m); mm.scale.z = L; mm.position.copy(a).add(b).multiplyScalar(0.5); mm.lookAt(b); mm.castShadow = true; g.add(mm); };
-    bar(0, 0.42, -0.8, 0, 0.55, 0); bar(0, 0.55, 0, 0, 1.0, -0.2); bar(0, 1.0, -0.2, 0, 1.08, 0.7); bar(0, 0.55, 0, 0, 1.08, 0.7); bar(0, 0.42, 0.85, 0, 1.25, 0.72, metal); bar(0, 0.42, -0.8, 0, 1.0, -0.2);
-    box(0.7, 0.07, 0.07, mat('#263238'), 0, 1.3, 0.72, g); box(0.3, 0.08, 0.4, mat('#263238'), 0, 1.08, -0.22, g);
-    const ped = new THREE.Group(); ped.position.set(0, 0.55, 0); g.add(ped); box(0.5, 0.06, 0.06, metal, 0, 0, 0, ped); box(0.06, 0.3, 0.06, metal, -0.25, 0, 0, ped); box(0.06, 0.3, 0.06, metal, 0.25, 0, 0, ped); g.userData.pedal = ped;
-    part(new THREE.SphereGeometry(0.08, 6, 4), mat('#fff59d', { emissive: '#ffd54f', emissiveIntensity: 0.6 }), 0, 1.1, 0.85, g);
-    box(0.5, 0.08, 0.5, mat('#8d6e63'), 0, 0.95, 1.0, g); // giỏ xe
-    seat = 1.14; mode = 'bike';
-  }
+  const model = !!MODEL_RIDES[kind], use = (m) => { g.traverse((o) => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; }); if (!far) dressRide(g, m.bb, !!MODEL_RIDES[kind].moto); }, mr = model && (far ? farRide(g, kind, col) : modelRide(g, kind, col, wheels));
+  if (mr) { seat = mr.seat; mode = mr.mode; g.userData.rider = mr.rider; use(mr); }
+  const small = SMALL_RIDES[kind] && SMALL_RIDES[kind](g, col, wheels); if (small) { seat = small.seat; mode = small.mode; g.userData.fork = small.fork; g.userData.pedal = small.pedal; dressRide(g, small.bb, true); if (kind === 'skate') g.userData.lampOf = null; }
   if (kind === 'cloud') { const w = mat('#ffffff', { roughness: 1 }); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; part(new THREE.IcosahedronGeometry(0.42 + (i % 2) * 0.1, 1), w, Math.cos(a) * 0.55, 0.35, Math.sin(a) * 0.7, g); } part(new THREE.IcosahedronGeometry(0.6, 1), w, 0, 0.45, 0, g); seat = 0.75; float = true; }
   if (kind === 'ufo') {
     part(new THREE.CylinderGeometry(0.6, 1.5, 0.35, 20), metal, 0, 0.5, 0, g); part(new THREE.CylinderGeometry(1.5, 0.9, 0.2, 20), c, 0, 0.25, 0, g);
@@ -645,34 +702,36 @@ export function makeRide(kind, col) {
   g.traverse((o) => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; });
   Object.assign(g.userData, { kind, seat, mode, wheels, float });
   // xe mô hình thật chưa tải: trả về nhóm rỗng, tải xong tự lắp mô hình vào (g.userData.pending → g)
-  if (MODEL_RIDES[kind] && !mr && !rideReady(kind)) g.userData.pending = ensureRide(kind).then(() => {
-    const r = modelRide(g, kind, col, wheels); if (r) { Object.assign(g.userData, { seat: r.seat, mode: r.mode, rider: r.rider }); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
+  if (model && !mr) g.userData.pending = (far ? farReady() : ensureRide(kind)).then(() => {
+    const r = far ? farRide(g, kind, col) : modelRide(g, kind, col, wheels); if (r) { Object.assign(g.userData, { seat: r.seat, mode: r.mode, rider: r.rider }); use(r); }
     delete g.userData.pending; return g;
   });
   return g;
 }
+function fit(u) { const D = u.ride.userData, rd = D.rider, k = rd ? rd.k : 1; if (rd) { u.body.scale.setScalar(k); u.body.position.x = rd.x; u.body.position.z = rd.z; } u.baseY = D.seat - (D.mode === 'stand' ? 0 : 0.9 * k); }
 // Lên / xuống xe (dùng cho cả người chơi và bạn bè)
-export function setRiding(av, on) {
+export function setRiding(av, on, far = false) {
   const u = av.userData;
-  if (u.ride) { av.remove(u.ride); u.ride.traverse((o) => { if (o.isMesh && !o.userData.keep && !SHARED_GEO().has(o.geometry)) o.geometry.dispose(); }); u.ride = null; }
+  if (u.ride) { av.remove(u.ride); u.ride.traverse((o) => { if (!o.isMesh) return; if (!o.userData.keep && !SHARED_GEO().has(o.geometry)) o.geometry.dispose(); for (const m of [].concat(o.material)) if (m.userData.own) dropEnv(m); }); u.ride = null; }
   u.baseY = 0; u.body.scale.setScalar(1); u.body.position.x = u.body.position.z = 0;
-  if (on && u.L.ride !== 'none') { u.ride = makeRide(u.L.ride, u.L.rideColor); av.add(u.ride);
-    const pend = u.ride.userData.pending; if (pend) { const r0 = u.ride; pend.then(() => { if (u.ride === r0) setRiding(av, true); }); } /* tải xong mô hình: ngồi lại cho đúng chỗ */ const rd = u.ride.userData.rider, k = rd ? rd.k : 1; if (rd) { u.body.scale.setScalar(k); u.body.position.x = rd.x; u.body.position.z = rd.z; } u.baseY = u.ride.userData.seat - (u.ride.userData.mode === 'stand' ? 0 : 0.9 * k); }
+  if (on && u.L.ride !== 'none') { u.ride = makeRide(u.L.ride, u.L.rideColor, far); av.add(u.ride); u.steer = u.lean = u.brk = 0; u.ry0 = u.v0 = undefined;
+    const pend = u.ride.userData.pending; if (pend) { const r0 = u.ride; pend.then(() => { if (u.ride === r0) fit(u); }); } fit(u); } /* tải xong mô hình: ngồi lại cho đúng chỗ */
+  u.hopT = 0.42;
   return !!u.ride;
 }
 
 // ======================= CHUYỂN ĐỘNG =======================
 // u.speed: 0..1 (tốc độ đi), u.mps: m/giây thật, u.pose: idle/wave/cheer/sad/dance/clap/heart/highfive, u.fly: đang bay
-const BARS = { bike: { w: 0.3, y: 1.36, z: 0.72 }, scooter: { w: 0.36, y: 1.72, z: 0.82 } };
+const BARS = { bike: { w: 0.32, y: 1.4, z: 0.64 }, scooter: { w: 0.35, y: 1.73, z: 0.83 } };
 const SOLE = 0.105; // đế giày cao hơn gốc nhân vật chừng này
 // đưa hai bàn tay tới đúng sợi dây: u.grip = { x, y } là vị trí dây trong hệ toạ độ nhân vật (dây chạy dọc trục z)
 const REACH = 0.92 * 0.92, DOWN = new THREE.Vector3(0, -1, 0), vS = new THREE.Vector3(), vD = new THREE.Vector3(), qB = new THREE.Quaternion(); // vai → lòng bàn tay
 // có z (tay lái xe): hai tay với tới hai đầu tay lái cách nhau 2w
-function grab(u, G) {
+function grab(u, G, st = 0) {
   qB.copy(u.body.quaternion).invert();
   u.arms.forEach((arm, i) => {
     vS.copy(arm.position).applyQuaternion(u.body.quaternion).add(u.body.position);
-    if (G.w) vD.set((i ? G.w : -G.w) - vS.x, G.y - vS.y, G.z - vS.z);
+    if (G.w) vD.set(Math.cos(st) * (i ? G.w : -G.w) - vS.x, G.y - vS.y, G.z - Math.sin(st) * (i ? G.w : -G.w) - vS.z);
     else { vD.set(G.x + (i ? 0.03 : -0.03) - vS.x, G.y - vS.y, 0); const l = vD.length(); if (l > REACH * 0.98) vD.multiplyScalar((REACH * 0.98) / l);
     vD.z = Math.sqrt(REACH * REACH - vD.lengthSq()); }
     arm.quaternion.setFromUnitVectors(DOWN, vD.normalize().applyQuaternion(qB));
@@ -687,21 +746,32 @@ export function animate(av, dt) {
   l0.rotation.set(sw, 0, 0); l1.rotation.set(-sw, 0, 0); u.neck.rotation.set(0, 0, 0); u.body.rotation.set(0, 0, 0);
   let by = 0;
   const pose = u.pose;
+  if (R) driveRide(av, dt);
   if (R && pose === 'idle') {
     const m = R.userData.mode;
     if (m === 'bike') { const c = t * (4 + (u.mps || 0) * 0.9) * (sp > 0.05 ? 1 : 0); l0.rotation.x = -1.0 + Math.sin(c) * 0.5; l1.rotation.x = -1.0 - Math.sin(c) * 0.5; a0.rotation.set(-1.25, 0, 0.1); a1.rotation.set(-1.25, 0, -0.1); u.body.rotation.x = 0.18; if (R.userData.pedal) R.userData.pedal.rotation.x = c; }
     else if (m === 'sit' || m === 'sitHigh') { l0.rotation.x = l1.rotation.x = m === 'sit' ? -1.45 : -1.05; l0.rotation.z = 0.12; l1.rotation.z = -0.12; a0.rotation.set(-1.1, 0, 0.15); a1.rotation.set(-1.1, 0, -0.15); }
     else { l0.rotation.set(0, 0, 0.12); l1.rotation.set(0, 0, -0.12); a0.rotation.set(0, 0, -0.5 - sp * 0.3); a1.rotation.set(0, 0, 0.5 + sp * 0.3); u.body.rotation.x = sp * 0.15; }
     for (const w of R.userData.wheels) w.rotation.x += ((u.mps || 0) * dt) / w.userData.r;
-    if (R.userData.float) { R.position.y = Math.sin(t * 2) * 0.12; by = R.position.y; R.rotation.z = Math.sin(t * 1.3) * 0.04; }
+    if (R.userData.float) { R.position.y = Math.sin(t * 2) * 0.12; by = R.position.y; R.rotation.z = Math.sin(t * 1.3) * 0.04 + (u.lean || 0) * 0.8; }
+    if (R.userData.leanK) { u.body.rotation.z = u.lean; u.body.position.x = ((R.userData.rider || {}).x || 0) - Math.sin(u.lean) * u.baseY; }
     if (R.userData.lights) R.userData.lights.forEach((l, i) => (l.visible = Math.floor(t * 6 + i) % 2 === 0));
   } else if (pose === 'cheer') { const a = -2.6 + Math.sin(t * 10) * 0.3; a0.rotation.set(a, 0, -0.3); a1.rotation.set(a, 0, 0.3); by = Math.abs(Math.sin(t * 6)) * 0.35; }
   else if (pose === 'wave') { a1.rotation.set(-2.7, 0, 0.3 + Math.sin(t * 8) * 0.4); a0.rotation.set(0, 0, 0); }
   else if (pose === 'sad') { a0.rotation.set(0.15, 0, 0); a1.rotation.set(0.15, 0, 0); u.neck.rotation.x = 0.35; }
   else if (pose === 'dance') { const b = Math.sin(t * 8); u.body.rotation.y = b * 0.4; u.body.rotation.z = Math.sin(t * 4) * 0.12; a0.rotation.set(-1.6 + b * 0.8, 0, -0.4); a1.rotation.set(-1.6 - b * 0.8, 0, 0.4); l0.rotation.x = Math.max(0, b) * 0.6; l1.rotation.x = Math.max(0, -b) * 0.6; by = Math.abs(Math.sin(t * 8)) * 0.18; u.neck.rotation.z = b * 0.15; }
   else if (pose === 'clap') { const c = Math.abs(Math.sin(t * 10)); a0.rotation.set(-1.4, 0, -0.6 + c * 0.6); a1.rotation.set(-1.4, 0, 0.6 - c * 0.6); }
+  // biểu cảm mua ở Cửa hàng
+  else if (pose === 'bow') { const k = Math.min(1, Math.max(0, Math.sin(t * 2.2) * 1.6)); u.body.rotation.x = k * 0.75; u.neck.rotation.x = k * 0.3; a0.rotation.set(-k * 0.55, 0, 0.12); a1.rotation.set(-k * 0.55, 0, -0.12); l0.rotation.x = l1.rotation.x = -k * 0.75; by = -k * 0.04; }
+  else if (pose === 'think') { a1.rotation.set(-2.05, 0, -0.42); a0.rotation.set(-0.75, 0, 0.5); u.neck.rotation.z = 0.12 + Math.sin(t * 1.6) * 0.07; u.neck.rotation.x = -0.1; }
+  else if (pose === 'jump') { const k = Math.abs(Math.sin(t * 4.2)); by = k * 0.75; a0.rotation.set(-2.7 * k - 0.2, 0, -0.35); a1.rotation.set(-2.7 * k - 0.2, 0, 0.35); l0.rotation.x = -0.7 * k; l1.rotation.x = 0.5 * k; }
+  else if (pose === 'spin') { u.body.rotation.y = t * 7; a0.rotation.set(0, 0, -1.45); a1.rotation.set(0, 0, 1.45); l0.rotation.x = -0.5; by = 0.05 + Math.abs(Math.sin(t * 3.5)) * 0.08; }
+  else if (pose === 'robotd') { const q = Math.floor(t * 3) % 4, e = Math.min(1, ((t * 3) % 1) * 3), P4 = [[-1.57, 0, 0.35], [0, -1.57, -0.35], [-1.57, -1.57, 0], [-2.6, 0, 0.5]], A = P4[(q + 3) % 4], B = P4[q], v = (i) => A[i] + (B[i] - A[i]) * e; a0.rotation.set(v(0), 0, -0.1); a1.rotation.set(v(1), 0, 0.1); u.body.rotation.y = v(2); u.neck.rotation.y = -v(2) * 1.6; l0.rotation.x = q % 2 ? -0.35 * e : 0; }
   else if (pose === 'heart') { a0.rotation.set(-2.9, 0, 0.55); a1.rotation.set(-2.9, 0, -0.55); u.neck.rotation.z = Math.sin(t * 3) * 0.12; by = Math.sin(t * 4) * 0.04; }
   else if (pose === 'highfive') { a1.rotation.set(-2.3, 0, -0.1); a0.rotation.set(0, 0, 0); by = Math.abs(Math.sin(t * 5)) * 0.08; }
+  else if (pose === 'duo') { // nhảy đôi: hai bạn quay mặt vào nhau, nắm hai tay, nhún theo đồng hồ chung nên luôn khớp nhịp
+    const c = Date.now() / 1000, b = Math.sin(c * 5.2); u.body.rotation.z = b * 0.14; u.body.rotation.y = Math.sin(c * 2.6) * 0.18; a0.rotation.set(-1.35 + b * 0.22, 0, 0.05); a1.rotation.set(-1.35 - b * 0.22, 0, -0.05); l0.rotation.x = Math.max(0, b) * -0.55; l1.rotation.x = Math.max(0, -b) * -0.55; by = Math.abs(b) * 0.12; u.neck.rotation.z = -b * 0.14; }
+  else if (pose === 'headpat') { a1.rotation.set(-1.95, 0, -0.1 + Math.sin(t * 9) * 0.16); a0.rotation.set(0, 0, 0); u.body.rotation.x = 0.08; }
   else if (pose === 'pat' || pose === 'feed') { // ngồi xổm cạnh thú cưng: vuốt ve (tay xoa đều) hoặc chìa thức ăn
     l0.rotation.x = -1.25; l1.rotation.x = 0.35; by = -0.42; u.body.rotation.x = 0.28; u.neck.rotation.x = 0.25;
     if (pose === 'pat') { a1.rotation.set(-1.05 + Math.sin(t * 7) * 0.22, 0, -0.15); a0.rotation.set(-0.35, 0, 0.1); } else { a1.rotation.set(-1.35, 0, -0.1); a0.rotation.set(-0.3, 0, 0.1); } }
@@ -712,23 +782,28 @@ export function animate(av, dt) {
     l0.rotation.x = -0.55 - k * 0.2; l1.rotation.x = 0.35 + k * 0.1; u.neck.rotation.x = 0.22; const b = u.body.rotation.x; by = 0.79 * Math.max(Math.cos(b + l0.rotation.x), Math.cos(b + l1.rotation.x)) - 0.9 * Math.cos(b) + SOLE; } // hạ người vừa đủ để chân trụ chạm đất
   else if (pose === 'sit') { l0.rotation.x = l1.rotation.x = -1.45; a0.rotation.set(-0.4, 0, 0); a1.rotation.set(-0.4, 0, 0); }
   else if (pose === 'shoot') { a0.rotation.set(-2.7, 0, 0.25); a1.rotation.set(-2.7, 0, -0.25); by = 0.15; }
-  else if (pose === 'swim') { const k = t * (sp > 0.05 ? 7 : 3.5); a0.rotation.set(-1.4 + Math.sin(k) * 1.3, 0, -0.5); a1.rotation.set(-1.4 - Math.sin(k) * 1.3, 0, 0.5); l0.rotation.set(Math.sin(k * 1.6) * 0.5, 0, 0.1); l1.rotation.set(-Math.sin(k * 1.6) * 0.5, 0, -0.1); u.body.rotation.x = sp > 0.05 ? 0.35 : 0.1; by = Math.sin(t * 2.4) * 0.05; }
-  else if (pose === 'fish') { a1.rotation.set(-0.9, 0, 0.1); a0.rotation.set(-0.6, 0, -0.3); u.body.rotation.x = -0.05; }
+  else if (pose === 'swim') { const k = t * (sp > 0.05 ? 7 : 3.5); a0.rotation.set(-1.4 + Math.sin(k) * 1.3, 0, -0.5); a1.rotation.set(-1.4 - Math.sin(k) * 1.3, 0, 0.5); l0.rotation.set(Math.sin(k * 1.6) * 0.5, 0, 0.1); l1.rotation.set(-Math.sin(k * 1.6) * 0.5, 0, -0.1); u.body.rotation.x = sp > 0.05 ? 0.35 : 0.1; by = Math.sin(t * 2.4) * 0.05 - (water2() ? 0.8 : 0); /* nước mới trong suốt: hạ phần nhìn cho nước ngang ngực, toạ độ bơi giữ nguyên */ }
+  else if (pose === 'fish') { const k = u.rodK || 0; a1.rotation.set(-0.9 - k, 0, 0.1); a0.rotation.set(-0.75 - k * 0.55, 0, -0.42); u.body.rotation.x = -0.05 - k * 0.12; } // rodK: vung cần (+ ra sau, - ra trước)
   else if (pose === 'piano') { l0.rotation.x = l1.rotation.x = -1.45; const k = Math.sin(t * 14); a0.rotation.set(-1.2 + k * 0.08, 0, 0.15); a1.rotation.set(-1.2 - k * 0.08, 0, -0.15); }
-  else { a0.rotation.set(-sw, 0, 0); a1.rotation.set(sw, 0, 0); by = sp > 0.05 ? Math.abs(Math.sin(u.ph)) * 0.06 : Math.sin(t * 2) * 0.015; if (u.fly) { a0.rotation.set(0.3, 0, -0.5); a1.rotation.set(0.3, 0, 0.5); l0.rotation.x = 0.25; l1.rotation.x = 0.15; } }
+  else { a0.rotation.set(-sw, 0, 0); a1.rotation.set(sw, 0, 0); if (pose.startsWith('hold')) { const h = +pose[4], z = u.wide ? 0.44 : 0.72; if (h & 1) a0.rotation.set(0.06, 0, -z); if (h & 2) a1.rotation.set(0.06, 0, z); } by = sp > 0.05 ? Math.abs(Math.sin(u.ph)) * 0.06 : Math.sin(t * 2) * 0.015; if (u.fly) { a0.rotation.set(0.3, 0, -0.5); a1.rotation.set(0.3, 0, 0.5); l0.rotation.x = 0.25; l1.rotation.x = 0.15; } }
+  if (u.kickT > 0) { u.kickT -= dt; if (!R && pose === 'idle') { const q = 1 - Math.max(0, u.kickT) / 0.34, k = q < 0.25 ? -q * 2.4 : Math.sin(((q - 0.25) / 0.75) * Math.PI) * 1.35 - 0.6 * (1 - (q - 0.25) / 0.75) * (q < 0.4 ? 1 : 0); l1.rotation.x = -k; a0.rotation.x = -k * 0.7; a1.rotation.x = k * 0.5; u.body.rotation.x = -0.1 * k; } } // cú đá bóng
+  if (u.J) heroMotion(u, dt);
+  if (u.wide) { if (a0.rotation.x < -1.7) a0.rotation.z -= 0.5; if (a1.rotation.x < -1.7) a1.rotation.z += 0.5; } // đầu to: giơ tay thì dang ra cho khỏi xuyên qua đầu
   u.body.position.y = u.baseY + by - (R || pose === 'sit' || pose === 'piano' ? 0 : SOLE); // đang ngồi / trên xe: chỗ ngồi đã canh sẵn
-  if (pose === 'pull' && u.grip) grab(u, u.grip); else if (R && pose === 'idle' && BARS[R.userData.kind]) grab(u, BARS[R.userData.kind]);
+  if (pose === 'pull' && u.grip) grab(u, u.grip); else if (R && pose === 'idle' && BARS[R.userData.kind]) grab(u, BARS[R.userData.kind], u.steer || 0);
+  if (u.hopT > 0) { u.hopT -= dt; const k = 1 - Math.max(0, u.hopT) / 0.42; u.body.position.y += Math.sin(k * Math.PI) * 0.5; if (R && !R.userData.pending) R.scale.setScalar(0.72 + 0.28 * Math.min(1, k * 1.5)); if (u.hopT <= 0 && R) R.scale.setScalar(1); } // nhún người khi lên, xuống xe
   for (const f of u.anim) f(t, u, dt);
   if (u.aura) { const r = u.aura.userData.ring; r.rotation.z += dt * u.aura.userData.spin; if (u.aura.userData.pulse) r.scale.setScalar(1 + Math.sin(t * (u.L.aura === 'electric' ? 25 : 5)) * 0.05); u.aura.position.y = -(av.position.y - (u.groundY || 0)); }
 }
 export function disposeAvatar(av) {
+  if (av.userData.lod) av.userData.lod.userData.dispose();
   const shared = SHARED_GEO(), tex = new Set(TEXC.values());
   av.traverse((o) => {
     if (!o.isMesh && !o.isPoints) return;
-    if (o.userData.keep) return;
+    if (o.isInstancedMesh) o.dispose(); if (o.userData.keep) return;
     if (!shared.has(o.geometry)) o.geometry.dispose();
     const ms = Array.isArray(o.material) ? o.material : [o.material];
-    ms.forEach((m) => { if (m.map && !tex.has(m.map)) { m.map.dispose(); m.dispose(); } });
+    ms.forEach((m) => { if (m.map && !tex.has(m.map)) { m.map.dispose(); m.dispose(); } else if (m.userData.hero) m.dispose(); });
   });
 }
-const SHARED_GEO = () => new Set([...GEO.values(), ...sharedHair()]);
+const SHARED_GEO = () => new Set([...GEO.values(), ...sharedHair(), ...mascotGeos()]);

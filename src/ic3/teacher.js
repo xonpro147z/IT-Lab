@@ -9,6 +9,9 @@ import { ico } from '../ui/icons.js';
 import { setToast, givenText, answerText } from './qrender.js';
 import { paneArena, onArenaEvent, renderCloud } from './arena-teacher.js';
 import { paneAccounts } from './teacher-accounts.js';
+import { paneOnline, refreshOnline } from './teacher-online.js';
+import { panePlay } from './teacher-play.js';
+import { paneCoin } from './teacher-coin.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
@@ -16,10 +19,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 function sure(title, text, okLabel = 'Đồng ý', danger = false) {
   return new Promise((res) => {
     const d = document.createElement('div'); d.className = 'ic3-modal';
-    d.innerHTML = `<div class="card"><h3>${esc(title)}</h3><p class="muted">${esc(text)}</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-v="0">Huỷ</button><button class="btn ${danger ? 'red' : ''}" data-v="1">${esc(okLabel)}</button></div></div>`;
+    d.innerHTML = `<div class="card" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><p class="muted">${esc(text)}</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-v="0">Huỷ</button><button class="btn ${danger ? 'red' : ''}" data-v="1">${esc(okLabel)}</button></div></div>`;
     document.body.appendChild(d);
-    const done = (ok) => { d.remove(); document.removeEventListener('keydown', key, true); res(ok); };
-    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(true); } };
+    const done = (ok) => { d.remove(); document.removeEventListener('keydown', key, true); if (old && old.isConnected) old.focus({ preventScroll: true }); res(ok); };
+    const old = document.activeElement, key = (e) => { if (e.isComposing) return; if (e.key === 'Escape') { e.stopPropagation(); done(false); } if (e.key === 'Enter' && !e.target.closest('.ic3-modal [data-v="0"]')) { e.preventDefault(); e.stopPropagation(); done(true); } if (e.key === 'Tab') { e.preventDefault(); const [a, b] = d.querySelectorAll('button'); (document.activeElement === b ? a : b).focus(); } };
     document.addEventListener('keydown', key, true);
     d.onclick = (e) => { if (e.target === d) done(false); };
     d.querySelectorAll('button').forEach((b) => (b.onclick = () => done(b.dataset.v === '1')));
@@ -184,16 +187,18 @@ async function main(me) {
       if (e.type === 'result' && e.data && e.data.mode === 'typing') { typingRes.push(e.data); return; } // điểm gõ phím: Bảng vàng + cột Gõ phím ở Lớp của tôi
       if (e.type === 'result') { results.push(e.data); newIds.add(e.data.id); if (e.data.mode !== 'arena' && e.data.via !== 'home') toast(`${e.data.name} (${e.data.class}) vừa nộp: ${e.data.score}/1000`); if (page === 'reports' || page === 'home') draw(); }
       if (e.type === 'arena') { onArenaEvent(e.data); return; }
-      if (e.type === 'online') { info.online = e.data; if (page === 'students' && sub.students === 'online') draw(); drawRail(); }
+      if (e.type === 'online') { info.online = e.data; onlineChanged(); drawRail(); }
       if (e.type === 'state') { info = e.data; drawRail(); drawTop(); }
       if (e.type === 'lib') { const was = libSt; libSt = e.data; libChanged(e.data.ids, page === 'library'); if (page === 'lessons') lessonsChanged(e.data.ids); if (page === 'home' && !e.data.busy) { homeSets(); homeTodo(); }
         if (was && was.busy && !e.data.busy && e.data.ids.length) toast(`Đã tải ${e.data.ids.length} đề, bài giảng của thầy cô về máy này`, 5000); return; }
       if (e.type === 'error') toast(e.data);
     });
-    setInterval(async () => { if (!ME) return; info = await T.info(); drawRail(); if (page === 'students' && sub.students === 'online') draw(); }, 10000);
+    setInterval(async () => { if (!ME) return; info = await T.info(); drawRail(); onlineChanged(); }, 10000);
   }
   draw();
 }
+// chỉ làm mới danh sách, không dựng lại cả trang: ô tìm và các em đang chọn vẫn giữ nguyên
+function onlineChanged() { if (page !== 'students') return; const t = $('.qz-sub [data-s="online"]'); if (t) t.textContent = `Đang online (${info.online.length})`; if (sub.students === 'online') refreshOnline(); }
 async function logout() { await T.acct.logout(); ME = null; lock(); }
 function drawRail() {
   const r = $('#rail'); r.hidden = false; const adm = ME.r === 'admin';
@@ -238,8 +243,8 @@ function draw() {
     { const P = { results: paneResults, ic3: paneIc3, class: paneClass, stats: paneStats, lb: paneLb }; (P[sub.reports] || paneResults)(); } return;
   }
   if (page === 'students') {
-    app.innerHTML = `<div class="qz-page">${head()}${subtabs('students', [['accounts', 'Tài khoản học sinh'], ['online', `Đang online (${info.online.length})`]])}<div id="pane"></div></div>`; bindSub('students');
-    return sub.students === 'online' ? paneOnline() : paneAccounts(C);
+    app.innerHTML = `<div class="qz-page">${head()}${subtabs('students', [['accounts', 'Tài khoản học sinh'], ['online', `Đang online (${info.online.length})`], ['play', 'Trò chơi nhiều người'], ['coin', 'Khen thưởng']])}<div id="pane"></div></div>`; bindSub('students'); if (sub.students === 'play') return panePlay({ ...C, $, T, esc, toast, sure }); if (sub.students === 'coin') return paneCoin({ ...C, $, T, esc, toast, sure });
+    if (sub.students === 'online') setTimeout(skyCard); return sub.students === 'online' ? paneOnline({ ...C, color, online: () => info.online, results: () => results, running: () => info.running }) : paneAccounts(C);
   }
   if (page === 'arena') { app.innerHTML = `<div class="qz-page">${head()}<div id="pane"></div></div>`; return paneArena({ ...C, L1, L2 }); }
   if (page === 'admin') {
@@ -513,16 +518,29 @@ function detail(x) {
     ${pc ? ((x.wrong || []).length ? `<h4>${x.mode === 'office' ? 'Nhiệm vụ chưa làm được' : 'Lỗi trong khi lắp'} (${x.wrong.length})</h4><ol style="font-size:14px;line-height:1.6">${x.wrong.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p>Không mắc lỗi nào.</p>') : wrong.length ? `<h4>Câu làm sai (${wrong.length})</h4><ol style="font-size:14px;line-height:1.6">${wrong.map((q) => `<li>${esc(q.q)} <span class="muted">– ${q._set ? esc(q._set) : `CĐ${q.d}, ${q.id[0] === '1' ? 'Level 1' : 'Level 2'}`}</span></li>`).join('')}</ol>` : '<p>Không có câu sai.</p>'}
     ${x.ans && x.qids ? `<h4>Bài làm chi tiết</h4><div class="adet">${x.qids.map((id, i) => { const q = QBY[id]; if (!q) return ''; const ok = !(x.wrong || []).includes(id); return `<div class="ad ${ok ? 'ok' : 'no'}"><b>${i + 1}. ${esc(q.q)}</b><span>${ok ? 'Đúng.' : 'Sai.'} Em chọn: ${esc(givenText(q, x.ans[i]))}</span>${ok ? '' : `<span class="muted">Đáp án đúng: ${esc(answerText(q))}</span>`}</div>`; }).join('')}</div>` : ''}
     <div style="margin-top:14px"><button class="btn sm ghost" data-del style="color:#d70015">Xoá kết quả này</button></div></div>`;
-  document.body.appendChild(d);
+  document.body.appendChild(d); d.tabIndex = -1; d.focus(); d.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); d.remove(); } };
   d.onclick = (e) => { if (e.target === d || e.target.closest('[data-x]')) d.remove(); };
   d.querySelector('[data-del]').onclick = async () => { if (!(await sure('Xoá kết quả này?', 'Kết quả sẽ bị xoá vĩnh viễn khỏi máy giáo viên.', 'Xoá', true))) return; await T.del([x.id]); results = results.filter((r) => r.id !== x.id); d.remove(); draw(); };
 }
 
 // ---------- online ----------
-function paneOnline() {
-  const on = info.online.slice().sort((a, b) => a.class.localeCompare(b.class) || a.name.localeCompare(b.name, 'vi'));
-  $('#pane').innerHTML = on.length ? `<div class="onl">${on.map((s) => `<div class="card"><span class="av" style="background:${color(s.name)}">${esc(s.name.trim().split(' ').pop()[0])}</span><div><b>${esc(s.name)} · ${esc(s.class)}</b><small>${esc(s.activity || '—')}</small><br><small>${esc(s.ip)} · ${Math.round((Date.now() - s.at) / 1000)} giây trước</small></div></div>`).join('')}</div>`
-    : `<div class="card" style="padding:30px;text-align:center">${info.running ? 'Chưa có học sinh nào kết nối vào máy này qua mạng LAN của lớp. Học sinh ở nhà (qua Internet) không hiện ở đây – xem điểm của các em ở Báo cáo.' : 'Hãy bật “nhận kết quả” ở trên để thấy học sinh online.'}</div>`;
+// giờ và thời tiết trên đảo trong tiết học: máy học sinh trong mạng LAN tự nhận trong khoảng 20 giây
+async function skyCard() {
+  if (!T.sky || !$('#pane')) return; const r = await T.sky().catch(() => null); if (!r || !$('#pane') || $('#skyC')) return; const cur = r.sky || {};
+  const HR = [['', 'Học sinh tự chọn'], ['dawn', 'Bình minh'], ['morning', 'Buổi sáng'], ['noon', 'Buổi trưa'], ['afternoon', 'Buổi chiều'], ['sunset', 'Hoàng hôn'], ['night', 'Buổi tối']], WT = [['', 'Học sinh tự chọn'], ['clear', 'Nắng đẹp'], ['cloudy', 'Nhiều mây'], ['rain', 'Mưa'], ['fog', 'Sương mù']], op = (L, v) => L.map(([k, n]) => `<option value="${k}" ${k === (v || '') ? 'selected' : ''}>${n}</option>`).join('');
+  $('#pane').insertAdjacentHTML('beforeend', `<div class="card" id="skyC" style="margin-top:12px"><h3>Bầu trời trên đảo trong tiết học</h3><div class="filters"><label>Thời gian<select id="skT">${op(HR, cur.time)}</select></label><label>Thời tiết<select id="skW">${op(WT, cur.weather)}</select></label></div><p class="muted" style="font-size:13px">Áp dụng cho máy học sinh đang nối mạng LAN với máy này, sau khoảng 20 giây. Hết tiết, chọn lại “Học sinh tự chọn”.</p></div>`);
+  let was = [$('#skT').value, $('#skW').value]; $('#skT').onchange = $('#skW').onchange = async () => { if (!(await sure('Đổi bầu trời cho cả lớp?', `Áp dụng cho mọi máy học sinh đang nối với máy này (${info.online.length} em đang online).`, 'Đổi cho cả lớp'))) { [$('#skT').value, $('#skW').value] = was; return; } was = [$('#skT').value, $('#skW').value]; const x = await T.sky({ time: $('#skT').value, weather: $('#skW').value }); toast(x && x.ok ? 'Đã đặt bầu trời cho cả lớp' : 'Chưa lưu được'); };
+  audCard();
+}
+// âm thanh trên đảo cho cả lớp. Chỉ làm nhỏ đi hoặc tắt trong ứng dụng, không đụng tới loa của máy và không bật lại tiếng em đã tắt
+async function audCard() {
+  if (!T.aud || $('#audC')) return; const r = await T.aud().catch(() => null); if (!r || !$('#pane') || $('#audC')) return; let cur = r.aud || { m: '', max: 1 };
+  const MD = [['', 'Chơi tự do', 'Học sinh tự chỉnh âm thanh'], ['study', 'Giờ học', 'Nhạc nền, tiếng xe nhỏ lại'], ['quiet', 'Cả lớp im lặng', 'Tắt mọi tiếng, chỉ còn tín hiệu của thầy cô'], ['event', 'Sự kiện', 'Nhạc lễ hội, thông báo rõ hơn'], ['phone', 'Đeo tai nghe', 'Giới hạn mức to nhất để bảo vệ tai']];
+  $('#pane').insertAdjacentHTML('beforeend', `<div class="card" id="audC" style="margin-top:12px"><h3>Âm thanh trên đảo trong tiết học</h3><div class="aud-m" role="radiogroup" aria-label="Chế độ âm thanh">${MD.map(([k, n, d]) => `<button type="button" role="radio" data-m="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div><label class="aud-x">Mức to nhất <input type="range" id="auX" min="10" max="100" step="5" value="${Math.round((cur.max || 1) * 100)}"><output id="auO"></output></label><p class="muted" style="font-size:13px">Máy học sinh đang nối LAN với máy này nhận sau khoảng 5 giây. Em nào đã tự tắt tiếng thì vẫn tắt. Rời lớp là âm thanh trở lại như em đã chọn.</p></div>`);
+  const paint = () => { document.querySelectorAll('#audC [data-m]').forEach((b) => { const on = b.dataset.m === (cur.m || ''); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); $('#auO').textContent = $('#auX').value + '%'; $('#auX').disabled = !cur.m || cur.m === 'quiet'; };
+  const send = async (v, name) => { const x = await T.aud(v).catch(() => null); if (!x || !x.ok) { toast('Chưa lưu được'); return; } cur = x.aud || { m: '', max: 1 }; paint(); toast(`Âm thanh lớp: ${name}`); };
+  document.querySelectorAll('#audC [data-m]').forEach((b) => (b.onclick = async () => { const [m, name] = MD.find((q) => q[0] === b.dataset.m); if (m === (cur.m || '')) return; if (!(await sure(`Đặt âm thanh lớp: ${name}?`, `Áp dụng cho mọi máy học sinh đang nối với máy này (${info.online.length} em đang online).`, 'Đặt cho cả lớp'))) return; if (m === 'phone' && +$('#auX').value > 60) $('#auX').value = 60; send(m ? { m, max: +$('#auX').value / 100 } : null, name); }));
+  $('#auX').oninput = () => ($('#auO').textContent = $('#auX').value + '%'); $('#auX').onchange = () => cur.m && send({ m: cur.m, max: +$('#auX').value / 100 }, `to nhất ${$('#auX').value}%`); paint();
 }
 
 // Office: mỗi dự án bao nhiêu em làm, điểm TB, thời gian TB; nhiệm vụ học sinh hay kẹt nhất

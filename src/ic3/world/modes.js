@@ -3,9 +3,11 @@
 // các bạn khác gửi đáp án bằng sự kiện. Chế độ: ⚡ Đấu nhanh · 🪢 Kéo co 2 đội · ⭐ Đua ngôi sao.
 // Luyện một mình: 🧟 Chặn Zombie · 🚂 Đoàn tàu tri thức · 🖼️ Phòng tranh 3D.
 import * as THREE from 'three';
-import { autoRes } from './perf.js';
+import { autoRes, stage, clearStage } from './perf.js';
+import { ico } from './ci.js';
 import { createKeys } from './keys.js';
 import { createTug3D } from './tug3d.js';
+import { createBoard3D, walk, LAST } from './board.js';
 import { createHackPlay, PW_WORDS } from './hack.js';
 import { buildSources, openTopicPicker } from './topicpick.js';
 import { pickMeme, showMeme, hideMeme } from '../qrender.js';
@@ -16,6 +18,7 @@ const cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n 
 
 // ---------- ngân hàng câu hỏi dạng chọn đáp án (dùng cho mọi chế độ mới) ----------
 export const MODES = {
+  board: { ic: '🎲', name: 'Cờ thám hiểm', d: 'Cả phòng cùng trả lời một câu. Ai đúng được tung xúc xắc và đi. Cầu vồng đưa lên, vũng bùn kéo xuống. Tới ô 30 trước là thắng. 2–8 bạn.', cap: 8, qs: 24, t: 20 },
   quick: { ic: '⚡', name: 'Đấu nhanh', d: 'Cùng một câu hỏi – ai đúng và nhanh hơn được nhiều điểm hơn. 2–8 bạn.', cap: 8, qs: 10, t: 15 },
   tug: { ic: '🪢', name: 'Kéo co 2 đội', d: 'Chia đội Xanh – Đỏ. Mỗi câu đúng kéo dây về phía đội mình, kéo qua vạch đích là thắng. 2–8 bạn.', cap: 8, qs: 14, t: 15 },
   hack: { ic: '💻', name: 'Hacker', d: 'Như Crypto Hack: tự trả lời theo tốc độ riêng, đúng thì mở ổ dữ liệu được ₿, nhân ₿ hoặc lượt HACK đoán mật khẩu để lấy ₿ của bạn. 2–8 bạn, 5 phút.', cap: 8, dur: 300 },
@@ -47,13 +50,13 @@ export function createModes(C) {
   async function openHub() {
     await loadSets();
     const rooms = social.rooms().filter((r) => r.rm && r.rm.ph === 'lb');
-    const box = modal(`<div class="big">⚔️</div><h2>Đấu trường</h2>
+    const box = modal(`<header class="g-h hub-h">${ico('swords', 52)}<div><h2>Đấu trường</h2><p>Trả lời câu hỏi để thi với bạn hoặc tự luyện.</p></div></header>
       <div class="hub">
-        <button class="hub-card teacher" data-h="teacher"><i>🏫</i><b>Phòng của thầy cô</b><small>Nhập mã 6 số thầy cô đưa – nhiều chế độ: Cổ điển, Đấu đội, Kéo co, Hacker, Quán cà phê…</small></button>
-        <div class="hub-sec"><h3>👥 Đấu với bạn <small>– tự tạo phòng, không cần thầy cô</small></h3>
+        <button class="hub-card teacher" data-h="teacher"><i>${ico('teacher', 48)}</i><b>Vào phòng của thầy cô</b><small>Nhập mã 6 số thầy cô đưa cho cả lớp.</small></button>
+        <div class="hub-sec"><h3>Đấu với bạn <small>Tự tạo phòng, không cần thầy cô</small></h3>
           <div class="hub-rooms">${rooms.length ? rooms.map((r) => `<button class="hub-room" data-j="${esc(r.id)}"><i>${MODES[r.rm.m] ? MODES[r.rm.m].ic : '⚔️'}</i><span><b>${esc(MODES[r.rm.m] ? MODES[r.rm.m].name : '')} · ${esc(r.rm.h)}</b><small>${esc(r.rm.t)} · ${r.rm.P.length}/${r.rm.cap} bạn</small></span><em>Vào ›</em></button>`).join('') : `<p class="muted" style="margin:4px 0">Chưa có phòng nào đang mở${social.via === 'off' ? ' (chưa kết nối được với các bạn – cần cùng mạng LAN hoặc Internet)' : ''}.</p>`}</div>
-          <div class="hub-new">${Object.entries(MODES).map(([k, m]) => `<button data-new="${k}"><i>${m.ic}</i><b>Tạo phòng ${m.name}</b><small>${m.d}</small></button>`).join('')}</div></div>
-        <div class="hub-sec"><h3>🎮 Luyện một mình</h3><div class="hub-new">
+          <div class="hub-new">${Object.entries(MODES).map(([k, m]) => `<button data-new="${k}"><i>${ico(m.ic, 40)}</i><b>Tạo phòng ${m.name}</b><small>${m.d}</small></button>`).join('')}</div></div>
+        <div class="hub-sec"><h3>Luyện một mình</h3><div class="hub-new">
           <button data-solo="zombie"><i>🧟</i><b>Chặn Zombie</b><small>Zombie giơ bảng đáp án tiến vào hàng rào – bắn đúng zombie mang đáp án đúng!</small></button>
           <button data-solo="train"><i>🚂</i><b>Đoàn tàu tri thức</b><small>Kéo các toa vào đường ray sao cho nhãn trái của toa khớp đáp án của toa trước.</small></button>
           <button data-solo="gallery"><i>🖼️</i><b>Phòng tranh 3D</b><small>Dạo bước trong phòng triển lãm – mỗi bức tranh giấu một câu hỏi.</small></button></div></div>
@@ -96,18 +99,19 @@ export function createModes(C) {
     if (host.P.size < 2) return toast('👥 Cần ít nhất 2 bạn trong phòng mới bắt đầu được.');
     if (host.mode === 'tug') shuffle([...host.P.values()]).forEach((p, i) => (p.tm = i % 2));
     for (const p of host.P.values()) { p.sc = 0; p.st = 0; }
-    host.rope = 0; host.stars = MODES[host.mode].stars || 0; host.k = -1; host.w = '';
+    host.rope = 0; host.stars = MODES[host.mode].stars || 0; host.k = -1; host.w = ''; host.fin = null; host.gid = Date.now().toString(36); // mã ván: thưởng đúng một lần mỗi ván
     if (host.mode === 'hack') { for (const p of host.P.values()) { p.pw = isBot(p.id) ? p.pw : ''; p.tried = {}; p.at = 0; } host.ph = 'play'; host.g = Date.now(); host.endAt = host.g + MODES.hack.dur * 1000; return; }
     nextQ();
   }
   function nextQ() {
     const M = MODES[host.mode];
-    if (host.k + 1 >= host.qs.length || (host.mode === 'star' && host.stars <= 0) || (host.mode === 'tug' && Math.abs(host.rope) >= 1)) return endGame();
+    if (host.mode === 'board') for (const p of host.P.values()) { p.tm = p.sc; p.st = 0; }
+    if ((host.mode === 'board' && host.fin) || host.k + 1 >= host.qs.length || (host.mode === 'star' && host.stars <= 0) || (host.mode === 'tug' && Math.abs(host.rope) >= 1)) return endGame();
     host.k++; host.ph = 'q'; host.ans = new Map(); for (const p of host.P.values()) p.at = 0; host.qAt = Date.now() + (host.mode === 'tug' && host.k === 0 ? 9800 : 2500) /* câu đầu kéo co chờ màn giới thiệu 2 đội */; host.dl = host.qAt + M.t * 1000; host.win = null;
   }
   function q() { return host.qs[host.k]; }
   function hostAnswer(id, k, i) {
-    if (!host || host.ph !== 'q' || k !== host.k || host.ans.has(id) || Date.now() < host.qAt) return;
+    if (!host || host.ph !== 'q' || k !== host.k || host.ans.has(id) || Date.now() < host.qAt || Date.now() > host.dl + 800 /* trễ do mạng thì châm chước chút */) return;
     const p = host.P.get(id); if (!p) return;
     const ok = +i === q().a, t = Date.now() - host.qAt; host.ans.set(id, { i: +i, ok, t });
     if (host.mode === 'quick' && ok) p.sc += 500 + Math.round(500 * Math.max(0, 1 - t / (MODES.quick.t * 1000)));
@@ -120,26 +124,30 @@ export function createModes(C) {
       const fr = [0, 1].map((tm) => { const ps = [...host.P.values()].filter((p) => p.tm === tm); return ps.length ? ps.filter((p) => (host.ans.get(p.id) || {}).ok).length / ps.length : 0; });
       host.rope = Math.max(-1, Math.min(1, host.rope + (fr[1] - fr[0]) * 0.34));
     }
+    if (host.mode === 'board') { // ai đúng thì tung xúc xắc; cùng về đích một lượt thì ai trả lời nhanh hơn thắng
+      const ok = [...host.P.values()].filter((p) => (host.ans.get(p.id) || {}).ok).sort((a, b) => host.ans.get(a.id).t - host.ans.get(b.id).t);
+      for (const p of ok) { p.st = 1 + Math.floor(Math.random() * 6); p.sc = walk(p.tm, p.st)[1]; if (p.sc >= LAST && !host.fin) host.fin = p.id; }
+    }
     host.ph = 'rv'; host.revAt = Date.now();
   }
   function endGame() {
     host.ph = 'end'; const ps = [...host.P.values()];
     if (host.mode === 'tug') host.w = host.rope > 0.001 ? '1' : host.rope < -0.001 ? '0' : '';
-    else { const best = ps.slice().sort((a, b) => (host.mode === 'star' ? b.st - a.st : 0) || b.sc - a.sc)[0]; const tie = ps.filter((p) => (host.mode === 'star' ? p.st === best.st : p.sc === best.sc)).length > 1; host.w = tie ? '' : best.id; }
+    else { const best = ps.slice().sort((a, b) => (host.mode === 'star' ? b.st - a.st : 0) || b.sc - a.sc)[0]; const tie = ps.filter((p) => (host.mode === 'star' ? p.st === best.st : p.sc === best.sc)).length > 1; host.w = host.fin || (tie ? '' : best.id); }
   }
   function hostTick() {
     if (!host) return;
     const now = Date.now(); botTick(now);
     if (host.ph === 'play' && now > host.endAt) return endGame();
     if (host.ph === 'q') { const all = host.ans.size >= host.P.size; if (now > host.dl || all) reveal(); }
-    else if (host.ph === 'rv' && now - host.revAt > 3200) nextQ();
+    else if (host.ph === 'rv' && now - host.revAt > (host.mode === 'board' ? 5600 : 3200)) nextQ();
   }
   // trạng thái phòng phát cho mọi người (gọn để vừa giới hạn Internet)
   function hostState() {
     if (!host) return undefined;
     if (host.mode === 'hack' && host.ph === 'play') return { c: host.code, m: 'hack', t: cut(host.title, 40), h: cut(meName(), 24), cap: MODES.hack.cap, ph: 'play', k: 0, N: 0, g: host.g, sid: host.src.id, e: Math.max(0, Math.ceil((host.endAt - Date.now()) / 1000)), P: [...host.P.values()].map((p) => [p.id, cut(p.n, 22), p.sc, 0, 0, p.pw ? 1 : 0]) };
     const M = MODES[host.mode], cur = host.k >= 0 && host.mode !== 'hack' ? q() : null, showQ = (host.ph === 'q' && Date.now() >= host.qAt) || host.ph === 'rv';
-    return { c: host.code, m: host.mode, t: cut(host.title, 40), h: cut(meName(), 24), cap: M.cap, ph: host.ph, k: host.k, N: host.qs.length,
+    return { c: host.code, i: host.gid, m: host.mode, t: cut(host.title, 40), h: cut(meName(), 24), cap: M.cap, ph: host.ph, k: host.k, N: host.qs.length,
       q: showQ && cur ? [cut(cur.q, 220), cur.o.map((o) => cut(o, 60))] : undefined, a: host.ph === 'rv' ? cur.a : undefined,
       e: host.ph === 'q' ? Math.max(0, Math.ceil((host.dl - Date.now()) / 1000)) : 0, s0: host.ph === 'q' ? Math.max(0, Math.ceil((host.qAt - Date.now()) / 1000)) : 0,
       P: [...host.P.values()].map((p) => [p.id, cut(p.n, 22), p.sc, p.tm, p.st, host.ans.has(p.id) ? (host.ph === 'rv' ? (host.ans.get(p.id).ok ? 2 : 1) : 3) : 0]),
@@ -165,11 +173,11 @@ export function createModes(C) {
       if (!host.P.has(ev.from) && host.ph === 'lb' && host.P.size < MODES[host.mode].cap) { host.P.set(ev.from, { id: ev.from, n: cut(d.n || ev.n || 'Bạn', 30), sc: 0, tm: host.P.size % 2, st: 0 }); C.audio && C.audio.sfx('join'); toast(`👋 ${d.n || 'Một bạn'} đã vào phòng!`); }
       return true;
     }
-    if (ev.type === 'rl' && host && d.c === host.code) { const p = host.P.get(ev.from); host.P.delete(ev.from); if (p) toast(`🚪 ${p.n} đã rời phòng.`); return true; }
+    if (ev.type === 'rl' && host && d.c === host.code) { const p = host.P.get(ev.from); host.P.delete(ev.from); host.ans.delete(ev.from); if (host.fin === ev.from) { const r = [...host.P.values()].filter((x) => x.sc >= LAST)[0]; host.fin = r ? r.id : null; } if (p) toast(`🚪 ${p.n} đã rời phòng.`); return true; }
     if (ev.type === 'ra' && host && d.c === host.code) { hostAnswer(ev.from, +d.k, +d.i); return true; }
     if (ev.type === 'rh' && host && d.c === host.code) { hostHack(ev.from, d); return true; }
-    if (ev.type === 'rhx' && joined && d.c === joined.code) { if (HK) HK.onMsg(d); return true; }
-    if (ev.type === 'rk' && joined && d.c === joined.code) { toast('🚪 Chủ phòng đã đóng phòng.'); closeRoom(); return true; }
+    if (ev.type === 'rhx' && joined && ev.from === joined.hid && d.c === joined.code) { if (HK) HK.onMsg(d); return true; }
+    if (ev.type === 'rk' && joined && ev.from === joined.hid && d.c === joined.code) { toast('🚪 Chủ phòng đã đóng phòng.'); closeRoom(); return true; }
     return false;
   }
   // ---------- 💻 Hacker: chủ phòng giữ ₿ & mật khẩu, xử lý mở ổ dữ liệu và hack ----------
@@ -218,7 +226,14 @@ export function createModes(C) {
     if (!ui) { ui = document.createElement('div'); ui.className = 'md-ov'; ui.innerHTML = '<div class="md-stage"></div><div class="md-layer"></div>'; document.body.appendChild(ui); }
     ui.hidden = false; uiKey = ''; C.lock(true);
   }
-  function hideUI() { if (ui) ui.hidden = true; C.lock(false); myAns = null; drop3D(); dropHack(); }
+  function hideUI() { if (ui) ui.hidden = true; C.lock(false); myAns = null; drop3D(); dropBoard(); dropHack(); }
+  // ---------- bàn cờ 3D ----------
+  let B3 = null;
+  function dropBoard() { if (B3) { B3.dispose(); B3 = null; } if (ui) ui.classList.remove('bd3'); }
+  function syncBoard(rm) {
+    if (rm.m !== 'board' || rm.ph === 'lb') return dropBoard(); if (!B3) { ui.classList.add('bd3'); B3 = createBoard3D($('.md-stage', ui)); }
+    B3.sync(rm.P, lookOf, myId(), rm.ph === 'rv', rm.ph === 'rv' ? 'r' + rm.k : rm.ph + rm.k); B3.end(rm.ph === 'end' ? rm.w : null); B3.lift(rm.ph === 'q');
+  }
   // ---------- sân kéo co 3D (giữ nguyên qua các lần vẽ lại giao diện) ----------
   let T3 = null;
   function drop3D() { if (T3) { T3.dispose(); T3 = null; } if (ui) ui.classList.remove('tug3', 'intro'); }
@@ -232,7 +247,8 @@ export function createModes(C) {
     T3.setTeams(mk(0), mk(1)); T3.setRope(rm.r || 0); T3.lift(rm.ph === 'end' || ui.classList.contains('intro') ? 0 : 0.2);
     if (rm.ph === 'end') T3.end(rm.w === '' ? null : +rm.w);
   }
-  const lookOf = (id) => { if (id === myId()) return C.look(); if (isBot(id)) { const k = +String(id).slice(4); return { skin: ['#ffe0c2', '#f6c9a0', '#e8b07f', '#c98d5c', '#9a6440'][k % 5], topColor: ['#ff9500', '#34c759', '#af52de', '#0a84ff', '#ff2d55'][k % 5], hairColor: ['#1b1b1f', '#5b3a1e', '#8d5524'][k % 3] }; } return (social.get(id) || {}).L || {}; };
+  const BOTS = ['fox', 'rabbit', 'panda', 'cat', 'bear', 'penguin', 'pig'];
+  const lookOf = (id) => { if (id === myId()) return C.look(); if (isBot(id)) { const k = +String(id).slice(4); return { animal: BOTS[k % BOTS.length], skin: ['#ffe0c2', '#f6c9a0', '#e8b07f', '#c98d5c', '#9a6440'][k % 5], topColor: ['#ff9500', '#34c759', '#af52de', '#0a84ff', '#ff2d55'][k % 5], hairColor: ['#1b1b1f', '#5b3a1e', '#8d5524'][k % 3] }; } return (social.get(id) || {}).L || {}; };
   function update(dt) {
     hostTick();
     if (!ui || ui.hidden || (!host && !joined)) return;
@@ -245,7 +261,7 @@ export function createModes(C) {
     const key = JSON.stringify([rm.ph, rm.k, rm.e, rm.s0, rm.P, rm.r, rm.s, rm.a, rm.wn, rm.w, myAns]);
     if (key === uiKey) return; uiKey = key;
     render(rm);
-    if (rm.ph === 'end' && xpDone !== rm.c + ':' + rm.N + ':' + (rm.P.map((p) => p[2]).join())) { xpDone = rm.c + ':' + rm.N + ':' + (rm.P.map((p) => p[2]).join()); const won = winnerIsMe(rm); C.addXP(won ? 40 : 15); if (won) C.onWin && C.onWin(MODES[rm.m].name + ' – phòng của ' + rm.h, rm.P.length); }
+    if (rm.ph === 'end' && xpDone !== rm.c + ':' + rm.i) { xpDone = rm.c + ':' + rm.i; const won = winnerIsMe(rm); C.addXP(won ? 40 : 15); if (won) C.onWin && C.onWin(MODES[rm.m].name + ' – phòng của ' + rm.h, rm.P.length); }
   }
   function winnerIsMe(rm) { const me = rm.P.find((p) => p[0] === myId()); if (!me) return false; return rm.m === 'tug' ? rm.w !== '' && +rm.w === me[3] : rm.w === myId(); }
   function render(rm) {
@@ -261,7 +277,7 @@ export function createModes(C) {
       const rank = rm.P.slice().sort((a, b) => (rm.m === 'star' ? b[4] - a[4] : 0) || b[2] - a[2]);
       const title = rm.m === 'tug' ? (rm.w === '' ? '🤝 Hoà!' : `${TEAM[+rm.w].e} ${TEAM[+rm.w].n} thắng!`) : rm.w ? `🏆 ${esc((rm.P.find((p) => p[0] === rm.w) || [])[1] || '')} thắng!` : '🤝 Hoà!';
       body = `<div class="md-end"><h2>${title}</h2><p>${winnerIsMe(rm) ? '🎉 Em đã chiến thắng! +40 XP' : 'Cố lên lần sau nhé! +15 XP'}</p>
-        <ol>${rank.map((p, i) => `<li class="${p[0] === myId() ? 'me' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1}</span>${C.portrait(lookOf(p[0]), 36)}<b>${esc(p[1])}</b>${rm.m === 'tug' ? `<em style="color:${TEAM[p[3]].c}">${TEAM[p[3]].n}</em>` : ''}<i>${rm.m === 'star' ? p[4] + ' ⭐' : p[2] + (rm.m === 'hack' ? ' ₿' : ' điểm')}</i></li>`).join('')}</ol>
+        <ol>${rank.map((p, i) => `<li class="${p[0] === myId() ? 'me' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1}</span>${C.portrait(lookOf(p[0]), 36)}<b>${esc(p[1])}</b>${rm.m === 'tug' ? `<em style="color:${TEAM[p[3]].c}">${TEAM[p[3]].n}</em>` : ''}<i>${rm.m === 'board' ? (p[2] >= LAST ? 'Tới đích' : 'Ô ' + p[2]) : rm.m === 'star' ? p[4] + ' ⭐' : p[2] + (rm.m === 'hack' ? ' ₿' : ' điểm')}</i></li>`).join('')}</ol>
         ${isHost ? '<button class="btn red" id="mdAgain">Chơi lại 🔁</button>' : '<p class="muted">Chờ chủ phòng mở ván mới, hoặc rời phòng.</p>'}</div>`;
     } else {
       const qv = rm.q ? `<div class="md-q">${esc(rm.q[0])}</div><div class="md-opts n${rm.q[1].length}">${rm.q[1].map((o, i) => { const cls = rm.ph === 'rv' ? (i === rm.a ? 'ok' : myPick === i ? 'no' : 'dim') : myAns !== null ? (myPick === i ? 'pick' : 'dim') : '';
@@ -274,6 +290,10 @@ export function createModes(C) {
             <div class="md-meter"><i style="width:${100 - pct}%"></i><b style="left:${100 - pct}%">🎀</b></div>
             <span class="r">${rm.ph === 'rv' ? `<em>+${ok[1]} đúng</em>` : ''}<span><small>ĐỘI ĐỎ · ${T[1].length} bạn</small><b>${sc[1]}</b></span><i>🔴</i></span></div>
           <div class="md-panel" style="--tc:${me ? TEAM[me[3]].c : '#888'}"><div class="md-mine">Em ở <b>${me ? TEAM[me[3]].e + ' ' + TEAM[me[3]].n : ''}</b> – trả lời đúng để kéo dây về phía đội mình!</div>${qv}${fb}</div></div>`;
+      } else if (rm.m === 'board') {
+        const rank = rm.P.slice().sort((x, y) => y[2] - x[2]), note = rm.ph === 'rv' && me ? (me[4] ? `Đúng rồi! Em tung được ${me[4]}${walk(me[3], me[4])[0] !== me[2] ? (me[2] > me[3] + me[4] ? ', gặp cầu vồng nên bay lên ô ' : ', trúng vũng bùn nên tụt về ô ') + me[2] : ', tới ô ' + me[2]}` : me[5] === 1 ? 'Chưa đúng, em đứng yên lượt này' : 'Hết giờ, em đứng yên lượt này') : '';
+        body = `<div class="bd"><ol class="md-rank">${rank.map((p, i) => `<li class="${p[0] === myId() ? 'me' : ''}"><span>${i + 1}</span>${C.portrait(lookOf(p[0]), 30)}<b>${esc(p[1])}</b>${p[5] === 3 ? '<small>✓</small>' : ''}<i>${p[2]}/${LAST}</i></li>`).join('')}</ol>
+          <div class="bd-q ${rm.ph === 'rv' ? 'say2' : ''}">${rm.ph === 'rv' ? `<div class="md-fb ${me && me[4] ? 'ok' : 'no'}">${note}</div><p class="bd-a">Đáp án: <b>${esc(rm.q ? rm.q[1][rm.a] : '')}</b></p>` : qv + fb}</div></div>`;
       } else if (rm.m === 'star') {
         const [a, b] = [rm.P.find((p) => p[0] === myId()) || rm.P[0], rm.P.find((p) => p[0] !== myId()) || rm.P[1]];
         body = `<div class="md-star"><div class="md-pl l">${C.portrait(lookOf(a[0]), 80)}<b>${esc(a[1])}</b><span>${'⭐'.repeat(a[4]) || '–'}</span></div>
@@ -284,7 +304,7 @@ export function createModes(C) {
         body = `<div class="md-quick"><div class="md-main">${qv}${fb}</div><ol class="md-rank">${rank.map((p, i) => `<li class="${p[0] === myId() ? 'me' : ''}"><span>${i + 1}</span>${C.portrait(lookOf(p[0]), 30)}<b>${esc(p[1])}</b>${p[5] === 3 ? '<small>✓</small>' : p[5] === 2 ? '<small>🎉</small>' : ''}<i>${p[2]}</i></li>`).join('')}</ol></div>`;
       }
     }
-    ui.dataset.ph = rm.ph; $('.md-layer', ui).innerHTML = top + `<div class="md-body">${body}</div>`; sync3D(rm);
+    ui.dataset.ph = rm.ph; $('.md-layer', ui).innerHTML = top + `<div class="md-body">${body}</div>`; sync3D(rm); syncBoard(rm);
     $('#mdExit', ui).onclick = () => { if (rm.ph === 'lb' || rm.ph === 'end' || confirm('Rời phòng giữa trận?')) leave(); };
     const st = $('#mdStart', ui); if (st) st.onclick = hostStart;
     const bt = $('#mdBot', ui); if (bt) bt.onclick = addBot;
@@ -302,6 +322,7 @@ export function createModes(C) {
     o.querySelector('[data-exit]').onclick = close; return { o, body: o.querySelector('.md-body'), stat: o.querySelector('.md-stat'), close };
   }
   function finish(sh, ok, total, xpEach, wrong = []) {
+    if (sh.over || !sh.o.isConnected) return; sh.over = true; // bấm nhiều lần hay đã thoát thì không cộng thưởng nữa
     const xp = Math.max(5, ok * xpEach); C.addXP(xp); C.audio && C.audio.sfx(ok >= total / 2 ? 'star' : 'pop');
     const d = document.createElement('div'); d.className = 'md-done'; d.innerHTML = `<div><div class="big">${ok >= total * 0.8 ? '🏆' : ok >= total / 2 ? '🎉' : '💪'}</div><h2>${ok}/${total} câu đúng</h2><p>+${xp} XP</p>${wrong.length ? `<ol class="md-wrong">${wrong.map(([q, p]) => `<li><p>${esc(q.q)}</p><span>Đáp án: <b>${esc(q.o[q.a])}</b>${p >= 0 ? ` · em chọn ${esc(q.o[p])}` : ''}</span>${q.e ? `<small>💡 ${esc(q.e)}</small>` : ''}</li>`).join('')}</ol>` : ''}<button class="btn red">Xong</button></div>`;
     sh.o.appendChild(d); d.querySelector('button').onclick = sh.close;
@@ -344,8 +365,8 @@ export function createModes(C) {
       window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
     }
     sh.body.querySelector('#trReset').onclick = () => { for (let i = 0; i < N; i++) if (slots[i]) { tray.push(slots[i]); slots[i] = null; } tray = shuffle(tray); checked = false; draw(); };
-    sh.body.querySelector('#trCheck').onclick = () => { if (slots.some((s) => !s)) return toast('🚃 Hãy xếp đủ ' + N + ' toa lên đường ray.'); checked = true; draw(); const ok = slots.filter((c, i) => c.id === i).length;
-      if (ok === N) { sh.body.querySelector('.tr-rail').classList.add('go'); C.audio && C.audio.sfx('star'); setTimeout(() => finish(sh, ok, N, 10), 1800); } else toast(`🔍 ${ok}/${N} toa đúng chỗ – sửa các toa đỏ rồi kiểm tra lại!`); };
+    sh.body.querySelector('#trCheck').onclick = () => { if (slots.some((s) => !s)) return toast('Hãy xếp đủ ' + N + ' toa lên đường ray.'); if (sh.sent) return; checked = true; draw(); const ok = slots.filter((c, i) => c.id === i).length;
+      if (ok === N) { sh.sent = true; sh.body.querySelector('.tr-rail').classList.add('go'); C.audio && C.audio.sfx('star'); setTimeout(() => finish(sh, ok, N, 10), 1800); } else toast(`🔍 ${ok}/${N} toa đúng chỗ – sửa các toa đỏ rồi kiểm tra lại!`); };
     draw();
   }
 
@@ -353,7 +374,7 @@ export function createModes(C) {
   function gallery(src) {
     const sh = soloShell('gl', '🖼️ Phòng tranh 3D'), qs = deal(src.pool, 8);
     sh.body.innerHTML = '<canvas class="gl-cv"></canvas><canvas class="gl-map" width="160" height="200"></canvas><div class="gl-hint">⬆️⬇️⬅️➡️ / W A S D để đi · kéo chuột để nhìn · tới gần bức tranh bấm <b>E</b> hoặc chạm vào tranh</div><div class="gl-pad"><button data-k="f">⬆️</button><button data-k="auto">🚶 Tự đi</button><button data-k="b">⬇️</button></div><div class="gl-ask" hidden></div>';
-    const cv = sh.body.querySelector('.gl-cv'), rr = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); const res = autoRes(rr, { max: 1.5 }); rr.outputColorSpace = THREE.SRGBColorSpace;
+    const rr = stage(THREE, 'mini', sh.body.querySelector('.gl-cv')), cv = rr.domElement; const res = autoRes(rr, { max: 1.5 }); rr.outputColorSpace = THREE.SRGBColorSpace;
     const sc = new THREE.Scene(); sc.background = new THREE.Color('#e9e4da'); sc.fog = new THREE.Fog('#e9e4da', 18, 60);
     sc.add(new THREE.HemisphereLight('#ffffff', '#b8ab96', 1.6)); const dl = new THREE.DirectionalLight('#fff6e6', 1.2); dl.position.set(3, 8, 4); sc.add(dl);
     const LEN = 6 * Math.ceil(qs.length / 2) + 10, Wd = 7;
@@ -385,7 +406,7 @@ export function createModes(C) {
     for (let i = 0; i < Math.ceil(LEN / 8); i++) { const p = new THREE.Group(); p.position.set(Wd / 2 - 0.7, 0, -4 - i * 8); sc.add(p); const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.5, 12), mat('#f4f1ea')); pot.position.y = 0.25; p.add(pot); for (let k = 0; k < 9; k++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.08, 1.4, 4), mat('#5d9b3f')); l.position.y = 1; l.rotation.set(Math.cos(k) * 0.6, 0, Math.sin(k * 2) * 0.6); p.add(l); } }
     const cam = new THREE.PerspectiveCamera(65, 1, 0.05, 100); const P = { x: 0, z: 1.5, yaw: 0, pitch: 0 }, keys = new Set(); let auto = false, asking = null, ok = 0, done = 0;
     const KS = createKeys({ press: (c, { repeat }) => { if (c === 'KeyE' && !repeat) { const f = nearF(); if (f) ask(f); } } }), hold = (a, b) => KS.has(a) || KS.has(b) || keys.has(a); // keys: nút trên màn hình; KS: bàn phím (chịu được Telex)
-    const onKey = (e) => { if (!asking) KS.down(e); }, offKey = (e) => KS.up(e);
+    const onKey = (e) => { if (!asking) KS.down(e); }, offKey = (e) => KS.up(e), away = () => { KS.clear(); keys.clear(); }; window.addEventListener('blur', away);
     window.addEventListener('keydown', onKey); window.addEventListener('keyup', offKey);
     let drag = null; cv.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, m: 0 }; cv.setPointerCapture(e.pointerId); };
     cv.onpointermove = (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); P.yaw -= dx * 0.004; P.pitch = Math.max(-0.5, Math.min(0.5, P.pitch - dy * 0.003)); drag.x = e.clientX; drag.y = e.clientY; };
@@ -397,7 +418,7 @@ export function createModes(C) {
       askEl.hidden = false; askEl.innerHTML = `<div class="gl-card"><small>🖼️ ${esc(NAMES[f.i % NAMES.length])}</small><h3>${esc(f.q.q)}</h3><div class="md-opts n${f.q.o.length}">${f.q.o.map((o, i) => `<button data-o="${i}" style="--c:${OPT_C[i]}"><i>${OPT_S[i]}</i>${esc(o)}</button>`).join('')}</div><button class="btn ghost" data-close>Để sau</button></div>`;
       askEl.querySelector('[data-close]').onclick = () => { askEl.hidden = true; asking = null; };
       askEl.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => { const i = +b.dataset.o, good = i === f.q.a; f.done = good ? 'ok' : 'no'; f.pick = i; note(f.q, good); done++; if (good) ok++;
-        askEl.querySelectorAll('[data-o]').forEach((x) => { x.disabled = true; x.classList.add(+x.dataset.o === f.q.a ? 'ok' : +x.dataset.o === i ? 'no' : 'dim'); });
+        askEl.querySelector('[data-close]').hidden = true; askEl.querySelectorAll('[data-o]').forEach((x) => { x.disabled = true; x.classList.add(+x.dataset.o === f.q.a ? 'ok' : +x.dataset.o === i ? 'no' : 'dim'); });
         f.fm.color.set(good ? '#d4a62a' : '#9e9e9e'); f.fm.metalness = good ? 0.6 : 0; f.star.visible = good; C.audio && C.audio.sfx(good ? 'star' : 'pop');
         setTimeout(() => { askEl.hidden = true; asking = null; if (done >= frames.length) finish(sh, ok, frames.length, 8, frames.filter((x) => x.done === 'no').map((x) => [x.q, x.pick])); }, 1300); })); }
     const mp = sh.body.querySelector('.gl-map').getContext('2d');
@@ -422,8 +443,8 @@ export function createModes(C) {
       const nf = nearF(); sh.stat.textContent = `🖼️ ${done}/${frames.length} tranh · ⭐ ${ok}${nf && !asking ? ' · bấm E để xem tranh' : ''}`;
     }
     raf = requestAnimationFrame(frame);
-    sh.o._stop = () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', offKey); rr.dispose(); };
+    sh.o._stop = () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', offKey); window.removeEventListener('blur', away); clearStage(sc); };
   }
 
-  return { openHub, update, onEvent, hostState, get _t3() { return T3; }, get busy() { return !!(host || joined); } };
+  return { openHub, update, onEvent, hostState, get _t3() { return T3; }, _new: (m) => newRoom(m), _bot: () => addBot(), _go: () => hostStart(), get busy() { return !!(host || joined); } };
 }

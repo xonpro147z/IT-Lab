@@ -1,0 +1,245 @@
+{
+ "may": "SwiftShader, không GPU: không dùng để kết luận FPS",
+ "tinh": [
+  {
+   "tro": "grid",
+   "man": "stage",
+   "muc": 2,
+   "luotVe": 18,
+   "tamGiac": 88464
+  },
+  {
+   "tro": "grid",
+   "man": "me",
+   "muc": 2,
+   "luotVe": 18,
+   "tamGiac": 88464
+  },
+  {
+   "tro": "summit",
+   "man": "stage",
+   "muc": 2,
+   "luotVe": 195,
+   "tamGiac": 307330
+  },
+  {
+   "tro": "summit",
+   "man": "me",
+   "muc": 2,
+   "luotVe": 97,
+   "tamGiac": 211448
+  },
+  {
+   "tro": "safe",
+   "man": "stage",
+   "muc": 2,
+   "luotVe": 190,
+   "tamGiac": 302186
+  },
+  {
+   "tro": "safe",
+   "man": "me",
+   "muc": 2,
+   "luotVe": 106,
+   "tamGiac": 211420
+  },
+  {
+   "tro": "energy",
+   "man": "stage",
+   "muc": 2,
+   "luotVe": 154,
+   "tamGiac": 230732
+  },
+  {
+   "tro": "energy",
+   "man": "me",
+   "muc": 2,
+   "luotVe": 52,
+   "tamGiac": 149416
+  },
+  {
+   "tro": "grid",
+   "man": "stage",
+   "muc": 1,
+   "luotVe": 18,
+   "tamGiac": 17086
+  },
+  {
+   "tro": "grid",
+   "man": "me",
+   "muc": 1,
+   "luotVe": 18,
+   "tamGiac": 17086
+  },
+  {
+   "tro": "summit",
+   "man": "stage",
+   "muc": 1,
+   "luotVe": 107,
+   "tamGiac": 72978
+  },
+  {
+   "tro": "summit",
+   "man": "me",
+   "muc": 1,
+   "luotVe": 60,
+   "tamGiac": 55298
+  },
+  {
+   "tro": "safe",
+   "man": "stage",
+   "muc": 1,
+   "luotVe": 103,
+   "tamGiac": 72222
+  },
+  {
+   "tro": "safe",
+   "man": "me",
+   "muc": 1,
+   "luotVe": 62,
+   "tamGiac": 53980
+  },
+  {
+   "tro": "energy",
+   "man": "stage",
+   "muc": 1,
+   "luotVe": 92,
+   "tamGiac": 65948
+  },
+  {
+   "tro": "energy",
+   "man": "me",
+   "muc": 1,
+   "luotVe": 54,
+   "tamGiac": 66776
+  },
+  {
+   "tro": "grid",
+   "man": "stage",
+   "muc": 0,
+   "luotVe": 18,
+   "tamGiac": 14926
+  },
+  {
+   "tro": "grid",
+   "man": "me",
+   "muc": 0,
+   "luotVe": 18,
+   "tamGiac": 14926
+  },
+  {
+   "tro": "summit",
+   "man": "stage",
+   "muc": 0,
+   "luotVe": 66,
+   "tamGiac": 53462
+  },
+  {
+   "tro": "summit",
+   "man": "me",
+   "muc": 0,
+   "luotVe": 58,
+   "tamGiac": 53918
+  },
+  {
+   "tro": "safe",
+   "man": "stage",
+   "muc": 0,
+   "luotVe": 35,
+   "tamGiac": 35318
+  },
+  {
+   "tro": "safe",
+   "man": "me",
+   "muc": 0,
+   "luotVe": 43,
+   "tamGiac": 45706
+  },
+  {
+   "tro": "energy",
+   "man": "stage",
+   "muc": 0,
+   "luotVe": 64,
+   "tamGiac": 48592
+  },
+  {
+   "tro": "energy",
+   "man": "me",
+   "muc": 0,
+   "luotVe": 46,
+   "tamGiac": 58950
+  }
+ ],
+ "doiTro": [
+  {
+   "vong": 1,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 2,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 3,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 4,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 5,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 6,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 7,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 8,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 9,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  },
+  {
+   "vong": 10,
+   "hinh": 66,
+   "anh": 10,
+   "heapMB": 17.4,
+   "canvas": 0
+  }
+ ]
+}

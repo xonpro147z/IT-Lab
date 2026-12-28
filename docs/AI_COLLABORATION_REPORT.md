@@ -1,0 +1,20 @@
+# Cộng tác giữa các AI, bản 2.21.1-beta.1
+| AI | Kết nối thật | Tham gia thật | Đã làm | Tệp đã sửa |
+|---|---|---|---|---|
+| Claude | Có | Có | Toàn bộ mã, mô hình, giao diện, kiểm thử, tài liệu | Mọi tệp của bản này |
+| Codex | Có, chỉ đọc | Có, hai lần | Tìm nguyên nhân mất câu trả lời khi tắt máy; góp ý cân bằng năm trò | Không, chỉ trả lời bằng chữ |
+| Antigravity | Hết hạn mức tới khoảng 21 giờ 01/01/2027 | Không | Chưa có | Không |
+| Gemini | Chỉ có đường qua Antigravity, cùng hết hạn mức | Không | Chưa có | Không |
+| ChatGPT | Không có kết nối | Không | Chưa có, đã soạn sẵn lời nhắc để thầy cô chép | Không |
+
+## Codex đã đổi được gì
+- **Mất dữ liệu:** Codex chỉ ra máy thầy cô báo nhận trước khi ghi đĩa và nêu sáu chỗ hở. Claude sửa, viết 9 bài thử. Mô phỏng 48 em: từ 8 đến 60 lượt mất mỗi trận xuống 0.
+- **Cân bằng:** thời gian chọn đảo, ngưỡng chiếm thay, lực kéo, bệ nhảy, số chìa khoá, điểm hạ gục và thời gian bảo vệ lấy theo góp ý của Codex.
+
+## Thay vai
+Antigravity và Gemini hết hạn mức nên Claude làm phần hình. Vai đánh giá luật của ChatGPT giao cho Codex.
+
+## Giới hạn
+- Codex **chưa đọc mã** của năm trò, vì chỉ thấy bản 2.21 trên máy thầy cô. Việc này là X-03, còn TODO.
+- Chưa AI nào ngoài Claude xem ảnh chụp giao diện.
+- Không mua hạn mức, không dùng API trả phí, không gửi dữ liệu học sinh cho AI nào.

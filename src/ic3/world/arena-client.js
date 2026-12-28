@@ -4,9 +4,14 @@ import { createTug3D } from './tug3d.js';
 import { PW } from './hack.js';
 import { fixGame } from './hack-fix.js';
 import { mtGame } from './mt-games.js';
-import { confetti } from '../arena-fx.js';
+import { createGameFx, confetti, rankIcon } from './gamefx.js';
 import { createMountain, hueOf } from './mountain.js';
+import { ico } from './ci.js';
 import { createCafe } from './cafe.js';
+import { createShowView, kartColor } from './show-client.js';
+import { portraitURL } from './portrait.js';
+import { createFlowView, FLOW_NAME } from './flow-client.js';
+import { createPlayView, PLAY_NAME } from './play-client.js';
 const HK_LOCK = { guard: '🛡️ vừa bị hack', same: '⛔ đã hack 2 lần liền', empty: 'chưa có ₿' };
 const pwIc = (w) => (PW.find((x) => x[0] === w) || ['', '🔑'])[1];
 
@@ -31,10 +36,22 @@ export function createArena(C) {
   let active = false, pollT = 0, polling = false, netFail = 0;
   let qKey = '', qSt = null, sending = false, endShown = false, xpGiven = false, lastPhase = '';
   let tLocal = { start: 0, dead: 0, end: 0 };
-  const UNIT = { hacker: '₿', cafe: '💰' }, MODE_NAME = { classic: '⚡ Cổ điển', team: '🤝 Đấu đội', hacker: '💻 Hacker', cafe: '☕ Quán cà phê', mastery: '🏔️ Đỉnh cao tinh thông', tug: '🪢 Kéo co' };
+  const UNIT = { hacker: '₿', cafe: '💰' }, MODE_NAME = { classic: '⚡ Cổ điển', team: '🤝 Đấu đội', hacker: '💻 Hacker', cafe: '☕ Quán cà phê', mastery: '🏔️ Đỉnh cao tinh thông', tug: '🪢 Kéo co', bell: 'Rung chuông vàng', race: 'Đua xe kiến thức', ...FLOW_NAME, ...PLAY_NAME };
   let SP = { qn: -1, rewardN: -1, alert: '', lastQn: -1, fbUntil: 0, pendKey: '', sideKey: '', st: null, seq: 0 };
   const others = new Map(); // pid -> { av, look }
-  const ui = $('#arenaUI');
+  const ui = $('#arenaUI'), fx = createGameFx({ sfx: (k) => C.sfx(k), host: () => ui }), SV = createShowView(C, fx);
+  const HOOK = {
+    leave: () => askLeave(), lost: () => netFail > 0, left: () => tLocal.end - performance.now(), code: () => (sess ? sess.code + '.' + sess.pid : ''), meme: (q, ok) => meme(q, ok, true), send: (a, quiet) => act(a, quiet),
+    paper: async () => { if (!sess) return null; const s = await C.api.arenaState(sess.code, sess.pid, seatV, 1); return s && s.ok ? s.paper || null : null; },
+  };
+  // học theo luồng (Thông thường, Nhóm, Kiểm tra) và năm trò Sân chơi có cùng cách gọi
+  const F1 = createFlowView(C, fx, HOOK), F2 = createPlayView(C, fx, HOOK), side = (m) => (F2.is(m) ? F2 : F1), FL = { is: (m) => F1.is(m) || F2.is(m), close: () => { F1.close(); F2.close(); }, render: (s, M) => side(s.mode).render(s, M), end: (s, M, o) => side(s.mode).end(s, M, o), win: (s) => side(s.mode).win(s), lobby: (s) => side(s.mode).lobby(s), tick: (a, b) => side(S.mode).tick(a, b), cert: (s) => (s.mode === 'solo' || F2.is(s.mode)) && side(s.mode).win(s) };
+  const lookNow = () => (kartColor() ? { ...C.look, rideColor: kartColor() } : C.look);
+  let lostAt = 0, seatV = '', seatL = null;
+  // thưởng của một trận chỉ nhận một lần, kể cả khi tải lại trang ở màn kết quả
+  const PAID = 'thl.ic3.arPaid', payKey = () => `${sess.code}-${sess.pid}`;
+  const paid = () => { try { return (JSON.parse(localStorage.getItem(PAID)) || []).includes(payKey()); } catch { return false; } };
+  const markPaid = () => { let L = []; try { L = JSON.parse(localStorage.getItem(PAID)) || []; } catch {} localStorage.setItem(PAID, JSON.stringify([...L, payKey()].slice(-30))); };
 
   // ---------- nhập mã ----------
   function openJoin() {
@@ -60,14 +77,25 @@ export function createArena(C) {
       const code = ins.map((x) => x.value).join('');
       if (code.length !== 6) { $('#arErr').textContent = 'Mã phòng gồm 6 chữ số.'; return; }
       $('#arGo').disabled = true; $('#arErr').textContent = '';
-      const r = await C.api.arenaJoin({ code, name: C.me.name, class: C.me.class, look: C.look });
+      const r = await joinReq(code);
       $('#arGo') && ($('#arGo').disabled = false);
       if (!r.ok) { $('#arErr').textContent = r.msg || 'Không vào được phòng.'; C.tone([220, 165], 0.15, 'square', 0.1, 0.06); return; }
       $('#ovModal').hidden = true;
-      sess = { code: r.code, pid: r.pid }; sessionStorage.setItem(SKEY, JSON.stringify(sess));
-      enter(); C.tone([523, 659, 784, 1046], 0.1, 'triangle', 0.07);
+      joined(r);
     };
   }
+  // phòng có mật khẩu: hỏi một lần, sai thì hỏi lại. Bấm Để sau thì thôi
+  async function joinReq(code) {
+    const req = (pw) => C.api.arenaJoin({ code, name: C.me.name, class: C.me.class, look: lookNow(), pw }); let r = await req();
+    while (r.needPw) { const pw = await askPw(r.msg); if (!pw) return { ok: false, msg: 'Phòng này cần mật khẩu.' }; r = await req(pw); } return r;
+  }
+  const askPw = (msg) => new Promise((done) => {
+    const d = document.createElement('dialog'); d.className = 'ar-pw'; d.innerHTML = `<form method="dialog"><h2>Mật khẩu phòng</h2><p>${esc(msg)}</p><input maxlength="20" autocomplete="off" aria-label="Mật khẩu phòng"><div><button type="button" class="btn ghost" data-n>Để sau</button><button class="btn red">Vào phòng</button></div></form>`; document.body.appendChild(d); let v = '';
+    d.querySelector('form').onsubmit = () => { v = d.querySelector('input').value.trim(); }; d.querySelector('[data-n]').onclick = () => d.close(); d.onclose = () => { d.remove(); done(v); }; d.showModal();
+  });
+  function joined(r) { sess = { code: r.code, pid: r.pid }; sessionStorage.setItem(SKEY, JSON.stringify(sess)); enter(); C.tone([523, 659, 784, 1046], 0.1, 'triangle', 0.07); }
+  // thầy cô mời lớp vào phòng: bấm một nút là vào, không phải gõ mã
+  async function joinCode(code) { if (active || !C.api) return { ok: false }; const r = await joinReq(code); if (r.ok && !active) joined(r); return r; }
   function cloudSetup() {
     const box = C.modal(`<div class="big">🌐</div><h2>Kết nối Internet</h2><p class="muted" style="margin:0 0 12px">Dán <b>mã kết nối</b> thầy cô gửi (bắt đầu bằng <code>THL1.</code>). Mỗi máy chỉ cần làm một lần.</p>
       <textarea id="arCloudIn" rows="3" style="width:100%;box-sizing:border-box;border:2px solid #d2d2d7;border-radius:12px;padding:10px;font:13px ui-monospace,Menlo,monospace" placeholder="THL1.…"></textarea>
@@ -90,7 +118,7 @@ export function createArena(C) {
 
   // ---------- vào / ra đấu trường ----------
   function enter() {
-    active = true; endShown = false; xpGiven = false; qKey = ''; lastPhase = ''; SP = { qn: -1, rewardN: -1, alert: '', lastQn: -1, fbUntil: 0, pendKey: '', sideKey: '', st: null, seq: 0 };
+    active = true; lostAt = 0; seatV = ''; seatL = null; endShown = false; xpGiven = false; qKey = ''; lastPhase = ''; SP = { qn: -1, rewardN: -1, alert: '', lastQn: -1, fbUntil: 0, pendKey: '', sideKey: '', st: null, seq: 0 };
     const A = C.W.arena; const g = A.gateA;
     C.P.pos.set(A.x + Math.cos(g) * 6, 0, A.z + Math.sin(g) * 6); C.P.face = Math.atan2(-Math.cos(g), -Math.sin(g)); C.P.target = null;
     C.P.bounds = { x: A.x, z: A.z, r: A.R - 0.6 };
@@ -99,8 +127,10 @@ export function createArena(C) {
     ui.hidden = false; ui.innerHTML = '<div class="ar-bar" id="arBar"></div><div id="arMain"></div>';
     poll();
   }
+  let leftCode = '';
   function leave(msg) {
-    active = false; S = null; sess = null; sessionStorage.removeItem(SKEY);
+    leftCode = sess ? sess.code : '';
+    SV.close(); FL.close(); active = false; S = null; sess = null; sessionStorage.removeItem(SKEY);
     for (const o of others.values()) { C.scene.remove(o.av); C.disposeAvatar(o.av); } others.clear();
     const A = C.W.arena, g = A.gateA;
     C.P.bounds = null; C.P.lock = false; C.P.baseY = 0; C.P.pos.set(A.x + Math.cos(g) * (A.R + 4.5), 0, A.z + Math.sin(g) * (A.R + 4.5)); C.P.face = Math.atan2(Math.cos(g), Math.sin(g));
@@ -111,24 +141,34 @@ export function createArena(C) {
   }
   async function poll() {
     if (!active || polling || !sess) return; polling = true;
-    const s = await C.api.arenaState(sess.code, sess.pid); polling = false;
+    const s = await C.api.arenaState(sess.code, sess.pid, seatV); polling = false;
     if (!active) return;
     if (!s.ok) {
-      if (s.net) { netFail++; if (netFail > 25) leave('Mất kết nối với phòng thi đấu.'); else bar(true); return; }
+      if (s.net) { const now = performance.now(); if (!netFail++) lostAt = now; if (now - lostAt > 240e3) leave('Mất kết nối với phòng thi đấu.'); else { bar(true); cover(now - lostAt > 4000 ? 'lost' : S && S.paused ? 'pause' : ''); } return; }
       leave(s.kicked ? 'Em đã được mời ra khỏi phòng.' : 'Thầy cô đã đóng phòng thi đấu.'); return;
     }
     netFail = 0; apply(s);
   }
   function apply(s) {
     if (s.roster && s.rp) s.roster = s.roster.map((p, i) => ({ ...p, pulls: s.rp[i] || 0 })); // kéo co: ghép lượt kéo vào danh sách
-    S = s; const now = performance.now();
+    S = s; const now = performance.now(); if (s.rv) { seatV = s.rv; seatL = s.seats; } else if (F2.is(s.mode) && seatL) s.seats = seatL; // danh sách chỗ chỉ gửi khi đổi, có thể đã tới từ lúc ở sảnh
     tLocal = { start: now + s.startIn, dead: now + s.timeLeft, end: now + (s.endIn || 0) };
-    syncOthers(); bar(); render();
+    if (SV.is(S.mode)) SV.apply(S, waiting());
+    // máy thầy cô tắt ngay sau khi nhận: câu trả lời chưa kịp ghi xuống đĩa, máy em gửi lại
+    if (S.phase === 'question' && !S.paused && qSt && qSt.sent && qKey === 'q' + S.qi && !S.me.answered && now - qSt.at > 1500) { qSt.sent = false; send(); }
+    syncOthers(); bar(); render(); cover(S.paused ? 'pause' : '');
+  }
+  // tấm che khung câu hỏi khi thầy cô tạm dừng hoặc máy thầy cô đang mở lại: đồng hồ trên máy thầy cô đứng yên, em không mất giờ
+  const waiting = () => S.phase === 'question' && performance.now() < tLocal.start;
+  function cover(kind) {
+    let c = $('#arCover'); if (!kind) { if (c) c.remove(); return; } if (!c) { c = document.createElement('div'); c.id = 'arCover'; c.setAttribute('role', 'status'); ui.appendChild(c); } if (c.dataset.k === kind) return; c.dataset.k = kind;
+    c.innerHTML = kind === 'pause' ? '<b>Thầy cô đang tạm dừng</b><p>Đồng hồ đã dừng lại. Em chờ một chút nhé.</p>' : '<b>Đang nối lại với máy thầy cô</b><p>Em cứ để nguyên màn hình này. Chỗ của em và số điểm vẫn được giữ.</p>';
   }
 
   // ---------- nhân vật các bạn ----------
   function syncOthers() {
     const A = C.W.arena; const list = S.players || null;
+    if (SV.is(S.mode) || (FL.is(S.mode) && S.phase !== 'lobby')) return; // có sân 3D riêng: các bạn đứng ở đó
     if (S.phase === 'lobby' && list) {
       const ids = new Set(list.filter((p) => !p.me).map((p) => p.pid));
       for (const [pid, o] of others) if (!ids.has(pid)) { C.scene.remove(o.av); C.disposeAvatar(o.av); others.delete(pid); }
@@ -176,47 +216,54 @@ export function createArena(C) {
   // ---------- giao diện ----------
   function bar(lost) {
     const b = $('#arBar'); if (!b || !S) return;
+    if (SV.is(S.mode)) { b.hidden = true; if (!$('#sxBar')) { b.insertAdjacentHTML('afterend', SV.barHTML); $('#sxOut').onclick = askLeave; } $('#sxBar').classList.toggle('lost', !!lost); return; }
+    b.hidden = FL.is(S.mode) && S.phase !== 'lobby'; if (b.hidden) { const f = $('#arMain .fw'); if (f) f.classList.toggle('lost', !!lost); return; }
     b.innerHTML = `<div><small>MÃ PHÒNG</small><span class="code">${S.code}</span></div><div><b>${esc(S.title)}</b><small>${S.n} người chơi${S.phase !== 'lobby' && !S.self ? ` · Câu ${Math.max(1, S.qi + 1)}/${S.total}` : ''}${S.phase === 'play' ? ' · ⏱ <span id="arEnd"></span>' : ''}</small></div>
       ${S.mode && S.mode !== 'classic' ? `<div><small>CHẾ ĐỘ</small><b>${MODE_NAME[S.mode]}</b>${S.me && S.me.team !== undefined && S.teams ? `<small style="color:${(S.teams.find((t) => t.i === S.me.team) || {}).color}">● ${esc((S.teams.find((t) => t.i === S.me.team) || {}).name || '')}</small>` : ''}</div>` : ''}
       ${S.phase !== 'lobby' ? `<div><small>${S.mode === 'hacker' ? 'CRYPTO CỦA EM' : S.mode === 'cafe' ? 'TIỀN CỦA QUÁN' : 'ĐIỂM CỦA EM'}</small><b style="font-size:20px">${S.me.score} ${UNIT[S.mode] || ''}</b> <small>hạng ${S.me.rank}/${S.n}${S.me.streak >= 2 ? ` · 🔥 ${S.me.streak}` : ''}</small></div>` : ''}
       ${lost ? '<span style="color:#ffb3ad">⚠ đang kết nối lại…</span>' : ''}<button class="btn sm" id="arLeave">Rời phòng</button>`;
-    $('#arLeave').onclick = () => { if (S.phase === 'end' || S.phase === 'lobby' || confirm('Rời phòng giữa trận? Em vẫn có thể vào lại bằng mã cũ.')) leave(); };
+    $('#arLeave').onclick = askLeave;
   }
+  const askLeave = () => { if (!S) return; if (S.phase === 'end' || S.phase === 'lobby' || confirm('Rời phòng giữa trận? Em vẫn có thể vào lại bằng mã cũ.')) leave(); };
   // ---------- sân kéo co 3D: đội Xanh (team 1) trái – đội Đỏ (team 0) phải ----------
   let T3 = null, T3i = false;
   function render() { render0(); tugSync(); }
   function tugSync() {
     const box = S && S.mode === 'tug' ? document.querySelector('#arMain .ar-tug3') : null;
-    if (!box) { if (T3 && (!S || S.mode !== 'tug' || S.phase === 'end' || S.phase === 'lobby' || !active)) { T3.dispose(); T3 = null; T3i = false; } return; }
-    if (!T3) T3 = createTug3D(document.createElement('div'), { lite: !!globalThis.THL_TINY });
+    if (!box) { if (T3 && (!S || S.mode !== 'tug' || S.phase === 'lobby' || !active)) { T3.dispose(); T3 = null; T3i = false; } return; }
+    if (!T3) T3 = createTug3D(document.createElement('div'));
     if (T3.el.parentNode !== box) box.appendChild(T3.el);
     const ros = S.roster || S.top || [], side = (i) => ros.filter((p) => p.team === i).map((p) => ({ id: p.pid, name: p.name, look: p.look, me: p.pid === (S.me && S.me.pid) }));
     T3.setTeams(side(1), side(0));
     if (S.rope !== undefined) T3.setRope(S.rope);
     else { const t = S.teams || [], R = t.find((x) => x.i === 0) || { avg: 0 }, B = t.find((x) => x.i === 1) || { avg: 0 }; T3.setRope((R.avg - B.avg) / Math.max(600, R.avg + B.avg)); }
-    const host = document.querySelector('.ar-self.m-tug');
+    const host = document.querySelector('.ar-self.m-tug'); if (S.phase === 'end') { T3.lift(0, 0.13); T3.end(S.win === null || S.win === undefined ? null : S.win ? 0 : 1); }
     if (S.phase === 'play') { T3.lift(host && host.classList.contains('intro') ? 0 : 0.12); // khung câu hỏi che phần dưới: đẩy sân lên
       if (!T3i) { T3i = true; if (S.startIn > 2500 && host) { host.classList.add('intro'); T3.intro((n) => C.tone(n === 'pop' ? [660] : n === 'whoosh' ? [392, 523] : [523, 784], 0.08, 'triangle', 0, 0.06)).then(() => { host.classList.remove('intro'); teamBanner(); }); } else teamBanner(); } }
     if (!T3i && S.phase === 'question' && S.qi === 0 && S.startIn > 6000) { T3i = true; box.classList.add('big'); T3.intro((n) => C.tone(n === 'pop' ? [660] : [523, 784], 0.08, 'triangle', 0, 0.06)).then(() => box.classList.remove('big')); }
   }
+  // XP của trận, một công thức cho mọi chế độ hỏi từng câu; Đua xe tính theo số câu đúng vì điểm là mét
+  const xpOf = () => (S.self ? Math.min(60, S.me.correct * 3) : S.mode === 'race' ? S.me.correct * 15 : Math.round(S.me.score / 50));
   function render0() {
     const M = $('#arMain'); if (!M) return;
     const ph = S.phase, now = performance.now();
     C.P.lock = ph === 'question' || ph === 'reveal' || ph === 'end' || ph === 'play';
-    if (ph === 'play') return renderSelf();
+    if (ph === 'play') { if (FL.is(S.mode)) { lastPhase = 'play'; return FL.render(S, M); } return renderSelf(); }
+    const show = SV.is(S.mode); if (show && ph === 'lobby') { if (lastPhase !== 'lobby') { lastPhase = 'lobby'; M.innerHTML = SV.lobbyHTML(S); SV.bindLobby(() => C.api.arenaJoin({ code: sess.code, name: C.me.name, class: C.me.class, look: lookNow() })); } return; }
     if (ph === 'lobby') {
       if (lastPhase !== 'lobby') { M.innerHTML = '<div class="ar-wait"><span style="font-size:26px">⏳</span><span id="arWaitTx"></span><span class="dots"><i></i><i></i><i></i></span></div>'; if (C.player) C.player.userData.pose = 'idle'; C.P.baseY = 0; }
-      $('#arWaitTx').textContent = `${S.mode && S.mode !== 'classic' ? MODE_NAME[S.mode] + ' · ' : ''}Đã có ${S.n} bạn trong sảnh. Chờ thầy cô bắt đầu… (em có thể đi dạo trong đấu trường)`;
+      if (FL.is(S.mode)) $('#arWaitTx').innerHTML = FL.lobby(S); else $('#arWaitTx').textContent = `${S.mode && S.mode !== 'classic' ? MODE_NAME[S.mode] + ' · ' : ''}Đã có ${S.n} bạn trong sảnh. Chờ thầy cô bắt đầu… (em có thể đi dạo trong đấu trường)`;
     }
     if (ph === 'question') {
       const key = 'q' + S.qi;
+      if (show && now < tLocal.start) { if (lastPhase !== 'count' + S.qi) { lastPhase = 'count' + S.qi; M.innerHTML = ''; fx.clear(); } return; }
       if (now < tLocal.start) { if (lastPhase !== 'count' + S.qi) { lastPhase = 'count' + S.qi; M.innerHTML = `${S.mode === 'tug' ? '<div class="ar-tug3"></div>' : ''}<div class="ar-count"><div><span>Câu ${S.qi + 1}/${S.total} · ${TYPE_LABEL[S.qType] || ''}</span><b id="arCnt">3</b><span>Chuẩn bị…</span></div></div>`; C.tone([660], 0.08, 'square', 0, 0.06); } return;
       }
       if (S.me.answered && qKey === key && qSt && qSt.sent) { /* giữ màn hình "đã gửi" */ }
       else if (qKey !== key && S.q) {
         qKey = key; qSt = {}; const q = { ...S.q }; if (q.media || q.img) q._base = S.base;
         const kahoot = q.t === 'one' && q.o.length <= 4;
-        M.innerHTML = `<div class="ar-q ${kahoot ? 'kahoot' : ''}"><div class="top"><span class="pill">Câu ${S.qi + 1}/${S.total}</span><span class="pill">${TYPE_LABEL[q.t]}</span><span class="clock" id="arClock">${S.time}</span></div>
+        M.innerHTML = `<div class="ar-q ${kahoot ? 'kahoot' : ''} ${show ? 'show' : ''}"><div class="top"><span class="pill">Câu ${S.qi + 1}/${S.total}</span><span class="pill">${TYPE_LABEL[q.t]}</span><span class="clock" id="arClock">${S.time}</span></div>
           <div class="tbar"><i id="arT" style="width:100%"></i></div>${S.mode === 'tug' ? '<div class="ar-tug3"></div>' : ''}<div class="qt">${qText(q)}</div><div id="arQ"></div>
           <div class="send" id="arSend">${kahoot ? '<span class="muted">Bấm vào một đáp án để chốt</span>' : '<button class="btn red" id="arOk" disabled>Chốt đáp án ✓</button>'}</div></div>`;
         const box = renderQ(q, qSt, () => { if (kahoot) send(); else $('#arOk').disabled = !isAnswered(q, qSt); });
@@ -226,21 +273,29 @@ export function createArena(C) {
         if (S.me.answered) sentView();
       }
     }
+    if (ph === 'reveal' && show) { // vẽ lại khi có cứu trợ
+      const k = 'reveal' + S.qi + '|' + SV.key(S); if (lastPhase === k) return; const fresh = !lastPhase.startsWith('reveal' + S.qi + '|'); lastPhase = k; qKey = '';
+      if (fresh) meme(S.q, !!(S.me.last && S.me.last.ok), true); if (fresh || S.me.back) SV.say(S); M.innerHTML = SV.revealHTML(S); return;
+    }
     if (ph === 'reveal' && lastPhase !== 'reveal' + S.qi) {
       lastPhase = 'reveal' + S.qi; qKey = '';
       const L = S.me.last || { ok: false, pts: 0, none: true };
       if (C.player) C.player.userData.pose = L.ok ? 'cheer' : 'sad'; meme(S.q, L.ok, false);
       L.ok ? C.tone([523, 659, 784, 1046], 0.1, 'triangle', 0.08) : C.tone([300, 220], 0.2, 'sawtooth', 0.14, 0.05);
-      M.innerHTML = `<div class="ar-res ${L.ok ? 'ok' : 'no'}">${S.mode === 'tug' ? '<div class="ar-tug3"></div>' : ''}<div class="big">${L.ok ? '🎉 Chính xác!' : L.none ? '⏰ Hết giờ!' : '😢 Chưa đúng'}</div>
-        <div class="pts">${L.ok ? '+' + L.pts : '+0'}</div>${S.me.streak >= 3 ? `<div>🔥 Chuỗi ${S.me.streak} câu đúng – thưởng thêm!</div>` : ''}
+      M.innerHTML = `<div class="ar-res ${L.ok ? 'ok' : 'no'}">${S.mode === 'tug' ? '<div class="ar-tug3"></div>' : ''}<div class="big">${ico(L.ok ? 'check' : L.none ? 'clock' : 'cross', 44)} ${L.ok ? 'Chính xác' : L.none ? 'Hết giờ' : 'Chưa đúng'}</div>
+        <div class="pts">${L.ok ? '+' + L.pts : '+0'}</div>${S.me.streak >= 3 ? `<div>${ico('fire', 22)} Đúng ${S.me.streak} câu liền, được thưởng thêm</div>` : ''}
         <div class="ans">Đáp án: ${esc(answerText(S.q))}</div>
         <div class="muted">Em đang hạng <b>${S.me.rank}</b>/${S.n} với <b>${S.me.score}</b> điểm${S.dist ? ` · ${S.dist.right}/${S.dist.n} bạn trả lời đúng` : ''}</div>
-        <ol>${(S.top || []).map((p) => `<li class="${p.me ? 'me' : ''}"><span class="rk">${['🥇', '🥈', '🥉'][p.rank - 1] || p.rank}</span>${C.portrait(p.look, 28)}<span>${esc(p.name)}</span><b>${p.score}</b></li>`).join('')}</ol>
+        <ol>${(S.top || []).map((p) => `<li class="${p.me ? 'me' : ''}"><span class="rk">${rankIcon(p.rank, 24)}</span>${C.portrait(p.look, 28)}<span>${esc(p.name)}</span><b>${p.score}</b></li>`).join('')}</ol>
         <p class="muted" style="margin:10px 0 0;font-size:13px">Chờ thầy cô chuyển câu tiếp theo…</p></div>`;
     }
+    if (ph === 'end' && S.mode === 'test') { const k = 'end' + S.opt.show; if (lastPhase !== k) { if (!paid()) { markPaid(); C.done(); } lastPhase = k; FL.end(S, M); } return; }
     if (ph === 'end' && lastPhase !== 'end') {
       lastPhase = 'end';
-      if (!xpGiven) { xpGiven = true; const xp = S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50); C.addXP(xp); C.done(); if (S.me.rank === 1 && S.n >= 2 && C.arenaWin) C.arenaWin(S.title, S.n); }
+      const had = paid(); if (!xpGiven && !had) { xpGiven = true; markPaid(); const xp = xpOf(); C.addXP(xp); C.done(); if ((show ? SV.win(S) : FL.is(S.mode) ? FL.cert(S) : S.me.rank === 1) && S.n >= 2 && C.arenaWin) C.arenaWin(show || F2.is(S.mode) ? `${MODE_NAME[S.mode]}: ${S.title}` : S.title, S.n, S.mode); }
+      if (FL.is(S.mode)) { FL.end(S, M, { xp: had ? 0 : Math.max(15, xpOf()), had, cert: FL.cert(S) && S.n >= 2 }); return; }
+      if (show) { const win = SV.win(S); if (!had) win ? fx.victory({ title: SV.endTitle(S), note: 'Bằng khen sẽ được treo trong nhà của em' }) : fx.defeat({ title: SV.endTitle(S), note: 'Cảm ơn em đã thi đấu hết mình' }); M.innerHTML = SV.endHTML(S, { xp: had ? 0 : Math.max(15, xpOf()), had, cert: win && S.n >= 2 }); SV.bindEnd(); $('#arOut').onclick = () => leave(); return; }
+      if (!had) { const won = S.mode === 'tug' ? S.win === S.me.team : S.teams ? S.teams[0].i === S.me.team : S.me.rank === 1; won ? fx.victory({ title: S.teams || S.mode === 'tug' ? 'Đội em chiến thắng' : 'Em đứng đầu' }) : fx.defeat({ title: 'Hoàn thành trận đấu', note: 'Cảm ơn em đã thi đấu hết mình' }); }
       if (S.mode === 'tug') { tugEnd(); return; }
       if (S.teams) { // kết quả theo đội
         const t0 = S.teams[0], tie = S.teams[1] && t0.avg === S.teams[1].avg, mine = S.teams.find((t) => t.i === S.me.team);
@@ -250,19 +305,19 @@ export function createArena(C) {
           <button class="btn red" id="arOut" style="width:100%;margin-top:12px">Rời đấu trường</button></div>`;
         $('#arOut').onclick = () => leave(); return;
       }
-      M.innerHTML = `<div class="ar-end"><h3>🏆 Kết thúc trận đấu!</h3><p style="margin:0 0 6px">Em xếp hạng <b>${S.me.rank}/${S.n}</b> · ${S.me.correct}/${S.self ? S.me.answered : S.qi + 1} câu đúng · <b>${S.me.score}</b> ${UNIT[S.mode] || 'điểm'}<br>${S.mode === 'hacker' ? hkEnd(S.me) : S.mode === 'mastery' ? mtEnd(S.me) : ''}<span class="muted">+${S.self ? Math.min(60, S.me.correct * 3) : Math.round(S.me.score / 50)} XP cho nhân vật</span></p>${S.teams ? `<div class="sp-teams">${S.teams.map((t, i) => `<span style="border-color:${t.color}">${['🥇', '🥈', '🥉'][i] || i + 1} ${esc(t.name)} · ${t.avg}</span>`).join('')}</div>` : ''}
-        <ol style="list-style:none;padding:0;margin:0">${S.players.slice(0, 20).map((p) => `<li style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #f2f2f2;${p.me ? 'background:#fff8e1;border-radius:8px' : ''}"><b style="width:26px;text-align:center">${['🥇', '🥈', '🥉'][p.rank - 1] || p.rank}</b>${C.portrait(p.look, 26)}<span style="flex:1">${esc(p.name)}</span><b>${S.mode === 'mastery' ? (p.mast || 0) + '/' + S.total + (p.done ? ' 🚩' : '') : p.score + ' ' + (UNIT[S.mode] || '')}</b></li>`).join('')}</ol>
+      M.innerHTML = `<div class="ar-end"><h3>🏆 Kết thúc trận đấu!</h3><p style="margin:0 0 6px">Em xếp hạng <b>${S.me.rank}/${S.n}</b> · ${S.me.correct}/${S.self ? S.me.answered : S.qi + 1} câu đúng · <b>${S.me.score}</b> ${UNIT[S.mode] || 'điểm'}<br>${S.mode === 'hacker' ? hkEnd(S.me) : S.mode === 'mastery' ? mtEnd(S.me) : ''}<span class="muted">+${Math.max(15, xpOf())} XP cho nhân vật</span></p>${S.teams ? `<div class="sp-teams">${S.teams.map((t, i) => `<span style="border-color:${t.color}">${['🥇', '🥈', '🥉'][i] || i + 1} ${esc(t.name)} · ${t.avg}</span>`).join('')}</div>` : ''}
+        <ol style="list-style:none;padding:0;margin:0">${S.players.slice(0, 20).map((p) => `<li style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #f2f2f2;${p.me ? 'background:#fff8e1;border-radius:8px' : ''}"><b style="width:26px;text-align:center">${rankIcon(p.rank, 24)}</b>${C.portrait(p.look, 26)}<span style="flex:1">${esc(p.name)}</span><b>${S.mode === 'mastery' ? (p.mast || 0) + '/' + S.total + (p.done ? ' 🚩' : '') : p.score + ' ' + (UNIT[S.mode] || '')}</b></li>`).join('')}</ol>
         <button class="btn red" id="arOut" style="width:100%;margin-top:12px">Rời đấu trường</button></div>`;
       $('#arOut').onclick = () => leave();
     }
     if (ph !== 'question' && !ph.startsWith('count')) { if (!lastPhase.startsWith('reveal') && !lastPhase.startsWith('end')) lastPhase = ph; }
   }
   // ======= các chế độ tự làm: Hacker · Quán cà phê · Đỉnh cao tinh thông =======
-  async function act(ans) {
+  async function act(ans, quiet) {
     SP.seq = Math.max(Date.now(), SP.seq + 1);
     const r = await C.api.arenaAnswer({ code: sess.code, pid: sess.pid, qi: SP.seq, ans });
-    if (r && r.ok === false && r.msg) C.toast(r.msg);
-    pollT = 0; poll();
+    if (r && r.ok === false && r.msg && !quiet) C.toast(r.msg);
+    pollT = 0; poll(); return r;
   }
   function renderSelf() {
     const M = $('#arMain'); if (!M) return; const me = S.me, now = performance.now();
@@ -275,7 +330,7 @@ export function createArena(C) {
     if (S.mode === 'mastery' && !M.querySelector('.mt-view')) { // cảnh leo núi Canvas 2D (tự dọn khi rời màn hình)
       const v = document.createElement('div'); v.className = 'mt-view'; v.innerHTML = '<canvas></canvas><div class="mt-hud" id="mtHud"></div><div class="mt-lb" id="mtLb"></div><button class="mt-go" id="mtGo">Tiếp tục leo ›</button>';
       const hide = () => { v.classList.remove('show'); clearTimeout(SP.mtT); SP.mt && SP.mt.refit(); }; SP.mtHide = hide; v.querySelector('#mtGo').onclick = hide;
-      M.querySelector('.sp-body').prepend(v); SP.mt = createMountain(v.querySelector('canvas'), { map: S.map, lite: !!globalThis.THL_TINY, padRight: () => (v.classList.contains('show') ? v.querySelector('.mt-lb').offsetWidth : 0), padLeft: () => (v.classList.contains('show') ? 0 : Math.min(860, (M.querySelector('.sp-q') || v).offsetWidth * 0.62)) }); /* nền: đẩy núi sang phải, chừa chỗ bảng câu hỏi */ SP.mtCp = me.cp || 0; SP.mtDone = !!me.done;
+      M.querySelector('.sp-body').prepend(v); SP.mt = createMountain(v.querySelector('canvas'), { map: S.map, lite: !!globalThis.THL_TINY, padRight: () => (v.classList.contains('show') ? v.querySelector('.mt-lb').offsetWidth : 0), padLeft: () => (v.classList.contains('show') ? 0 : Math.min(860, (M.querySelector('.sp-q') || v).offsetWidth * 0.62)) }); /* nền: đẩy núi sang phải, chừa chỗ bảng câu hỏi */ SP.mtCp = me.cp || 0; SP.mtDone = !!me.peak;
     }
     if (S.mode === 'tug' && !M.querySelector('.tg-view')) { // sân kéo co 3D cả lớp + đồng hồ dây ở trên, câu hỏi bên dưới
       const v = document.createElement('div'); v.className = 'tg-view'; v.innerHTML = '<div class="ar-tug3"></div><div class="tg-hud" id="tgHud"></div><div class="tg-mini" id="tgMini" title="Ngôi sao mỗi đội"></div>';
@@ -291,19 +346,19 @@ export function createArena(C) {
       const sh = $('#cfShop'); if (sh) { const h = `<h4>🛒 Cửa hàng</h4>${me.up.map((u) => `<button class="up" data-up="${u.k}" ${u.cost === null || me.score < u.cost ? 'disabled' : ''}><b>${esc(u.name)}</b><small>cấp ${u.lv}</small><span>${u.cost === null ? 'TỐI ĐA' : u.cost + ' 💰'}</span></button>`).join('')}<p class="muted">Bếp to: nhập nhiều hàng hơn · Biển hiệu: khách trả nhiều hơn · Thêm bàn: thêm khách · Trang trí: khách kiên nhẫn hơn · Món mới: mở Phở, Bánh rán</p>`; if (sh.dataset.k !== h) { sh.dataset.k = h; sh.innerHTML = h; sh.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { b.disabled = true; act({ k: 'buy', u: b.dataset.up }); })); } }
       const lb = $('#cfLb'); if (lb) { const h = (S.top || []).slice(0, 5).map((p) => `<li class="${p.me ? 'me' : ''}"><span>${p.rank}. ${esc(p.me ? 'Em' : p.name)}</span><b>${p.score}</b></li>`).join(''); if (lb.dataset.k !== h) { lb.dataset.k = h; lb.innerHTML = h; } }
     }
-    if (S.mode === 'tug') top.innerHTML = `<span class="tg-badge" style="--c:${me.team === 1 ? '#0a84ff' : '#ff3b30'}">${me.team === 1 ? '🔵 ĐỘI XANH' : '🔴 ĐỘI ĐỎ'}</span><span>Đúng <b>${me.correct}</b>/${me.answered} câu</span><span>${me.streak >= 2 ? `🔥 chuỗi ${me.streak}` : ''}</span><span>⭐ <b>${me.score}</b> điểm</span>`;
+    if (S.mode === 'tug') top.innerHTML = `<span class="tg-badge" style="--c:${me.team === 1 ? '#0a84ff' : '#ff3b30'}">${me.team === 1 ? 'Đội Xanh' : 'Đội Đỏ'}</span><span>Đúng <b>${me.correct}</b>/${me.answered} câu</span><span>${me.streak >= 2 ? `🔥 chuỗi ${me.streak}` : ''}</span><span>⭐ <b>${me.score}</b> điểm</span>`;
     if (S.mode === 'mastery') {
       const need = me.need || S.need || me.total, pct = Math.min(100, (me.mast / need) * 100);
-      top.innerHTML = `<span>🏔️ <b>${me.mast}/${need}</b> câu nắm vững</span><div class="mt-bar"><i style="width:${pct}%"></i>${[20, 40, 60, 80].map((c, k) => `<em class="${me.cp > k ? 'on' : ''}" style="left:${c}%">⛺</em>`).join('')}<em class="${me.done ? 'on' : ''}" style="left:100%">🚩</em></div>${me.rope ? '<span class="mt-item" title="Sai 1 câu không mất chuỗi">🪢 Dây leo</span>' : ''}${me.shield ? '<span class="mt-item" title="Sai 1 câu không bị trừ điểm">🛡️ Khiên</span>' : ''}${me.boost ? `<span class="mt-item">🧭 ×2 điểm · ${me.boost} câu</span>` : ''}${me.hintN ? `<span class="mt-item">💡 Gợi ý ×${me.hintN}</span>` : ''}${me.retries ? `<span class="mt-item re">🔁 ${me.retries} câu cần làm lại</span>` : ''}<span>${me.score} điểm · hạng ${me.rank}/${S.n}</span>`;
-      const others = (S.top || []).filter((p) => !p.me).map((p) => ({ pid: p.pid, name: p.name, t: (p.mast || 0) / need, done: p.done, hue: hueOf(p.pid) }));
-      if (SP.mt) SP.mt.update({ climbers: [...others, { pid: me.pid, name: 'Em', t: me.mast / need, me: true, done: me.done, hue: hueOf(me.pid) }] });
+      top.innerHTML = `<span>🏔️ <b>${me.mast}/${need}</b> câu nắm vững</span><div class="mt-bar"><i style="width:${pct}%"></i>${[20, 40, 60, 80].map((c, k) => `<em class="${me.cp > k ? 'on' : ''}" style="left:${c}%">⛺</em>`).join('')}<em class="${me.peak ? 'on' : ''}" style="left:100%">🚩</em></div>${me.rope ? '<span class="mt-item" title="Sai 1 câu không mất chuỗi">🪢 Dây leo</span>' : ''}${me.shield ? '<span class="mt-item" title="Sai 1 câu không bị trừ điểm">🛡️ Khiên</span>' : ''}${me.boost ? `<span class="mt-item">🧭 ×2 điểm · ${me.boost} câu</span>` : ''}${me.hintN ? `<span class="mt-item">💡 Gợi ý ×${me.hintN}</span>` : ''}${me.retries ? `<span class="mt-item re">🔁 ${me.retries} câu cần làm lại</span>` : ''}<span>${me.score} điểm · hạng ${me.rank}/${S.n}</span>`;
+      const others = (S.top || []).filter((p) => !p.me).map((p) => ({ pid: p.pid, name: p.name, t: (p.mast || 0) / need, done: p.done, hue: hueOf(p.pid), pic: portraitURL(p.look) }));
+      if (SP.mt) SP.mt.update({ climbers: [...others, { pid: me.pid, name: 'Em', t: me.mast / need, me: true, done: me.peak, hue: hueOf(me.pid), pic: portraitURL(C.look) }] });
       // bản đồ núi chỉ hiện sau mỗi 3 câu (và khi tới trạm/lên đỉnh) để em biết mình đang ở đâu
       const mv = $('.mt-view'), showMap = (ms) => { if (!mv) return; mv.classList.add('show'); SP.mt && SP.mt.refit(); clearTimeout(SP.mtT); SP.mtT = setTimeout(() => SP.mtHide && SP.mtHide(), ms); };
       if (me.answered !== SP.mtAns) { const first = SP.mtAns === undefined; SP.mtAns = me.answered; if (!first && me.answered % 3 === 0) setTimeout(() => showMap(3500), 900); }
       if (SP.mt && (me.cp || 0) > SP.mtCp) showMap(4000);
-      if (SP.mt && me.done && !SP.mtDone) showMap(6000);
+      if (SP.mt && me.peak && !SP.mtDone) showMap(6000);
       if (SP.mt && (me.cp || 0) > SP.mtCp) { SP.mtCp = me.cp; SP.mt.celebrate(`⛺ TRẠM ${me.cp} · +150 điểm`); C.tone([523, 659, 784], 0.1, 'triangle', 0.07); }
-      if (SP.mt && me.done && !SP.mtDone) { SP.mtDone = true; SP.mt.celebrate('peak'); confetti && confetti(); C.tone([523, 659, 784, 1047], 0.12, 'triangle', 0.08); }
+      if (SP.mt && me.peak && !SP.mtDone) { SP.mtDone = true; SP.mt.celebrate('peak'); confetti && confetti(); C.tone([523, 659, 784, 1047], 0.12, 'triangle', 0.08); }
       const hud = $('#mtHud'); if (hud) { const h = `<div class="c1"><b>${me.mast}</b>/${need}<span>đã nắm vững</span></div><div class="c2"><b>${me.retries || 0}</b><span>câu cần làm lại</span></div>`; if (hud.dataset.k !== h) { hud.dataset.k = h; hud.innerHTML = h; } }
       const lb = $('#mtLb'); if (lb) { // bảng xếp hạng theo bậc: Vàng (≥75%), Bạc (≥40%), Đồng
         const row = (p) => `<li class="${p.me ? 'me' : ''}"><i style="background:hsl(${hueOf(p.pid)},78%,56%)"></i><span>${esc(p.me ? 'Em' : p.name)}</span><b>${p.score}</b></li>`, f = (p) => (p.mast || 0) / need;
@@ -326,11 +381,11 @@ export function createArena(C) {
       const first = SP.lastQn === -1 && SP.qn === -1; SP.lastQn = me.last.qn;
       if (!first) {
         SP.fbUntil = now + (me.last.ok ? 900 : 2200); meme(me.last.q, me.last.ok, true); /* chơi nhanh: meme nhỏ ở góc, tự tắt */
-        const mt = S.mode === 'mastery' ? (me.last.saved ? '<div>🪢 Dây bảo hiểm đã giữ chuỗi đúng cho em!</div>' : '') + (me.last.retry ? '<div class="muted">🔁 Câu này sẽ quay lại sau 2 câu – đọc kỹ đáp án để làm lại nhé.</div>' : '') + (me.last.shield ? '<div>🛡️ Khiên đã giữ điểm cho em.</div>' : '') : '';
+        const mt = S.mode === 'mastery' ? (me.last.saved ? '<div>🪢 Dây bảo hiểm đã giữ chuỗi đúng cho em!</div>' : '') + (me.last.retry ? '<div class="muted">🔁 Câu này sẽ quay lại sau 2 câu – đọc kỹ đáp án để làm lại nhé.</div>' : me.last.drop ? '<div class="muted">Em đã dùng hết lượt luyện của câu này. Đọc kỹ đáp án rồi đi tiếp nhé.</div>' : '') + (me.last.shield ? '<div>🛡️ Khiên đã giữ điểm cho em.</div>' : '') : '';
         const extra = mt + (me.last.ok && me.last.food ? `<div style="font-size:18px">📦 Nhập hàng: +${me.last.food.g} mỗi món đang bán</div>` : '');
-        Q.innerHTML = `<div class="sp-fb ${me.last.ok ? 'ok' : 'no'}"><div class="big">${me.last.ok ? (S.mode === 'tug' ? '💪 Chính xác! Đội em kéo dây!' : S.mode === 'mastery' ? '🧗 Chính xác! Leo lên 1 bậc' : '🎉 Chính xác!') : '😢 Chưa đúng'}</div>${extra}${me.last.ok ? '' : `${S.mode === 'mastery' && !me.last.shield ? '<div class="muted">−40 điểm (độ cao không giảm)</div>' : ''}<div class="ans">Đáp án: <b>${esc(answerText(me.last.q))}</b></div>${S.mode === 'mastery' ? '<div class="muted">Câu này sẽ quay lại để em làm lại nhé!</div>' : ''}`}</div>`;
+        Q.innerHTML = `<div class="sp-fb ${me.last.ok ? 'ok' : 'no'}"><div class="big">${me.last.ok ? (S.mode === 'tug' ? ico('check', 40) + ' Chính xác, đội em kéo dây' : S.mode === 'mastery' ? ico('check', 40) + ' Chính xác, leo lên 1 bậc' : ico('check', 40) + ' Chính xác') : ico('cross', 40) + ' Chưa đúng'}</div>${extra}${me.last.ok ? '' : `${S.mode === 'mastery' && !me.last.shield ? '<div class="muted">−40 điểm (độ cao không giảm)</div>' : ''}<div class="ans">Đáp án: <b>${esc(answerText(me.last.q))}</b></div>`}</div>`;
         me.last.ok ? C.tone([523, 784], 0.08, 'triangle', 0.07) : C.tone([300, 220], 0.15, 'sawtooth', 0.1, 0.05);
-        if (S.mode === 'tug' && me.last.ok) { const v = $('.tg-view'); if (v) { v.classList.remove('pulse'); void v.offsetWidth; v.classList.add('pulse'); const f = document.createElement('b'); f.className = 'tg-plus'; f.textContent = '+1 🪢'; v.appendChild(f); setTimeout(() => f.remove(), 1300); } if (T3) { T3.pull(me.team === 1 ? 0 : 1); T3.focusMe(1600); } }
+        if (S.mode === 'tug' && me.last.ok) { const v = $('.tg-view'); if (v) { v.classList.remove('pulse'); void v.offsetWidth; v.classList.add('pulse'); const f = document.createElement('b'); f.className = 'tg-plus'; f.textContent = '+1 lượt kéo'; v.appendChild(f); setTimeout(() => f.remove(), 1300); } if (T3) { T3.pull(me.team === 1 ? 0 : 1); T3.focusMe(1600); } }
         if (S.mode === 'hacker') hkLog(me.last.ok ? 'giải mã khối dữ liệu … OK → mở ổ ₿' : 'lỗi xác thực câu trả lời … thử lại');
         SP.qn = -1; SP.pendKey = '';
       }
@@ -365,7 +420,7 @@ export function createArena(C) {
           if (me.pend.t === 'hack') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>LƯỢT HACK</small><h2>Chọn máy muốn xâm nhập</h2></div><div class="hk-tg">${me.pend.list.map((x) => `<button data-p="${x.pid}" ${x.lock ? 'disabled' : ''}><i class="hk-av" style="background:hsl(${hueOf(x.pid)},70%,45%)">${esc((x.name || '?').trim().split(/\s+/).pop()[0] || '?')}</i><b>${esc(x.name)}</b><span>${x.score} ₿</span><small>${x.lock ? HK_LOCK[x.lock] : ''}</small></button>`).join('') || '<p>Chưa có bạn nào để hack.</p>'}</div><button class="hk-skip" data-p="">Bỏ qua ›</button></div>`; Q.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => act({ k: 'hack', p: b.dataset.p }))); }
           if (me.pend.t === 'pw') { Q.innerHTML = `<div class="hk-dark"><div class="hk-h"><small>XÂM NHẬP MÁY CỦA</small><h2>${esc(me.pend.tname)}</h2><p>&gt; Quét được ${me.pend.opts.length} mật khẩu khả nghi. Chỉ 1 cái đúng – chọn sai sẽ mất lượt.</p>${me.pend.tried && me.pend.tried.length ? `<p class="hk-tried">&gt; Đã thử sai: ${me.pend.tried.map((w) => `<s>${esc(w)}</s>`).join(' ')}</p>` : ''}</div><div class="hk-pws g">${me.pend.opts.map((w) => `<button data-w="${esc(w)}"><i>${pwIc(w)}</i><b>${esc(w)}</b></button>`).join('')}</div></div>`; Q.querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => act({ k: 'pw', w: b.dataset.w }))); }
         }
-      } else if (me.done) { if (SP.qn !== -2) { SP.qn = -2; Q.innerHTML = '<div class="sp-fb ok"><div class="big">🏔️🚩 Em đã lên tới ĐỈNH!</div><div>Em đã trả lời đúng tất cả các câu. Chờ các bạn khác nhé!</div></div>'; C.tone([523, 659, 784, 1046, 1318], 0.12, 'triangle', 0.09); } }
+      } else if (me.done) { if (SP.qn !== -2) { SP.qn = -2; Q.innerHTML = me.peak ? `<div class="sp-fb ok"><div class="big">${ico('flag', 44)} Em đã lên tới đỉnh</div><div>Em nắm vững ${me.mast}/${me.total} câu, đúng ngay lần đầu ${me.firstOk} câu. Chờ các bạn khác nhé!</div></div>` : `<div class="sp-fb"><div class="big">${ico('flag', 44)} Em đã đi hết chặng luyện tập</div><div>Em nắm vững ${me.mast}/${me.total} câu, còn thiếu ${me.need - me.mast} câu nữa là tới đỉnh. Thầy cô sẽ giúp em ôn lại những câu này.</div></div>`; C.tone([523, 659, 784, 1046, 1318], 0.12, 'triangle', 0.09); } }
       else if (me.q && me.qn !== SP.qn) {
         SP.qn = me.qn; SP.pendKey = ''; const q = { ...me.q }; if (q.media || q.img) q._base = S.base; const st = (SP.st = {}); const kahoot = q.t === 'one' && q.o.length <= 4;
         Q.innerHTML = `<div class="ar-q ${kahoot ? 'kahoot' : ''}"><div class="top"><span class="pill">${TYPE_LABEL[q.t]}</span><span class="pill">Đã làm ${me.answered} · đúng ${me.correct}</span></div><div class="qt">${qText(q)}</div><div id="spQB"></div><div class="send" id="spSend">${kahoot ? '<span class="muted">Bấm vào một đáp án</span>' : '<button class="btn red" id="spOk" disabled>Chốt đáp án ✓</button>'}</div></div>`;
@@ -385,7 +440,7 @@ export function createArena(C) {
         <h4>&gt; NHẬT KÝ</h4><div class="hk-log">${(SP.log || []).map((l) => `<div>&gt; ${esc(l.txt)}</div>`).join('')}</div>`;
     } else if (S.mode === 'tug') {
       html = [0, 1].map((k) => { const ros = (S.roster || []).filter((p) => p.team === k).sort((a, b) => b.pulls - a.pulls), c = k ? '#0a84ff' : '#ff3b30';
-        return `<h4 style="color:${c}">${k ? '🔵 Đội Xanh' : '🔴 Đội Đỏ'} · ${ros.length} bạn</h4><ol class="sp-rank tg-rank">${ros.slice(0, 6).map((p, i) => `<li class="${p.pid === me.pid ? 'me' : ''}"><span>${i === 0 && p.pulls ? '⭐ ' : ''}${esc(p.pid === me.pid ? 'Em' : p.name)}</span><b>${p.pulls} 🪢</b></li>`).join('')}</ol>`; }).join('');
+        return `<h4 style="color:${c}">${k ? 'Đội Xanh' : 'Đội Đỏ'}, ${ros.length} bạn</h4><ol class="sp-rank tg-rank">${ros.slice(0, 6).map((p, i) => `<li class="${p.pid === me.pid ? 'me' : ''}"><span>${esc(p.pid === me.pid ? 'Em' : p.name)}</span><b>${p.pulls} lượt</b></li>`).join('')}</ol>`; }).join('');
     } else if (S.mode !== 'mastery') {
       html = `<h4>${S.teams ? 'Các đội' : 'Bảng xếp hạng'}</h4><ol class="sp-rank">${(S.teams ? S.teams.map((t) => `<li><span style="color:${t.color}">● ${esc(t.name)}</span><b>${t.avg}</b></li>`) : (S.top || []).map((p) => `<li class="${p.me ? 'me' : ''}"><span>${p.rank}. ${esc(p.name)}</span><b>${S.mode === 'mastery' ? (p.mast || 0) + '/' + S.total + (p.done ? ' 🚩' : '') : p.score + ' ' + (UNIT[S.mode] || '')}</b></li>`)).join('')}</ol>`;
     }
@@ -398,27 +453,21 @@ export function createArena(C) {
   // bảng tổng kết kéo co: đội thắng, dây lúc kết thúc, cả 2 đội (đủ mọi bạn, ngôi sao mỗi đội), thành tích của em; thu gọn để xem bục
   function tugEnd() {
     const M = $('#arMain'), w = S.win, me = S.me, ros = S.roster || [], P = S.pulls || [0, 0], r = S.rope || 0;
-    const TN = [['🔴', 'ĐỘI ĐỎ', '#ff3b30'], ['🔵', 'ĐỘI XANH', '#0a84ff']], won = w !== null && w === me.team, xp = Math.min(60, me.correct * 3);
+    const TN = [['Đội Đỏ', '#c22a21'], ['Đội Xanh', '#0866c6']], won = w !== null && w === me.team, xp = Math.min(60, me.correct * 3);
     const col = (k) => { const L = ros.filter((p) => p.team === k).sort((a, b) => b.pulls - a.pulls);
-      return `<div class="tg-col ${w === k ? 'won' : ''}" style="--c:${TN[k][2]}"><div class="th"><b>${w === k ? '🏆 ' : ''}${TN[k][0]} ${TN[k][1]}</b><span>${L.length} bạn · ${P[k]} lượt kéo</span></div>
-        <ol>${L.map((p, i) => `<li class="${p.pid === me.pid ? 'me' : ''}"><i>${i + 1}</i>${C.portrait(p.look, 26)}<span>${esc(p.name)}</span>${i === 0 && p.pulls ? '<em>⭐ Ngôi sao</em>' : ''}<b>${p.pulls} 🪢</b></li>`).join('')}</ol></div>`; };
-    const order = w === 1 ? [1, 0] : [0, 1];
-    M.innerHTML = `<div class="ar-end tgend" style="--c:${w === null ? '#ff9500' : TN[w][2]}">
-      <div class="tg-res"><small>KẾT THÚC TRẬN KÉO CO</small><h2>${w === null ? '🤝 HAI ĐỘI HOÀ!' : `${TN[w][0]} ${TN[w][1]} CHIẾN THẮNG!`}</h2>
-        <p>${w === null ? 'Ngang tài ngang sức!' : won ? '🎉 Đội em thắng rồi – cả đội lên bục nhé!' : '💪 Đội em đã cố hết sức – trận sau phục thù!'}</p>
-        <div class="tg-stats"><span><b>${me.pulls || 0}</b>lần em kéo</span><span><b>${me.correct}/${me.answered}</b>câu đúng</span><span><b>${me.score}</b>điểm</span><span><b>+${xp}</b>XP</span></div></div>
-      <div class="tg-meter fin"><i class="gl"></i><i class="gr"></i><i class="mid"></i><em style="left:${50 + r * 50}%">🎀</em></div>
-      <div class="tg-cols">${order.map(col).join('')}</div>
-      <div class="tg-btns"><button class="btn ghost" id="arPeek">👀 Xem bục vinh quang</button><button class="btn red" id="arOut">Rời đấu trường</button></div></div>`;
+      return `<div class="tg-col ${w === k ? 'won' : ''}" style="--c:${TN[k][1]}"><div class="th"><b>${TN[k][0]}</b><span>${L.length} bạn, ${P[k]} lượt kéo</span></div>
+        <ol>${L.map((p, i) => `<li class="${p.pid === me.pid ? 'me' : ''}">${i < 3 && p.pulls ? rankIcon(i + 1, 20) : `<i>${i + 1}</i>`}${C.portrait(p.look, 26)}<span>${esc(p.pid === me.pid ? 'Em' : p.name)}</span><b>${p.pulls} lượt</b></li>`).join('')}</ol></div>`; };
+    M.innerHTML = `<div class="ar-tug3 full"></div><div class="sx-end tgend"><h3>${w === null ? 'Hai đội hoà nhau' : `${TN[w][0]} chiến thắng`}</h3>
+      <p>${w === null ? 'Ngang tài ngang sức.' : won ? 'Đội em thắng rồi, cả đội giỏi lắm!' : 'Đội em đã kéo hết sức. Trận sau mình cố tiếp nhé.'} Em kéo được <b>${me.pulls || 0}</b> lượt, đúng <b>${me.correct}/${me.answered}</b> câu.</p>${fx.rewards({ xp })}
+      <div class="tg-cols">${(w === 1 ? [1, 0] : [0, 1]).map(col).join('')}</div><button class="btn ghost" id="arOut">Rời đấu trường</button></div>`;
     $('#arOut').onclick = () => leave();
-    $('#arPeek').onclick = () => { const e = M.querySelector('.tgend'); e.classList.toggle('mini'); $('#arPeek').textContent = e.classList.contains('mini') ? '📋 Xem bảng tổng kết' : '👀 Xem bục vinh quang'; };
   }
   // em thuộc đội nào (sau màn giới thiệu, hoặc ngay khi vào muộn)
   function teamBanner() {
     const host = document.querySelector('.ar-self.m-tug'); if (!host || !S || !S.me) return;
-    const mine = S.me.team === 1 ? ['🔵', 'ĐỘI XANH', '#0a84ff', 'bên trái'] : ['🔴', 'ĐỘI ĐỎ', '#ff3b30', 'bên phải'];
-    const o = document.createElement('div'); o.className = 'tg-intro'; o.style.setProperty('--c', mine[2]);
-    o.innerHTML = `<div><small>Em thuộc</small><b>${mine[0]} ${mine[1]}</b><span>Đội em ở ${mine[3]} – mỗi câu ĐÚNG kéo dây về phía đội em. Làm liên tục, không cần chờ!</span></div>`;
+    const mine = S.me.team === 1 ? ['Đội Xanh', '#0866c6', 'bên trái'] : ['Đội Đỏ', '#c22a21', 'bên phải'];
+    const o = document.createElement('div'); o.className = 'tg-intro'; o.style.setProperty('--c', mine[1]);
+    o.innerHTML = `<div><small>Em thuộc</small><b>${mine[0]}</b><span>Đội em ở ${mine[2]}. Mỗi câu đúng kéo dây về phía đội em, cứ làm liên tục không cần chờ.</span></div>`;
     host.appendChild(o); setTimeout(() => o.classList.add('out'), 2600); setTimeout(() => o.remove(), 3200);
     C.tone([523, 659, 784], 0.1, 'triangle', 0.07);
   }
@@ -427,12 +476,12 @@ export function createArena(C) {
     const h = $('#tgHud'); if (!h || !S) return; const ros = S.roster || [], P = S.pulls || [0, 0], n = (k) => ros.filter((p) => p.team === k).length, r = S.rope || 0;
     const k = `${r}|${P}|${n(0)}|${n(1)}|${S.me.pulls}`; if (h.dataset.k === k) return; h.dataset.k = k;
     const pos = 50 + r * 50, lead = r > 0.02 ? 0 : r < -0.02 ? 1 : null;
-    h.innerHTML = `<div class="tg-t b ${lead === 1 ? 'lead' : ''}"><b>🔵 ĐỘI XANH</b><span>${n(1)} bạn · ${P[1]} lượt kéo</span></div>
-      <div class="tg-meter"><i class="gl"></i><i class="gr"></i><i class="mid"></i><em style="left:${pos}%">🎀</em><div class="tg-fill" style="left:${Math.min(50, pos)}%;width:${Math.abs(pos - 50)}%;background:${r > 0 ? '#ff3b30' : '#0a84ff'}"></div></div>
-      <div class="tg-t r ${lead === 0 ? 'lead' : ''}"><b>ĐỘI ĐỎ 🔴</b><span>${n(0)} bạn · ${P[0]} lượt kéo</span></div>
+    h.innerHTML = `<div class="tg-t b ${lead === 1 ? 'lead' : ''}"><b>Đội Xanh</b><span>${n(1)} bạn · ${P[1]} lượt kéo</span></div>
+      <div class="tg-meter"><i class="gl"></i><i class="gr"></i><i class="mid"></i><em style="left:${pos}%"></em><div class="tg-fill" style="left:${Math.min(50, pos)}%;width:${Math.abs(pos - 50)}%;background:${r > 0 ? '#ff3b30' : '#0a84ff'}"></div></div>
+      <div class="tg-t r ${lead === 0 ? 'lead' : ''}"><b>Đội Đỏ</b><span>${n(0)} bạn · ${P[0]} lượt kéo</span></div>
       <div class="tg-me">Em đã kéo <b>${S.me.pulls || 0}</b> lần</div>`;
     const mini = $('#tgMini'); if (mini) { const mt = ros.filter((p) => p.team === S.me.team).sort((a, b) => b.pulls - a.pulls), rk = mt.findIndex((p) => p.pid === S.me.pid) + 1, top = (k) => ros.filter((p) => p.team === k).sort((a, b) => b.pulls - a.pulls)[0];
-      mini.innerHTML = `<div class="r"><span>Em</span><b>hạng ${rk || '–'}/${mt.length} đội</b></div>${[1, 0].map((k) => { const t = top(k); return t && t.pulls ? `<div class="r" style="--c:${k ? '#0a84ff' : '#ff3b30'}"><span>⭐ ${esc(t.pid === S.me.pid ? 'Em' : t.name.split(' ').pop())}</span><b>${t.pulls} 🪢</b></div>` : ''; }).join('')}`; }
+      mini.innerHTML = `<div class="r"><span>Em</span><b>hạng ${rk || '–'}/${mt.length} đội</b></div>${[1, 0].map((k) => { const t = top(k); return t && t.pulls ? `<div class="r" style="--c:${k ? '#0a84ff' : '#ff3b30'}"><span>${esc(t.pid === S.me.pid ? 'Em' : t.name.split(' ').pop())}</span><b>${t.pulls} lượt</b></div>` : ''; }).join('')}`; }
   }
   // hiệu ứng ACCESS GRANTED / DENIED phủ lên màn chơi
   function accessFx(ok) {
@@ -443,7 +492,7 @@ export function createArena(C) {
   // nhật ký dòng lệnh bên phải (chữ hiện dần)
   function mtEnd(m) {
     const fa = m.firstN ? Math.round((m.firstOk / m.firstN) * 100) : 0, ms = Math.round((m.mast / (m.total || 1)) * 100);
-    return `<span class="hk-endst mt-endst">${m.done ? '🚩 Đã chinh phục đỉnh!' : `⛺ Dừng ở trạm ${m.cp || 0}/4`} · Tinh thông <b>${ms}%</b> (${m.mast}/${m.total} câu)<br>🎯 Đúng ngay lần đầu ${fa}% · 🔁 Làm lại ${m.retryN || 0} câu · ❌ Sai ${m.wrongN || 0} lần · 🎮 Mini game ${m.games || 0}</span><br>`;
+    return `<span class="hk-endst mt-endst">${m.peak ? '🚩 Đã chinh phục đỉnh!' : `⛺ Dừng ở trạm ${m.cp || 0}/4`} · Tinh thông <b>${ms}%</b> (${m.mast}/${m.total} câu)<br>🎯 Đúng ngay lần đầu ${fa}% · 🔁 Làm lại ${m.retryN || 0} câu · ❌ Sai ${m.wrongN || 0} lần · 🎮 Mini game ${m.games || 0}</span><br>`;
   }
   function hkEnd(m) {
     const acc = m.answered ? Math.round((m.correct / m.answered) * 100) : 0;
@@ -462,30 +511,25 @@ export function createArena(C) {
     sending = true; qSt.locked = true;
     const r = await C.api.arenaAnswer({ code: sess.code, pid: sess.pid, qi: S.qi, ans: qSt.ans });
     sending = false;
-    if (r.ok) { qSt.sent = true; sentView(); C.tone([880, 1175], 0.08, 'triangle', 0.06, 0.08); }
+    if (r.ok) { qSt.sent = true; qSt.at = performance.now(); sentView(); C.tone([880, 1175], 0.08, 'triangle', 0.06, 0.08); }
     else { qSt.locked = false; C.toast(r.msg || 'Chưa gửi được đáp án, thử lại nhé.'); }
   }
   function sentView() { const s = $('#arSend'); if (s) s.innerHTML = '<div class="sent" style="flex:1">✅ Đã chốt đáp án! Chờ các bạn khác…</div>'; document.querySelectorAll('#arQ button').forEach((b) => (b.disabled = true)); }
-  function confetti() {
-    const cs = ['#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#ff2d55', '#af52de'];
-    for (let i = 0; i < 90; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = cs[i % 6]; d.style.animationDuration = 2 + Math.random() * 2.5 + 's'; d.style.animationDelay = Math.random() * 0.8 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 5500); }
-    C.tone([523, 659, 784, 1046, 1318], 0.18, 'triangle', 0.1, 0.18);
-  }
 
   // ---------- mỗi khung hình ----------
   function update(dt) {
     for (const o of others.values()) C.animate(o.av, dt);
-    if (!active) return;
+    if (!active) return; SV.update(dt);
     pollT += dt;
     const fast = S && (S.phase === 'question' || S.phase === 'reveal' || S.phase === 'play');
-    if (pollT > (fast ? 0.5 : 0.9)) { pollT = 0; poll(); }
-    if (!S) return;
-    const now = performance.now();
+    if (pollT > (S && S.phase === 'play' && F2.is(S.mode) ? F2.hz(S.mode) : fast ? 0.5 : 0.9)) { pollT = 0; poll(); }
+    if (!S || S.paused) return;
+    const now = performance.now(); if (FL.is(S.mode)) return FL.tick(now, tLocal.end);
     if (S.phase === 'play') { const e = $('#arEnd'); if (e) { const sLeft = Math.max(0, Math.ceil((tLocal.end - now) / 1000)); e.textContent = `${Math.floor(sLeft / 60)}:${String(sLeft % 60).padStart(2, '0')}`; } }
     if (S.phase === 'question') {
-      if (now < tLocal.start) { const c = $('#arCnt'); const n = Math.ceil((tLocal.start - now) / 1000); if (c && c.textContent !== String(n)) { c.textContent = n; C.tone([n > 1 ? 660 : 990], 0.08, 'square', 0, 0.06); } }
+      if (now < tLocal.start) { const c = $('#arCnt'); const n = Math.ceil((tLocal.start - now) / 1000); if (SV.is(S.mode)) { if (n <= 3) fx.count(n, `Câu ${S.qi + 1}/${S.total}`); } else if (c && c.textContent !== String(n)) { c.textContent = n; C.tone([n > 1 ? 660 : 990], 0.08, 'square', 0, 0.06); } }
       else {
-        if (lastPhase.startsWith('count')) { lastPhase = 'q' + S.qi; render(); }
+        if (lastPhase.startsWith('count')) { lastPhase = 'q' + S.qi; if (SV.is(S.mode)) { fx.count(0); SV.apply(S, false); } render(); }
         const left = Math.max(0, tLocal.dead - now - 800), tot = S.time * 1000;
         const ck = $('#arClock'); if (ck) ck.textContent = Math.ceil(left / 1000);
         const tb = $('#arT'); if (tb) tb.style.width = Math.max(0, (left / tot) * 100) + '%';
@@ -493,10 +537,10 @@ export function createArena(C) {
     }
   }
   return {
-    openJoin, resume, update,
-    active: () => active,
+    openJoin, joinCode, resume, update,
+    quiet: () => (!active || !S ? '' : S.mute || S.quiet ? 'all' : S.opt && S.opt.music === false ? 'music' : ''), covers: () => active && (SV.on() || (S && FL.is(S.mode) && S.phase !== 'lobby') || !!document.querySelector('#arenaUI .tug3d')), stage: () => SV.info() || F2.info() || (T3 ? T3.info() : null), active: () => active, left: (code) => leftCode === String(code), // em vừa tự rời phòng này: không mời lại ngay
     blocking: () => active && S && (S.phase === 'question' || S.phase === 'reveal' || S.phase === 'play'),
     escape() {},
-    lookChanged() { if (active && sess) C.api.arenaJoin({ code: sess.code, name: C.me.name, class: C.me.class, look: C.look }); },
+    lookChanged() { if (active && sess) C.api.arenaJoin({ code: sess.code, name: C.me.name, class: C.me.class, look: lookNow() }); },
   };
 }

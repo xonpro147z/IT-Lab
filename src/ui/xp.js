@@ -5,6 +5,7 @@
 // Trang đang giữ hồ sơ trong bộ nhớ (Ôn luyện, Đảo) truyền `me` vào để cộng luôn vào bản trong bộ nhớ, tránh lưu đè mất XP.
 (function () {
   if (window.THLXP) return;
+  const SELF = document.currentScript && document.currentScript.src;
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const meKey = () => { try { return sessionStorage.getItem('thl.ic3.me'); } catch { return null; } };
@@ -13,7 +14,7 @@
   const SRC = {
     quest: ['Nhiệm vụ', 1e9], quiz: ['Ôn luyện', 1e9], arena: ['Đấu trường', 150], typing: ['Luyện gõ phím', 80], space: ['Lập trình', 120], scratch: ['Scratch', 100],
     word: ['Word', 80], excel: ['Excel', 80], powerpoint: ['PowerPoint', 80], keys: ['Phím tắt', 60], pc: ['Lắp ráp máy tính', 80], net: ['Mạng máy tính', 80],
-    safety: ['An toàn số', 60], explore: ['Khám phá phần cứng', 60], wiki: ['Thư viện', 50], island: ['Đảo', 60],
+    table: ['Nhà trò chơi', 60], safety: ['An toàn số', 60], explore: ['Khám phá phần cứng', 60], wiki: ['Thư viện', 50], island: ['Đảo', 60],
   };
   // XP khi làm trọn một bài (score = max); làm được một phần thì nhận theo tỉ lệ (ít nhất 30%)
   const BASE = { typing: 12, space: 25, scratch: 20, word: 20, excel: 20, powerpoint: 20, keys: 10, pc: 20, net: 20, safety: 8, explore: 15, wiki: 10 };
@@ -33,6 +34,18 @@
   ];
   const LINK = { ic3: 'ic3/ic3.html', island: 'ic3/world/world.html', typing: 'typing/typing.html', space: 'space/space.html', scratch: 'scratch/scratch.html', office: 'office/index.html', keys: 'keys/keys.html', pc: 'pcbuild/pcbuild.html#practice', net: 'network/network.html', safety: 'safety/safety.html', explore: 'explore/explore.html' };
   const BONUS = 50; // làm hết nhiệm vụ trong ngày
+
+  // nhiệm vụ tuần: [id, icon, tên, các việc được tính, cần, XP, đi tới]; tuần mới bắt đầu từ thứ Hai
+  const SKILL = ['typing', 'code', 'scratch', 'office', 'keys', 'pc', 'net', 'safety', 'explore'];
+  const WEEK = [
+    ['wquiz', '📘', 'Ôn luyện 100 câu trong tuần', ['quiz'], 100, 80, 'ic3'], ['wexam', '📝', 'Làm xong 3 bài kiểm tra', ['exam'], 3, 80, 'ic3'], ['wskill', '🧰', 'Làm 6 bài ở các phòng thực hành', SKILL, 6, 90, 'space'],
+    ['warena', '⚔️', 'Chơi 5 trận Đấu trường', ['arena'], 5, 60, 'island'], ['wtable', '🎲', 'Chơi xong 3 ván ở Nhà trò chơi', ['table'], 3, 40, 'island'],
+  ];
+  // cả lớp cùng góp: tổng XP tuần của lớp chạm mốc thì bạn nào có góp cũng được thưởng [mốc, XP]
+  const GOALS = [[500, 20], [1500, 30], [3000, 40], [6000, 60]];
+  const monday = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const weekly = (key) => { const all = get('thl.xp.week', {}), w = monday(); return all[key] && all[key].w === w ? all[key] : { w, cnt: {}, got: {}, goal: 0 }; };
+  const saveWeek = (key, D) => { const all = get('thl.xp.week', {}); all[key] = D; set('thl.xp.week', all); };
 
   // chọn 8 nhiệm vụ trong ngày theo ngày + học sinh (cố định cả ngày): 2 học tập, 1 Đấu trường, 3 kỹ năng ngoài Đảo, 2 trên Đảo
   function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
@@ -65,7 +78,7 @@
     return true;
   }
   const API = {
-    SRC, POOL, LINK, BONUS,
+    SRC, POOL, LINK, BONUS, GOALS,
     // cộng XP từ một nguồn (có trần mỗi ngày). Trả về số XP thực nhận.
     award(src, xp, why, me) {
       const key = meKey(); if (!key || !(xp > 0)) return 0;
@@ -74,7 +87,7 @@
       D.xp[src] = used + give; saveDaily(key, D);
       try { const H = get('thl.xp.days', {}), day = today(), M = (H[key] = H[key] || {}); M[day] = (M[day] || 0) + give; for (const k of Object.keys(M).sort().slice(0, -60)) delete M[k]; set('thl.xp.days', H); } catch {} // lịch học 7 ngày ở trang chủ
       pop(`+${give} XP · ${why || (SRC[src] || [src])[0]}`);
-      try { window.dispatchEvent(new CustomEvent('thl-xp', { detail: { src, give } })); } catch {}
+      try { window.dispatchEvent(new CustomEvent('thl-xp', { detail: { src, give, why } })); } catch {}
       return give;
     },
     // ghi tiến độ việc trong ngày; xong nhiệm vụ nào thì tự nhận thưởng
@@ -83,6 +96,7 @@
       let D = daily(key); D.cnt[task] = (D.cnt[task] || 0) + n; saveDaily(key, D);
       for (const id of D.ids) { const q = POOL.find((x) => x[0] === id); if (!q || q[4] !== task || D.got[id] || (D.cnt[task] || 0) < q[5]) continue;
         D.got[id] = 1; saveDaily(key, D); API.award('quest', q[6], `Xong nhiệm vụ: ${q[3]}`, me); D = daily(key); } // award ghi D.xp → đọc lại, không lưu đè
+      for (const [id, , t, tasks, need, xp] of WEEK) if (tasks.includes(task)) { const V = weekly(key); V.cnt[id] = (V.cnt[id] || 0) + n; const win = V.cnt[id] >= need && !V.got[id]; if (win) V.got[id] = 1; saveWeek(key, V); if (win) API.award('quest', xp, `Xong nhiệm vụ tuần: ${t}`, me); }
       if (!D.bonus && D.ids.every((id) => D.got[id])) { D.bonus = true; saveDaily(key, D); API.award('quest', BONUS, '🎁 Hoàn thành mọi nhiệm vụ hôm nay', me); }
       try { window.dispatchEvent(new CustomEvent('thl-quest', { detail: { task } })); } catch {}
     },
@@ -113,8 +127,13 @@
       const D = daily(key);
       return { quests: D.ids.map((id) => { const q = POOL.find((x) => x[0] === id); return q && { id, group: q[1], ic: q[2], t: q[3], task: q[4], need: q[5], xp: q[6], go: q[7], have: Math.min(q[5], D.cnt[q[4]] || 0), done: !!D.got[id] }; }).filter(Boolean), bonus: D.bonus, xpToday: Object.values(D.xp).reduce((a, b) => a + b, 0) };
     },
+    week() { const key = meKey(); if (!key) return null; const V = weekly(key); return { goal: V.goal, quests: WEEK.map(([id, ic, t, tasks, need, xp, go]) => ({ id, ic, t, task: tasks[0], need, xp, go, group: tasks.length > 1 ? 'skill' : '', have: Math.min(need, V.cnt[id] || 0), done: !!V.got[id] })) }; },
+    // sum: tổng XP tuần của cả lớp; trả về số mốc vừa được thưởng
+    classGoal(sum, me) { const key = meKey(); if (!key) return 0; const V = weekly(key), hit = GOALS.filter(([g]) => sum >= g).length, was = V.goal; if (hit <= was) return 0; V.goal = hit; saveWeek(key, V); for (let i = was; i < hit; i++) API.award('quest', GOALS[i][1], `Cả lớp đạt ${GOALS[i][0]} XP`, me); return hit - was; },
     // đường dẫn tới phòng học (tính từ thư mục src/)
     link(go, fromDepth = 1) { return '../'.repeat(fromDepth) + (LINK[go] || ''); },
   };
   window.THLXP = API;
+  // phòng nào cũng nạp tệp này: có em đăng nhập thì cất tiến độ vào tủ hồ sơ trên máy thầy cô
+  if (SELF && meKey() && window.desktop) import(new URL('bag.js', SELF).href).then((m) => m.keepLan()).catch(() => {});
 })();

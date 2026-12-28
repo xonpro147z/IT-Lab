@@ -1,15 +1,21 @@
 // IT Island – bầu trời & thời tiết: sáng / trưa / chiều / hoàng hôn / tối theo giờ thật trên máy,
 // nắng, nhiều mây, mưa, sương mù, giông; mặt biển có sóng, bọt sóng vỗ bờ cát, lấp lánh nắng; tia nắng ở bãi biển.
 import * as THREE from 'three';
-import { KARST } from './isle.js';
+import { KARST, SNOW, groundMat } from './isle.js';
+import { env2, GCOL } from './envkit.js';
+import { LIGHT2 } from './light2.js';
+import { water2, sky2, S } from './sea2.js';
+import { createOcean } from './ocean2.js';
+import { createSky2, sample2, feedSky, dev } from './sky2.js';
+import { fall } from './seasons.js';
 
 const KEYS = [ // giờ, trời phía trên, chân trời, ánh sáng trời, nắng, màu nắng
   [0, '#0b1026', '#1c2a4a', 0.35, 0.0, '#8fa8ff'],
   [4.8, '#141d40', '#2c3a66', 0.4, 0.0, '#8fa8ff'],
   [6.0, '#5b84c4', '#ffb38a', 0.8, 0.6, '#ffc58a'],
-  [7.5, '#5fb4ff', '#d9ecf2', 1.2, 1.6, '#ffe6bf'],
-  [12, '#4aa3f2', '#c4e2f0', 1.35, 2.15, '#fff0d4'],
-  [15.5, '#5aa6f0', '#ffe1ad', 1.3, 2.0, '#ffdca8'],
+  [7.5, '#58b8ff', '#d3f0ff', 1.5, 1.5, '#fff4e4'],
+  [12, '#45abff', '#c8ecff', 1.7, 1.95, '#fff8ea'],
+  [15.5, '#57aeff', '#ffe9c4', 1.6, 1.85, '#ffecce'],
   [17.6, '#5a6fb8', '#ff9a5a', 1.05, 1.3, '#ffa860'],
   [18.6, '#3a3f80', '#ff7a5a', 0.7, 0.5, '#ff7a4c'],
   [19.6, '#121a3a', '#2a3260', 0.38, 0.0, '#8fa8ff'],
@@ -17,7 +23,7 @@ const KEYS = [ // giờ, trời phía trên, chân trời, ánh sáng trời, n�
 ];
 export const SHOWS = [['rise', 'Xem mặt trời mọc', '🌄'], ['set', 'Xem mặt trời lặn', '🌇']]; // tua nhanh 1 giờ rưỡi trong ~45 giây
 export const PHASES = [['dawn', 'Bình minh', '🌅', 5, 7], ['morning', 'Buổi sáng', '☀️', 7, 11], ['noon', 'Buổi trưa', '🌞', 11, 14], ['afternoon', 'Buổi chiều', '🌤️', 14, 17], ['sunset', 'Hoàng hôn', '🌇', 17, 19], ['night', 'Buổi tối', '🌙', 19, 29]];
-export const WEATHER = { clear: ['Nắng đẹp', '☀️'], rainbow: ['Cầu vồng', '🌈'], cloudy: ['Nhiều mây', '⛅'], rain: ['Mưa', '🌧️'], fog: ['Sương mù', '🌫️'], storm: ['Giông', '⛈️'] };
+export const WEATHER = { ...(sky2() ? { blue: ['Trời trong', '🌤️'] } : {}), clear: ['Nắng đẹp', '☀️'], rainbow: ['Cầu vồng', '🌈'], cloudy: ['Nhiều mây', '⛅'], ...(sky2() ? { overcast: ['Âm u', '☁️'], drizzle: ['Mưa nhỏ', '🌦️'], snow: ['Tuyết', '❄️'] } : {}), rain: ['Mưa', '🌧️'], fog: ['Sương mù', '🌫️'], storm: ['Giông', '⛈️'] };
 const lerpC = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t);
 function sample(h) {
   for (let i = 0; i < KEYS.length - 1; i++) { const a = KEYS[i], b = KEYS[i + 1]; if (h >= a[0] && h <= b[0]) { const t = (h - a[0]) / (b[0] - a[0]); return { top: lerpC(a[1], b[1], t), hor: lerpC(a[2], b[2], t), hemi: a[3] + (b[3] - a[3]) * t, sun: a[4] + (b[4] - a[4]) * t, sunCol: lerpC(a[5], b[5], t) }; } }
@@ -31,9 +37,20 @@ export function autoWeather(d = new Date()) {
   return r < 0.4 ? 'clear' : r < 0.47 ? 'rainbow' : r < 0.7 ? 'cloudy' : r < 0.85 ? 'rain' : r < 0.95 ? 'fog' : 'storm';
 }
 
+// cát dốc xuống nước: sẫm và bóng dần chỗ sóng liếm tới, viền ướt nhấp nhô theo nhịp sóng
+function wetSand() { // cùng chất cát với mặt đất nên không lộ chỗ nối
+  const m = groundMat(), was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (h, r) => { was.call(m, h, r); h.uniforms.uTime = S.uTime; h.uniforms.tW = S.tW; h.uniforms.sHor = S.sHor;
+    h.fragmentShader = 'uniform float uTime; uniform sampler2D tW; uniform vec3 sHor; float sWet = 0.0;\n' + h.fragmentShader.replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+      { vec4 g = texture2D(tW, vGw.xz * 0.23), g2 = texture2D(tW, vGw.zx * 0.041); float e = -0.42 + 0.1 * sin(uTime * 0.55 + vGw.z * 0.35) + (g2.a - 0.5) * 0.34; sWet = 1.0 - smoothstep(e - 0.1, e + 0.22, vGw.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.52, 0.42), sWet * smoothstep(-1.45, -0.8, vGw.y));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.88), (1.0 - smoothstep(0.0, 0.035, abs(vGw.y - e - 0.17))) * smoothstep(0.4, 0.65, g.a) * 0.45); } // rìa bọt khô để lại`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, sHor, sWet * 0.3 * pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), 2.0));\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => key + 'uot'; return m;
+}
+
 export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store }) {
   const cfg = Object.assign({ time: 'real', weather: 'auto' }, store.get('thl.ic3.sky', {}));
   const save = () => store.set('thl.ic3.sky', cfg);
+  const V2 = sky2(), WA = water2(); // trời mới, nước mới: bật riêng từng cái
   const U = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uSunVis: { value: 1 }, uMoon: { value: new THREE.Vector3() }, uMoonVis: { value: 0 } };
   // ---------- vòm trời ----------
   const dome = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), new THREE.ShaderMaterial({ name: 'SkyLinear',
@@ -98,8 +115,8 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
         vec3 N = normalize(vec3((n0-nx)*1.4, 1.0, (n0-nz)*1.4));
         vec3 V = normalize(cameraPosition - vW);
         float shallow = smoothstep(uR+34.0, uR+1.0, r + (noise(vW.xz*0.06)-0.5)*16.0);
-        vec3 deep = mix(vec3(0.02,0.27,0.50), vec3(0.02,0.07,0.16), uNight);
-        vec3 shal = mix(vec3(0.16,0.74,0.76), vec3(0.05,0.18,0.25), uNight);
+        vec3 deep = mix(vec3(0.05,0.46,0.80), vec3(0.02,0.07,0.16), uNight);
+        vec3 shal = mix(vec3(0.24,0.86,0.90), vec3(0.05,0.18,0.25), uNight);
         vec3 col = mix(deep, shal, shallow);
         ${globalThis.THL_LOW ? '' : `{ vec2 cp = vW.xz*0.30 + N.xz*1.5, ci = floor(cp), cf = fract(cp); float c1 = 8.0, c2 = 8.0; for (int j=-1;j<=1;j++) for (int k=-1;k<=1;k++) { vec2 g = vec2(float(j),float(k)), o = vec2(hash(ci+g), hash(ci+g+57.0)); o = 0.5 + 0.4*sin(uTime*0.8 + 6.28*o); float cd = length(g+o-cf); if (cd<c1) { c2=c1; c1=cd; } else if (cd<c2) c2=cd; }
           col += vec3(0.5,0.8,0.68)*pow(1.0-smoothstep(0.0,0.34,c2-c1),2.0)*0.30*shallow*uDay; }`}
@@ -124,14 +141,16 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
   }));
   water.position.y = -0.85; scene.add(water);
   if (W.water) W.water.visible = false;
+  const ocean = WA ? createOcean({ scene, R: ISLAND_R, clear: ISLAND_R - 6 }) : null; if (WA) { scene.remove(water); waterGeo.dispose(); }
+  const sk2 = V2 ? createSky2({ scene, store }) : null; if (V2) for (const o of [dome, sunDisc, stars, ...clouds]) scene.remove(o);
   // ---------- bãi cát dốc xuống biển + sóng vỗ bờ ----------
   const a0 = Math.PI * 0.8, a1 = Math.PI * 1.2;
   {
     const g = new THREE.BufferGeometry(), pos = [], idx = [], SEG = 40, ROWS = 6;
-    for (let i = 0; i <= SEG; i++) for (let j = 0; j <= ROWS; j++) { const a = a0 + ((a1 - a0) * i) / SEG, rr = ISLAND_R - 1 + j * 2.2, y = -Math.pow(j / ROWS, 1.3) * 1.8 + 0.02; pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr); }
-    for (let i = 0; i < SEG; i++) for (let j = 0; j < ROWS; j++) { const k = i * (ROWS + 1) + j; idx.push(k, k + 1, k + ROWS + 1, k + 1, k + ROWS + 2, k + ROWS + 1); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const sand = new THREE.Mesh(g, mat('#f3dfae')); sand.receiveShadow = true; scene.add(sand);
+    for (let i = 0; i <= SEG; i++) for (let j = 0; j <= ROWS; j++) { const a = a0 + ((a1 - a0) * i) / SEG, lip = WA && j === 1, rr = lip ? ISLAND_R + 1.3 : ISLAND_R - 1 + j * 2.2, y = lip ? -0.03 : -Math.pow(j / ROWS, 1.3) * 1.8 + 0.02; /* lip: trùm lên mép nắp đảo màu cỏ */ pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr); }
+    for (let i = 0; i < SEG; i++) for (let j = 0; j < ROWS; j++) { const k = i * (ROWS + 1) + j; if (WA) idx.push(k, k + ROWS + 1, k + 1, k + 1, k + ROWS + 1, k + ROWS + 2); else /* bản cũ úp mặt xuống nên không thấy dốc cát */ idx.push(k, k + 1, k + ROWS + 1, k + 1, k + ROWS + 2, k + ROWS + 1); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); if (WA) { const n = pos.length / 3, c = new THREE.Color(env2() ? GCOL.SAND : '#ffe7b0'); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3)); g.setAttribute('aRoad', new THREE.Float32BufferAttribute(new Float32Array(n).fill(9), 1)); g.setAttribute('aMix', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [0, 0, 1]).flat(), 3)); }
+    const sand = new THREE.Mesh(g, WA ? wetSand() : mat('#f3dfae')); sand.receiveShadow = true; scene.add(sand);
     // dải bọt sóng chạy lên xuống bờ cát
     const fg = new THREE.PlaneGeometry(1, 1, 40, 1); const fp = fg.attributes.position;
     for (let i = 0; i < fp.count; i++) { const u = fp.getX(i) + 0.5, v = fp.getY(i) + 0.5, a = a0 + (a1 - a0) * u; fp.setXYZ(i, a, v, 0); }
@@ -148,7 +167,7 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
         void main(){ float edge = smoothstep(0.0,0.25,vUv.y)*smoothstep(1.0,0.55,vUv.y); float lace = 0.6 + 0.4*sin(vUv.x*9.0 + uTime*1.5 + hash(floor(vUv*vec2(20.0,4.0)))*3.0);
           gl_FragColor = vec4(vec3(1.0)*(1.0-uNight*0.6), edge*lace*0.8*vA); }`,
     }));
-    foam.frustumCulled = false; foam.renderOrder = 1; scene.add(foam);
+    foam.frustumCulled = false; foam.renderOrder = 1; if (!WA) scene.add(foam);
   }
   // ---------- tia nắng chiếu xuống bãi biển ----------
   const rayTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,250,220,0)'); gr.addColorStop(0.35, 'rgba(255,245,200,.55)'); gr.addColorStop(1, 'rgba(255,245,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 256); const h = g.createLinearGradient(0, 0, 64, 0); h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = h; g.fillRect(0, 0, 64, 256); return new THREE.CanvasTexture(c); })();
@@ -169,7 +188,8 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
         gl_Position = projectionMatrix*viewMatrix*vec4(w,1.0); }`,
     fragmentShader: 'uniform float uAmt; varying float vA; void main(){ gl_FragColor = vec4(0.8,0.86,0.97, (0.3+vA*0.5)*uAmt); }',
   }));
-  rain.frustumCulled = false; scene.add(rain);
+  rain.frustumCulled = false; if (!V2) scene.add(rain);
+  let snowFall = null, snowPts = null; if (V2) { snowFall = fall(scene, globalThis.THL_LOW ? 900 : 2400, { box: 60, h: 20, size: 0.3, maxPx: 10, speed: 1.3, sway: 0.6, map: discTex('rgba(255,255,255,1)', 'rgba(255,255,255,.5)'), colors: ['#ffffff'], opacity: 0.95 }); snowPts = scene.children[scene.children.length - 1]; }
   // ---------- đom đóm ban đêm ----------
   const FF = 140, fgeo = new THREE.BufferGeometry(), fpos = [], fph = [];
   for (let i = 0; i < FF; i++) { const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * (ISLAND_R - 18); fpos.push(Math.cos(a) * r, 0.6 + Math.random() * 2.5, Math.sin(a) * r); fph.push(Math.random() * 6.28); }
@@ -190,17 +210,18 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
   const groundM = mat('#8fd46a'), baseGround = new THREE.Color('#8fd46a');
 
   // ---------- trạng thái ----------
-  const st = { rain: 0, fog: 0, cloud: 0, storm: 0, day: 1, night: 0, flash: 0, hour: 12, weather: 'clear', nextBolt: 6 };
-  const hourNow = () => { if (cfg.time === 'rise' || cfg.time === 'set') { const k = ((performance.now() / 1000) % 45) / 45; return cfg.time === 'rise' ? 5.3 + k * 2.2 : 16.9 + k * 2.3; } if (cfg.time !== 'real') return { dawn: 6, morning: 9, noon: 12.5, afternoon: 15.5, sunset: 18, night: 21.5 }[cfg.time] ?? 12; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
-  const weatherNow = () => (cfg.weather === 'auto' ? autoWeather() : cfg.weather);
-  const T = { rain: 0, fog: 0, cloud: 0, storm: 0 };
-  let onThunder = null, snap = true;
+  const st = { rain: 0, fog: 0, cloud: 0, storm: 0, snow: 0, day: 1, night: 0, flash: 0, hour: 12, weather: 'clear', nextBolt: 6 };
+  const hourNow = () => { const t = lock && lock.time ? lock.time : cfg.time; if (typeof t === 'number') return t; return hourOf(t); };
+  const hourOf = (time) => { if (time === 'rise' || time === 'set') { const k = ((performance.now() / 1000) % 45) / 45; return time === 'rise' ? 5.3 + k * 2.2 : 16.9 + k * 2.3; } if (time !== 'real') return { dawn: 6, morning: 9, noon: 12.5, afternoon: 15.5, sunset: 18, night: 21.5 }[time] ?? 12; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+  const weatherNow = () => { const w = lock && lock.weather ? lock.weather : cfg.weather; return w === 'auto' || !WX[w] ? autoWeather() : w; };
+  //          mưa, sương, mây, giông, tuyết
+  const WX = { blue: [0, 0, 0, 0, 0], clear: [0, 0, 0.1, 0, 0], rainbow: [0, 0, 0.1, 0, 0], cloudy: [0, 0, 0.6, 0, 0], overcast: [0, 0, 1, 0, 0], drizzle: [0.35, 0, 0.8, 0, 0], rain: [1, 0, 1, 0, 0], fog: [0, 1, 0.5, 0, 0], storm: [1, 0, 1, 1, 0], snow: [0, 0.15, 0.7, 0, 1] }, WK = ['rain', 'fog', 'cloud', 'storm', 'snow'];
+  let onThunder = null, snap = true, lock = null, warm = 4, snowBase = 0; // lock: thầy cô chọn giờ, thời tiết cho cả lớp
 
   function update(dt, time, focus) {
     const h = hourNow(); st.hour = h; st.weather = weatherNow();
-    const w = st.weather; T.rain = w === 'rain' ? 1 : w === 'storm' ? 1 : 0; T.fog = w === 'fog' ? 1 : 0; T.cloud = w === 'clear' || w === 'rainbow' ? 0.1 : w === 'cloudy' ? 0.6 : w === 'fog' ? 0.5 : 1; T.storm = w === 'storm' ? 1 : 0;
-    const k = snap ? 1 : Math.min(1, dt * 0.5); snap = false; for (const x of ['rain', 'fog', 'cloud', 'storm']) st[x] += (T[x] - st[x]) * k;
-    const s = sample(h);
+    const w = st.weather, k = snap ? 1 : Math.min(1, dt * 0.5); snap = false; WK.forEach((x, i) => { st[x] += ((dev[x] ?? WX[w][i]) - st[x]) * k; }); if (dev.cloud !== undefined) st.cloud = dev.cloud;
+    const p2 = V2 || WA ? sample2(h) : null, s = V2 ? { top: p2.top, hor: p2.hor, hemi: p2.hemi * 1.28, sun: p2.sun * 1.34, sunCol: p2.sunCol } : sample(h);
     // mặt trời đi từ đông (6h) qua đỉnh (12h) tới tây (18h); trăng ngược lại
     const ang = ((h - 6) / 12) * Math.PI, sunDir = new THREE.Vector3(Math.cos(ang) * 0.9, Math.sin(ang), 0.35).normalize();
     const moonA = ((h - 18 + (h < 6 ? 24 : 0)) / 12) * Math.PI, moonDir = new THREE.Vector3(Math.cos(moonA) * 0.8, Math.max(0.15, Math.sin(moonA)), -0.4).normalize();
@@ -222,11 +243,12 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
     dome.position.copy(focus); stars.position.copy(focus); stars.material.opacity = st.night * (1 - st.cloud) * 0.9;
     scene.fog.color.copy(hor); scene.fog.near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(80, 45, st.rain), 24, st.fog); scene.fog.far = THREE.MathUtils.lerp(THREE.MathUtils.lerp(200, 150, st.rain), 115, st.fog); /* vẫn thấy rõ quanh nhân vật dù camera kéo xa (trước: sương 4–44 m → trắng xoá) */
     { const k = globalThis.THL_FAR || 1; scene.fog.near *= k; scene.fog.far *= k; } /* mức đồ hoạ thấp: sương gần hơn → vẽ ít vật ở xa (perf.js) */
+    if (p2) feedSky(st, time, p2, sunDir, moonDir, scene.fog, U.uSunVis.value, V2 ? null : { top, hor }); if (V2) { scene.fog.color.copy(S.sHor.value); hor.copy(S.sHor.value); top.copy(S.sTop.value); st.haze = p2.haze; }
     // ánh sáng: ban ngày là nắng, ban đêm là trăng (xanh nhạt)
     const dim = 1 - st.cloud * 0.3 - st.rain * 0.45;
-    hemi.intensity = (s.hemi * (1 - st.rain * 0.42 - st.cloud * 0.1) + st.flash * 2.5);
+    hemi.intensity = (s.hemi * (1 - st.rain * 0.42 - st.cloud * 0.1) + st.flash * (V2 ? 0.8 : 2.5)); // trời mới: chớp dịu, không loé trắng màn hình
     hemi.color.copy(new THREE.Color('#ffffff').lerp(s.sunCol, 0.35 * (1 - st.night)).lerp(new THREE.Color('#9db4ff'), st.night * 0.7).lerp(new THREE.Color('#9aa6b2'), st.rain * 0.5));
-    hemi.groundColor.copy(new THREE.Color('#b0a25c') /* nắng hắt từ đồng cỏ: ấm */.multiplyScalar(0.4 + st.day * 0.6));
+    hemi.groundColor.copy(new THREE.Color('#d8d6da') /* nắng hắt sáng: mặt khuất không tối */.multiplyScalar(0.4 + st.day * 0.6));
     const useSun = sunDir.y > 0.02, dir = useSun ? sunDir : moonDir;
     sun.intensity = useSun ? s.sun * dim * (1 - st.fog * 0.5) : 0.35 * (1 - st.cloud * 0.6);
     sun.color.copy(useSun ? s.sunCol : new THREE.Color('#9fb7ff'));
@@ -234,24 +256,26 @@ export function createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat, store 
     renderer.toneMappingExposure = 1;
     // nước
     WU.uTime.value = time; WU.uSunDir.value.copy(sunDir); WU.uSunCol.value.copy(s.sunCol); WU.uSky.value.copy(hor.clone().lerp(top, 0.4)); WU.uFog.value.copy(hor); WU.uFogNear.value = scene.fog.near; WU.uFogFar.value = scene.fog.far; WU.uDay.value = st.day * U.uSunVis.value; WU.uRain.value = st.rain; WU.uMoon.value.copy(moonDir); WU.uNight.value = st.night;
+    if (ocean) ocean.update(focus);
+    if (sk2) { sk2.update(dt, st, focus, warm > 0); sk2.PR(renderer.getPixelRatio()); snowPts.visible = warm > 0 || (st.snow > 0.03 && !snowBase); if (snowPts.visible) { snowPts.material.uniforms.uOp.value = 0.95 * st.snow; snowFall(dt, time, focus.x, focus.z, renderer.getPixelRatio()); } SNOW.value = Math.max(snowBase, st.snow * 0.9); if (warm > 0) warm--; }
     // mây trôi
     cloudM.color.copy(new THREE.Color('#ffffff').lerp(new THREE.Color('#6f7a86'), st.rain * 0.8 + st.storm * 0.2).multiplyScalar(0.35 + st.day * 0.65));
     cloudM.opacity = 0.35 + st.cloud * 0.6;
-    clouds.forEach((c, i) => { c.position.x += c.userData.v * dt * (1 + st.storm * 3); if (c.position.x > 180) c.position.x = -180; c.visible = i < 4 + st.cloud * 12; c.position.y = 48 - st.rain * 12 + (i % 4) * 4; });
+    if (!V2) clouds.forEach((c, i) => { c.position.x += c.userData.v * dt * (1 + st.storm * 3); if (c.position.x > 180) c.position.x = -180; c.visible = i < 4 + st.cloud * 12; c.position.y = 48 - st.rain * 12 + (i % 4) * 4; });
     // tia nắng: sáng hoặc chiều, trời quang
-    const rayV = Math.min(1, st.day * 1.2) * (1 - st.cloud * 0.8) * (1 - st.rain) * (1 - st.fog) * 0.9;
+    const rayV = V2 ? 0 : Math.min(1, st.day * 1.2) * (1 - st.cloud * 0.8) * (1 - st.rain) * (1 - st.fog) * 0.9;
     rays.forEach((r) => { r.material.opacity = rayV * (0.45 + 0.55 * Math.sin(time * 0.5 + r.userData.ph) ** 2); r.lookAt(focus.x, r.position.y, focus.z); r.rotateZ(-Math.atan2(sunDir.x * 0.8, Math.max(0.3, sunDir.y)) * 0.6); r.visible = rayV > 0.01; });
     // mưa, chớp
-    RU.uTime.value = time; RU.uC.value.set(focus.x, 0, focus.z); RU.uAmt.value = st.rain; RU.uWind.value = 0.3 + st.storm * 1.2; rain.visible = st.rain > 0.02;
+    RU.uTime.value = time; RU.uC.value.set(focus.x, 0, focus.z); RU.uAmt.value = st.rain; RU.uWind.value = 0.3 + st.storm * 1.2; rain.visible = !V2 && st.rain > 0.02;
     groundM.color.copy(baseGround).multiplyScalar(1 - st.rain * 0.3);
     if (st.storm > 0.6) { st.nextBolt -= dt; if (st.nextBolt <= 0) { st.nextBolt = 6 + Math.random() * 12; st.flash = 1; if (onThunder) setTimeout(onThunder, 400 + Math.random() * 1200); } }
     st.flash = Math.max(0, st.flash - dt * 4);
     // đèn & đom đóm
     const lampOn = THREE.MathUtils.clamp(st.night * 1.3 + st.rain * 0.4 + st.fog * 0.4, 0, 1);
-    lampM.emissiveIntensity = 0.3 + lampOn * 2.2; const gk = globalThis.THL_LOW ? 1 : 0.32; /* đã có quầng sáng hậu kỳ thì vẽ quầng giả nhạt đi */ lampGlowM.opacity = lampOn * 0.55 * gk; haloM.opacity = lampOn * 0.8 * gk;
+    lampM.emissiveIntensity = 0.3 + lampOn * 2.2; const gk = (globalThis.THL_LOW ? 1 : 0.32) * (LIGHT2 ? 0.4 : 1); /* đã có quầng sáng hậu kỳ thì vẽ quầng giả nhạt đi */ lampGlowM.opacity = lampOn * 0.55 * gk; haloM.opacity = lampOn * 0.8 * gk;
     FFU.uAmt.value = st.night * (1 - st.rain);
     return st;
   }
   const label = () => { const p = phaseOf(st.hour), w = WEATHER[st.weather]; const hh = Math.floor(st.hour), mm = Math.floor((st.hour - hh) * 60); return { clock: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, phase: p[1], icon: st.night > 0.6 && st.weather === 'clear' ? '🌙' : w[1], weather: w[0] }; };
-  return { update, label, get cfg() { return cfg; }, set(k, v) { cfg[k] = v; save(); snap = true; }, get st() { return st; }, set onThunder(f) { onThunder = f; } };
+  return { update, label, get cfg() { return cfg; }, ocean, sk2, dev, get lock() { return lock; }, setLock(v) { if (JSON.stringify(v) !== JSON.stringify(lock)) { lock = v; snap = !V2; } }, set snowBase(v) { snowBase = v; SNOW.value = v; }, set(k, v) { cfg[k] = v; save(); snap = !V2 || k === 'time'; /* trời mới: thời tiết chuyển dần */ }, jump() { snap = true; warm = 2; }, get st() { return st; }, set onThunder(f) { onThunder = f; } };
 }

@@ -23,26 +23,30 @@ const okUser = (u) => /^[a-z0-9]{3,40}$/.test(u);
 
 // ---------- đọc tệp Excel (.xlsx) không cần thư viện: lấy trang tính đầu tiên ----------
 // mọi hàng của trang tính đầu tiên (mảng chuỗi) – dùng cho nhập tài khoản và nhập đề từ Excel
-function xlsxRows(buf, unzipEntry) {
-  const dec = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
-  const ss = unzipEntry(buf, 'xl/sharedStrings.xml'), strs = [];
-  if (ss) for (const m of ss.toString('utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)) strs.push(dec([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join('')));
-  // shortcut: chỉ đọc sheet1.xml (trang đầu tiên khi tạo bằng Excel/Google Sheets); tệp đổi thứ tự trang thì cần đọc workbook.xml.rels
-  const sh = unzipEntry(buf, 'xl/worksheets/sheet1.xml'); if (!sh) throw new Error('Không phải tệp Excel (.xlsx)');
-  const rows = [];
-  for (const rm of sh.toString('utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
-    const row = [];
-    for (const cm of rm[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+// n: số thứ tự hàng đúng như trong Excel (để báo lỗi từng dòng); img: ảnh chèn trong trang, theo hàng chứa góc trên trái của ảnh
+function xlsxFull(buf, unzipEntry) {
+  const dec = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
+  const txt = (p) => { const b = unzipEntry(buf, p); return b ? b.toString('utf8') : ''; }, rels = (p) => { const k = p.lastIndexOf('/'), o = {}; for (const m of txt(`${p.slice(0, k)}/_rels/${p.slice(k + 1)}.rels`).matchAll(/<Relationship\b[^>]*>/g)) { const g = (a) => (m[0].match(new RegExp(`\\b${a}="([^"]*)"`)) || [])[1] || ''; const t = g('Target'), P = t.startsWith('/') ? [] : p.slice(0, k).split('/'); for (const x of t.split('/')) if (x === '..') P.pop(); else if (x && x !== '.') P.push(x); o[g('Id')] = { t: g('Type'), p: P.join('/') }; } return o; };
+  const strs = [...txt('xl/sharedStrings.xml').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => dec([...m[1].replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join('')));
+  // trang tính đứng đầu trong Excel, không phải tệp sheet1.xml (đổi thứ tự trang thì hai cái khác nhau)
+  const id = (txt('xl/workbook.xml').match(/<sheet\b[^>]*\br:id="([^"]+)"/) || [])[1], first = id && (rels('xl/workbook.xml')[id] || {}).p, file = first && unzipEntry(buf, first) ? first : 'xl/worksheets/sheet1.xml', sh = txt(file); if (!sh) throw new Error('Không phải tệp Excel (.xlsx)');
+  const rows = []; let last = 0;
+  for (const rm of sh.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const row = [], n = +((rm[1].match(/\br="(\d+)"/) || [])[1] || last + 1); last = n;
+    for (const cm of (rm[2] || '').matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attr = cm[1], body = cm[2] || '', ref = (attr.match(/r="([A-Z]+)\d+"/) || [])[1]; if (!ref) continue;
-      const col = [...ref].reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0) - 1, t = (attr.match(/t="(\w+)"/) || [])[1];
+      const col = [...ref].reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0) - 1, t = (attr.match(/\bt="(\w+)"/) || [])[1]; if (col > 200) continue;
       let v = ''; const vm = body.match(/<v>([\s\S]*?)<\/v>/);
-      if (t === 's' && vm) v = strs[+vm[1]] || ''; else if (t === 'inlineStr') v = dec([...body.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join('')); else if (vm) v = dec(vm[1]);
+      if (t === 's' && vm) v = strs[+vm[1]] || ''; else if (t === 'inlineStr') v = dec([...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join('')); else if (vm) v = dec(vm[1]);
       row[col] = String(v).trim();
     }
-    if (row.some((x) => x)) rows.push(Array.from(row, (x) => x || ''));
+    if (row.some((x) => x)) rows.push({ n, c: Array.from(row, (x) => x || '') });
   }
-  return rows;
+  const img = {};
+  try { for (const R of Object.values(rels(file))) if (/\/drawing$/.test(R.t)) { const D = rels(R.p); for (const m of txt(R.p).matchAll(/<(?:\w+:)?(?:one|two)CellAnchor[\s\S]*?<\/(?:\w+:)?(?:one|two)CellAnchor>/g)) { const r = +((m[0].match(/<(?:\w+:)?from>[\s\S]*?<(?:\w+:)?row>(\d+)</) || [])[1] ?? -1) + 1, e = (m[0].match(/r:embed="([^"]+)"/) || [])[1], p = e && D[e] && D[e].p, b = r > 0 && p && /\.(png|jpe?g|gif|webp)$/i.test(p) ? unzipEntry(buf, p) : null; if (b && b.length < 8e6 && !img[r]) img[r] = `data:image/${/\.jpe?g$/i.test(p) ? 'jpeg' : p.split('.').pop().toLowerCase()};base64,${b.toString('base64')}`; } } } catch {}
+  return { rows, img };
 }
+const xlsxRows = (buf, unzipEntry) => xlsxFull(buf, unzipEntry).rows.map((r) => r.c);
 // mọi loại bảng tính: .xlsx hoặc .xls (Excel 97–2003)
 const sheetRows = (buf, unzipEntry) => (isXls(buf) ? xlsRows(buf) : xlsxRows(buf, unzipEntry));
 // ngày sinh: số sê-ri Excel (41678) hoặc chữ "8/2/2014" → "08/02/2014"
@@ -66,6 +70,13 @@ function readXlsx(buf, unzipEntry) {
     return { name: (r[col.name] || '').replace(/\s+/g, ' ').trim(), cls: (col.cls >= 0 ? r[col.cls] || '' : tcls).toUpperCase().trim() || tcls, school: col.school >= 0 ? (r[col.school] || '').trim() : '', dob: d,
       pw: (col.pw >= 0 ? (r[col.pw] || '').trim() : '') || d.replace(/\//g, '') }; // không có cột mật khẩu → mật khẩu là ngày sinh (vd 08022014)
   }).filter((r) => r.name && /\s/.test(r.name));
+}
+
+// hồ sơ gửi lên mạng tối đa 60.000 ký tự. Cắt ngang chuỗi JSON thì lần sau đọc không được: bỏ bớt phần phụ, vẫn dài thì thôi không gửi, bản trên mạng còn nguyên
+function fitProf(p, max = 60000) {
+  let s = JSON.stringify(p); if (s.length <= max) return s; p = { ...p }; if (p.home) p.home = { ...p.home, prev: undefined };
+  for (const n of [200, 60, 20]) { for (const k of ['passLog', 'arenaWins']) if (Array.isArray(p[k])) p[k] = p[k].slice(-n); s = JSON.stringify(p); if (s.length <= max) return s; }
+  throw new Error('Hồ sơ quá dài');
 }
 
 const sigOf = (a) => [a.name, a.cls, a.school, a.h].join('|'); // đổi tên/lớp/trường/mật khẩu → cần đưa lên mạng lại
@@ -170,10 +181,10 @@ class Accounts {
   bagLoad(u) { return readJSON(this.bagFile(u), {}); }
   // bài làm ở nhà: không gửi được về máy GV qua LAN → lưu lên mạng để GV lớp mình thấy (máy GV vẫn chấm lại khi nhận)
   async resPush(u, rec) { if (!u || u.startsWith('g_') || this.sess !== u) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); const j = JSON.stringify(rec); if (j.length >= 40000) return false; await fb.put(`res/${SID}/${u}/${Date.now().toString(36)}_${String(rec.id).replace(/[^\w-]/g, '').slice(0, 40)}`, { s: Math.max(0, Math.min(1000, Math.round(+rec.score || 0))), at: { '.sv': 'timestamp' }, j }, 8000); return true; } catch { return false; } } // at = giờ máy chủ: máy HS sai đồng hồ vẫn không lọt bài khi GV kéo theo mốc 'at'
-  async profPush(u, h, prof, look, bag) { const g = this.gfb(u); if (g) { try { await g.put(`gprof/${u.slice(2)}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } } if (u.startsWith('g_')) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); if (this.sess !== u) return false; await fb.patch(`prog/${SID}/${u}`, { p: JSON.stringify(prof).slice(0, 60000), l: look ? JSON.stringify(look) : '', t: Date.now(), ...(bag ? { d: JSON.stringify(bag) } : {}) }, 10000); return true; } catch { return false; } }
+  async profPush(u, h, prof, look, bag) { const g = this.gfb(u); if (g) { try { await g.put(`gprof/${u.slice(2)}`, { p: fitProf(prof), l: look ? JSON.stringify(look) : '', t: Date.now() }, 6000); return true; } catch { return false; } } if (u.startsWith('g_')) return false; const fb = this.fbc(); if (!fb) return false; try { await fb.signIn(); if (this.sess !== u) return false; await fb.patch(`prog/${SID}/${u}`, { p: fitProf(prof), l: look ? JSON.stringify(look) : '', t: Date.now(), ...(bag ? { d: JSON.stringify(bag) } : {}) }, 10000); return true; } catch { return false; } }
 }
 
-module.exports = { cid, classKey, Accounts, readXlsx, xlsxRows, sheetRows, accHash, sesKey };
+module.exports = { fitProf, cid, classKey, Accounts, readXlsx, xlsxRows, xlsxFull, sheetRows, accHash, sesKey };
 
 // tự kiểm tra: băm ổn định, không phân biệt hoa thường tên đăng nhập
 console.assert(accHash('26ALnvhung', '123456') === accHash('26alnvhung', '123456') && accHash('a', '1') !== accHash('a', '2'), 'accHash');

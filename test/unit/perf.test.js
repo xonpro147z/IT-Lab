@@ -13,10 +13,14 @@ test('chọn "Đẹp" mà máy không kịp thì vẫn tự hạ tới khi đủ
     assert.ok(heavy(base)(g.level) <= 16.7, `${pref} ${base} ms: mức ${g.level}`);
   }
 });
-test('không nhấp nháy: ở lâu thì số lần đổi mức rất ít', () => { const g = createGov({ start: 1, best: 0 }); assert.ok(run(g, heavy(25), 600) <= 9); });
-test('máy khoẻ được nâng tới trần, không vượt trần', () => { const [s, b] = rangeOf('auto', false, false), g = createGov({ start: s, best: b }); run(g, () => 5, 120); assert.equal(g.level, b); });
+test('dò xong là đứng yên: chơi 10 phút không đổi mức thêm lần nào', () => { const g = createGov({ start: 1 }); run(g, heavy(35), 20); assert.ok(g.settled); assert.equal(run(g, heavy(35), 600), 0); });
+test('đang chơi mà tụt hẳn thì mới hạ, mỗi lần một bậc, cách nhau ít nhất 20 giây', () => { const g = createGov({ start: 1 }); run(g, () => 12, 30); assert.equal(run(g, () => 30, 5), 1); assert.ok(run(g, () => 30, 15) === 0); });
+test('máy khoẻ: đứng yên cả buổi, báo dư sức để lần sau thử đẹp hơn', () => { const g = createGov({ start: 2, best: 1 }); assert.equal(run(g, () => 5, 120), 0); assert.ok(g.settled && g.easy); });
 test('màn hình 30 Hz: hạ hết cũng không nhanh hơn → trả lại hình đẹp và thôi chỉnh', () => { const g = createGov({ start: 1, best: 0 }); run(g, () => 33, 30); assert.ok(g.locked); assert.equal(g.level, 1); });
 test('bỏ qua khung giật lẻ khi vừa mở lại cửa sổ', () => { const g = createGov({ start: 1, best: 0 }); for (let i = 0; i < 50; i++) g.tick(900); assert.equal(g.level, 1); });
 test('màn 144 Hz không bị coi là hụt', () => { const g = createGov({ start: 2, best: 1 }); for (let i = 0; i < 3000; i++) g.tick(6.9); assert.ok(g.level <= 2); });
 test('mức sau không bao giờ nặng hơn mức trước', () => { for (let i = 1; i < LEVELS.length; i++) for (const k of ['pr', 'post', 'det', 'far', 'npc']) assert.ok(LEVELS[i][k] <= LEVELS[i - 1][k], k + i); });
-test('đang xoay camera hay đang đi thì không nâng mức, đứng yên mới nâng', () => { const g = createGov({ start: 3, best: 1 }); for (let i = 0; i < 2000; i++) g.tick(16.7, true); assert.equal(g.level, 3); for (let i = 0; i < 60; i++) g.tick(16.7); assert.equal(g.level, 2); });
+test('máy khoẻ luôn bắt đầu nét, máy yếu giữ mức nhẹ như cũ', () => {
+  assert.equal(LEVELS[rangeOf('low', false, false)[0]].pr, 1); assert.equal(LEVELS[rangeOf('auto', false, false)[0]].pr, 1.5);
+  assert.deepEqual(rangeOf('low', true, true), [6, 5]); assert.deepEqual(rangeOf('low', true, false), [5, 5]); assert.deepEqual(rangeOf('auto', true, false), [5, 4]); assert.deepEqual(rangeOf('auto', true, true), [6, 4]);
+});
