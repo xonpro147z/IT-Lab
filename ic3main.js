@@ -159,7 +159,7 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:bag:save', (_e, { u, bag }) => accounts.bagSave(u, bag));
   ipcMain.handle('ic3:bag:load', (_e, u) => accounts.bagLoad(u));
   // nộp bài: gửi máy GV qua LAN; không gặp máy GV (ở nhà, mất mạng LAN) thì lưu thêm lên mạng để GV vẫn thấy điểm – bản LAN gửi sau trùng id sẽ bị bỏ
-  ipcMain.handle('ic3:submit', async (_e, r) => { const x = await student.submit(r); if (!x.sent && accounts.sess) x.cloud = await accounts.resPush(accounts.sess, { ...r, u: accounts.sess }); return x; });
+  ipcMain.handle('ic3:submit', async (_e, r) => { const who = accounts.sess, own = String(r.u || (student.cred && student.cred.u) || who || '').toLowerCase(), x = await student.submit(r); if (!x.sent && who && who === accounts.sess && who === own) x.cloud = await accounts.resPush(who, { ...r, u: who }); return x; }); // chốt chủ bài trước khi chờ mạng: em khác đăng nhập giữa chừng không nhận nhầm bài
   ipcMain.handle('ic3:eco', async (_e, d) => { if (!student.cred && !student.tok) return { ok: false, net: true, msg: 'Em cần đăng nhập tài khoản của thầy cô.' }; const r = await student.eco(d); return { ...r, u: student.cred && String(student.cred.u).toLowerCase() }; }); // u: tài khoản đang mở, trang so lại để không hiện nhầm ví
   ipcMain.handle('ic3:hello', (_e, p) => student.hello(p));
   ipcMain.handle('ic3:leaderboard', async (_e, { cls, period, kind }) => { try { return { ok: true, rows: await student.leaderboard(cls, period, kind) }; } catch (e) { return { ok: false, error: String(e.message) }; } });
@@ -463,7 +463,7 @@ function init({ teacher: teacherApp } = {}) {
     const mine = accounts.list(sc).list, us = new Set(mine.map((a) => a.u)), cl = new Set([...(sc.cls || []), ...mine.map((a) => a.cls)].map((x) => String(x).toUpperCase()));
     return teacher.results.filter((r) => (r.u && us.has(r.u)) || cl.has(String(r.class || '').toUpperCase()));
   });
-  ipcMain.handle('ic3:t:delete', (_e, ids) => { const s = new Set(ids); teacher.results = teacher.results.filter((r) => !s.has(r.id)); fs.writeFileSync(teacher.file, JSON.stringify(teacher.results)); return teacher.results.length; });
+  ipcMain.handle('ic3:t:delete', (_e, ids) => teacher.delResults(ids));
   ipcMain.handle('ic3:t:export', async (_e, { name, csv }) => {
     const r = await dialog.showSaveDialog({ defaultPath: name, filters: [{ name: 'Excel (CSV)', extensions: ['csv'] }] });
     if (r.canceled || !r.filePath) return false;

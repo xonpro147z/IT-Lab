@@ -11,6 +11,8 @@ const { regrade, isOfficial, hideAnswers } = require('./grade');
 const { nextRow, boards } = require('./rank');
 const { Keeper } = require('./quiz/keep'), QE = require('./quiz/engine'), { note, stat } = require('./quiz/flow'), { remix } = require('./quiz/hide'), { makeReport } = require('./quiz/report'); // luật từng chế độ, giấu đáp án, cất trận
 
+const { readSafe, writeSafe, Ledger } = require('./safefile');
+
 const HTTP_PORT = 47123, UDP_PORT = 47124, MAGIC = 'TINHOCLAB-IC3';
 
 function lanIPs() {
@@ -152,17 +154,17 @@ class TeacherServer {
   constructor(dataDir, onEvent) {
     this.dir = dataDir; this.onEvent = onEvent || (() => {}); process.on('exit', () => { if (this._rt) this.flushRes(); });
     this.file = path.join(dataDir, 'results.json');
-    this.results = readJSON(this.file, []);
+    this.book = new Ledger(this.file); this.results = this.book.load();
     this.online = new Map(); // key -> {name, class, ip, activity, at}
     this.server = null; this.udp = null; this.beacon = null;
     this.cfg = readJSON(path.join(dataDir, 'teacher.json'), { room: 'Phòng máy', teacher: 'Giáo viên', autoStart: true }); // bật sẵn máy chủ lớp: đề xuất bản tới học sinh ngay
     this.setsFile = path.join(dataDir, 'sets.json');
     this.mediaDir = path.join(dataDir, 'media');
-    this.lib = readJSON(this.setsFile, { sets: [], memes: { ok: [], no: [] } });
+    this.lib = readSafe(this.setsFile, { sets: [], memes: { ok: [], no: [] } });
     this.keep = new Keeper(path.join(dataDir, 'arena-live.json')); try { this.arena = QE.thaw(this.keep.load()); } catch {} if (!this.arena) this.arena = null; else { this.arenaGrader(this.arena); const A = this.arena; if (A.endWhy) setTimeout(() => this.arena === A && this.arenaEnd(A.endWhy), 0); /* máy tắt đúng lúc đang chốt kết quả: chốt tiếp */ } // trận dở khi máy tắt đột ngột
   }
   // ---------- đề do giáo viên soạn ----------
-  saveLib() { writeJSON(this.setsFile, this.lib); }
+  saveLib() { writeSafe(this.setsFile, this.lib); }
   putSet(set) {
     if (!set || !set.id) return null;
     set.updated = Date.now();
@@ -550,18 +552,19 @@ class TeacherServer {
   saveCfg() { writeJSON(path.join(this.dir, 'teacher.json'), this.cfg); }
   get running() { return !!this.server; }
   info() { return { running: this.running, port: HTTP_PORT, ips: lanIPs().map((x) => x.address), room: this.cfg.room, teacher: this.cfg.teacher, count: this.results.length, online: [...this.online.values()].filter((s) => Date.now() - s.at < 60000) }; }
-  // ghi sổ điểm gộp (tối đa 1,5 giây/lần): cả lớp nộp cùng lúc không làm treo máy GV; thoát app thì ghi ngay
+  // sổ điểm: mỗi bài ghi ngay vào nhật ký TRƯỚC khi báo đã nhận (addResult), tệp chính gom sau để cả lớp nộp cùng lúc không làm treo máy GV
   saveRes() { if (this._rt) return; this._rt = setTimeout(() => this.flushRes(), 1500); }
-  flushRes() { clearTimeout(this._rt); this._rt = null; try { writeJSON(this.file, this.results); } catch {} }
+  flushRes() { clearTimeout(this._rt); this._rt = null; try { this.book.pack(this.results); } catch (e) { console.error('Chưa gom được sổ điểm (bài vẫn còn trong nhật ký):', e.message); this._rt = setTimeout(() => this.flushRes(), 15000); this._rt.unref?.(); } }
+  delResults(ids) { const s = new Set(ids); this.results = this.results.filter((r) => !s.has(r.id)); this.flushRes(); return this.results.length; }
   addResult(r, ip) {
     const rec = {
       id: r.id || crypto.randomUUID(), name: normName(r.name), class: normName(r.class).toUpperCase(), school: normName(r.school), level: +r.level === 0 ? 0 : +r.level || 1,
       testId: String(r.testId || ''), testTitle: String(r.testTitle || '').slice(0, 120), mode: String(r.mode || ''), domainId: r.domainId ?? null,
       score: Math.max(0, Math.min(1000, Math.round(+r.score || 0))), correct: +r.correct || 0, total: +r.total || 0, duration: +r.duration || 0, xp: +r.xp || 0,
-      domains: r.domains && typeof r.domains === 'object' ? r.domains : {}, wrong: Array.isArray(r.wrong) ? r.wrong.slice(0, 200).map(String) : [], qids: Array.isArray(r.qids) ? r.qids.slice(0, 200).map(String) : [],
+      domains: r.domains && typeof r.domains === 'object' ? r.domains : {}, wrong: Array.isArray(r.wrong) ? r.wrong.slice(0, 500).map(String) : [], qids: Array.isArray(r.qids) ? r.qids.slice(0, 500).map(String) : [],
       at: +r.at || Date.now(), receivedAt: Date.now(), ip: ip || '',
       u: String(r.u || '').slice(0, 60), setId: String(r.setId || '').slice(0, 60), subject: String(r.subject || '').slice(0, 30), // để lọc theo tài khoản, xem lại bài làm
-      ans: Array.isArray(r.ans) ? JSON.parse(JSON.stringify(r.ans.slice(0, 200))) : undefined,
+      ans: Array.isArray(r.ans) ? JSON.parse(JSON.stringify(r.ans.slice(0, 500))) : undefined,
       hbq: Array.isArray(r.hbq) && r.hbq.length ? r.hbq.slice(0, 200).map((x) => String(x).slice(0, 60)) : undefined, // câu em đã nhờ bảng vẽ
     };
     if (!rec.name || !rec.class) return null;
@@ -574,16 +577,16 @@ class TeacherServer {
     else if (off) Object.assign(rec, { correct: 0, score: 0, xp: 0 }); // đề chính thức mà không chấm được: không tin điểm máy HS
     rec.xp = cl(rec.xp, 1000); rec.duration = cl(rec.duration, 864e5); if (rec.at > Date.now() + 6e4) rec.at = Date.now();
     if (JSON.stringify(rec.domains).length > 5000) rec.domains = {};
-    const pay = () => { const E = rec.u && this.economy(); return E ? E.result(rec, set) : null; }; // gửi lại vẫn gọi: sổ tự bỏ phần đã thưởng, phần lỡ mất vì lỗi ghi thì được bù
-    if (this.results.some((x) => x.id === rec.id)) { Promise.resolve(pay()).catch(() => {}); return 'dup'; } // gửi lại do mất mạng: bỏ qua bản trùng
-    // chống bắn kết quả liên tục bằng id mới: cùng HS + cùng bài trong 5 giây coi là trùng
+    const pay = (dup) => { const E = rec.u && this.economy(); return E ? E.result(rec, set, dup) : null; }; // gửi lại vẫn gọi: sổ tự bỏ phần đã thưởng, phần lỡ mất vì lỗi ghi thì được bù
+    if (this.results.some((x) => x.id === rec.id)) { Promise.resolve(pay(true)).catch(() => {}); return 'dup'; } // gửi lại do mất mạng: bỏ qua bản trùng
+    // chống bắn kết quả liên tục bằng id mới: cùng HS + cùng bài LÀM XONG trong 5 giây coi là trùng. So giờ làm chứ không so giờ nhận: máy vừa có mạng lại gửi bù nhiều lượt liền nhau, lượt nào cũng là bài thật
     const who = (rec.u || rec.name.toLowerCase()) + '|' + rec.class + '|' + rec.testId + '|' + rec.mode;
     if (ip === 'cloud') rec.via = 'home'; // bài làm ở nhà, kéo về từ mạng
-    if (ip !== 'cloud' && this.results.some((x) => rec.receivedAt - x.receivedAt < 5000 && (x.u || x.name.toLowerCase()) + '|' + x.class + '|' + x.testId + '|' + x.mode === who)) return 'dup';
+    if (ip !== 'cloud' && this.results.some((x) => Math.abs(rec.at - x.at) < 5000 && rec.receivedAt - x.receivedAt < 60000 && (x.u || x.name.toLowerCase()) + '|' + x.class + '|' + x.testId + '|' + x.mode === who)) return 'dup';
     // đề chính thức: chỉ báo điểm cho HS tối đa `tries` lần (mặc định 3) – chống dò đáp án bằng nộp thử
     // shortcut: tên/lớp do HS khai nên đổi tên vẫn nộp thêm được (GV thấy hết trong sổ), khi có phiên LAN theo tài khoản thì khoá theo u
     if (off && g) { const n = this.results.filter((x) => x.setId === rec.setId && x.graded && (x.u || x.name.toLowerCase()) + '|' + x.class === (rec.u || rec.name.toLowerCase()) + '|' + rec.class).length; rec.show = n < (+set.tries || 3); }
-    this.results.push(rec); this.saveRes();
+    this.book.add(rec); this.results.push(rec); this.saveRes(); // ghi không được thì ném lỗi: máy em giữ bài lại gửi sau
     this.onEvent('result', rec); const p = pay(); if (p) { p.catch((e) => console.error('Thưởng bài:', e)); (this.paid = this.paid || new WeakMap()).set(rec, p); }
     return rec;
   }
@@ -707,7 +710,7 @@ class TeacherServer {
         const name = normName(d.name), cls = normName(d.class).toUpperCase();
         if (name && cls) { this.online.set(name.toLowerCase() + '|' + cls, { name, class: cls, ip, activity: String(d.activity || '').slice(0, 120), at: Date.now() }); this.onEvent('online', this.info().online); }
         if (u.pathname === '/api/hello') return json(200, { ok: true });
-        const r = this.addResult(d, ip), x = typeof r === 'object' ? r : r === 'dup' ? this.results.find((y) => y.id === d.id) : null;
+        let r; try { r = this.addResult(d, ip); } catch (e) { console.error('Không ghi được sổ điểm:', e); this.onEvent('error', 'Máy này không ghi được sổ điểm (ổ đĩa đầy?). Bài của học sinh vẫn giữ ở máy các em.'); return json(500, { ok: false, io: true }); } const x = typeof r === 'object' ? r : r === 'dup' ? this.results.find((y) => y.id === d.id) : null;
         const out = { ok: !!r, g: x && x.graded && x.show !== false ? { correct: x.correct, total: x.total, score: x.score, xp: x.xp } : null }, pay = r && typeof r === 'object' && this.paid && this.paid.get(r);
         if (!pay) return json(r ? 200 : 400, out); pay.then((e) => json(200, { ...out, eco: e && e.ok && r.show !== false ? { a: e.a, why: e.why } : undefined }), () => json(200, out)); // ghi sổ Coin xong mới trả lời
       });
@@ -722,7 +725,7 @@ class StudentClient {
   constructor(dataDir, onEvent) {
     this.dir = dataDir; this.onEvent = onEvent || (() => {});
     this.outboxFile = path.join(dataDir, 'outbox.json');
-    this.outbox = readJSON(this.outboxFile, []);
+    this.outbox = readSafe(this.outboxFile, []);
     this.cfg = readJSON(path.join(dataDir, 'client.json'), { manualHost: '' });
     this.teacher = null; // {host, port, room, teacher, at}
     this.sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
@@ -769,7 +772,7 @@ class StudentClient {
   async submit(result) {
     result.id = result.id || crypto.randomUUID(); if (!result.u && this.cred) result.u = String(this.cred.u).toLowerCase(); // ghi rõ bài của ai: máy dùng chung, em sau đăng nhập không nhận nhầm
     this.outbox.push(result); if (this.outbox.length > 500) this.outbox.splice(0, this.outbox.length - 500); // shortcut: chỉ giữ 500 bài chờ gửi mới nhất – máy để lâu không gặp máy GV mất bài cũ nhất (bài đã có bản trên mạng nếu em đăng nhập)
-    writeJSON(this.outboxFile, this.outbox);
+    writeSafe(this.outboxFile, this.outbox);
     await this.flush();
     return { sent: !this.outbox.some((r) => r.id === result.id), g: (this.graded || {})[result.id] || null, eco: (this.coin || {})[result.id] || null, status: this.status() };
   }
@@ -782,9 +785,9 @@ class StudentClient {
         const u = r.u && String(r.u).toLowerCase(); let tok; // bài của em đã rời máy: mượn phiên riêng của đúng em đó (mã băm đã lưu lúc em đăng nhập), không có thì chờ em quay lại
         if (u && u !== me) { if (!toks.has(u)) { const c = readJSON(path.join(this.dir, 'login-cache.json'), {})[u], l = c && c.h ? await this.request0('POST', '/api/login', { u, h: c.h }) : null; toks.set(u, l && l.tok); } tok = toks.get(u); if (!tok) continue; }
         const res = tok ? await this.request0('POST', '/api/result', r, 4000, tok) : await this.request('POST', '/api/result', r);
-        if (!res.ok && res.ok !== false) { if (res.who) continue; break; }
+        if (res.ok !== true) { if (res.auth && !tok) break; continue; } // chỉ bỏ khỏi hàng chờ khi máy thầy cô nhận thật: hết phiên, không ghi được, bài của em khác đều giữ lại
         if (res.g) (this.graded = this.graded || {})[r.id] = res.g; if (res.eco) (this.coin = this.coin || {})[r.id] = res.eco;
-        this.outbox = this.outbox.filter((x) => x !== r); writeJSON(this.outboxFile, this.outbox);
+        this.outbox = this.outbox.filter((x) => x !== r); writeSafe(this.outboxFile, this.outbox);
       }
     } catch { /* mất kết nối: giữ lại để gửi sau */ }
     this.flushing = false; this.emit();

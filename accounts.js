@@ -84,7 +84,7 @@ class Accounts {
   constructor(dir, { cloudConf, Fb, student }) {
     this.file = path.join(dir, 'accounts.json'); this.cache = path.join(dir, 'login-cache.json'); this.dir = dir;
     this.cloudConf = cloudConf; this.Fb = Fb; this.student = student; this.fb = null;
-    this.data = readJSON(this.file, { school: '', list: [] });
+    this.data = require('./safefile').readSafe(this.file, { school: '', list: [] });
   }
   // giáo viên chỉ thấy học sinh mình phụ trách: do mình tạo (t) hoặc thuộc lớp mình dạy; quản trị viên thấy cả trường
   static vis(a, sc) { return !sc || sc.all || a.t === sc.u || (sc.cls || []).map(cid).includes(classKey(a.school, a.cls)); }
@@ -102,7 +102,7 @@ class Accounts {
       out.push({ u, name: String(a.name || '').slice(0, 60), cls: String(a.cls || '').toUpperCase().slice(0, 12), school: String(a.school || school || '').slice(0, 60), pw, h: accHash(u, pw), dob: String(a.dob || (old.get(u) || {}).dob || '').slice(0, 12), t: a.t || (old.get(u) || {}).t || (sc && sc.u) || '', created: (old.get(u) || {}).created || Date.now(), pub: (old.get(u) || {}).pub || '' });
     }
     const removed = [...old.keys()].filter((u) => !seen.has(u));
-    this.data = { school: String(school || this.data.school || '').slice(0, 60), list: [...keep, ...out] }; writeJSON(this.file, this.data);
+    this.data = { school: String(school || this.data.school || '').slice(0, 60), list: [...keep, ...out] }; require('./safefile').writeSafe(this.file, this.data, 2);
     this.publish(out, removed).catch(() => {});
     return { ok: true, n: out.length };
   }
@@ -113,7 +113,7 @@ class Accounts {
     for (const a of list) { // hồ sơ (có lớp) trước, khoá đăng nhập sau: luật chỉ cho GV đặt mật khẩu HS thuộc lớp mình phụ trách
       try { await fb.put(`sacc/${SID}/${a.u}`, { n: a.name, c: a.cls, k: classKey(a.school, a.cls), s: a.school, at: Date.now() }); await fb.put(`spw/${SID}/${a.u}`, sesKey(a.u, a.pw)); ok.add(a.u); } catch { fail.push(a.u); }
     }
-    if (ok.size) { for (const x of this.data.list) if (ok.has(x.u)) x.pub = sigOf(x); writeJSON(this.file, this.data); }
+    if (ok.size) { for (const x of this.data.list) if (ok.has(x.u)) x.pub = sigOf(x); require('./safefile').writeSafe(this.file, this.data, 2); }
     for (const u of removed) { await fb.del(`rank/${SID}/${u}`).catch(() => {}); await fb.del(`spw/${SID}/${u}`).catch(() => {}); await fb.del(`sacc/${SID}/${u}`).catch(() => {}); }
     return { ok: true, sent: list.length - fail.length, fail }; // fail: HS lớp không thuộc GV này (hoặc luật cũ)
   }
