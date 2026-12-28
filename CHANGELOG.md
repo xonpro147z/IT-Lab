@@ -6,6 +6,7 @@
 - **Điện thoại của thầy cô**: ghép bằng mã, xem cả lớp, giao bài, nhắn, tạm dừng máy học sinh, điều khiển trò chơi. Có màn chiếu riêng cho lớp.
 - **Cảm ứng**: cần di chuyển, xoay, phóng to, lái xe, chỉnh cỡ nút, tay trái. Phần học và Đấu trường xếp lại cho điện thoại.
 - **Bản web chạy riêng** cho máy chủ, cài như ứng dụng khi có HTTPS.
+- **Bộ cài Giáo viên** nặng hơn trước vì mang đủ Scratch và phòng lập trình cho học sinh mở qua web.
 - **Sửa**: lời mời vào phòng thi không còn đè lên khi em đã vào bằng mã.
 
 ## 2.23.0 – Học IC3 qua trải nghiệm

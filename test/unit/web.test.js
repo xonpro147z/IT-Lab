@@ -52,3 +52,4 @@ test('ghép nối: phải có mã, phải được máy chính cho phép, đăng
     P.code(); for (let i = 0; i < 10; i++) { w.hit.clear(); await post('pair', { code: 'x' }); } assert.equal(P.info().code, null, 'dò mã thì huỷ mã');
   } finally { end(); clearInterval(w.pair.t); }
 });
+test('bộ cài Giáo viên chứa đủ phòng học và tệp máy chủ web', () => { const c = require('../../build/teacher.config.js'), F = c.files || require('../../package.json').build.files; for (const f of ['web.js', 'web-pair.js', 'live-client.js', 'rt-client.js', 'preload.js', 'src/**/*']) assert.ok(F.includes(f), f); assert.ok(!F.some((x) => /^!src\/vendor/.test(x))); });
