@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## Chưa phát hành – Bảng vẽ hiểu đề
+- **Học sinh**: câu dài có nút "Em chưa hiểu đề". Bảng trắng bên phải tự vẽ tình huống trong đề, có tạm dừng, vẽ lại, bút, phóng to. Đề ngắn hiện trước, bấm xem đề gốc.
+- **Ôn luyện** xem thoải mái: sai lần đầu thì bảng mở đúng chỗ cần xem và cho thử lại một lần (+5 XP, câu vẫn vào sổ câu sai). **Thi thử, Kiểm tra** tối đa 3 câu mỗi lượt. Đấu trường và đề kiểm tra chính thức không có bảng.
+- **Thầy cô**: AI vẽ nháp cho câu dài, sửa bằng chat, dán ảnh, hoàn tác, duyệt. Chưa duyệt thì học sinh không thấy; sửa đề hoặc sửa bảng thì phải duyệt lại.
+- 11 câu trong ngân hàng IC3 có bảng soạn sẵn, dùng được khi không có mạng.
+- **Báo cáo**: chi tiết bài làm ghi câu em đã nhờ bảng vẽ và làm đúng hay vẫn sai.
+
 ## 2.21.1 – Năm trò mới cho Sân chơi
 - **Bảng ô tri thức**: các đội chiếm quần đảo bằng câu trả lời đúng. Bàn 3×3 đến 6×6, 2 đến 8 đội, bảy cách thắng, sáu loại đảo đặc biệt. Chơi được chỉ với màn chiếu, không cần máy học sinh.
 - **Kéo co 1vs1**: 24 cặp thi cùng lúc, sáu cách ghép cặp, thử thách bấm nhịp giữa hai hiệp. Thầy cô thấy mọi cặp trên một màn.

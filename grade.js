@@ -25,7 +25,7 @@ function perm(seed, n) {
   return p;
 }
 function hideAnswers(set) {
-  const qs = set.qs.map((q) => { const { a, e, box, ...r } = q; if (q.t === 'order' && Array.isArray(q.items)) r.items = perm(set.id + '|' + q.id, q.items.length).map((k) => q.items[k]); return r; });
+  const qs = set.qs.map((q) => { const { a, e, box, bd, ...r } = q; if (q.t === 'order' && Array.isArray(q.items)) r.items = perm(set.id + '|' + q.id, q.items.length).map((k) => q.items[k]); return r; });
   return { ...set, qs, hidden: true };
 }
 // set: đề trên máy GV; qids/ans: thứ tự câu HS đã làm. Trả null nếu không chấm lại được.

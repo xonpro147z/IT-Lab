@@ -6,6 +6,9 @@ import L2 from './bank-l2.js';
 import { pickQs, noteSeen, whoOf } from './pick.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, isLesson, cover } from './subjects.js';
 import { showLesson, lessonCSS } from './lessonview.js';
+import { mount as mountSketch } from './sketch-view.js';
+import { usable, norm, approve } from './sketch-spec.js';
+import SKETCH from './sketch-bank.js';
 import { TYPE_LABEL, qText, renderQ, isAnswered, isCorrect, answerText, givenText, setToast, showMeme, hideMeme, pickMeme, mediaEl, fmt as rich } from './qrender.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,6 +30,7 @@ export const DOMAINS = [
 ];
 const BANK = { 1: L1, 2: L2 };
 const QBY = Object.fromEntries([...L1, ...L2].map((q) => [q.id, q]));
+for (const id in SKETCH) if (QBY[id]) { QBY[id].bd = norm(SKETCH[id]).bd; approve(QBY[id]); } // bảng vẽ hiểu đề soạn sẵn cho câu trong ngân hàng
 const levelOfQ = (q) => +q.id[0];
 const PASS = 700;
 
@@ -324,7 +328,7 @@ function startNotebook() {
 let S = null, timerIv = null;
 function startQuiz(cfg) {
   clearInterval(timerIv);
-  S = { ...cfg, st: cfg.qs.map(() => ({})), idx: 0, flags: new Set(), checked: [], t0: Date.now(), combo: 0, maxCombo: 0, xp: 0 };
+  S = { ...cfg, sk: new Set(), skOpen: false, skBig: false, st: cfg.qs.map(() => ({})), idx: 0, flags: new Set(), checked: [], t0: Date.now(), combo: 0, maxCombo: 0, xp: 0 };
   if (S.time) timerIv = setInterval(tickTimer, 1000);
   drawPlayer();
 }
@@ -334,8 +338,26 @@ function tickTimer() {
   const t = $('#timer'); if (t) { t.textContent = '⏱ ' + fmt(Math.max(0, left)); t.classList.toggle('low', left <= 60); }
   if (left <= 0) { clearInterval(timerIv); toast('⏰ Hết giờ! Bài làm được nộp tự động.'); finishQuiz(); }
 }
+// ---------- bảng vẽ hiểu đề (sketch-*.js): ôn luyện xem thoải mái, bài kiểm tra tối đa SK_MAX câu mỗi lượt, đề chính thức và đấu trường không có ----------
+const SK_MAX = 3;
+let sketch = null;
+const skOf = (q) => !(S.set && S.set.hidden) && usable(q);
+const skFree = (q) => S.mode !== 'exam' || S.sk.has(q.id);
+const skLabel = (q) => (S.skOpen ? 'Đóng bảng vẽ' : skFree(q) ? (S.sk.has(q.id) ? 'Xem lại bảng vẽ' : 'Em chưa hiểu đề') : S.sk.size < SK_MAX ? `Em chưa hiểu đề (còn ${SK_MAX - S.sk.size} lần)` : 'Hết 3 lần xem bảng vẽ');
+function closeSketch() { if (sketch) sketch.stop(); sketch = null; S.skOpen = false; const P = $('.player'), H = $('.sk-host'); if (H) H.remove(); if (P) P.classList.remove('sk-on', 'sk-big'); }
+function openSketch(from = 0) {
+  const q = S.qs[S.idx], P = $('.player'); if (!P || !skOf(q)) return false;
+  if (!skFree(q) && S.sk.size >= SK_MAX) { toast('Em đã dùng hết 3 lần. Em thử đọc lại đề và tìm từ khoá nhé.'); return false; }
+  S.sk.add(q.id); S.skOpen = true; let H = $('.sk-host'); if (!H) { H = document.createElement('div'); H.className = 'sk-host'; P.appendChild(H); } P.classList.add('sk-on');
+  if (sketch) sketch.stop(); sketch = mountSketch(H, q.bd, { base: q._base, from, onBig: (b) => P.classList.toggle('sk-big', b) }); return true;
+}
+function skButton() { const b = $('#skAsk'), q = S.qs[S.idx]; if (!b) return; b.textContent = skLabel(q); b.onclick = () => { if (S.skOpen) closeSketch(); else openSketch(); skButton(); }; }
+function skShort(q) { // đề ngắn hiện trước khi ôn luyện; lúc kiểm tra thì hiện đề gốc
+  const t = $('.qhead .qt'); if (!t || S.mode === 'exam' || !skOf(q) || !q.bd.short) return; const full = t.innerHTML; let short = true;
+  const put = () => { t.innerHTML = short ? esc(q.bd.short) : full; const b = document.createElement('button'); b.type = 'button'; b.className = 'sk-full'; b.textContent = short ? 'Xem đề gốc' : 'Xem đề ngắn'; b.onclick = () => { short = !short; put(); }; t.appendChild(b); }; put();
+}
 function drawPlayer() {
-  hideMeme();
+  hideMeme(); if (sketch) sketch.stop(); sketch = null; S.skOpen = false;
   const q = S.qs[S.idx], st = S.st[S.idx], exam = S.mode === 'exam';
   activity = `Đang làm: ${S.title} – câu ${S.idx + 1}/${S.qs.length}`;
   const answeredN = S.st.filter((s, i) => isAnswered(S.qs[i], s)).length;
@@ -345,7 +367,7 @@ function drawPlayer() {
     <div class="card qbox">
       <div class="qhead"><span class="num">${S.idx + 1}/${S.qs.length}</span><div class="qt">${qText(q)}</div>${exam ? `<button class="flag ${S.flags.has(S.idx) ? 'on' : ''}" id="flag" title="Đánh dấu để xem lại">🚩</button>` : ''}</div>
       <div class="qbody" id="qbody"></div>
-      <div class="qfoot">${exam ? `<button class="btn ghost" id="prev" ${S.idx ? '' : 'disabled'}>‹ Câu trước</button><span class="sp"></span><button class="btn ghost" id="next" ${S.idx < S.qs.length - 1 ? '' : 'disabled'}>Câu sau ›</button><button class="btn red" id="submit">Nộp bài</button>`
+      <div class="qfoot">${skOf(q) ? '<button class="btn sk-ask" id="skAsk"></button>' : ''}${exam ? `<button class="btn ghost" id="prev" ${S.idx ? '' : 'disabled'}>‹ Câu trước</button><span class="sp"></span><button class="btn ghost" id="next" ${S.idx < S.qs.length - 1 ? '' : 'disabled'}>Câu sau ›</button><button class="btn red" id="submit">Nộp bài</button>`
         : `<span class="muted" id="hint">${q.d ? `${DOMAINS[q.d - 1].icon} ${DOMAINS[q.d - 1].name}` : '📚 Đề của thầy cô'}</span><span class="sp"></span><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> chọn · <kbd>Enter</kbd> kiểm tra / câu tiếp</span><button class="btn" id="check">Kiểm tra</button>`}</div>
     </div>
     <div class="side"><div class="card outline"><h4>Danh sách câu</h4><div class="qgrid">${S.qs.map((qq, i) => { const c = exam ? (isAnswered(qq, S.st[i]) && S.st[i].touched ? 'ans' : '') : S.checked[i] === undefined ? '' : S.checked[i] ? 'ok' : 'no'; return `<button data-i="${i}" class="${c} ${i === S.idx ? 'cur' : ''} ${S.flags.has(i) ? 'fl' : ''}">${i + 1}</button>`; }).join('')}</div>
@@ -355,6 +377,7 @@ function drawPlayer() {
   const body = $('#qbody');
   body.appendChild(renderQ(q, st, () => { st.touched = true; if (exam) refreshGrid(); }));
   if (S.checked[S.idx] !== undefined) { st.locked = true; st.reveal && st.reveal(); showFeedback(q, S.checked[S.idx]); swapToNext(); }
+  skShort(q); skButton();
   if (S.time) tickTimer();
   $('#quit').onclick = async () => { if (await sure('Thoát bài làm?', 'Kết quả bài này sẽ không được lưu.', 'Thoát', true)) { clearInterval(timerIv); hideMeme(); viewHome(); } };
   app.querySelectorAll('.qgrid button').forEach((b) => (b.onclick = () => { S.idx = +b.dataset.i; drawPlayer(); }));
@@ -387,14 +410,21 @@ function checkPractice() {
   const q = S.qs[S.idx], st = S.st[S.idx];
   if (!isAnswered(q, st) || (q.t !== 'order' && !st.touched && q.t !== 'hot')) return toast(q.t === 'multi' ? `Hãy chọn đủ ${q.n} đáp án` : 'Em hãy trả lời trước đã');
   if (q.t === 'hot' && !st.ans) return toast('Hãy bấm vào một vị trí trên hình');
-  const ok = isCorrect(q, st); S.checked[S.idx] = ok; st.locked = true; st.reveal && st.reveal();
+  const ok = isCorrect(q, st), again = !!st.again;
+  // câu có bảng vẽ: sai lần đầu thì xem bảng ở đúng chỗ cần xem rồi thử lại một lần. Câu vẫn vào sổ tay câu sai để ôn sau
+  if (!ok && !again && skOf(q)) {
+    st.again = 1; S.combo = 0; me.wrong[q.id] = (me.wrong[q.id] || 0) + 1; save(); sfx.no(); openSketch(norm(q.bd).bd.see); skButton();
+    const B = $('#qbody'); B.insertAdjacentHTML('beforeend', '<div class="feedback try" role="status"><b>Chưa đúng.</b> Em xem chỗ đang được vẽ trên bảng rồi chọn lại nhé.</div>'); B.scrollTop = B.scrollHeight; const cb = $('#combo'); if (cb) cb.textContent = ''; return;
+  }
+  const old = $('.feedback.try'); if (old) old.remove();
+  S.checked[S.idx] = ok; st.locked = true; st.reveal && st.reveal();
   me.st.answered++;
   if (ok) {
     me.st.correct++; S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo); if (q.t === 'hot') me.st.hotOk++;
-    const gain = 10 + (S.combo >= 3 ? 5 : 0) + (S.combo >= 6 ? 5 : 0); S.xp += gain;
+    const gain = again ? 5 : 10 + (S.combo >= 3 ? 5 : 0) + (S.combo >= 6 ? 5 : 0); S.xp += gain;
     floatXP(`+${gain} XP`, $('#check')); S.combo >= 3 && S.combo % 3 === 0 ? sfx.combo() : sfx.ok();
-    if (me.wrong[q.id]) { delete me.wrong[q.id]; me.st.fixed++; toast('🧠 Đã xoá câu này khỏi sổ tay câu sai'); XP() && XP().bump('fix', 1, me); }
-  } else { S.combo = 0; sfx.no(); me.wrong[q.id] = (me.wrong[q.id] || 0) + 1; }
+    if (me.wrong[q.id] && !again) { delete me.wrong[q.id]; me.st.fixed++; toast('🧠 Đã xoá câu này khỏi sổ tay câu sai'); XP() && XP().bump('fix', 1, me); }
+  } else { S.combo = 0; sfx.no(); if (!again) me.wrong[q.id] = (me.wrong[q.id] || 0) + 1; }
   XP() && XP().bump('quiz', 1, me);
   save();
   showFeedback(q, ok);
@@ -413,7 +443,7 @@ async function finishQuiz() {
   // đề kiểm tra chính thức: máy em không có đáp án, máy giáo viên chấm rồi báo điểm
   const hidden = !!(S.set && S.set.hidden); let G = null, sentH = null, coinH = null;
   if (hidden) {
-    const r = api ? await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, total: S.qs.length, duration: dur, qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => (S.st[i] ? S.st[i].ans ?? null : null)), setId: S.set.id, subject: S.set.subject, u: me.u || undefined, at: Date.now() }).catch(() => null) : null;
+    const r = api ? await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, total: S.qs.length, duration: dur, hbq: [...S.sk], qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => (S.st[i] ? S.st[i].ans ?? null : null)), setId: S.set.id, subject: S.set.subject, u: me.u || undefined, at: Date.now() }).catch(() => null) : null;
     G = r && r.g; coinH = r && r.eco; sentH = !!(r && r.sent); const cl = !!(r && !r.sent && r.cloud);
     if (!G) { toast(sentH ? 'Đã nộp bài. Em đã hết lượt xem điểm – thầy cô sẽ công bố kết quả.' : cl ? 'Đã nộp qua mạng – thầy cô sẽ thấy bài và chấm điểm.' : 'Đã lưu bài làm – bài sẽ tự gửi và được chấm khi kết nối lại máy giáo viên.', 5000); return S.set ? viewSubject() : viewHome(); }
   }
@@ -442,7 +472,7 @@ async function finishQuiz() {
   const L1v = levelInfo(me.xp).lv;
   // gửi kết quả cho giáo viên
   let sent = hidden ? sentH : null, coinR = hidden ? coinH : null;
-  if (api && !hidden) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => ansOf(i)), /* máy thầy cô chấm lại để tính Coin */ setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent ? true : r.cloud ? 'cloud' : false; coinR = r.eco; } catch { sent = false; } }
+  if (api && !hidden) { try { const r = await api.submit({ name: me.name, class: me.class, school: me.school || '', level: S.level, testId: S.key, testTitle: S.title, mode: S.mode, domainId: S.domainId, score, correct, total, duration: dur, xp: S.xp, domains: doms, hbq: [...S.sk], qids: S.qs.map((q) => q.id), ans: S.qs.map((q, i) => ansOf(i)), /* máy thầy cô chấm lại để tính Coin */ setId: S.set ? S.set.id : undefined, subject: S.set ? S.set.subject : undefined, u: me.u || undefined, wrong: S.qs.filter((q, i) => !res[i]).map((q) => q.id), at: Date.now() }); sent = r.sent ? true : r.cloud ? 'cloud' : false; coinR = r.eco; } catch { sent = false; } }
   if (L1v > L0) { sfx.level(); setTimeout(() => toast(`🎉 Lên cấp ${L1v}: ${levelInfo(me.xp).title}!`, 3500), 600); } else if (score >= PASS) sfx.combo();
   newBadges.forEach((b, i) => setTimeout(() => toast(`${b.ic} Mở khoá huy hiệu: ${b.name}`, 3500), 1200 + i * 700));
   viewResult({ score, correct, total, dur, doms, res, sent, newBadges, lvUp: L1v > L0, hidden, eco: coinR });

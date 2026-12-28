@@ -4,6 +4,8 @@ import { renderQ, isAnswered, isCorrect, mediaEl, showMeme, pickMeme, TYPE_LABEL
 import { extractPdf, extractDocx, extractText, extractHtml, csvRows, parseRows, rowsToText, parseQuestions } from './pdfimport.js';
 import { SUBJECTS, GROUPS, OTHER, subjOf, topicOf, isLesson, subjOptions, topicOptions, cover } from './subjects.js';
 import { drawBank, metaFields, importFiles, template } from './qbank-ui.js';
+import { boardModal, sketchAuto, sketchOn, STATE } from './sketch-teacher.js';
+import { stateOf, hard } from './sketch-spec.js';
 import L1 from './bank-l1.js';
 import L2 from './bank-l2.js';
 
@@ -268,7 +270,7 @@ function drawEdit() {
   const x = subjOf(s);
   pane().innerHTML = `<div class="wg"><header class="wg-top"><button class="wg-bk" id="bk" title="Về Thư viện">←</button>${cover(x, "sm")}<input id="ttl" class="wg-ttl" value="${C.esc(s.title)}" placeholder="Tên đề"><span class="savest ok" id="saveSt">✓ Đã lưu</span><span style="flex:1"></span>
       <button class="btn ghost" id="set">⚙️ Cài đặt</button><button class="btn ghost" id="pv">👁 Xem trước</button><button class="btn ${s.published ? 'ghost pubon' : 'qzb'}" id="pub">${s.published ? '✓ Đã xuất bản' : '🚀 Xuất bản'}</button></header>
-    <div class="wg-body"><section class="wg-main"><div class="wg-sum"><b>${s.qs.length} câu hỏi</b><span>·</span><span>${x.n}</span>${s.exam ? `<span>·</span><span>Kiểm tra ${s.time ? s.time + ' phút' : 'không giới hạn'}</span>` : ''}<span style="flex:1"></span>${s.qs.some((q) => !q.e && q.t !== 'hot') ? `<button class="btn sm ghost" id="aiAll" title="AI đọc từng câu và viết lời giải + mẹo cho các câu chưa có">✨ AI viết lời giải (${s.qs.filter((q) => !q.e && q.t !== 'hot').length})</button>` : ''}<button class="btn sm ghost" id="tgAns" title=""Ẩn đáp án khi chiếu đề cho học sinh xem">${hideAns ? '👁 Hiện đáp án' : '🙈 Ẩn đáp án'}</button><button class="btn qzb" id="addq">＋ Tạo câu hỏi</button></div>
+    <div class="wg-body"><section class="wg-main"><div class="wg-sum"><b>${s.qs.length} câu hỏi</b><span>·</span><span>${x.n}</span>${s.exam ? `<span>·</span><span>Kiểm tra ${s.time ? s.time + ' phút' : 'không giới hạn'}</span>` : ''}<span style="flex:1"></span>${s.qs.some((q) => !q.bd && hard(q)) && !(s.exam && !s.practice) ? `<button class="btn sm ghost" id="skAll" title="AI vẽ tình huống trong đề thành hình cho các câu dài, thầy cô xem lại rồi duyệt">🎨 AI vẽ bảng cho câu dài (${s.qs.filter((q) => !q.bd && hard(q)).length})</button>` : ''}${s.qs.some((q) => /wait|stale/.test(stateOf(q))) ? `<button class="btn sm ghost skq wait" id="skWait">🎨 ${s.qs.filter((q) => /wait|stale/.test(stateOf(q))).length} bảng chờ duyệt</button>` : ''}${s.qs.some((q) => !q.e && q.t !== 'hot') ? `<button class="btn sm ghost" id="aiAll" title="AI đọc từng câu và viết lời giải + mẹo cho các câu chưa có">✨ AI viết lời giải (${s.qs.filter((q) => !q.e && q.t !== 'hot').length})</button>` : ''}<button class="btn sm ghost" id="tgAns" title=""Ẩn đáp án khi chiếu đề cho học sinh xem">${hideAns ? '👁 Hiện đáp án' : '🙈 Ẩn đáp án'}</button><button class="btn qzb" id="addq">＋ Tạo câu hỏi</button></div>
       <div class="wg-list" id="wgl"></div>
       <button class="wg-addbig" id="addq2">＋ Tạo câu hỏi</button></section>
       <aside class="wg-bank"><h3>Tìm câu hỏi</h3><p class="muted">Lấy câu có sẵn từ ngân hàng IC3 và các đề khác của thầy cô.</p><div class="lib-search">🔍<input id="bq" placeholder="Tìm câu hỏi về bất kỳ chủ đề nào"></div><div id="bres"></div></aside></div></div>`;
@@ -280,6 +282,8 @@ function drawEdit() {
   C.$('#ttl').oninput = (e) => { s.title = e.target.value; touch(); };
   C.$('#set').onclick = () => settingsModal(s);
   const ai = C.$('#aiAll'); if (ai) ai.onclick = () => { ai.disabled = true; aiFillSet(s); };
+  const sw = C.$('#skWait'); if (sw) sw.onclick = () => openBoard(s, s.qs.findIndex((q) => /wait|stale/.test(stateOf(q))));
+  const sa = C.$('#skAll'); if (sa) sa.onclick = () => { sa.disabled = true; fillBoards(s); };
   C.$('#pv').onclick = () => (s.qs.length ? preview(s, 0) : C.toast('Đề chưa có câu nào'));
   C.$('#addq').onclick = C.$('#addq2').onclick = () => typeDrawer(s);
   C.$('#pub').onclick = async () => {
@@ -291,6 +295,18 @@ function drawEdit() {
   bankSearch(s);
   if (openQ >= 0) { const k = openQ; openQ = -1; qModal(s, k); }
 }
+// ---------- bảng vẽ hiểu đề (sketch-*.js) ----------
+function openBoard(s, i) {
+  const L = s.qs.filter((q) => q.t !== 'hot' && !problems(q).length), id = s.qs[i].id;
+  boardModal({ C, T: C.T, key: aiKey, list: () => L, i: Math.max(0, L.findIndex((q) => q.id === id)), grade: s.grade, base: lib.base, pick: () => pickMedia({ imgOnly: true, tab: 'up' }), save: () => touch(), done: () => { if (view === 'edit') drawEdit(); } });
+}
+async function fillBoards(s) {
+  if (!aiKey()) { C.toast('Chưa có khoá AI – vào Cài đặt › AI soạn bài giảng để dán khoá Gemini (miễn phí).'); return drawEdit(); }
+  if (aiBusy) { C.toast('AI đang làm việc khác, thầy cô thử lại sau ít phút'); return drawEdit(); } aiBusy = true;
+  C.toast('🎨 AI đang vẽ bảng cho các câu dài. Thầy cô cứ làm việc khác, xong sẽ báo.', 6000);
+  try { const r = await sketchAuto(C.T, aiKey(), async () => lib, 12, s.id); C.toast(r.n ? `🎨 AI đã vẽ ${r.n} bảng, thầy cô xem lại rồi duyệt nhé.${r.left ? ` Còn ${r.left} câu, bấm lại để vẽ tiếp.` : ''}` : '⚠️ ' + (r.msg || 'Chưa vẽ được bảng nào'), 7000); }
+  finally { aiBusy = false; if (view === 'edit' && C.$('#wgl') && !document.querySelector('.skm, .qzm')) drawEdit(); }
+}
 let hideAns = false; // ẩn đáp án khi chiếu danh sách câu cho cả lớp
 function qCard(s, q, i) {
   const p = problems(q), one = q.t !== 'multi';
@@ -299,7 +315,7 @@ function qCard(s, q, i) {
     : q.t === 'match' ? q.L.map((l, k) => `<span class="ok"><i>⇄</i>${C.esc(l)} → ${C.esc(q.R[q.a[k]] || '')}</span>`).join('')
     : q.t === 'order' ? q.items.map((x, k) => `<span class="ok"><i>${k + 1}</i>${C.esc(x)}</span>`).join('') : `<span class="ok"><i>🎯</i>${q.box ? 'Đã khoanh vùng đúng trên ảnh' : 'Chưa khoanh vùng'}</span>`;
   const el = h(`<div class="wg-q" data-i="${i}"><div class="wg-qh"><b>${String(i + 1).padStart(2, '0')}</b><span class="tlab t-${q.t}">${TLABEL[q.t]}</span>${q.e ? `<span class="muted">· ${q.eAI ? '✨ AI đã viết lời giải' : 'có lời giải'}</span>` : ''}<span style="flex:1"></span>
-      <span class="wg-ic"><button data-a="up" title="Lên" ${i ? '' : 'disabled'}>▲</button><button data-a="dn" title="Xuống" ${i < s.qs.length - 1 ? '' : 'disabled'}>▼</button><button data-a="cp" title="Nhân bản">⧉</button><button data-a="rm" title="Xoá">🗑</button></span><button class="btn sm ghost" data-a="ed">✏️ Chỉnh sửa</button></div>
+      <span class="wg-ic"><button data-a="up" title="Lên" ${i ? '' : 'disabled'}>▲</button><button data-a="dn" title="Xuống" ${i < s.qs.length - 1 ? '' : 'disabled'}>▼</button><button data-a="cp" title="Nhân bản">⧉</button><button data-a="rm" title="Xoá">🗑</button></span>${q.t === 'hot' || (s.exam && !s.practice) ? '' : `<button class="btn sm ghost skq ${stateOf(q)}" data-a="sk">🎨 ${STATE[stateOf(q)]}</button>`}<button class="btn sm ghost" data-a="ed">✏️ Chỉnh sửa</button></div>
     <div class="wg-qb">${q.media || q.img ? '<div class="wg-thumb"></div>' : ''}<div class="wg-qt">${fmt(q.q) || '<em class="muted">(chưa có nội dung câu hỏi)</em>'}</div></div>
     <div class="wg-qo t-${q.t} ${q.t === 'one' || q.t === 'multi' || q.t === 'drop' ? 'grid' : ''}">${opts}</div>${p.length ? `<div class="warnline">⚠ ${p.map(C.esc).join(' · ')}</div>` : ''}</div>`);
   const th = el.querySelector('.wg-thumb'); if (th) th.appendChild(mediaEl(q.media || q.img, lib.base, {}));
@@ -309,6 +325,7 @@ function qCard(s, q, i) {
     if (a === 'dn') { [s.qs[i + 1], s.qs[i]] = [s.qs[i], s.qs[i + 1]]; touch(); return drawEdit(); }
     if (a === 'cp') { const n = JSON.parse(JSON.stringify(q)); n.id = rid('g'); s.qs.splice(i + 1, 0, n); touch(); return drawEdit(); }
     if (a === 'rm') return C.sure('Xoá câu này?', `Câu ${i + 1}: ${q.q || '(chưa có nội dung)'}`, 'Xoá', true).then((ok) => { if (ok) { s.qs.splice(i, 1); touch(); drawEdit(); } });
+    if (a === 'sk') return p.length ? C.toast('Hoàn thiện câu hỏi trước khi vẽ bảng') : openBoard(s, i);
     qModal(s, i);
   };
   return el;
@@ -396,6 +413,7 @@ export async function aiAuto(T, toast, quiet) {
       if (!r.ok || left <= 0) break;
     }
     if (done) { toast(`✨ AI đã viết lời giải cho ${done} câu – học sinh làm sai sẽ thấy lời giải.`, 5000); if (view === 'edit' && C && C.$('#wgl')) drawEdit(); }
+    if (sketchOn()) { const r = await sketchAuto(T, aiKey(), async () => lib || T.lib()); if (r.n) { toast(`🎨 AI đã vẽ nháp ${r.n} bảng cho câu dài – thầy cô vào Soạn đề xem lại rồi duyệt.`, 6000); if (view === 'edit' && C && C.$('#wgl') && !document.querySelector('.skm, .qzm')) drawEdit(); } }
   } finally { aiBusy = false; }
 }
 

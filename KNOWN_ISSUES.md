@@ -9,6 +9,11 @@
 - Đăng nhập Google cho học sinh: **không làm** (thầy/cô chọn giữ tài khoản GV cấp).
 - Chưa chạy: Electron E2E, rút dây mạng thật, build Windows trong môi trường này.
 
+## Bảng vẽ hiểu đề (chưa phát hành)
+- Chưa thử với khoá Gemini thật: mới kiểm bằng câu trả lời giả lập. Chất lượng bảng AI vẽ cần thầy cô xem lại.
+- Chưa đo trên máy 2 GB. Máy bật "giảm chuyển động" thì bảng hiện từng phần, không vẽ nét.
+- Máy học sinh bản cũ bỏ qua bảng vẽ, vẫn làm bài bình thường.
+
 ## 1.70.0
 - AI lời giải chạy trên máy giáo viên (cần khoá Gemini); học sinh không gọi AI trực tiếp – đề nào chưa có lời giải thì thẻ Lời giải chỉ nêu đáp án đúng + gợi ý chung.
 - Dấu * đơn dùng làm in nghiêng: phép nhân viết liền (2*3) không bị đổi, nhưng " *chữ* " có dấu cách hai bên sẽ thành nghiêng.

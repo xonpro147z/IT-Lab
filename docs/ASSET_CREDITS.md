@@ -13,3 +13,7 @@ Danh sách đầy đủ của cả ứng dụng ở `src/ic3/world/models/CREDIT
 Không dùng tài nguyên trả phí, không dùng điểm Meshy, không dùng nhân vật thú cưng có bản quyền. Không tải gì từ Internet khi chơi.
 
 Mô hình Quaternius (CC0) của các loài cũ vẫn nằm trong gói để lùi phiên bản; bản 2.18 không còn nạp cho thú cưng của em.
+
+## Bảng vẽ hiểu đề
+- Phông Patrick Hand (Patrick Wagesreiter) và Sriracha (Cadson Demak): SIL OFL 1.1, giấy phép trong src/fonts.
+- Ảnh dùng lại từ src/wiki/photos và src/pcbuild/tex, tác giả hiện dưới bảng.
