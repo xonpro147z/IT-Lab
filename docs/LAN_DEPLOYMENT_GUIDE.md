@@ -33,4 +33,4 @@ Cần khi muốn cài như ứng dụng hoặc mã hoá toàn bộ. Dùng [mkcer
 mkcert -install
 mkcert -cert-file cert.pem -key-file key.pem 192.168.1.20 localhost
 ```
-Đặt hai tệp vào thư mục `https` trong thư mục dữ liệu của app (Cài đặt, Mở thư mục), rồi tắt và bật lại website. Mỗi máy học sinh phải cài chứng chỉ gốc của mkcert một lần, nếu không trình duyệt sẽ cảnh báo.
+Tạo thư mục `https` trong thư mục dữ liệu của app rồi đặt hai tệp vào đó, sau đó tắt và bật lại website. Thư mục dữ liệu: Windows `%APPDATA%\TinHocLab Giáo viên\ic3`, macOS `~/Library/Application Support/TinHocLab Giáo viên/ic3`, Linux `~/.config/TinHocLab Giáo viên/ic3`. Mỗi máy học sinh phải cài chứng chỉ gốc của mkcert một lần, nếu không trình duyệt sẽ cảnh báo.

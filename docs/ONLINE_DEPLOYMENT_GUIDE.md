@@ -1,5 +1,5 @@
 # Đưa lên Internet
-**Chưa triển khai thử.** Máy chủ đã chạy được ở máy cục bộ và qua chứng chỉ tự kí. Docker chưa dựng thử vì máy làm việc không có Docker. Chưa mua tên miền, hosting hay dịch vụ nào.
+**Chưa triển khai thử.** Máy chủ đã chạy được ở máy cục bộ và qua chứng chỉ tự kí. Docker chưa dựng thử vì máy làm việc không chạy được Docker. Chưa mua tên miền, hosting hay dịch vụ nào.
 
 **Giới hạn hiện nay:** bản máy chủ chỉ có phần học sinh. Chưa có trang giáo viên, giao bài, báo cáo. Một máy chủ là một trường, dữ liệu nằm trong tệp ở `THL_DATA`.
 
