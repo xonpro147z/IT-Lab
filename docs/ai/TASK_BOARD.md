@@ -1,3 +1,18 @@
+# Bảng việc 2.24.0
+| Mã | AI | Việc | Trạng thái |
+|---|---|---|---|
+| C-20 | Claude | Máy chủ web, lớp nền tảng, đảo trên trình duyệt | DONE |
+| C-21 | Claude | Cảm ứng, điện thoại, máy tính bảng | DONE, chưa thử máy thật |
+| C-22 | Claude | Ghép nối, trang điện thoại giáo viên, màn chiếu | DONE |
+| C-23 | Claude | Trang giáo viên cho bản Internet | TODO |
+| X-20 | Codex | Góp ý bảo mật từ bản tóm tắt | DONE |
+| X-21 | Codex | Đọc mã `web.js`, `web-pair.js`, `src/web/ipc.js` | TODO, chờ có mã trong `~/IT-Lab` |
+| G-20 | Gemini | Góp ý ảnh trong `docs/screenshots-web` | BLOCKED |
+| A-20 | Antigravity | Thử thao tác trên điện thoại thật, trau chuốt nút cảm ứng | BLOCKED |
+| P-20 | ChatGPT | Phê bình trải nghiệm học sinh lớp 3 lần đầu mở web | BLOCKED |
+
+---
+# Bản trước
 # Bảng việc 2.23.0
 | Mã | AI | Việc | Trạng thái |
 |---|---|---|---|

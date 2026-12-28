@@ -1,3 +1,11 @@
+# A-20 (2.24.0)
+**Lời nhắc, dán nguyên:**
+
+> Dự án IT Island, app dạy Tin học cho học sinh lớp 3 tới 9. Chạy `npm run dev:web`, mở trên một điện thoại Android và một iPhone thật. Thử đi, xoay, lái xe, gõ chữ khi bàn phím ảo hiện. Chỉ sửa `src/web/touch.js`, `src/web/touch.css`. Chụp ảnh trước và sau. Trả lời bằng tiếng Việt, nói rõ điều chưa kiểm được.
+
+Kết quả: chưa có.
+
+---
 # Việc cho Antigravity, 2.23.0 (A-10)
 > Dự án Electron IT Island, JavaScript thuần, không thư viện giao diện. Chỉ sửa `src/ic3/learn/learn.css`, `byte.js`, `scenes.js`.
 > Việc: (1) làm 11 tư thế của Byte chuyển động mềm hơn; (2) làm đẹp hình trong tám hoạt cảnh; (3) dùng khoảng trống bên phải khung cảnh tốt hơn.

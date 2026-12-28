@@ -1,3 +1,11 @@
+# P-20 (2.24.0)
+**Lời nhắc, dán nguyên:**
+
+> Dự án IT Island, app dạy Tin học cho học sinh lớp 3 tới 9. Dán ảnh đăng nhập, trang chủ, đảo, câu hỏi trên điện thoại từ `docs/screenshots-web`. Hỏi: học sinh lớp 3 lần đầu mở web sẽ vướng ở đâu, câu chữ nào khó hiểu, nên bỏ bớt gì. Không gửi tên hay điểm học sinh thật. Trả lời bằng tiếng Việt, nói rõ điều chưa kiểm được.
+
+Kết quả: chưa có.
+
+---
 # Việc cho ChatGPT, 2.23.0 (P-10)
 Dán đoạn dưới vào ChatGPT, đính kèm `docs/noi-dung-mau/45-cau.json` và `src/ic3/learn/lessons.js`.
 

@@ -44,7 +44,7 @@ class WebServer {
   nonce() { const a = `${Date.now().toString(36)}.${crypto.randomBytes(12).toString('hex')}`; return `${a}.${hm(this.key, a).slice(0, 32)}`; }
   nonceOk(n) { const m = /^([a-z0-9]+)\.([a-f0-9]{24})\.([a-f0-9]{32})$/.exec(String(n || '')); if (!m || !same(hm(this.key, m[1] + '.' + m[2]).slice(0, 32), m[3]) || Math.abs(Date.now() - parseInt(m[1], 36)) > 60000 || this.used.has(m[2])) return false; this.used.set(m[2], Date.now()); return true; }
   login(d, ip) {
-    const u = String((d && d.u) || '').toLowerCase(); if (!this.rate('i' + ip, 90) || !this.rate('u' + u, 12)) return { ok: false, msg: 'Em thử nhiều lần quá. Chờ một phút rồi thử lại nhé.' };
+    const u = String((d && d.u) || '').toLowerCase(); if (!this.rate('i' + ip, 90) || !this.rate('u' + u + ip, 12) || !this.rate('U' + u, 60)) return { ok: false, msg: 'Em thử nhiều lần quá. Chờ một phút rồi thử lại nhé.' };
     if (!this.nonceOk(d && d.n)) return { ok: false, msg: 'Lượt đăng nhập đã hết hạn. Em bấm Đăng nhập lại nhé.' };
     const a = this.t.acc && this.t.acc.find(u); if (!a || !a.h || !same(hm(a.h, d.n + '|' + u), d.p)) return { ok: false, msg: 'Sai tên đăng nhập hoặc mật khẩu' }; // không nói tên nào có thật
     if (this.c.lock && ![...(this.t.toks || new Map()).values()].some((s) => s.u === u)) return { ok: false, msg: 'Thầy cô đang khoá phòng học. Em chờ thầy cô mở nhé.' }; // em đang học bị rớt mạng vẫn vào lại được
@@ -61,8 +61,8 @@ class WebServer {
   handle(q, s) {
     this.reqs++; const ip = ((this.proxy && String(q.headers['x-forwarded-for'] || '').split(',').pop().trim()) || q.socket.remoteAddress || '').replace('::ffff:', '') /* proxy: đứng sau máy chủ HTTPS, lấy địa chỉ do chính proxy đó ghi */, json = (c, v) => { s.writeHead(c, { 'Content-Type': MIME.json, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); s.end(JSON.stringify(v)); };
     if (!this.hostOk(q) || !this.originOk(q)) return json(403, { ok: false }); let u; try { u = new URL(q.url, 'http://x'); u.p = decodeURIComponent(u.pathname); } catch { return json(400, { ok: false }); }
-    const ses = this.t.sesOf(q), d = ip + '|' + String(q.headers['user-agent'] || '').slice(0, 60); this.seen.set(d + (ses ? ses.u : ''), { d, u: ses && ses.u, at: Date.now() });
-    const body = (max, f) => { let b = ''; q.setEncoding('utf8'); q.on('data', (c) => { b += c; if (b.length > max) q.destroy(); }); q.on('end', () => { let v; try { v = JSON.parse(b); } catch { return json(400, { ok: false }); } f(v); }); };
+    const ses = this.t.sesOf(q), d = ip + '|' + String(q.headers['user-agent'] || '').slice(0, 60); if (this.seen.size < 2000 || ses) this.seen.set(d + (ses ? ses.u : ''), { d, u: ses && ses.u, at: Date.now() });
+    const body = (max, f) => { let b = ''; q.setEncoding('utf8'); q.on('data', (c) => { b += c; if (b.length > max) q.destroy(); }); q.on('end', async () => { let v; try { v = JSON.parse(b); } catch { return json(400, { ok: false }); } try { await f(v); } catch (e) { console.error('web', e); if (!s.headersSent) json(500, { ok: false }); } }); }; // lỗi ở một yêu cầu không được làm tắt app của thầy cô
     if (u.p === '/web/nonce') return json(200, { ok: true, n: this.nonce() });
     if (u.p === '/web/me') return ses ? json(200, { ok: true, u: ses.u }) : json(401, { ok: false, auth: true });
     if (u.p === '/web/login' && q.method === 'POST') return body(2000, (v) => json(200, this.login(v, ip)));

@@ -1,4 +1,6 @@
 # Bàn giao cho AI tiếp theo
+**2.24.0:** đọc `docs/WEB_ARCHITECTURE.md` trước. Trang học sinh dùng chung cho desktop và web: sửa trong `src/` phải thử cả hai. Không gọi thẳng `crypto.subtle`, `navigator.mediaDevices` hay hàm nào cần HTTPS.
+
 **2.22.0:** đọc `docs/KNOWN_ISSUES.md` mục "chưa làm". Việc cho Codex khi máy thầy cô có bản này: đọc lại `class-live.js`, `safefile.js`, `preload.js`. Đụng tới lớp học thì chạy `node tools/class/load-live.js`.
 
 1. Đọc `PROJECT_CONTEXT.md`, `ARCHITECTURE.md`, `FILE_OWNERSHIP.md`.

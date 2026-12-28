@@ -1,3 +1,11 @@
+# G-20 (2.24.0)
+**Lời nhắc, dán nguyên:**
+
+> Dự án IT Island, app dạy Tin học cho học sinh lớp 3 tới 9. Xem 85 ảnh trong `docs/screenshots-web`. So ảnh `desktop-app` với `web-may-tinh`, rồi xem ảnh điện thoại. Nêu tối đa mười chỗ khó đọc, bị che hoặc khó bấm bằng ngón tay, kèm tên ảnh. Trả lời bằng tiếng Việt, nói rõ điều chưa kiểm được.
+
+Kết quả: chưa có.
+
+---
 # Việc cho Gemini, 2.23.0 (G-10)
 Đính kèm ảnh trong `docs/screenshots-2.23/`.
 

@@ -1,3 +1,23 @@
+# Vấn đề đã biết (2.24.0)
+## Chưa kiểm thử
+- Điện thoại, máy tính bảng thật. Safari, Edge. Firefox với đảo 3D.
+- 48 máy thật và Wi-Fi trường. Số liệu 48 em là mô phỏng trên một máy.
+- Tốc độ khung hình trên máy có card đồ hoạ.
+- App desktop 2.24.0 trên Windows, macOS. Hộp tường lửa của Windows.
+- Docker và máy chủ Internet.
+
+## Cần biết
+- http trong lớp không mã hoá nội dung. Mật khẩu vẫn không lộ. Xem WEB_SECURITY_REPORT.md.
+- Mỗi trình duyệt chỉ dùng được một tài khoản một lúc. Đăng nhập bạn khác ở thẻ thứ hai thì thẻ đầu dừng.
+- Đóng thẻ là phải đăng nhập lại, để máy dùng chung không giữ tài khoản.
+- Office, Scratch, lập trình, phím tắt, mạng, lắp máy trên điện thoại: chỉ thu nhỏ cả màn.
+- Thiết bị giáo viên đã ghép nối không soạn đề, không sửa tài khoản, không nhập xuất tệp.
+- Bản máy chủ riêng chưa có trang giáo viên.
+- Đăng nhập Google chưa có trên web.
+- Chép chữ từ ứng dụng khác vào Office trên http: dùng Ctrl+V, nút Dán chỉ thấy phần chép trong app.
+
+---
+# Bản trước
 # Vấn đề đã biết (2.23.0)
 **NOT TESTED:** học sinh thật, 48 máy thật, Windows, macOS, giọng đọc tiếng Việt, máy chiếu.
 

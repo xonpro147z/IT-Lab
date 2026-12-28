@@ -1,3 +1,15 @@
+# Phối hợp AI, bản 2.24.0
+| AI | Kết nối thật | Đã góp |
+|---|---|---|
+| Claude | CONNECTED | Toàn bộ thiết kế, mã, kiểm thử, tài liệu |
+| Codex | CONNECTED từ 22:06 ngày 28/12/2026, trước đó máy thầy cô mất kết nối | Góp ý bảo mật dựa trên bản tóm tắt, tám điểm, ba điểm đã sửa. Lượt hỏi đầu Codex từ chối vì câu hỏi viết theo hướng tìm lỗ hổng, lượt sau hỏi bản vá thì trả lời. Không sửa tệp, không chạy bài kiểm nào |
+| Gemini, Antigravity | QUOTA_EXHAUSTED, còn khoảng 95 giờ | Không góp gì |
+| ChatGPT | MANUAL_HANDOFF_REQUIRED | Không góp gì |
+
+Lời nhắc sẵn cho từng AI nằm trong `docs/ai/`. Không mua thêm hạn mức.
+
+---
+# Bản trước
 # Cộng tác giữa các AI, bản 2.23.0
 | AI | Kết nối thật | Đã làm |
 |---|---|---|

@@ -8,6 +8,7 @@ Mỗi tệp một chủ. Muốn sửa tệp của bên khác thì ghi vào bản
 | `tools/blender-architecture/play5.py` | Claude | Nguồn của `play5.glb` |
 | `class-live.js`, `safefile.js`, `preload.js`, `src/ic3/teacher-live.*`, `teacher-heat.js`, `heat-calc.js` | Claude | 2.22.0 |
 | `help-store.js`, `src/ic3/learn/*`, `teacher-studio.js`, `teacher-hieu.js`, `hieu-calc.js` | Claude | 2.23.0. `learn/learn.css`, `byte.js`, `scenes.js` giao cho Antigravity khi A-10 bắt đầu |
+| `web.js`, `web-pair.js`, `live-client.js`, `src/web/*`, `tools/web/*`, `src/ic3/teacher-web.js` | Claude | 2.24.0. `touch.js`, `touch.css` giao cho Antigravity khi A-20 bắt đầu |
 | `docs/ai/*` | Claude | |
 | `cloud.json`, `.env`, hồ sơ, ví | Thầy cô | Không AI nào đọc |
 

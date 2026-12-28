@@ -1,3 +1,30 @@
+# Bàn giao 2.24.0
+**Trạng thái:** đã commit trên máy Claude, nhánh `feature/web-platform`, tách từ `bang-ve-hieu-de` (2.23.0). Chưa đẩy GitHub, chưa phát hành, chưa đặt lên Internet.
+
+## Thử trước khi dùng thật
+1. `npm install`, `npm test`, `npm run test:cross-platform`.
+2. Sao lưu thư mục dữ liệu của app giáo viên. Bản này chỉ thêm mục `web` trong `teacher.json`.
+3. `npm run start:teacher`, mở Website lớp học. Một điện thoại, một máy tính khác cùng Wi-Fi vào đảo.
+4. Ghép điện thoại của thầy cô, giao một đề, bấm Tạm dừng nhìn lên bảng.
+5. Thử trên máy yếu nhất phòng rồi mới dùng cả lớp.
+
+| Muốn đổi | Tệp |
+|---|---|
+| Máy chủ web, tệp nào được phát, đăng nhập | `web.js` |
+| Việc thiết bị giáo viên được làm | `ALLOW` trong `web-pair.js` |
+| Kênh của desktop chạy trên web ra sao | `src/web/ipc.js` |
+| Nút cảm ứng, giao diện đảo trên điện thoại | `src/web/touch.js`, `touch.css` |
+| Phần học trên điện thoại | `src/web/web.css` |
+| Trang điện thoại giáo viên, màn chiếu | `src/web/teacher.js`, `present.js` |
+| Mục Website lớp học | `src/ic3/teacher-web.js` |
+| Bản chạy riêng | `tools/web/` |
+
+Thêm kênh IPC mới cho học sinh thì thêm vào bảng `H` trong `src/web/ipc.js`, nếu không trên web sẽ báo "chỉ có trong ứng dụng".
+
+Việc tiếp theo: cuối `docs/WEB_PROGRESS.md`.
+
+---
+# Bản trước
 # Bàn giao 2.23.0
 **Trạng thái:** đã commit trên máy Claude, nhánh `bang-ve-hieu-de`. Chưa đẩy GitHub, chưa phát hành.
 

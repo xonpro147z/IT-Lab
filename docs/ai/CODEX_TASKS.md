@@ -1,3 +1,11 @@
+# X-21 (2.24.0)
+**Lời nhắc, dán nguyên:**
+
+> Dự án IT Island, app dạy Tin học cho học sinh lớp 3 tới 9. Đọc `web.js`, `web-pair.js`, `src/web/ipc.js`, `src/web/http.js`, `test/unit/web.test.js`. Chỉ đọc. Đề xuất bản vá và bài kiểm cho: vòng đời phiên khi thu hồi, WebSocket đang mở mà tài khoản bị xoá, bài chờ gửi khi đổi tài khoản, hai thẻ cùng lúc. Tối đa tám mục, ghi tệp và dòng. Trả lời bằng tiếng Việt, nói rõ điều chưa kiểm được.
+
+Kết quả: chưa có.
+
+---
 # Việc cho Codex, 2.23.0 (X-12)
 Làm sau khi mã 2.23 đã có trong `~/IT-Lab`. Chỉ đọc.
 > Đọc `help-store.js`, phần `/api/help` và `cleanHl` trong `lan.js`, các hàm quanh `canAsk`, `openDec`, `checkPractice`, `goLesson` trong `src/ic3/ic3.js`, và `src/ic3/learn/sim-core.js`. Tìm đường nào khiến học sinh nhận lời giải trong lúc thi, nhật ký hl làm sai sổ điểm, mất nội dung đã duyệt, và nhiệm vụ thực hành chấm sai một cách làm đúng. Mỗi lỗi: tệp, dòng, cách tái hiện, mức độ.

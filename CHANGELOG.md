@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2.24.0 – IT Island trên trình duyệt
+- **Đảo IC3 3D mở bằng trình duyệt**, không cài ứng dụng. Em dùng web và em dùng ứng dụng ở chung một hòn đảo, chung điểm, chung Coin.
+- **Website lớp học** trong app giáo viên: bật một nút, có địa chỉ, mã QR, khoá phòng, đếm máy, kiểm tra kết nối.
+- **Điện thoại của thầy cô**: ghép bằng mã, xem cả lớp, giao bài, nhắn, tạm dừng máy học sinh, điều khiển trò chơi. Có màn chiếu riêng cho lớp.
+- **Cảm ứng**: cần di chuyển, xoay, phóng to, lái xe, chỉnh cỡ nút, tay trái. Phần học và Đấu trường xếp lại cho điện thoại.
+- **Bản web chạy riêng** cho máy chủ, cài như ứng dụng khi có HTTPS.
+- **Sửa**: lời mời vào phòng thi không còn đè lên khi em đã vào bằng mã.
+
 ## 2.23.0 – Học IC3 qua trải nghiệm
 - **Em chưa hiểu đề** có ở mọi câu luyện tập: tách đề, gạch chân từ quan trọng, 50 thẻ thuật ngữ, gợi ý, nghe đọc, do trợ giảng Byte dẫn.
 - **Chọn sai** thì thấy vì sao phương án đó chưa đúng, chưa lộ đáp án, được chọn lại một lần, rồi thử câu tương tự.

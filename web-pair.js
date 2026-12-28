@@ -15,7 +15,7 @@ class Pair {
   tok(q) { return (/(?:^|;\s*)itgv=([\w-]{30,60})/.exec(q.headers.cookie || '') || [])[1]; }
   ses(q) { const s = this.S.get(this.tok(q)); if (!s || s.exp < Date.now()) return null; if (!this.on()) { this.revoke(); return null; } s.seen = Date.now(); return s; }
   cookieOk(q) { return !!this.ses(q); }
-  push(type, data) { if (!this.ev.size) return; const s = `data: ${this.fix(JSON.stringify({ type, data }))}\n\n`; for (const r of this.ev) r.write(s); }
+  push(type, data) { if (!this.ev.size) return; if (!this.on()) return void this.revoke(); const T = Date.now(); for (const r of this.ev) if (r.exp < T) r.end(); const s = `data: ${this.fix(JSON.stringify({ type, data }))}\n\n`; for (const r of this.ev) if (r.exp >= T) r.write(s); }
   fix(s) { return this.media ? s.split(JSON.stringify(this.media).slice(1, -1)).join('/media/') : s; }
   handle(q, s, u, { json, body, ip }) {
     const op = u.p.slice(7); if (op !== 'ev' && q.method !== 'POST') return json(405, { ok: false });
@@ -30,7 +30,7 @@ class Pair {
     });
     const me = this.ses(q); if (!me) return json(401, { ok: false, auth: true, msg: 'Thiết bị chưa ghép nối hoặc đã hết hạn.' });
     if (op === 'me') return json(200, { ok: true, name: me.name, exp: me.exp }); if (op === 'bye') { this.revoke(me.id); return json(200, { ok: true }); }
-    if (op === 'ev') { s.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' }); s.write('retry: 3000\n\n'); s.sid = me.id; this.ev.add(s); s.on('close', () => this.ev.delete(s)); return; }
+    if (op === 'ev') { s.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' }); s.write('retry: 3000\n\n'); s.sid = me.id; s.exp = me.exp; this.ev.add(s); s.on('close', () => this.ev.delete(s)); return; }
     if (op === 'rpc') return body(2e5, async (d) => { const f = d && Object.hasOwn(ALLOW, d.ch) && ALLOW[d.ch], a = d && Array.isArray(d.a) ? d.a : []; if (!f || !f(a[0])) return json(200, { err: 'Việc này làm trên máy chính của thầy cô.' }); try { const r = strip(d.ch, await this.rpc(d.ch, a)), b = Buffer.from(this.fix(JSON.stringify({ r: r === undefined ? null : r }))); s.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); s.end(b); } catch (e) { json(200, { err: String(e.message || e) }); } });
     json(404, { ok: false });
   }
