@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('desktop', {
     accGoogle: () => ipcRenderer.invoke('ic3:acc:google'),
     accPull: (u) => ipcRenderer.invoke('ic3:acc:pull', u),
     accPush: (d) => ipcRenderer.invoke('ic3:acc:push', d),
+    help: (ids) => ipcRenderer.invoke('ic3:help', ids), // nội dung hỗ trợ hiểu bài đã duyệt
     live: (op, d) => ipcRenderer.invoke('ic3:live', op, d), // lớp học trực tiếp: báo việc đang làm
     onLive: (cb) => liveCbs.push(cb),
     rt: (op, d) => ipcRenderer.invoke('ic3:rt', op, d), // trò chơi nhiều người (LAN)
@@ -121,6 +122,8 @@ contextBridge.exposeInMainWorld('desktop', {
       delSet: (id) => ipcRenderer.invoke('ic3:t:delSet', id),
       setMemes: (m) => ipcRenderer.invoke('ic3:t:setMemes', m),
       match: (op, id, opt) => ipcRenderer.invoke('ic3:t:match', { op, id, opt }), // báo cáo các trận
+      help: (op, arg) => ipcRenderer.invoke('ic3:t:help', op, arg), // Xưởng câu hỏi
+      saveText: (name, text) => ipcRenderer.invoke('ic3:t:saveText', name, text),
       pdf: (name) => ipcRenderer.invoke('ic3:t:pdf', name),
       bank: (op, d) => ipcRenderer.invoke('ic3:t:bank', { op, ...d }), // đọc, ghi Excel cho ngân hàng câu hỏi
       saveMedia: (bytes) => ipcRenderer.invoke('ic3:t:saveMedia', bytes),

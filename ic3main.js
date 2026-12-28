@@ -150,6 +150,7 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.on('ic3:rt:put', (_e, d) => rt.put(d));
   // lớp học trực tiếp: một kết nối nằm ở đây nên trang nào của ứng dụng cũng nhận được lệnh của thầy cô
   const lc = teacherApp ? null : new (require('./class-live').LiveClient)(student, (v) => broadcast('ic3:live', v), require('os').hostname(), app.getVersion());
+  ipcMain.handle('ic3:help', (_e, ids) => student.help(ids));
   ipcMain.handle('ic3:live', (_e, op, d) => { if (!lc) return null; if (op === 'page') lc.set({ page: String(d || '').slice(0, 20), act: '', pg: null }); if (op === 'set' && d) lc.set({ act: String(d.act || '').slice(0, 120), pg: d.pg || null }); if (op === 'help') { lc.set({ help: !!d }); lc.say(); } if (op === 'seen') lc.seen(+d || 0); return lc.view(); });
   let curCls = ''; // lớp HS đang đăng nhập: chọn đề được giao + tách cache khi đổi tài khoản
   ipcMain.handle('ic3:acc:out', () => { rt.close(); /* đổi tài khoản: rời phòng, bỏ kết nối của em vừa rời */ accounts.gen = (accounts.gen || 0) + 1; accounts.sess = accounts.sessP = null; student.tok = student.cred = null; curCls = ''; }); // đăng xuất: máy không giữ quyền của em vừa rời
@@ -443,6 +444,8 @@ function init({ teacher: teacherApp } = {}) {
     if (op === 'write') return saveXlsx(String(name || 'cau-hoi.xlsx'), sheets);
     return { ok: false };
   });
+  ipcMain.handle('ic3:t:help', (_e, op, arg) => { guard(); return teacher.help().op(String(op), arg || {}); });
+  ipcMain.handle('ic3:t:saveText', async (_e, name, text) => { guard(); const r = await dialog.showSaveDialog({ defaultPath: String(name || 'noi-dung.json').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120), filters: [{ name: 'JSON', extensions: ['json'] }] }); if (r.canceled || !r.filePath) return { ok: false, cancel: true }; try { fs.writeFileSync(r.filePath, String(text)); return { ok: true, path: r.filePath }; } catch (e) { return { ok: false, msg: e.message }; } });
   ipcMain.handle('ic3:t:pdf', async (e, name) => { // trang đang mở thành PDF khổ A4 ngang, kiểu in ở teacher-live.css
     guard(); const r = await dialog.showSaveDialog({ defaultPath: String(name || 'bao-cao.pdf').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120), filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled || !r.filePath) return { ok: false, cancel: true };
     try { fs.writeFileSync(r.filePath, await e.sender.printToPDF({ pageSize: 'A4', landscape: true, printBackground: true, margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 } })); return { ok: true, path: r.filePath }; } catch (x) { return { ok: false, msg: x.code === 'EBUSY' || x.code === 'EPERM' ? 'Tệp này đang mở. Đóng tệp rồi thử lại.' : x.message }; }

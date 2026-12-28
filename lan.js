@@ -48,6 +48,8 @@ function mediaRefs(o, out = new Set()) {
   for (const v of Object.values(o)) if (v && typeof v === 'object') mediaRefs(v, out);
   return out;
 }
+// { mã câu: { a: lựa chọn đầu, f: đúng ngay lần đầu, s: đúng sau hỗ trợ, u: [đã dùng], t: [thuật ngữ], e: câu vận dụng, m: thực hành } }
+const cleanHl = (h) => { if (!h || typeof h !== 'object' || Array.isArray(h)) return undefined; const O = {}; for (const [id, x] of Object.entries(h).slice(0, 200)) { if (!x || typeof x !== 'object') continue; const b = (v) => (v === 1 || v === 0 ? v : undefined), l = (v, n) => (Array.isArray(v) ? [...new Set(v.map((y) => String(y).slice(0, 16)))].slice(0, n) : undefined); O[String(id).slice(0, 60)] = { a: Number.isInteger(x.a) ? x.a : undefined, f: b(x.f), s: b(x.s), u: l(x.u, 12), t: l(x.t, 12), e: b(x.e), m: b(x.m) }; } return Object.keys(O).length ? O : undefined; };
 const { cid: cidOf, classKey } = require('./classkey');
 const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
@@ -507,6 +509,7 @@ class TeacherServer {
     try { const g = JSON.parse(Buffer.from(String(req.headers['x-thl-guest'] || ''), 'base64url').toString('utf8')); const n = normName(g.n), c = normName(g.c).toUpperCase().slice(0, 12); return /^[\w-]{12,40}$/.test(g.g) && n && c ? { u: 'g:' + g.g, name: n, cls: c, k: classKey('', c), guest: true } : null; } catch { return null; }
   }
   profs() { if (!this._profs) { const { ProfStore } = require('./profstore'); this._profs = new ProfStore(this.dir); } return this._profs; }
+  help() { if (!this._help) { const { HelpStore } = require('./help-store'); this._help = new HelpStore(this.dir, { sets: () => this.lib.sets, busy: () => { const A = this.arena; if (!A || A.phase === 'end') return []; const s = A.setId && this.lib.sets.find((x) => x.id === A.setId); return [...(A.qs || []), ...((s && s.qs) || [])].map((q) => q.id); } }); } return this._help; } // nội dung hỗ trợ hiểu bài đã duyệt
   live() { if (!this._live) { const { ClassLive } = require('./class-live'); this._live = new ClassLive(this.dir, { roster: () => (this.acc ? this.acc.list(this.scope && this.scope()).list : []), results: () => this.results, sets: () => this.lib.sets, rt: () => this.realtime(), onEvent: (t) => this.onEvent(t) }); } return this._live; } // lớp học trực tiếp: tiết học, lệnh, điểm danh
   realtime() { if (!this.rt) { const { RealtimeServer } = require('./rt-server'); this.rt = new RealtimeServer({ auth: (q) => this.rtAuth(q), cfg: this.cfg, save: () => this.saveCfg(), clean: (u, L) => { const E = u.startsWith('u:') && this.economy(); return E ? E.clean(u.slice(2), L) : L; }, home: (u) => { const E = u.startsWith('u:') && this.economy(), v = u.slice(2); return E ? { count: (k) => E.count(v, k), ...E.pubShow(v) } : null; }, onEvent: (t, d) => { if (t === 'match') this.ecoMatch(d); this.onEvent('rt', { type: t, ...d, who: undefined }); } }); if (this.arena && this.arena.phase !== 'end') this.arenaCall(); } return this.rt; }
   // ---------- IT Coin (eco.js) ----------
@@ -567,6 +570,7 @@ class TeacherServer {
       u: String(r.u || '').slice(0, 60), setId: String(r.setId || '').slice(0, 60), subject: String(r.subject || '').slice(0, 30), // để lọc theo tài khoản, xem lại bài làm
       ans: Array.isArray(r.ans) ? JSON.parse(JSON.stringify(r.ans.slice(0, 500))) : undefined,
       task: +r.task || undefined, // lần giao bài ở Lớp học trực tiếp
+      hl: cleanHl(r.hl), // cách em tìm hiểu từng câu: lần đầu, sau hỗ trợ, đã xem gì
       hbq: Array.isArray(r.hbq) && r.hbq.length ? r.hbq.slice(0, 200).map((x) => String(x).slice(0, 60)) : undefined, // câu em đã nhờ bảng vẽ
     };
     if (!rec.name || !rec.class) return null;
@@ -657,7 +661,7 @@ class TeacherServer {
     if (req.method === 'GET' && u.pathname === '/api/ping') return json(200, { ok: true, magic: MAGIC, room: this.cfg.room, teacher: this.cfg.teacher });
     // phiên LAN: máy GV cấp mã phiên sau khi kiểm tài khoản; có tài khoản HS trên máy GV thì mọi API ghi/đọc đề đều phải có phiên
     const ses = this.sesOf(req), needAuth = !ses && this.acc && this.acc.list().list.length > 0;
-    const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world', '/api/rank', '/api/live'];
+    const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world', '/api/rank', '/api/live', '/api/help'];
     if (needAuth && PROTECT.includes(u.pathname)) return json(401, { ok: false, auth: true, msg: 'Phiên đăng nhập LAN không hợp lệ – hãy đăng nhập lại.' });
     if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(), my = ses && ses.k; return json(200, { ok: true, ...L, sets: L.sets.filter((x) => (!this.arena || this.arena.phase === 'end' || !this.arena.setId || x.id !== this.arena.setId) /* đang thi bằng đề này: không phát bản ôn luyện có đáp án */ && (!my || !Array.isArray(x.cls) || !x.cls.length || x.cls.map(cidOf).includes(my))).map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); } // chỉ đề giao cho lớp em (đề không chọn lớp: cả phòng)
     if (req.method === 'GET' && u.pathname === '/api/cfg') return json(200, { ok: true, season: this.cfg.season || 'auto', sky: this.cfg.sky || null, aud: this.cfg.aud || null });
@@ -698,6 +702,11 @@ class TeacherServer {
       let body = '';
       req.on('data', (c) => { body += c; if (body.length > 2000) req.destroy(); });
       req.on('end', () => { let d; try { d = JSON.parse(body); } catch { return json(400, { ok: false }); } json(200, ses && d ? this.rankSync(ses, d) : { ok: false }); });
+      return;
+    }
+    if (req.method === 'POST' && u.pathname === '/api/help') {
+      let body = ''; req.on('data', (c) => { body += c; if (body.length > 20000) req.destroy(); });
+      req.on('end', () => { let d; try { d = JSON.parse(body); } catch { d = null; } if (!d || !Array.isArray(d.ids)) return json(400, { ok: false }); try { json(200, this.help().pub(d.ids)); } catch (e) { console.error('Kho hỗ trợ:', e); json(500, { ok: false }); } });
       return;
     }
     // máy học sinh báo mình đang làm gì và chờ lệnh của thầy cô (giữ tối đa 15 giây)
@@ -820,6 +829,12 @@ class StudentClient {
       } catch {}
     }
     return { ...(lib || { sets: [], memes: { ok: [], no: [] } }), fresh, dir: mdir };
+  }
+  // nội dung hỗ trợ cho các câu sắp làm: hỏi máy thầy cô, cất lại để dùng khi không có mạng. Câu bị thu hồi thì xoá khỏi bản cất
+  async help(ids) {
+    const f = path.join(this.dir, 'help-cache.json'), C = readJSON(f, { cfg: null, H: {} }), L = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, 200); let block = [];
+    if (this.teacher && L.length) try { const r = await this.request('POST', '/api/help', { ids: L }, 6000); if (r && r.ok) { C.cfg = r.cfg; for (const id of L) if (r.H[id]) C.H[id] = r.H[id]; else if (!(r.no || []).includes(id)) delete C.H[id]; block = r.no || []; writeJSON(f, C); } } catch {}
+    const H = {}; for (const id of L) if (C.H[id] && !block.includes(id)) H[id] = C.H[id]; return { cfg: C.cfg, H, block };
   }
   download(p, dest) {
     return new Promise((resolve, reject) => {

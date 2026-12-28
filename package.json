@@ -1,6 +1,6 @@
 {
   "name": "tinhoclab",
-  "version": "2.22.0",
+  "version": "2.23.0",
   "description": "Phần mềm thực hành Tin học: lắp ráp máy tính 3D, giả lập Word, Excel, PowerPoint",
   "main": "main.js",
   "scripts": {
@@ -53,7 +53,7 @@
       "main.js",
       "preload.js",
       "updater.js",
-      "ic3main.js", "gemini.js", "safefile.js", "class-live.js",
+      "ic3main.js", "gemini.js", "safefile.js", "class-live.js", "help-store.js",
       "lan.js",
       "grade.js",
       "classkey.js",
