@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2.23.0 – Học IC3 qua trải nghiệm
+- **Em chưa hiểu đề** có ở mọi câu luyện tập: tách đề, gạch chân từ quan trọng, 50 thẻ thuật ngữ, gợi ý, nghe đọc, do trợ giảng Byte dẫn.
+- **Chọn sai** thì thấy vì sao phương án đó chưa đúng, chưa lộ đáp án, được chọn lại một lần, rồi thử câu tương tự.
+- **Tám bài học 6 bước**, tám hoạt cảnh, bảy môi trường thực hành, năm mức hiểu bài, câu sai quay lại đúng ngày.
+- **Xưởng câu hỏi** cho thầy cô: soạn, duyệt, bản cũ, nhờ AI theo lô mà không cần khoá API. 45 câu soạn sẵn chờ duyệt.
+- **Báo cáo Khả năng hiểu bài**, giao bài học cho lớp hoặc nhóm, Excel, PDF.
+
 ## 2.22.0 – Lớp học trực tiếp
 - **Lớp học**: xem từng máy, nhắn, khen, giao bài, thêm giờ, Nhìn lên bảng, sơ đồ phòng máy, sáu chế độ lớp, điểm danh.
 - **Tiết học**: xếp hoạt động có đồng hồ, lưu mẫu, tự giao đề.

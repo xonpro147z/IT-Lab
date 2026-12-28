@@ -1,3 +1,13 @@
+# Kiểm thử 2.23.0 (28/12/2026)
+1. **Kiểm thử mã:** 404 đạt, 0 lỗi. Đủ 371 bài cũ, thêm 33.
+2. **Mô phỏng 48 máy:** xin nội dung và nộp nhật ký đạt; lớp học trực tiếp với 6 lần tắt nóng không mất bài. Đấu trường: chạy lại 3 trong 14 chế độ (duel1v1, summit, safe), đều 0 mất, 0 lệch. 11 chế độ còn lại **không chạy lại**; mã đấu trường không đổi từ 2.22.
+3. **Ứng dụng thật:** một máy thầy cô và một máy học sinh (Electron, Linux) nối qua LAN, chạy trọn luồng ở 1024×768, 1366×768, 1920×1080: duyệt 12 câu, nhập JSON tốt và hỏng, hoàn tác, giải mã đề, chọn sai rồi chọn lại, câu phủ định, câu chọn hai, bài kiểm tra không có trợ giúp, nhận bài học, làm đủ sáu bước, bảy môi trường, báo cáo, Excel, PDF.
+4. **Phòng máy thật, học sinh thật: NOT TESTED.** Windows, macOS, máy có giọng tiếng Việt cũng chưa thử.
+
+Kiểm bằng mã, chưa bấm trong ứng dụng thật: câu ghép nối, sắp xếp, bấm hình với nội dung hỗ trợ; dùng nội dung đã lưu khi mất máy thầy cô; gọi thẳng Gemini.
+
+---
+# Bản trước
 # Kiểm thử 2.22.0 (28/12/2026)
 Bốn loại, không lẫn nhau.
 1. **Kiểm thử mã:** 371 đạt, 0 lỗi. 347 bài cũ giữ nguyên, thêm 24.

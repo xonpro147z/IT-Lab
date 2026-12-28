@@ -1,3 +1,15 @@
+# Cộng tác giữa các AI, bản 2.23.0
+| AI | Kết nối thật | Đã làm |
+|---|---|---|
+| Claude | Có | Toàn bộ mã, hình Byte, hoạt cảnh, 45 câu, bài học, kiểm thử, tài liệu |
+| Codex | Có, chỉ đọc | Lượt 1: nêu 30 câu gốc nên xem lại và 12 hiểu lầm hay gặp. Lượt 2: soát 16 ý kiến thức và cách nói của báo cáo |
+| Gemini, Antigravity | Hết hạn mức, hỏi lại tối 28/12, còn khoảng 96 giờ | Không tham gia. Claude làm thay phần hình ảnh |
+| ChatGPT | Không có kết nối | Không tham gia. Claude làm thay phần sư phạm |
+
+Từ lượt 2 của Codex đã sửa: lời cảnh báo khi xếp một cột, xoá trên USB flash, chương trình nạp vào RAM, PDF và phông chữ, BCC khi trả lời tất cả, giấy phép ND, câu chữ của dấu hiệu đọc đề. Việc đang chờ từng AI nằm ở `docs/ai/`.
+
+---
+# Bản trước
 # Cộng tác giữa các AI, bản 2.22.0
 | AI | Kết nối thật | Đã làm |
 |---|---|---|

@@ -1,3 +1,11 @@
+# Việc cho Antigravity, 2.23.0 (A-10)
+> Dự án Electron IT Island, JavaScript thuần, không thư viện giao diện. Chỉ sửa `src/ic3/learn/learn.css`, `byte.js`, `scenes.js`.
+> Việc: (1) làm 11 tư thế của Byte chuyển động mềm hơn; (2) làm đẹp hình trong tám hoạt cảnh; (3) dùng khoảng trống bên phải khung cảnh tốt hơn.
+> Giữ nguyên: tên các tư thế trong POSES, cấu trúc dữ liệu cảnh (v, b, di, hien, an, chu, mau, sang, doi), phụ đề, giảm chuyển động, lớp `byte-calm`. Lớp CSS mới phải nằm dưới .lr, .gmd, .hoc, .smk hoặc có tiền tố hc-, bt-.
+> Kiểm: `node --test test/unit/learn.test.js test/unit/hieu.test.js` phải đạt. Chụp ảnh trước và sau ở 1024×768 và 1920×1080. Không đẩy GitHub.
+
+---
+# Bản trước
 # Việc của Antigravity
 Hết hạn mức, mở lại khoảng 21 giờ 01/01/2027. **Chưa tham gia** bản này.
 ## A-01: Trau chuốt chuyển động

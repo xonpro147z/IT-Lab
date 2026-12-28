@@ -1,3 +1,11 @@
+# Việc cho Gemini, 2.23.0 (G-10)
+Đính kèm ảnh trong `docs/screenshots-2.23/`.
+
+> Bạn là nhà thiết kế giao diện cho học sinh 11 đến 15 tuổi. Đây là ảnh chụp thật của phần học IC3 trong IT Island (Electron, HTML, CSS, SVG): giải mã đề, trợ giảng Byte 11 tư thế, tám hoạt cảnh, bảy môi trường thực hành, bài học 6 bước, và Xưởng câu hỏi của giáo viên. Màu chủ đạo là xanh nước sâu, xanh lá và vàng nắng.
+> Nêu tối đa 15 vấn đề, xếp theo mức cản trở việc hiểu bài: tên ảnh, vị trí, vấn đề, cách sửa cụ thể (kích thước, màu, khoảng cách). Xét thứ bậc thị giác, chữ nhỏ, chỗ trống thừa, độ rõ của hoạt cảnh, biểu cảm của Byte. Không đề nghị chép nhân vật có sẵn, không dùng emoji thay hình.
+
+---
+# Bản trước
 # Việc của Gemini
 Gemini chỉ gọi được qua Antigravity CLI, đang hết hạn mức. Gemini **chưa tham gia** bản này.
 ## G-01: Góp ý hình ảnh

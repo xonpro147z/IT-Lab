@@ -1,0 +1,534 @@
+{
+ "format": "it-island-help",
+ "v": 1,
+ "at": "2026-12-28T13:52:31.449Z",
+ "items": [
+  {
+   "id": "1-1-01",
+   "sig": "bb4ab3fc0b",
+   "goc": {
+    "t": "one",
+    "q": "Thiết bị nào sau đây là thiết bị NHẬP dữ liệu?",
+    "o": [
+     "Màn hình",
+     "Loa",
+     "Bàn phím",
+     "Máy in"
+    ],
+    "a": 2
+   },
+   "giup": {
+    "easy": "Bốn thiết bị dưới đây đều nối với máy tính. Thiết bị nào đưa thông tin từ người dùng VÀO máy?",
+    "short": "Thiết bị nào đưa dữ liệu vào máy?",
+    "real": "Em muốn viết tên mình vào bài. Trong bốn thiết bị, em cần chạm vào thiết bị nào để chữ xuất hiện trong máy?",
+    "h1": "Với từng thiết bị, hãy hỏi: dữ liệu chạy từ người vào máy, hay từ máy ra ngoài?",
+    "h2": "Thử tưởng tượng máy đang tắt tiếng, tắt hình và hết giấy. Thứ nào vẫn còn giúp em ra lệnh cho máy?",
+    "why": "Khi em gõ phím, chữ đi từ tay em vào máy. Dữ liệu đi vào nên bàn phím là thiết bị nhập.",
+    "skill": "Phân biệt thiết bị nhập và xuất theo hướng đi của dữ liệu",
+    "err": "Nghĩ rằng thứ gì cắm vào máy cũng là thiết bị nhập.",
+    "lv": 1,
+    "les": "io",
+    "no": [
+     "Màn hình nhận hình ảnh từ máy rồi hiện ra cho em xem. Dữ liệu đi ra. (Màn hình cảm ứng thì làm được cả hai, nhưng đề chỉ nói màn hình.)",
+     "Loa nhận âm thanh từ máy rồi phát ra. Dữ liệu đi ra chứ không đi vào.",
+     null,
+     "Máy in nhận tài liệu từ máy rồi in thành giấy. Hãy tìm thứ có hướng đi ngược lại."
+    ],
+    "eq": {
+     "q": "Bạn Lan hát, máy tính ghi lại được giọng hát. Thiết bị nào đã đưa giọng hát vào máy?",
+     "o": [
+      "Tai nghe",
+      "Micro",
+      "Máy chiếu",
+      "Màn hình"
+     ],
+     "a": 1,
+     "e": "Âm thanh đi từ người vào máy qua micro. Tai nghe thì phát âm thanh ra."
+    }
+   }
+  },
+  {
+   "id": "1-2-02",
+   "sig": "dde70db596",
+   "goc": {
+    "t": "multi",
+    "q": "Hai thông tin nào KHÔNG nên đăng công khai trên mạng xã hội? (Chọn 2)",
+    "o": [
+     "Địa chỉ nhà",
+     "Bức tranh em tự vẽ",
+     "Số điện thoại cá nhân",
+     "Giải thưởng của lớp"
+    ],
+    "a": [
+     0,
+     2
+    ]
+   },
+   "giup": {
+    "easy": "Có bốn thứ. Hai thứ trong số đó mà đưa lên mạng cho ai cũng xem thì nguy hiểm. Đó là hai thứ nào?",
+    "short": "Hai thứ nào không đăng công khai?",
+    "real": "Trang của em ai cũng xem được, kể cả người lạ. Người lạ biết điều gì thì có thể tìm tới hoặc làm phiền em?",
+    "h1": "Đề có chữ KHÔNG và yêu cầu chọn hai. Khoanh hai chỗ đó trước khi xem phương án.",
+    "h2": "Với từng phương án, hãy hỏi: người xấu có dùng điều này để tìm ra em ngoài đời được không?",
+    "why": "Địa chỉ nhà và số điện thoại dẫn người lạ tới thẳng em. Tranh vẽ hay giải thưởng của lớp thì không.",
+    "skill": "Đọc đúng câu hỏi có chữ KHÔNG",
+    "err": "Bỏ sót chữ KHÔNG nên chọn hai thứ nên đăng.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     "Bức tranh cho thấy em vẽ đẹp, nhưng không cho ai biết em ở đâu. Đăng được.",
+     null,
+     "Giải thưởng của lớp là tin vui chung, không chỉ ra chỗ ở hay cách liên lạc của riêng em."
+    ],
+    "eq": {
+     "q": "Trước khi đăng ảnh đi học về, chi tiết nào trong ảnh em KHÔNG nên để lộ?",
+     "o": [
+      "Đám mây trên trời",
+      "Bảng tên có họ tên, lớp và trường",
+      "Cây bàng trước cổng",
+      "Đôi giày mới"
+     ],
+     "a": 1,
+     "e": "Bảng tên cho người lạ biết em là ai và học ở đâu."
+    }
+   }
+  },
+  {
+   "id": "1-1-34",
+   "sig": "bd9204edba",
+   "goc": {
+    "t": "yesno",
+    "q": "Các phát biểu về thiết bị đúng hay sai?",
+    "s": [
+     "Màn hình cảm ứng vừa là thiết bị nhập vừa là thiết bị xuất.",
+     "Tắt màn hình nghĩa là đã tắt máy tính.",
+     "Webcam là thiết bị nhập."
+    ],
+    "a": [
+     true,
+     false,
+     true
+    ]
+   },
+   "giup": {
+    "easy": "Có ba câu nói về thiết bị. Với mỗi câu, em quyết định câu đó đúng hay sai. Mỗi câu tính riêng.",
+    "short": "Xét từng câu: đúng hay sai?",
+    "real": "Bạn em kể ba điều về phòng máy. Em kiểm tra lại từng điều xem bạn nói có đúng không.",
+    "h1": "Đọc từng ý một và che hai ý còn lại.",
+    "h2": "Ý thứ hai: khi màn hình tối đi, em còn nghe tiếng quạt trong thân máy không?",
+    "why": "Màn hình cảm ứng vừa hiện hình vừa nhận chạm nên có cả hai chiều. Tắt màn hình thì thân máy vẫn chạy. Webcam đưa hình từ ngoài vào máy.",
+    "skill": "Xét từng phát biểu, nhận ra thiết bị có cả hai chiều",
+    "err": "Đọc lướt cả ba ý rồi trả lời theo ý đầu.",
+    "lv": 2,
+    "les": "io",
+    "no": [
+     "Màn hình cảm ứng hiện hình ra cho em xem, đồng thời nhận cú chạm của em đưa vào. Nó có cả hai chiều.",
+     "Màn hình chỉ là nơi hiện hình. Tắt nó đi, thân máy và các chương trình vẫn đang chạy.",
+     "Hình của em đi từ bên ngoài vào máy qua webcam. Hãy nghĩ lại hướng đi của dữ liệu."
+    ],
+    "eq": {
+     "q": "Thiết bị nào vừa đưa dữ liệu vào vừa đưa dữ liệu ra?",
+     "o": [
+      "Chuột",
+      "Loa",
+      "Tai nghe có micro",
+      "Máy quét"
+     ],
+     "a": 2,
+     "e": "Phần tai nghe phát âm thanh ra, phần micro đưa giọng nói vào."
+    }
+   }
+  },
+  {
+   "id": "1-3-33",
+   "sig": "ce35a1d8db",
+   "goc": {
+    "t": "match",
+    "q": "Ghép thao tác với kết quả.",
+    "L": [
+     "Sao chép tệp",
+     "Di chuyển tệp",
+     "Đổi tên tệp",
+     "Xoá tệp"
+    ],
+    "R": [
+     "Có thêm một bản giống hệt",
+     "Tệp chuyển sang chỗ mới, chỗ cũ không còn",
+     "Nội dung giữ nguyên, tên khác đi",
+     "Tệp vào Thùng rác"
+    ],
+    "a": [
+     0,
+     1,
+     2,
+     3
+    ]
+   },
+   "giup": {
+    "easy": "Bên trái là bốn việc em có thể làm với một tệp. Bên phải là điều xảy ra sau đó. Hãy nối mỗi việc với kết quả của nó.",
+    "short": "Nối thao tác với kết quả.",
+    "real": "Em có một tờ giấy. Em có thể photo nó, đem nó sang ngăn khác, viết lại tên ở đầu trang, hoặc bỏ vào sọt rác.",
+    "h1": "Sau mỗi việc, hãy đếm: còn mấy bản, và nằm ở đâu?",
+    "h2": "Chỉ có một việc làm số bản tăng lên. Tìm việc đó trước.",
+    "why": "Sao chép làm số bản tăng lên một. Di chuyển thì vẫn một bản nhưng đổi chỗ. Đổi tên không chạm vào nội dung. Xoá thì tệp chờ trong Thùng rác, còn lấy lại được.",
+    "skill": "Đoán trước điều xảy ra với tệp sau mỗi thao tác",
+    "err": "Lẫn sao chép với di chuyển.",
+    "lv": 2,
+    "les": "tep",
+    "no": [
+     "Nghĩ tới việc photo: bản gốc còn nguyên, và có thêm một bản nữa.",
+     "Vẫn chỉ có một bản, nhưng nó không còn ở chỗ cũ.",
+     "Nhãn bên ngoài thay đổi, bên trong tệp vẫn như cũ.",
+     "Tệp chưa mất hẳn ngay, nó được đưa tới một nơi chờ."
+    ],
+    "eq": {
+     "q": "Trong thư mục Bài tập có tệp toan.docx. Em dùng Ctrl + X rồi dán vào USB. Sau đó thư mục Bài tập còn tệp này không?",
+     "o": [
+      "Còn, vì đã có bản ở USB",
+      "Không còn, vì tệp đã được chuyển đi",
+      "Còn nhưng bị hỏng",
+      "Có hai bản"
+     ],
+     "a": 1,
+     "e": "Ctrl + X là cắt: tệp chuyển sang chỗ mới. Muốn giữ cả hai nơi thì dùng Ctrl + C."
+    }
+   }
+  },
+  {
+   "id": "1-3-34",
+   "sig": "c9a705fdb2",
+   "goc": {
+    "t": "order",
+    "q": "Sắp xếp các bước lấy lại tệp vừa xoá nhầm trên Windows.",
+    "items": [
+     "Mở Thùng rác",
+     "Tìm tệp cần lấy lại",
+     "Bấm chuột phải vào tệp",
+     "Chọn Khôi phục (Restore)"
+    ]
+   },
+   "giup": {
+    "easy": "Em vừa xoá nhầm một tệp. Hãy xếp bốn việc theo đúng thứ tự để lấy tệp về.",
+    "short": "Xếp các bước lấy lại tệp.",
+    "real": "Em lỡ bỏ bức tranh vào sọt giấy. Muốn lấy lại, em phải tới chỗ cái sọt trước, rồi mới tìm và nhặt lên.",
+    "h1": "Muốn tìm đồ trong một cái hộp thì việc đầu tiên phải làm với cái hộp là gì?",
+    "h2": "Lệnh khôi phục nằm trong bảng chọn. Bảng chọn đó hiện ra sau khi làm gì?",
+    "why": "Phải mở nơi chứa trước, rồi thấy tệp, bấm chuột phải để hiện bảng chọn, cuối cùng mới chọn được lệnh. Mỗi bước cần bước trước đó.",
+    "skill": "Nhớ trình tự khôi phục tệp",
+    "err": "Hoảng và tạo lại tệp mới từ đầu.",
+    "lv": 1,
+    "les": "tep",
+    "eq": {
+     "q": "Em khôi phục tệp từ Thùng rác. Tệp sẽ trở về đâu?",
+     "o": [
+      "Màn hình nền",
+      "Đúng thư mục trước khi bị xoá",
+      "Thư mục Tải xuống",
+      "Ổ USB"
+     ],
+     "a": 1,
+     "e": "Máy nhớ chỗ cũ của tệp nên đưa về đúng nơi đó."
+    }
+   }
+  },
+  {
+   "id": "1-6-32",
+   "sig": "6fab285aea",
+   "goc": {
+    "t": "one",
+    "q": "Em chỉ muốn cô giáo đọc bài, không sửa. Em chia sẻ với quyền gì?",
+    "o": [
+     "Người chỉnh sửa",
+     "Chủ sở hữu",
+     "Người xem",
+     "Không cần chọn quyền"
+    ],
+    "a": 2
+   },
+   "giup": {
+    "easy": "Cô giáo cần đọc bài của em. Em không muốn cô vô tình làm thay đổi bài. Khi chia sẻ, em chọn quyền nào?",
+    "short": "Cho đọc, không cho sửa: quyền nào?",
+    "real": "Em cho bạn mượn quyển truyện và dặn: đọc thôi, đừng viết vào.",
+    "h1": "Trong đề có chữ “chỉ”. Quyền em chọn không được cho phép nhiều hơn thế.",
+    "h2": "Xếp các quyền từ ít tới nhiều việc được làm. Em cần quyền ở đầu nào?",
+    "why": "Người xem mở và đọc được nhưng không đổi được chữ nào, đúng bằng việc cô cần làm.",
+    "skill": "Chọn quyền vừa đủ cho việc cần làm",
+    "err": "Chọn quyền cao nhất cho chắc.",
+    "lv": 1,
+    "les": "chiase",
+    "no": [
+     "Với quyền này cô có thể gõ thêm hoặc xoá chữ trong bài. Nhiều hơn mức em muốn.",
+     "Chủ sở hữu còn có thể xoá cả tài liệu và đổi quyền của em. Quá nhiều so với việc đọc bài.",
+     null,
+     "Nếu không chọn, em không biết cô sẽ làm được gì. Hãy luôn kiểm tra quyền trước khi gửi."
+    ],
+    "eq": {
+     "q": "Bạn em cần ghi lời góp ý bên lề nhưng em không muốn bạn sửa thẳng vào bài. Em chọn quyền nào?",
+     "o": [
+      "Người xem",
+      "Người nhận xét",
+      "Người chỉnh sửa",
+      "Chủ sở hữu"
+     ],
+     "a": 1,
+     "e": "Người nhận xét viết được góp ý bên lề, còn nội dung bài thì giữ nguyên."
+    }
+   }
+  },
+  {
+   "id": "2-2-02",
+   "sig": "9946f9942c",
+   "goc": {
+    "t": "one",
+    "q": "Em muốn bán áo in hình. Ảnh với giấy phép nào dùng được?",
+    "o": [
+     "CC BY",
+     "CC BY-NC",
+     "CC BY-NC-SA",
+     "CC BY-NC-ND"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em định in ảnh lên áo rồi BÁN lấy tiền. Có bốn ảnh, mỗi ảnh một giấy phép. Ảnh nào cho phép làm việc đó?",
+    "short": "Bán áo in hình: giấy phép nào cho phép?",
+    "real": "Bốn chủ vườn treo biển khác nhau ở cổng. Có vườn ghi “hái về ăn thì được, đem bán thì không”.",
+    "h1": "Từ quan trọng trong đề là “bán”. Trong các kí hiệu, kí hiệu nào nói về chuyện buôn bán?",
+    "h2": "NC là viết tắt của NonCommercial. Hãy xem phương án nào có và phương án nào không có.",
+    "why": "BY chỉ yêu cầu ghi tên tác giả, không cấm bán. Ba giấy phép còn lại đều có NC, nghĩa là không dùng để kiếm tiền.",
+    "skill": "Đọc kí hiệu giấy phép để biết được dùng vào việc gì",
+    "err": "Thấy chữ CC là nghĩ dùng gì cũng được.",
+    "lv": 3,
+    "les": "",
+    "no": [
+     null,
+     "Giấy phép này có NC: được dùng nhưng không được kiếm tiền. Bán áo là kiếm tiền.",
+     "Có NC nên không được bán. SA còn yêu cầu chia sẻ lại theo cùng giấy phép.",
+     "Có NC nên không được bán. ND còn không cho chia sẻ bản đã chỉnh sửa."
+    ],
+    "eq": {
+     "q": "Em làm báo tường không bán, muốn cắt ghép một ảnh. Ảnh nào KHÔNG phù hợp?",
+     "o": [
+      "CC BY",
+      "CC BY-SA",
+      "CC BY-NC",
+      "CC BY-ND"
+     ],
+     "a": 3,
+     "e": "ND không cho chia sẻ bản đã chỉnh sửa, mà ghép ảnh thành hình mới là chỉnh sửa. Ba ảnh kia vẫn phải ghi tên tác giả."
+    }
+   }
+  },
+  {
+   "id": "2-3-06",
+   "sig": "a04a63a1f0",
+   "goc": {
+    "t": "yesno",
+    "q": "Về đồng bộ đám mây, các phát biểu sau đúng hay sai?",
+    "s": [
+     "Sửa tệp trên máy tính thì bản trên điện thoại cũng được cập nhật khi có mạng.",
+     "Tệp “chỉ trên mây” vẫn có thể tải về khi mở.",
+     "Đồng bộ nghĩa là tệp bị xoá vĩnh viễn khỏi máy."
+    ],
+    "a": [
+     true,
+     true,
+     false
+    ]
+   },
+   "giup": {
+    "easy": "Có ba câu nói về việc các máy tự cập nhật cho giống nhau qua đám mây. Câu nào đúng, câu nào sai?",
+    "short": "Ba câu về đồng bộ: đúng hay sai?",
+    "real": "Em sửa bài trên máy ở trường. Tối về mở điện thoại, bài đã có đoạn vừa sửa.",
+    "h1": "“Đồng bộ” nghĩa là làm cho giống nhau. Xét xem mỗi câu có khớp với nghĩa đó không.",
+    "h2": "Ý thứ ba dùng cụm “xoá vĩnh viễn”. Làm cho hai bên giống nhau có cần phải xoá mất không?",
+    "why": "Đồng bộ làm các bản giống nhau khi có mạng. Tệp chỉ nằm trên mây sẽ được tải về lúc em mở. Đồng bộ không có nghĩa là làm mất tệp khỏi máy.",
+    "skill": "Hiểu đồng bộ là giữ các bản giống nhau",
+    "err": "Nghĩ đồng bộ là chuyển hẳn tệp lên mạng.",
+    "lv": 2,
+    "les": "may",
+    "no": [
+     "Đó chính là điều đồng bộ làm: sửa một nơi, nơi khác cập nhật theo khi có mạng.",
+     "Biểu tượng đám mây cạnh tệp cho biết tệp chưa tải về. Bấm mở thì máy sẽ tải.",
+     "Đồng bộ là giữ cho giống nhau, không phải đem đi nơi khác rồi xoá."
+    ],
+    "eq": {
+     "q": "Em xoá một tệp trong thư mục đang đồng bộ trên máy tính. Trên điện thoại, tệp đó sẽ thế nào?",
+     "o": [
+      "Vẫn còn mãi",
+      "Cũng biến mất sau khi đồng bộ",
+      "Tự nhân đôi",
+      "Đổi tên"
+     ],
+     "a": 1,
+     "e": "Đồng bộ làm hai bên giống nhau, kể cả khi xoá. Vì thế đồng bộ không thay được sao lưu."
+    }
+   }
+  },
+  {
+   "id": "2-5-01",
+   "sig": "1bee100cee",
+   "goc": {
+    "t": "hot",
+    "q": "Em gửi thư cho cả lớp mà không muốn ai thấy địa chỉ email của nhau. Bấm vào ô cần dùng.",
+    "a": "bcc"
+   },
+   "giup": {
+    "easy": "Em gửi một thư cho cả lớp. Em muốn không bạn nào nhìn thấy địa chỉ email của bạn khác. Bấm vào ô mà em sẽ điền địa chỉ các bạn.",
+    "short": "Gửi cả lớp, giấu địa chỉ: dùng ô nào?",
+    "real": "Cô phát thiệp cho 40 nhà. Nếu ghi danh sách 40 địa chỉ lên mặt sau, nhà nào cũng biết địa chỉ nhà khác. Cô cần cách phát mà không ai thấy danh sách.",
+    "h1": "Có ba ô để điền người nhận. Hai ô ai cũng đọc được, một ô thì không.",
+    "h2": "Chữ cái đầu của ô cần tìm là viết tắt của “blind”, nghĩa là không nhìn thấy.",
+    "why": "Người ở ô BCC vẫn nhận được thư, nhưng địa chỉ của họ không hiện ra với bất kì người nhận nào khác.",
+    "skill": "Chọn ô người nhận theo ai được thấy ai",
+    "err": "Nghĩ CC đã giấu được địa chỉ.",
+    "lv": 2,
+    "les": "email",
+    "eq": {
+     "q": "Hội phụ huynh có 30 người chưa quen nhau. Thư kí để cả 30 địa chỉ vào ô CC. Điều gì xảy ra?",
+     "o": [
+      "Không ai nhận được thư",
+      "Chỉ người đầu tiên nhận được",
+      "Ai cũng thấy địa chỉ của 29 người còn lại",
+      "Địa chỉ được giấu kín"
+     ],
+     "a": 2,
+     "e": "Ô CC hiện với mọi người nhận. Muốn giấu thì phải dùng BCC."
+    }
+   }
+  },
+  {
+   "id": "2-1-31",
+   "sig": "77c10afa7e",
+   "goc": {
+    "t": "one",
+    "q": "Máy có RAM 4 GB chạy rất chậm khi mở 20 thẻ trình duyệt. Nâng cấp nào giúp nhiều nhất?",
+    "o": [
+     "Màn hình lớn hơn",
+     "Loa tốt hơn",
+     "Thêm RAM",
+     "Bàn phím cơ"
+    ],
+    "a": 2
+   },
+   "giup": {
+    "easy": "Máy tính đang phải mở 20 trang web cùng lúc nên rất chậm. Nên thay hoặc thêm bộ phận nào để máy đỡ chậm nhất?",
+    "short": "Mở 20 thẻ thì chậm. Nâng cấp gì?",
+    "real": "Bàn học của em nhỏ mà phải bày 20 quyển sách. Em cứ phải cất quyển này để lấy quyển kia. Máy tính trong đề cũng đang gặp chuyện như vậy.",
+    "h1": "Mỗi thẻ đang mở đều cần một chỗ để nằm tạm. Chỗ đó trong máy là bộ phận nào?",
+    "h2": "Đề cho một con số 4 GB. Con số đó nói về bộ phận nào, và nó đang đủ hay thiếu?",
+    "why": "Các thẻ đang mở nằm trong RAM. 4 GB không đủ cho 20 thẻ nên máy phải đổi chỗ liên tục. Thêm RAM là thêm chỗ, đúng vào nơi đang thiếu.",
+    "skill": "Liên hệ triệu chứng máy chậm với bộ phận gây ra",
+    "err": "Nghĩ cứ thiết bị đắt hơn thì máy nhanh hơn.",
+    "lv": 2,
+    "les": "ram",
+    "no": [
+     "Màn hình lớn cho em nhìn được nhiều hơn, nhưng số việc máy phải giữ không đổi, nên máy vẫn chậm.",
+     "Loa chỉ phát âm thanh. Nó không giữ các thẻ đang mở.",
+     null,
+     "Bàn phím cơ gõ thích tay hơn, còn việc giữ 20 thẻ vẫn do bên trong máy làm."
+    ],
+    "eq": {
+     "q": "Máy của Nam mở một mình Word thì nhanh, mở thêm trò chơi và trình duyệt thì giật. Việc nào giúp ngay mà không tốn tiền?",
+     "o": [
+      "Tăng độ sáng màn hình",
+      "Đóng bớt chương trình không dùng",
+      "Đổi hình nền",
+      "Cắm thêm loa"
+     ],
+     "a": 1,
+     "e": "Đóng bớt chương trình sẽ trả lại chỗ trong RAM cho việc đang làm."
+    }
+   }
+  },
+  {
+   "id": "2-4-31",
+   "sig": "268ad76201",
+   "goc": {
+    "t": "one",
+    "q": "Ô C1 có công thức =A1*B1. Kéo công thức xuống ô C2 thì được gì?",
+    "o": [
+     "=A1*B1",
+     "=A2*B2",
+     "=B1*C1",
+     "Báo lỗi"
+    ],
+    "a": 1
+   },
+   "giup": {
+    "easy": "Ô C1 đang nhân số ở A1 với số ở B1. Em nắm góc ô C1 kéo xuống ô C2. Lúc đó trong C2 là công thức nào?",
+    "short": "Kéo =A1*B1 xuống một hàng thì thành gì?",
+    "real": "Cột A là số vở, cột B là giá tiền, cột C là thành tiền. Em tính xong dòng 1 rồi kéo xuống để tính cho dòng 2.",
+    "h1": "Từ C1 xuống C2 thì điều gì thay đổi: cột hay hàng?",
+    "h2": "Công thức hiểu là “lấy hai ô bên trái cùng hàng với mình”. Ở hàng 2, hai ô bên trái là những ô nào?",
+    "why": "Kéo xuống một hàng thì số hàng trong địa chỉ cũng tăng một. Cột không đổi. Nhờ vậy mỗi dòng tự tính bằng số của chính dòng đó.",
+    "skill": "Đoán công thức sau khi kéo",
+    "err": "Nghĩ rằng kéo là chép y nguyên.",
+    "lv": 2,
+    "les": "congthuc",
+    "no": [
+     "Nếu giữ nguyên như vậy thì dòng nào cũng ra kết quả của dòng 1. Thử nghĩ xem dòng 2 cần nhân hai số nào.",
+     null,
+     "Chữ cột chỉ đổi khi em kéo sang ngang. Ở đây em kéo xuống.",
+     "Công thức vẫn tính được, vì hàng 2 cũng có số."
+    ],
+    "eq": {
+     "q": "Ô D1 có =A1*$B$1. Kéo xuống D2 thì được công thức nào?",
+     "o": [
+      "=A2*$B$2",
+      "=A1*$B$1",
+      "=A2*$B$1",
+      "=B2*$B$1"
+     ],
+     "a": 2,
+     "e": "Dấu $ giữ B1 đứng yên. A1 không có dấu $ nên đổi thành A2."
+    }
+   }
+  },
+  {
+   "id": "2-5-31",
+   "sig": "f99c5fafd8",
+   "goc": {
+    "t": "one",
+    "q": "CC trong email dùng để làm gì?",
+    "o": [
+     "Mã hoá thư",
+     "Gửi bản sao cho người cần biết",
+     "Hẹn giờ gửi thư",
+     "Đánh dấu thư rác"
+    ],
+    "a": 1
+   },
+   "giup": {
+    "easy": "Khi viết email có một ô tên là CC. Người ta điền địa chỉ vào ô đó nhằm mục đích gì?",
+    "short": "Ô CC dùng làm gì?",
+    "real": "Em viết thư nộp bài cho cô giáo bộ môn và muốn cô chủ nhiệm cũng biết là em đã nộp.",
+    "h1": "Ô CC nằm ngay dưới ô người nhận chính. Vậy em sẽ điền gì vào đó?",
+    "h2": "Có người không cần làm gì theo thư, họ chỉ cần nắm được chuyện. Ô nào dành cho họ?",
+    "why": "Người ở CC nhận một bản giống hệt để biết chuyện, thường không phải trả lời. Mọi người nhận đều thấy địa chỉ ở CC.",
+    "skill": "Biết khi nào dùng CC",
+    "err": "Lẫn CC với BCC hoặc với chuyển tiếp.",
+    "lv": 1,
+    "les": "email",
+    "no": [
+     "Mã hoá là làm cho người ngoài không đọc được nội dung. Ô CC chỉ chứa địa chỉ người nhận.",
+     null,
+     "Hẹn giờ là một lệnh ở nút gửi. Còn ô CC là chỗ điền địa chỉ email.",
+     "Đánh dấu thư rác là việc làm với thư em nhận được, không phải khi viết thư."
+    ],
+    "eq": {
+     "q": "An gửi thư cho Bình và để cô Hoa ở CC. Bình mở thư ra. Bình có biết cô Hoa cũng nhận thư này không?",
+     "o": [
+      "Có, vì địa chỉ ở CC hiện với mọi người",
+      "Không, vì CC là bí mật",
+      "Chỉ biết khi cô Hoa trả lời",
+      "Chỉ biết nếu An nói"
+     ],
+     "a": 0,
+     "e": "Địa chỉ ở CC ai cũng thấy. Chỉ địa chỉ ở BCC mới được giấu."
+    }
+   }
+  }
+ ]
+}

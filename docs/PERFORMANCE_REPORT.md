@@ -1,3 +1,19 @@
+# Hiệu năng 2.23.0
+Máy ảo 2 nhân, máy thầy cô và 48 máy giả lập chạy chung một máy tính.
+
+| Việc | Kết quả |
+|---|---|
+| 48 máy cùng xin nội dung 45 câu, mỗi máy 10 lần | giữa 28 ms, 95% dưới 34 ms, chậm nhất 40 ms |
+| Dung lượng một lần xin 45 câu | 46,7 KB |
+| 48 máy nộp nhật ký tìm hiểu | 48/48 được ghi |
+| Mở rồi đóng bài học 12 lần | không sót lớp phủ, không nạp trùng kiểu dáng |
+
+Bài học, hoạt cảnh, thực hành chỉ tải khi em mở. Không máy học sinh nào gọi AI. Chạy lại: `node tools/class/load-help.js --n 48`.
+
+Wi-Fi thật, máy 2 GB, FPS: **NOT TESTED**.
+
+---
+# Bản trước
 # Hiệu năng phần giáo viên (2.22.0)
 Đo trên máy ảo 2 nhân, không có card đồ hoạ. FPS, GPU, máy thật: **NOT TESTED**.
 

@@ -1,3 +1,22 @@
+# Vấn đề đã biết (2.23.0)
+**NOT TESTED:** học sinh thật, 48 máy thật, Windows, macOS, giọng đọc tiếng Việt, máy chiếu.
+
+## Phần trong yêu cầu 2.23 chưa làm
+- Môi trường Trình duyệt và Họp trực tuyến. Soạn thảo, Trình chiếu, Mạng, An toàn số có trang riêng nhưng chưa nối vào bài học mới.
+- Kéo thả Byte tới chỗ bất kì (hiện chuyển được trái, phải).
+- Kết quả Phòng thực hành tự do chưa gửi về thầy cô.
+- Báo cáo chưa có bộ bài riêng cho từng em; giao được bài học cho từng em hoặc nhóm, còn đề ôn câu sai tạo ở Phân tích câu hỏi.
+- Nút tắt mục Học qua trải nghiệm ở Trang chủ học sinh.
+- Trang chủ và trình làm bài vẫn còn emoji của các bản trước. Các phần mới không dùng.
+
+## Cần biết
+- **Mới cài thì học sinh chưa thấy nội dung soạn sẵn nào.** Thầy cô duyệt ở Xưởng câu hỏi trước.
+- 30 câu gốc bị nêu nên xem lại. Ứng dụng không tự sửa.
+- Cập nhật cả máy thầy cô lẫn máy học sinh. Máy học sinh bản cũ không nhận bài học được giao.
+- Nội dung đã tải nằm trong máy học sinh để dùng khi mất mạng, gồm lời giải của câu đã duyệt. Câu nào cũng thuộc đề kiểm tra chính thức thì máy thầy cô không gửi mới, nhưng bản em đã tải từ trước có thể còn trên máy. Câu dùng cho kiểm tra chính thức thì đừng duyệt nội dung hỗ trợ trước ngày thi.
+
+---
+# Bản trước
 # Vấn đề đã biết (2.22.0)
 **NOT TESTED:** 48 máy thật, Windows, macOS, máy chiếu, mất điện thật, đồng bộ Firebase của bản này.
 

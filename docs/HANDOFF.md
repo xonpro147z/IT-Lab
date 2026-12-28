@@ -1,3 +1,26 @@
+# Bàn giao 2.23.0
+**Trạng thái:** đã commit trên máy Claude, nhánh `bang-ve-hieu-de`. Chưa đẩy GitHub, chưa phát hành.
+
+## Thử trước khi dùng thật
+1. `npm install`, `node --test test/unit/*.test.js`, `node tools/class/load-help.js`.
+2. Sao lưu thư mục dữ liệu của ứng dụng giáo viên. Bản này thêm tệp `help.json`, không đổi tệp cũ.
+3. Mở Xưởng câu hỏi, lọc 12 câu mẫu, đọc từng câu, duyệt.
+4. Một máy học sinh: Luyện tập, bấm Em chưa hiểu đề, cố ý chọn sai, thử câu tương tự, học một bài.
+5. Xem Báo cáo, Khả năng hiểu bài, rồi mới dùng cả lớp.
+
+| Muốn đổi | Tệp |
+|---|---|
+| Kho nội dung, luật duyệt, nhập xuất | `help-store.js` |
+| Nội dung soạn sẵn, thẻ từ | `src/ic3/learn/help-seed.js`, `terms.js` |
+| Luật môi trường thực hành / giao diện | `src/ic3/learn/sim-core.js` / `sims.js` |
+| Hoạt cảnh, bài học | `src/ic3/learn/scenes.js`, `lessons.js` |
+| Cách đo mức, lịch ôn | `src/ic3/learn/adapt.js` |
+| Xưởng, báo cáo | `src/ic3/teacher-studio.js`, `teacher-hieu.js`, `hieu-calc.js` |
+
+Việc tiếp theo: mục "chưa làm" trong `KNOWN_ISSUES.md`.
+
+---
+# Bản trước
 # Bàn giao 2.22.0
 **Trạng thái:** đã commit trên máy Claude, nhánh `bang-ve-hieu-de`. Chưa đẩy GitHub, chưa phát hành.
 

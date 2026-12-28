@@ -1,3 +1,21 @@
+# Bảng việc 2.23.0
+| Mã | AI | Việc | Trạng thái |
+|---|---|---|---|
+| C-10 | Claude | Kho nội dung, Xưởng câu hỏi, nhập xuất | DONE |
+| C-11 | Claude | Giải mã đề, Byte, hoạt cảnh, bài học, thích ứng, báo cáo | DONE |
+| C-12 | Claude | Bảy môi trường thực hành | DONE |
+| C-13 | Claude | Môi trường Trình duyệt, Họp trực tuyến; nối các trang có sẵn vào bài học | TODO |
+| X-10 | Codex | Soát câu gốc trong ngân hàng, nêu hiểu lầm hay gặp | DONE |
+| X-11 | Codex | Soát 16 ý kiến thức và lời báo cáo | DONE |
+| X-12 | Codex | Đọc mã 2.23 sau khi có trong `~/IT-Lab` | TODO |
+| P-10 | ChatGPT | Phê bình sư phạm 45 câu và tám bài học | BLOCKED |
+| G-10 | Gemini | Góp ý hình ảnh từ ảnh chụp thật | BLOCKED |
+| A-10 | Antigravity | Trau chuốt chuyển động Byte và hoạt cảnh | BLOCKED |
+
+BLOCKED nghĩa là chưa có kết quả nào từ AI đó.
+
+---
+# Bản trước
 # Bảng việc 2.21.1-beta.1
 | Mã | AI | Việc | Trạng thái |
 |---|---|---|---|

@@ -1,3 +1,15 @@
+# Việc cho ChatGPT, 2.23.0 (P-10)
+Dán đoạn dưới vào ChatGPT, đính kèm `docs/noi-dung-mau/45-cau.json` và `src/ic3/learn/lessons.js`.
+
+> Bạn là chuyên gia sư phạm tin học cho học sinh Việt Nam 11 đến 15 tuổi. IT Island là ứng dụng luyện IC3 chạy trong phòng máy. Học sinh chán câu hỏi dài, đoán mò, không hiểu thuật ngữ, thuộc vị trí đáp án. Mục tiêu là các em tự hiểu rồi tự giải câu gốc.
+> Tệp JSON có 45 câu. "goc" là câu gốc, không được sửa. "giup" là phần hỗ trợ: easy, short, real, h1, h2, why, no (phản hồi từng phương án sai), eq (câu vận dụng). Tệp lessons.js có tám bài học 6 bước.
+> Hãy tìm: gợi ý lộ đáp án bằng lời khác, câu khó hiểu với học sinh lớp 6, phản hồi chê hoặc chung chung, câu vận dụng chỉ đổi vài chữ, sai kiến thức, ví dụ gây hiểu lầm. Không khen.
+> Trả lời hai phần. Phần 1: bảng mã câu, trường, vấn đề, câu sửa đề nghị. Phần 2: JSON cùng cấu trúc, chỉ gồm các câu cần sửa, giữ nguyên id, sig, goc, và "giup" đầy đủ mọi trường.
+
+Nhập phần 2 ở Xưởng câu hỏi, Nhập kết quả AI. Mọi câu sẽ chờ duyệt lại.
+
+---
+# Bản trước
 # Việc của ChatGPT
 Không gọi trực tiếp được từ đây. Vai trò đánh giá luật chơi của bản này đã giao cho Codex (X-02). ChatGPT **chưa tham gia**.
 ## P-01: Phê bình trải nghiệm

@@ -1,0 +1,2043 @@
+{
+ "format": "it-island-help",
+ "v": 1,
+ "at": "2026-12-28T13:52:31.452Z",
+ "items": [
+  {
+   "id": "1-1-01",
+   "sig": "bb4ab3fc0b",
+   "goc": {
+    "t": "one",
+    "q": "Thiết bị nào sau đây là thiết bị NHẬP dữ liệu?",
+    "o": [
+     "Màn hình",
+     "Loa",
+     "Bàn phím",
+     "Máy in"
+    ],
+    "a": 2
+   },
+   "giup": {
+    "easy": "Bốn thiết bị dưới đây đều nối với máy tính. Thiết bị nào đưa thông tin từ người dùng VÀO máy?",
+    "short": "Thiết bị nào đưa dữ liệu vào máy?",
+    "real": "Em muốn viết tên mình vào bài. Trong bốn thiết bị, em cần chạm vào thiết bị nào để chữ xuất hiện trong máy?",
+    "h1": "Với từng thiết bị, hãy hỏi: dữ liệu chạy từ người vào máy, hay từ máy ra ngoài?",
+    "h2": "Thử tưởng tượng máy đang tắt tiếng, tắt hình và hết giấy. Thứ nào vẫn còn giúp em ra lệnh cho máy?",
+    "why": "Khi em gõ phím, chữ đi từ tay em vào máy. Dữ liệu đi vào nên bàn phím là thiết bị nhập.",
+    "skill": "Phân biệt thiết bị nhập và xuất theo hướng đi của dữ liệu",
+    "err": "Nghĩ rằng thứ gì cắm vào máy cũng là thiết bị nhập.",
+    "lv": 1,
+    "les": "io",
+    "no": [
+     "Màn hình nhận hình ảnh từ máy rồi hiện ra cho em xem. Dữ liệu đi ra. (Màn hình cảm ứng thì làm được cả hai, nhưng đề chỉ nói màn hình.)",
+     "Loa nhận âm thanh từ máy rồi phát ra. Dữ liệu đi ra chứ không đi vào.",
+     null,
+     "Máy in nhận tài liệu từ máy rồi in thành giấy. Hãy tìm thứ có hướng đi ngược lại."
+    ],
+    "eq": {
+     "q": "Bạn Lan hát, máy tính ghi lại được giọng hát. Thiết bị nào đã đưa giọng hát vào máy?",
+     "o": [
+      "Tai nghe",
+      "Micro",
+      "Máy chiếu",
+      "Màn hình"
+     ],
+     "a": 1,
+     "e": "Âm thanh đi từ người vào máy qua micro. Tai nghe thì phát âm thanh ra."
+    }
+   }
+  },
+  {
+   "id": "1-1-05",
+   "sig": "346f4becc8",
+   "goc": {
+    "t": "multi",
+    "q": "Hai việc nào nên thử ĐẦU TIÊN khi một ứng dụng bị treo? (Chọn 2)",
+    "o": [
+     "Chờ vài giây xem ứng dụng có phản hồi lại không",
+     "Dùng Task Manager để đóng ứng dụng",
+     "Cài lại hệ điều hành",
+     "Mua máy tính mới"
+    ],
+    "a": [
+     0,
+     1
+    ]
+   },
+   "giup": {
+    "easy": "Một chương trình đứng im, bấm gì cũng không được. Trong bốn cách, hai cách nào nên thử trước hết?",
+    "short": "Ứng dụng treo: thử hai việc nào trước?",
+    "real": "Cửa bị kẹt. Em sẽ đợi, đẩy nhẹ, hay gọi thợ phá cửa ngay?",
+    "h1": "Đề hỏi việc làm ĐẦU TIÊN. Hãy nghĩ tới cách nhanh, dễ và không làm mất gì.",
+    "h2": "Loại các cách tốn tiền hoặc tốn cả buổi.",
+    "why": "Chờ vài giây không mất gì. Nếu vẫn treo thì đóng riêng chương trình đó, các chương trình khác không bị ảnh hưởng.",
+    "skill": "Thử cách nhẹ nhàng trước",
+    "err": "Nghĩ tới cách mạnh nhất trước.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     null,
+     "Cài lại hệ điều hành mất nhiều giờ và có thể mất dữ liệu. Đây là cách cuối cùng.",
+     "Chỉ một chương trình bị treo thì máy chưa hỏng. Chưa cần nghĩ tới mua mới."
+    ],
+    "eq": {
+     "q": "Trò chơi bị đứng hình, chuột vẫn di chuyển được. Em làm gì trước?",
+     "o": [
+      "Rút phích cắm điện",
+      "Mở Task Manager đóng trò chơi",
+      "Xoá trò chơi",
+      "Cài lại Windows"
+     ],
+     "a": 1,
+     "e": "Đóng đúng chương trình bị treo là đủ. Rút điện có thể làm hỏng dữ liệu."
+    }
+   }
+  },
+  {
+   "id": "1-1-09",
+   "sig": "4b9b79d312",
+   "goc": {
+    "t": "one",
+    "q": "Muốn dữ liệu của bài làm không bị mất khi tắt máy, em cần làm gì?",
+    "o": [
+     "Lưu tệp vào ổ cứng hoặc đám mây",
+     "Để nguyên trong RAM",
+     "Tăng độ sáng màn hình",
+     "Tắt Wi-Fi"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em đang làm bài và sắp tắt máy. Làm gì để mai mở máy bài vẫn còn?",
+    "short": "Làm gì để tắt máy không mất bài?",
+    "real": "Cuối giờ cô lau sạch bảng. Muốn mai còn bài, em phải chép bài vào đâu?",
+    "h1": "Khi tắt máy, bộ phận nào quên hết, bộ phận nào vẫn nhớ?",
+    "h2": "Tìm phương án đưa bài tới chỗ vẫn nhớ khi không có điện.",
+    "why": "Bài đang mở nằm tạm trong RAM và mất khi tắt máy. Lưu tệp là chép bài sang nơi giữ được lâu.",
+    "skill": "Biết dữ liệu còn lại ở đâu khi tắt máy",
+    "err": "Nghĩ rằng chữ đã hiện trên màn hình là đã lưu.",
+    "lv": 1,
+    "les": "ram",
+    "no": [
+     null,
+     "RAM cần có điện mới nhớ. Tắt máy là RAM trống trơn.",
+     "Độ sáng chỉ đổi cách em nhìn màn hình, không giữ lại bài.",
+     "Wi-Fi là kết nối mạng. Tắt nó không làm bài được cất vào đâu cả."
+    ],
+    "eq": {
+     "q": "Mất điện lúc em vừa gõ thêm hai dòng sau lần lưu cuối. Khi mở lại (máy không tự lưu), em thấy gì?",
+     "o": [
+      "Bài đủ cả hai dòng mới",
+      "Bài như lúc lưu lần cuối",
+      "Không còn tệp nào",
+      "Chỉ còn hai dòng mới"
+     ],
+     "a": 1,
+     "e": "Phần đã lưu nằm trong ổ cứng nên còn. Hai dòng mới chỉ có trong RAM nên mất."
+    }
+   }
+  },
+  {
+   "id": "1-2-02",
+   "sig": "dde70db596",
+   "goc": {
+    "t": "multi",
+    "q": "Hai thông tin nào KHÔNG nên đăng công khai trên mạng xã hội? (Chọn 2)",
+    "o": [
+     "Địa chỉ nhà",
+     "Bức tranh em tự vẽ",
+     "Số điện thoại cá nhân",
+     "Giải thưởng của lớp"
+    ],
+    "a": [
+     0,
+     2
+    ]
+   },
+   "giup": {
+    "easy": "Có bốn thứ. Hai thứ trong số đó mà đưa lên mạng cho ai cũng xem thì nguy hiểm. Đó là hai thứ nào?",
+    "short": "Hai thứ nào không đăng công khai?",
+    "real": "Trang của em ai cũng xem được, kể cả người lạ. Người lạ biết điều gì thì có thể tìm tới hoặc làm phiền em?",
+    "h1": "Đề có chữ KHÔNG và yêu cầu chọn hai. Khoanh hai chỗ đó trước khi xem phương án.",
+    "h2": "Với từng phương án, hãy hỏi: người xấu có dùng điều này để tìm ra em ngoài đời được không?",
+    "why": "Địa chỉ nhà và số điện thoại dẫn người lạ tới thẳng em. Tranh vẽ hay giải thưởng của lớp thì không.",
+    "skill": "Đọc đúng câu hỏi có chữ KHÔNG",
+    "err": "Bỏ sót chữ KHÔNG nên chọn hai thứ nên đăng.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     "Bức tranh cho thấy em vẽ đẹp, nhưng không cho ai biết em ở đâu. Đăng được.",
+     null,
+     "Giải thưởng của lớp là tin vui chung, không chỉ ra chỗ ở hay cách liên lạc của riêng em."
+    ],
+    "eq": {
+     "q": "Trước khi đăng ảnh đi học về, chi tiết nào trong ảnh em KHÔNG nên để lộ?",
+     "o": [
+      "Đám mây trên trời",
+      "Bảng tên có họ tên, lớp và trường",
+      "Cây bàng trước cổng",
+      "Đôi giày mới"
+     ],
+     "a": 1,
+     "e": "Bảng tên cho người lạ biết em là ai và học ở đâu."
+    }
+   }
+  },
+  {
+   "id": "1-2-05",
+   "sig": "ccb5bd6ab9",
+   "goc": {
+    "t": "one",
+    "q": "Bức tranh em tự vẽ và đăng lên mạng thuộc quyền tác giả của ai?",
+    "o": [
+     "Của em",
+     "Của mạng xã hội",
+     "Của bất kỳ ai xem được",
+     "Không ai cả"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em tự vẽ một bức tranh rồi đăng lên mạng xã hội. Ai là người có quyền tác giả với bức tranh đó?",
+    "short": "Tranh em vẽ rồi đăng: quyền của ai?",
+    "real": "Em treo tranh ở hành lang trường. Ai đi qua cũng xem được. Bức tranh có thành của họ không?",
+    "h1": "Xem được và sở hữu là hai chuyện khác nhau.",
+    "h2": "Quyền tác giả thuộc về người làm ra tác phẩm. Ở đây ai làm ra?",
+    "why": "Người sáng tạo có quyền tác giả ngay khi tác phẩm được làm ra. Đăng lên mạng không làm mất quyền đó.",
+    "skill": "Biết ai có quyền với tác phẩm",
+    "err": "Nghĩ đăng lên mạng là thành của chung.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     "Mạng xã hội chỉ là nơi trưng bày. Em cho họ hiển thị, không tặng họ quyền tác giả.",
+     "Xem được không có nghĩa là được lấy dùng.",
+     "Tác phẩm nào có người làm ra thì có tác giả."
+    ],
+    "eq": {
+     "q": "Em chụp một bức ảnh. Bạn em tải về, thêm hiệu ứng rồi đăng là “ảnh của mình”. Đúng hay chưa?",
+     "o": [
+      "Đúng, vì bạn đã thêm hiệu ứng",
+      "Chưa đúng, vì ảnh gốc là của em",
+      "Đúng, vì ảnh ở trên mạng",
+      "Đúng, nếu bạn nhiều lượt thích"
+     ],
+     "a": 1,
+     "e": "Sửa thêm không biến ảnh gốc thành của mình. Phải xin phép và ghi tên tác giả."
+    }
+   }
+  },
+  {
+   "id": "1-3-01",
+   "sig": "3d8aef282b",
+   "goc": {
+    "t": "one",
+    "q": "Muốn tìm đúng cụm từ “có công mài sắt”, em gõ thế nào?",
+    "o": [
+     "\"có công mài sắt\"",
+     "có công mài sắt -",
+     "site:có công mài sắt",
+     "có + công + mài + sắt"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em muốn máy tìm đúng cả câu “có công mài sắt”, các chữ đứng liền nhau và đúng thứ tự. Gõ thế nào?",
+    "short": "Tìm nguyên cụm: gõ thế nào?",
+    "real": "Em nhờ thủ thư tìm quyển sách có đúng câu này, không phải sách có chữ “công” ở trang này và “sắt” ở trang khác.",
+    "h1": "Khi trích nguyên văn lời ai đó, em dùng dấu câu gì?",
+    "h2": "Các kí hiệu khác đều có việc riêng: - để bỏ bớt, site: để chọn trang.",
+    "why": "Đặt cụm từ trong dấu ngoặc kép thì máy tìm đúng cả cụm, không tách rời từng chữ.",
+    "skill": "Tìm đúng nguyên cụm từ",
+    "err": "Gõ thêm dấu + hoặc - theo phép tính.",
+    "lv": 2,
+    "les": "",
+    "no": [
+     null,
+     "Dấu trừ dùng để bỏ kết quả có một từ nào đó. Ở đây em không muốn bỏ gì.",
+     "site: dùng để chỉ tìm trong một trang web. “có công” không phải tên trang.",
+     "Dấu + không ghép các chữ lại thành cụm."
+    ],
+    "eq": {
+     "q": "Em gõ \"Nguyễn Trãi\" -đường. Kết quả sẽ thế nào?",
+     "o": [
+      "Chỉ có tên đường Nguyễn Trãi",
+      "Có cụm Nguyễn Trãi, bớt các trang nói về đường",
+      "Không có kết quả nào",
+      "Có mọi trang có chữ Nguyễn"
+     ],
+     "a": 1,
+     "e": "Ngoặc kép giữ nguyên cụm, dấu trừ bỏ các trang có chữ “đường”."
+    }
+   }
+  },
+  {
+   "id": "1-3-04",
+   "sig": "4dc3ba0014",
+   "goc": {
+    "t": "match",
+    "q": "Ghép đuôi tệp với loại dữ liệu.",
+    "L": [
+     ".jpg",
+     ".mp3",
+     ".xlsx",
+     ".pdf"
+    ],
+    "R": [
+     "Hình ảnh",
+     "Âm thanh",
+     "Bảng tính",
+     "Tài liệu khó chỉnh sửa, giữ nguyên bố cục"
+    ],
+    "a": [
+     0,
+     1,
+     2,
+     3
+    ]
+   },
+   "giup": {
+    "easy": "Mỗi tệp có phần đuôi sau dấu chấm. Hãy nối đuôi tệp với thứ có bên trong.",
+    "short": "Nối đuôi tệp với nội dung.",
+    "real": "Các hộp giống hệt nhau, chỉ khác cái nhãn. Đọc nhãn để biết hộp nào đựng nhạc, hộp nào đựng ảnh.",
+    "h1": "Bắt đầu bằng đuôi em gặp hằng ngày khi nghe nhạc hoặc xem ảnh.",
+    "h2": "Trong .xlsx có hai chữ đầu giống tên một phần mềm của Microsoft.",
+    "why": ".jpg là ảnh, .mp3 là âm thanh, .xlsx là bảng tính Excel, .pdf giữ nguyên bố cục khi mở ở máy khác.",
+    "skill": "Nhận loại tệp qua đuôi",
+    "err": "Nhìn biểu tượng mà không nhìn đuôi.",
+    "lv": 1,
+    "les": "tep",
+    "no": [
+     "Đuôi này xuất hiện khi em chụp hình bằng điện thoại.",
+     "Đuôi này gặp ở các bài hát tải về.",
+     "Tên phần mềm tạo ra nó bắt đầu bằng “Ex”.",
+     "Loại này hay dùng để gửi bài mà không sợ xô lệch."
+    ],
+    "eq": {
+     "q": "Tệp nào có thể là một chương trình chạy trên Windows, cần cẩn thận khi nhận từ người lạ?",
+     "o": [
+      "anh.jpg",
+      "baihat.mp3",
+      "tro-choi.exe",
+      "thoikhoabieu.pdf"
+     ],
+     "a": 2,
+     "e": "Đuôi .exe là chương trình. Mở ra là cho nó chạy trên máy."
+    }
+   }
+  },
+  {
+   "id": "1-3-08",
+   "sig": "bfc7afdad2",
+   "goc": {
+    "t": "yesno",
+    "q": "Các phát biểu về thư mục và tệp đúng hay sai?",
+    "s": [
+     "Thư mục có thể chứa tệp và các thư mục con.",
+     "Hai tệp trong cùng một thư mục có thể trùng hệt tên và đuôi.",
+     "Tệp trong Thùng rác vẫn chiếm dung lượng cho tới khi bị xoá hẳn."
+    ],
+    "a": [
+     true,
+     false,
+     true
+    ]
+   },
+   "giup": {
+    "easy": "Có ba câu về thư mục và tệp trên máy tính Windows. Mỗi câu đúng hay sai?",
+    "short": "Ba câu về tệp: đúng hay sai?",
+    "real": "Tủ hồ sơ có ngăn lớn, trong ngăn lớn có ngăn nhỏ. Sọt rác chưa đổ thì vẫn chiếm chỗ trong phòng.",
+    "h1": "Ý thứ hai: nếu hai thứ cùng tên nằm cùng chỗ, máy làm sao biết em gọi thứ nào?",
+    "h2": "Ý thứ ba: rác còn trong sọt thì căn phòng đã rộng ra chưa?",
+    "why": "Thư mục chứa được thư mục con. Trên Windows, tệp trong cùng thư mục phải khác tên hoặc khác đuôi. Tệp trong Thùng rác vẫn nằm trên ổ.",
+    "skill": "Hiểu cách máy sắp tệp",
+    "err": "Nghĩ đã xoá là ổ trống ra ngay.",
+    "lv": 2,
+    "les": "tep",
+    "no": [
+     "Em đã từng tạo thư mục Toán bên trong thư mục Bài tập chưa?",
+     "Thử dán một tệp trùng tên vào cùng chỗ. Windows sẽ hỏi em muốn thay thế hay đổi tên.",
+     "Tệp còn khôi phục được, nghĩa là nó vẫn nằm đâu đó trên ổ cứng."
+    ],
+    "eq": {
+     "q": "Ổ cứng báo đầy. Em đã xoá nhiều phim mà vẫn báo đầy. Còn phải làm gì?",
+     "o": [
+      "Đổi tên thư mục",
+      "Dọn sạch Thùng rác",
+      "Tắt màn hình",
+      "Tạo thư mục mới"
+     ],
+     "a": 1,
+     "e": "Phim còn trong Thùng rác vẫn chiếm chỗ. Dọn Thùng rác mới lấy lại dung lượng."
+    }
+   }
+  },
+  {
+   "id": "1-4-02",
+   "sig": "4044ebc908",
+   "goc": {
+    "t": "one",
+    "q": "Phần mềm nào phù hợp nhất để làm bài thuyết trình có nhiều trang chiếu?",
+    "o": [
+     "PowerPoint hoặc Google Slides",
+     "Excel",
+     "Paint",
+     "Máy tính bỏ túi"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em cần làm nhiều trang để chiếu lên màn hình khi nói trước lớp. Phần mềm nào hợp nhất?",
+    "short": "Làm trang chiếu: phần mềm nào?",
+    "real": "Muốn đóng đinh thì lấy búa, muốn cắt giấy thì lấy kéo.",
+    "h1": "Từ quan trọng là “nhiều trang chiếu”. Phần mềm nào sinh ra để làm việc đó?",
+    "h2": "Nhớ lại phần mềm thầy cô hay mở khi chiếu bài lên bảng.",
+    "why": "PowerPoint và Google Slides có sẵn trang chiếu, hiệu ứng chuyển trang và chế độ trình chiếu.",
+    "skill": "Chọn phần mềm đúng việc",
+    "err": "Dùng phần mềm quen tay cho mọi việc.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     "Excel mạnh về bảng số và phép tính, không phải để trình chiếu.",
+     "Paint vẽ được một hình, không quản lí nhiều trang chiếu.",
+     "Máy tính bỏ túi chỉ làm phép tính."
+    ],
+    "eq": {
+     "q": "Em cần tính tổng tiền quỹ lớp của 40 bạn và vẽ biểu đồ. Dùng gì?",
+     "o": [
+      "Excel",
+      "PowerPoint",
+      "Paint",
+      "Notepad"
+     ],
+     "a": 0,
+     "e": "Bảng tính vừa tính được vừa vẽ được biểu đồ từ số liệu."
+    }
+   }
+  },
+  {
+   "id": "1-4-05",
+   "sig": "29332ba152",
+   "goc": {
+    "t": "multi",
+    "q": "Hai việc nào giúp bài trình chiếu dễ đọc? (Chọn 2)",
+    "o": [
+     "Cỡ chữ đủ lớn, ít chữ trên mỗi trang",
+     "Màu chữ tương phản rõ với nền",
+     "Dùng thật nhiều hiệu ứng chuyển động",
+     "Chép nguyên đoạn văn dài vào một trang"
+    ],
+    "a": [
+     0,
+     1
+    ]
+   },
+   "giup": {
+    "easy": "Bạn ngồi cuối lớp cũng phải đọc được trang chiếu của em. Hai việc nào giúp điều đó?",
+    "short": "Hai việc giúp trang chiếu dễ đọc?",
+    "real": "Biển báo trên đường: chữ to, ít chữ, màu nổi. Người đi nhanh vẫn đọc kịp.",
+    "h1": "Tưởng tượng em ngồi bàn cuối. Điều gì làm em dễ đọc hơn?",
+    "h2": "Loại những việc làm người xem bị rối hoặc phải đọc quá nhiều.",
+    "why": "Chữ to và ít thì đọc kịp. Chữ khác màu nền rõ rệt thì nhìn xa vẫn thấy.",
+    "skill": "Thiết kế trang chiếu dễ đọc",
+    "err": "Nghĩ càng nhiều hiệu ứng càng đẹp.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     null,
+     "Hiệu ứng nhiều làm mắt chạy theo chuyển động, quên nội dung.",
+     "Đoạn dài khiến chữ phải nhỏ lại, và người nghe bận đọc nên không nghe em nói."
+    ],
+    "eq": {
+     "q": "Nền trang chiếu màu xanh đậm. Màu chữ nào dễ đọc nhất?",
+     "o": [
+      "Đen",
+      "Xanh lam đậm",
+      "Trắng",
+      "Tím than"
+     ],
+     "a": 2,
+     "e": "Trắng khác xa nền đậm nên nhìn rõ. Ba màu kia đều tối gần như nền."
+    }
+   }
+  },
+  {
+   "id": "1-5-03",
+   "sig": "b31f807483",
+   "goc": {
+    "t": "multi",
+    "q": "Hai phương thức giao tiếp nào là KHÔNG đồng bộ (người nhận trả lời lúc khác)? (Chọn 2)",
+    "o": [
+     "Gửi email",
+     "Gửi tin nhắn văn bản",
+     "Gọi điện thoại",
+     "Họp trực tuyến qua video"
+    ],
+    "a": [
+     0,
+     1
+    ]
+   },
+   "giup": {
+    "easy": "Có cách liên lạc mà hai người phải có mặt cùng lúc, có cách thì trả lời sau cũng được. Chọn hai cách trả lời sau cũng được.",
+    "short": "Hai cách nào người nhận trả lời lúc khác được?",
+    "real": "Dán giấy nhắn lên tủ lạnh rồi đi học. Mẹ về đọc sau cũng được.",
+    "h1": "Đề có chữ KHÔNG đồng bộ. Phần trong ngoặc đã giải thích nghĩa.",
+    "h2": "Nếu người kia đang ngủ, cách nào vẫn dùng được?",
+    "why": "Email và tin nhắn nằm chờ trong hộp thư, lúc nào đọc cũng được. Gọi điện và họp video cần hai bên có mặt cùng lúc.",
+    "skill": "Phân biệt liên lạc cùng lúc và khác lúc",
+    "err": "Nghĩ nhanh là đồng bộ.",
+    "lv": 2,
+    "les": "",
+    "no": [
+     null,
+     null,
+     "Gọi mà bên kia không nghe máy thì không nói chuyện được. Hai người phải cùng lúc.",
+     "Họp video cần mọi người vào cùng giờ."
+    ],
+    "eq": {
+     "q": "Nhóm có bạn ở nước ngoài, lệch 12 giờ. Cách nào tiện nhất để bàn việc hằng ngày?",
+     "o": [
+      "Gọi video lúc 2 giờ sáng",
+      "Viết nhận xét trong tài liệu chung",
+      "Gọi điện mỗi giờ",
+      "Chờ gặp trực tiếp"
+     ],
+     "a": 1,
+     "e": "Nhận xét nằm chờ sẵn, mỗi người trả lời khi thức."
+    }
+   }
+  },
+  {
+   "id": "1-6-03",
+   "sig": "7d910c914c",
+   "goc": {
+    "t": "match",
+    "q": "Ghép quyền chia sẻ với việc người được chia sẻ có thể làm.",
+    "L": [
+     "Người xem",
+     "Người nhận xét",
+     "Người chỉnh sửa"
+    ],
+    "R": [
+     "Chỉ đọc",
+     "Đọc và góp ý, không sửa nội dung",
+     "Sửa trực tiếp nội dung"
+    ],
+    "a": [
+     0,
+     1,
+     2
+    ]
+   },
+   "giup": {
+    "easy": "Có ba mức quyền khi chia sẻ tài liệu. Nối mỗi mức với việc người đó làm được.",
+    "short": "Nối quyền với việc làm được.",
+    "real": "Trong bảo tàng: khách chỉ xem, có người được viết vào sổ góp ý, người sửa tranh thì được chạm vào tranh.",
+    "h1": "Tên của quyền nói luôn việc được làm.",
+    "h2": "Xếp từ ít quyền tới nhiều quyền ở cả hai cột rồi nối.",
+    "why": "Mỗi mức làm được mọi việc của mức dưới, cộng thêm một việc: xem, rồi góp ý, rồi sửa.",
+    "skill": "Biết mỗi quyền làm được gì",
+    "err": "Nghĩ người nhận xét sửa được bài.",
+    "lv": 1,
+    "les": "chiase",
+    "no": [
+     "Mức thấp nhất: mở ra và đọc.",
+     "Viết được bên lề, còn trong bài thì không.",
+     "Mức này gõ, xoá, sửa được thẳng trong bài."
+    ],
+    "eq": {
+     "q": "Bạn báo: “Mình mở được bài nhưng gõ không ra chữ, cũng không thấy nút nhận xét”. Bạn đang có quyền gì?",
+     "o": [
+      "Chỉnh sửa",
+      "Nhận xét",
+      "Xem",
+      "Chủ sở hữu"
+     ],
+     "a": 2,
+     "e": "Chỉ đọc được, không góp ý và không sửa được, nên là quyền xem."
+    }
+   }
+  },
+  {
+   "id": "1-7-01",
+   "sig": "375e90fa2a",
+   "goc": {
+    "t": "one",
+    "q": "Mật khẩu nào MẠNH nhất?",
+    "o": [
+     "123456",
+     "ngaysinh2013",
+     "MeoVang-AnCa-7Lan!",
+     "password"
+    ],
+    "a": 2
+   },
+   "giup": {
+    "easy": "Bốn mật khẩu sau, cái nào khó bị người khác đoán ra nhất?",
+    "short": "Mật khẩu nào khó đoán nhất?",
+    "real": "Ổ khoá số có 3 vòng và ổ khoá có 18 vòng. Kẻ trộm thử ổ nào lâu hơn?",
+    "h1": "So sánh độ dài và số loại kí tự của từng cái.",
+    "h2": "Loại những cái mà người quen của em có thể đoán ra, hoặc ai cũng hay dùng.",
+    "why": "Mật khẩu này dài, có chữ hoa, chữ thường, số và dấu, lại không phải thông tin cá nhân. Đừng dùng nguyên mật khẩu ví dụ này cho tài khoản thật.",
+    "skill": "Nhận ra mật khẩu mạnh",
+    "err": "Chọn mật khẩu dễ nhớ với mình mà cũng dễ đoán.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     "Đây là một trong những mật khẩu bị thử đầu tiên vì quá nhiều người dùng.",
+     "Ngày sinh thì bạn bè, thậm chí người lạ xem trang cá nhân, đều biết.",
+     null,
+     "Nghĩa của nó là “mật khẩu”. Ai cũng nghĩ ra được."
+    ],
+    "eq": {
+     "q": "Em có một mật khẩu rất mạnh. Dùng nó cho mọi tài khoản thì có rủi ro gì?",
+     "o": [
+      "Không có rủi ro",
+      "Lộ ở một nơi là mất hết các nơi",
+      "Máy chạy chậm hơn",
+      "Mật khẩu tự yếu đi"
+     ],
+     "a": 1,
+     "e": "Kẻ xấu lấy được ở một trang sẽ thử ngay ở trang khác. Mỗi tài khoản nên có mật khẩu riêng."
+    }
+   }
+  },
+  {
+   "id": "1-1-32",
+   "sig": "95cd8b7d44",
+   "goc": {
+    "t": "one",
+    "q": "Máy in báo “Offline”. Em nên kiểm tra điều gì trước tiên?",
+    "o": [
+     "Thay hộp mực mới",
+     "Cài lại Windows",
+     "Mua máy in khác",
+     "Dây nối, nguồn điện hoặc Wi-Fi của máy in"
+    ],
+    "a": 3
+   },
+   "giup": {
+    "easy": "Máy in báo Offline, tức là máy tính không liên lạc được với nó. Em xem điều gì đầu tiên?",
+    "short": "Máy in Offline: kiểm tra gì trước?",
+    "real": "Gọi điện cho bạn mà máy bạn không liên lạc được. Em nghĩ bạn hết pin, mất sóng, hay phải mua điện thoại mới cho bạn?",
+    "h1": "Offline nghĩa là không kết nối. Việc nào liên quan tới kết nối?",
+    "h2": "Trong bốn việc, việc nào làm xong trong nửa phút và không tốn tiền?",
+    "why": "Offline thường do dây lỏng, chưa bật nguồn hoặc mất Wi-Fi. Kiểm tra những thứ này vừa nhanh vừa miễn phí.",
+    "skill": "Kiểm tra nguyên nhân đơn giản trước",
+    "err": "Thay đồ mới khi chưa tìm nguyên nhân.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     "Hết mực thì máy in báo hết mực, còn ở đây máy báo không kết nối.",
+     "Cài lại Windows mất hàng giờ. Chưa nên khi chưa xem những thứ đơn giản.",
+     "Chưa biết hỏng ở đâu mà mua máy mới thì có thể tốn tiền vô ích.",
+     null
+    ],
+    "eq": {
+     "q": "Cả phòng máy có mạng, chỉ một máy cắm dây là không vào được web. Em xem gì trước?",
+     "o": [
+      "Dây mạng của máy đó",
+      "Nhà cung cấp Internet",
+      "Trang web bị hỏng",
+      "Mua máy mới"
+     ],
+     "a": 0,
+     "e": "Máy khác vẫn vào được nên lỗi nằm ở riêng máy này. Dây lỏng là nguyên nhân hay gặp."
+    }
+   }
+  },
+  {
+   "id": "1-1-34",
+   "sig": "bd9204edba",
+   "goc": {
+    "t": "yesno",
+    "q": "Các phát biểu về thiết bị đúng hay sai?",
+    "s": [
+     "Màn hình cảm ứng vừa là thiết bị nhập vừa là thiết bị xuất.",
+     "Tắt màn hình nghĩa là đã tắt máy tính.",
+     "Webcam là thiết bị nhập."
+    ],
+    "a": [
+     true,
+     false,
+     true
+    ]
+   },
+   "giup": {
+    "easy": "Có ba câu nói về thiết bị. Với mỗi câu, em quyết định câu đó đúng hay sai. Mỗi câu tính riêng.",
+    "short": "Xét từng câu: đúng hay sai?",
+    "real": "Bạn em kể ba điều về phòng máy. Em kiểm tra lại từng điều xem bạn nói có đúng không.",
+    "h1": "Đọc từng ý một và che hai ý còn lại.",
+    "h2": "Ý thứ hai: khi màn hình tối đi, em còn nghe tiếng quạt trong thân máy không?",
+    "why": "Màn hình cảm ứng vừa hiện hình vừa nhận chạm nên có cả hai chiều. Tắt màn hình thì thân máy vẫn chạy. Webcam đưa hình từ ngoài vào máy.",
+    "skill": "Xét từng phát biểu, nhận ra thiết bị có cả hai chiều",
+    "err": "Đọc lướt cả ba ý rồi trả lời theo ý đầu.",
+    "lv": 2,
+    "les": "io",
+    "no": [
+     "Màn hình cảm ứng hiện hình ra cho em xem, đồng thời nhận cú chạm của em đưa vào. Nó có cả hai chiều.",
+     "Màn hình chỉ là nơi hiện hình. Tắt nó đi, thân máy và các chương trình vẫn đang chạy.",
+     "Hình của em đi từ bên ngoài vào máy qua webcam. Hãy nghĩ lại hướng đi của dữ liệu."
+    ],
+    "eq": {
+     "q": "Thiết bị nào vừa đưa dữ liệu vào vừa đưa dữ liệu ra?",
+     "o": [
+      "Chuột",
+      "Loa",
+      "Tai nghe có micro",
+      "Máy quét"
+     ],
+     "a": 2,
+     "e": "Phần tai nghe phát âm thanh ra, phần micro đưa giọng nói vào."
+    }
+   }
+  },
+  {
+   "id": "1-3-31",
+   "sig": "3c9bdaa2ad",
+   "goc": {
+    "t": "one",
+    "q": "Em nhớ tên tệp có chữ “baocao” nhưng quên nơi lưu. Cách nhanh nhất là gì?",
+    "o": [
+     "Mở từng thư mục một",
+     "Gõ “baocao” vào ô tìm kiếm của File Explorer",
+     "Tạo tệp mới",
+     "Khởi động lại máy"
+    ],
+    "a": 1
+   },
+   "giup": {
+    "easy": "Em nhớ trong tên tệp có “baocao” nhưng không nhớ cất ở đâu. Cách nào tìm ra nhanh nhất?",
+    "short": "Quên chỗ lưu tệp: tìm thế nào?",
+    "real": "Mất chìa khoá trong nhà mười phòng. Em lục từng phòng, hay có cách bấm cho chìa khoá kêu lên?",
+    "h1": "Em đang nhớ được một phần của tên. Công cụ nào dùng được điều em nhớ?",
+    "h2": "Để ý chữ “nhanh nhất” trong đề.",
+    "why": "Ô tìm kiếm duyệt giúp em mọi thư mục và chỉ đưa ra tệp có chữ đó trong tên.",
+    "skill": "Dùng ô tìm kiếm tệp",
+    "err": "Mở lần lượt từng thư mục.",
+    "lv": 1,
+    "les": "tep",
+    "no": [
+     "Cách này cũng ra, nhưng rất lâu nếu có nhiều thư mục. Đề hỏi cách nhanh nhất.",
+     null,
+     "Tạo tệp mới thì tệp cũ vẫn chưa tìm được.",
+     "Khởi động lại không làm máy nhớ hộ em chỗ cất tệp."
+    ],
+    "eq": {
+     "q": "Em gõ “*.pptx” vào ô tìm kiếm của File Explorer để làm gì?",
+     "o": [
+      "Xoá mọi tệp PowerPoint",
+      "Tìm mọi tệp có đuôi .pptx",
+      "Tạo tệp .pptx mới",
+      "Đổi đuôi tệp"
+     ],
+     "a": 1,
+     "e": "Dấu * thay cho tên bất kì, nên máy đưa ra mọi tệp .pptx."
+    }
+   }
+  },
+  {
+   "id": "1-3-33",
+   "sig": "ce35a1d8db",
+   "goc": {
+    "t": "match",
+    "q": "Ghép thao tác với kết quả.",
+    "L": [
+     "Sao chép tệp",
+     "Di chuyển tệp",
+     "Đổi tên tệp",
+     "Xoá tệp"
+    ],
+    "R": [
+     "Có thêm một bản giống hệt",
+     "Tệp chuyển sang chỗ mới, chỗ cũ không còn",
+     "Nội dung giữ nguyên, tên khác đi",
+     "Tệp vào Thùng rác"
+    ],
+    "a": [
+     0,
+     1,
+     2,
+     3
+    ]
+   },
+   "giup": {
+    "easy": "Bên trái là bốn việc em có thể làm với một tệp. Bên phải là điều xảy ra sau đó. Hãy nối mỗi việc với kết quả của nó.",
+    "short": "Nối thao tác với kết quả.",
+    "real": "Em có một tờ giấy. Em có thể photo nó, đem nó sang ngăn khác, viết lại tên ở đầu trang, hoặc bỏ vào sọt rác.",
+    "h1": "Sau mỗi việc, hãy đếm: còn mấy bản, và nằm ở đâu?",
+    "h2": "Chỉ có một việc làm số bản tăng lên. Tìm việc đó trước.",
+    "why": "Sao chép làm số bản tăng lên một. Di chuyển thì vẫn một bản nhưng đổi chỗ. Đổi tên không chạm vào nội dung. Xoá thì tệp chờ trong Thùng rác, còn lấy lại được.",
+    "skill": "Đoán trước điều xảy ra với tệp sau mỗi thao tác",
+    "err": "Lẫn sao chép với di chuyển.",
+    "lv": 2,
+    "les": "tep",
+    "no": [
+     "Nghĩ tới việc photo: bản gốc còn nguyên, và có thêm một bản nữa.",
+     "Vẫn chỉ có một bản, nhưng nó không còn ở chỗ cũ.",
+     "Nhãn bên ngoài thay đổi, bên trong tệp vẫn như cũ.",
+     "Tệp chưa mất hẳn ngay, nó được đưa tới một nơi chờ."
+    ],
+    "eq": {
+     "q": "Trong thư mục Bài tập có tệp toan.docx. Em dùng Ctrl + X rồi dán vào USB. Sau đó thư mục Bài tập còn tệp này không?",
+     "o": [
+      "Còn, vì đã có bản ở USB",
+      "Không còn, vì tệp đã được chuyển đi",
+      "Còn nhưng bị hỏng",
+      "Có hai bản"
+     ],
+     "a": 1,
+     "e": "Ctrl + X là cắt: tệp chuyển sang chỗ mới. Muốn giữ cả hai nơi thì dùng Ctrl + C."
+    }
+   }
+  },
+  {
+   "id": "1-3-34",
+   "sig": "c9a705fdb2",
+   "goc": {
+    "t": "order",
+    "q": "Sắp xếp các bước lấy lại tệp vừa xoá nhầm trên Windows.",
+    "items": [
+     "Mở Thùng rác",
+     "Tìm tệp cần lấy lại",
+     "Bấm chuột phải vào tệp",
+     "Chọn Khôi phục (Restore)"
+    ]
+   },
+   "giup": {
+    "easy": "Em vừa xoá nhầm một tệp. Hãy xếp bốn việc theo đúng thứ tự để lấy tệp về.",
+    "short": "Xếp các bước lấy lại tệp.",
+    "real": "Em lỡ bỏ bức tranh vào sọt giấy. Muốn lấy lại, em phải tới chỗ cái sọt trước, rồi mới tìm và nhặt lên.",
+    "h1": "Muốn tìm đồ trong một cái hộp thì việc đầu tiên phải làm với cái hộp là gì?",
+    "h2": "Lệnh khôi phục nằm trong bảng chọn. Bảng chọn đó hiện ra sau khi làm gì?",
+    "why": "Phải mở nơi chứa trước, rồi thấy tệp, bấm chuột phải để hiện bảng chọn, cuối cùng mới chọn được lệnh. Mỗi bước cần bước trước đó.",
+    "skill": "Nhớ trình tự khôi phục tệp",
+    "err": "Hoảng và tạo lại tệp mới từ đầu.",
+    "lv": 1,
+    "les": "tep",
+    "eq": {
+     "q": "Em khôi phục tệp từ Thùng rác. Tệp sẽ trở về đâu?",
+     "o": [
+      "Màn hình nền",
+      "Đúng thư mục trước khi bị xoá",
+      "Thư mục Tải xuống",
+      "Ổ USB"
+     ],
+     "a": 1,
+     "e": "Máy nhớ chỗ cũ của tệp nên đưa về đúng nơi đó."
+    }
+   }
+  },
+  {
+   "id": "1-4-32",
+   "sig": "03a202c745",
+   "goc": {
+    "t": "one",
+    "q": "Hàm nào tính TỔNG các số từ A1 đến A5?",
+    "o": [
+     "=MAX(A1:A5)",
+     "=SUM(A1:A5)",
+     "=COUNT(A1:A5)",
+     "=AVERAGE(A1:A5)"
+    ],
+    "a": 1
+   },
+   "giup": {
+    "easy": "Có năm số từ ô A1 tới A5. Em muốn CỘNG tất cả lại. Dùng hàm nào?",
+    "short": "Cộng A1 tới A5: hàm nào?",
+    "real": "Năm bạn góp tiền mua bóng. Em cần biết được tất cả bao nhiêu tiền.",
+    "h1": "Các tên hàm là tiếng Anh. “Tổng” trong tiếng Anh là từ nào?",
+    "h2": "Thử với các số 2, 2, 2, 2, 2. Kết quả cần ra là 10. Hàm nào cho 10?",
+    "why": "SUM cộng mọi số trong vùng A1:A5. Dấu hai chấm nghĩa là từ ô này tới ô kia.",
+    "skill": "Chọn hàm theo việc cần tính",
+    "err": "Lẫn hàm đếm với hàm cộng.",
+    "lv": 1,
+    "les": "ham",
+    "no": [
+     "MAX tìm số lớn nhất, không cộng.",
+     null,
+     "COUNT đếm xem có mấy ô chứa số. Với năm số thì luôn ra 5.",
+     "AVERAGE tính trung bình: cộng lại rồi còn chia cho 5."
+    ],
+    "eq": {
+     "q": "Điểm bốn bài kiểm tra ở B1:B4 là 6, 8, 10, 8. Ô nào cho kết quả 8?",
+     "o": [
+      "=SUM(B1:B4)",
+      "=AVERAGE(B1:B4)",
+      "=MAX(B1:B4)",
+      "=COUNT(B1:B4)"
+     ],
+     "a": 1,
+     "e": "Tổng là 32, chia 4 được 8. MAX cho 10, COUNT cho 4."
+    }
+   }
+  },
+  {
+   "id": "1-5-31",
+   "sig": "1bd21e9616",
+   "goc": {
+    "t": "one",
+    "q": "Nút “Trả lời tất cả” (Reply all) nên dùng khi nào?",
+    "o": [
+     "Khi cả nhóm trong thư đều cần đọc câu trả lời",
+     "Khi chỉ muốn nói riêng với người gửi",
+     "Khi nhận thư quảng cáo",
+     "Khi muốn xoá thư"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em nhận một thư gửi chung cho nhiều người. Lúc nào thì em nên bấm nút để câu trả lời tới tất cả mọi người?",
+    "short": "Khi nào dùng Trả lời tất cả?",
+    "real": "Trong lớp, có câu em cần nói cho cả lớp nghe, có câu chỉ nên nói nhỏ với cô.",
+    "h1": "Hãy hỏi: người khác có cần đọc câu trả lời của em không?",
+    "h2": "Nếu 40 bạn đều bấm nút này để viết “Vâng ạ” thì mỗi người nhận 40 thư.",
+    "why": "Chỉ dùng khi thông tin có ích cho cả nhóm. Nếu chỉ liên quan tới người gửi thì trả lời riêng.",
+    "skill": "Chọn Trả lời hay Trả lời tất cả",
+    "err": "Bấm Trả lời tất cả cho mọi thư.",
+    "lv": 2,
+    "les": "email",
+    "no": [
+     null,
+     "Muốn nói riêng thì dùng Trả lời. Nút kia sẽ đưa lời của em tới mọi người.",
+     "Trả lời thư quảng cáo cho người gửi biết hộp thư của em đang dùng. Không nên.",
+     "Muốn xoá thư thì có nút xoá riêng."
+    ],
+    "eq": {
+     "q": "Cô gửi thư cho cả lớp hỏi giờ họp nào tiện cho mọi người. Em muốn xin cô nghỉ vì chuyện riêng. Em bấm gì?",
+     "o": [
+      "Trả lời",
+      "Trả lời tất cả",
+      "Chuyển tiếp cho lớp",
+      "Báo thư rác"
+     ],
+     "a": 0,
+     "e": "Chuyện riêng thì chỉ cô cần đọc."
+    }
+   }
+  },
+  {
+   "id": "1-6-32",
+   "sig": "6fab285aea",
+   "goc": {
+    "t": "one",
+    "q": "Em chỉ muốn cô giáo đọc bài, không sửa. Em chia sẻ với quyền gì?",
+    "o": [
+     "Người chỉnh sửa",
+     "Chủ sở hữu",
+     "Người xem",
+     "Không cần chọn quyền"
+    ],
+    "a": 2
+   },
+   "giup": {
+    "easy": "Cô giáo cần đọc bài của em. Em không muốn cô vô tình làm thay đổi bài. Khi chia sẻ, em chọn quyền nào?",
+    "short": "Cho đọc, không cho sửa: quyền nào?",
+    "real": "Em cho bạn mượn quyển truyện và dặn: đọc thôi, đừng viết vào.",
+    "h1": "Trong đề có chữ “chỉ”. Quyền em chọn không được cho phép nhiều hơn thế.",
+    "h2": "Xếp các quyền từ ít tới nhiều việc được làm. Em cần quyền ở đầu nào?",
+    "why": "Người xem mở và đọc được nhưng không đổi được chữ nào, đúng bằng việc cô cần làm.",
+    "skill": "Chọn quyền vừa đủ cho việc cần làm",
+    "err": "Chọn quyền cao nhất cho chắc.",
+    "lv": 1,
+    "les": "chiase",
+    "no": [
+     "Với quyền này cô có thể gõ thêm hoặc xoá chữ trong bài. Nhiều hơn mức em muốn.",
+     "Chủ sở hữu còn có thể xoá cả tài liệu và đổi quyền của em. Quá nhiều so với việc đọc bài.",
+     null,
+     "Nếu không chọn, em không biết cô sẽ làm được gì. Hãy luôn kiểm tra quyền trước khi gửi."
+    ],
+    "eq": {
+     "q": "Bạn em cần ghi lời góp ý bên lề nhưng em không muốn bạn sửa thẳng vào bài. Em chọn quyền nào?",
+     "o": [
+      "Người xem",
+      "Người nhận xét",
+      "Người chỉnh sửa",
+      "Chủ sở hữu"
+     ],
+     "a": 1,
+     "e": "Người nhận xét viết được góp ý bên lề, còn nội dung bài thì giữ nguyên."
+    }
+   }
+  },
+  {
+   "id": "2-1-01",
+   "sig": "5811722c9d",
+   "goc": {
+    "t": "one",
+    "q": "Ổ cứng ghi “1 TB” nhưng Windows chỉ hiển thị khoảng 931 GB. Nguyên nhân chính là gì?",
+    "o": [
+     "Nhà sản xuất tính 1 TB = 1.000 tỉ byte, còn Windows chia cho 1.024",
+     "Ổ cứng bị lỗi",
+     "Virus chiếm dung lượng",
+     "Windows nén dữ liệu"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Ổ cứng mới ghi 1 TB, cắm vào Windows lại thấy 931 GB. Vì sao hai con số khác nhau?",
+    "short": "Vì sao 1 TB chỉ hiện 931 GB?",
+    "real": "Một người đếm trứng theo chục (10 quả), người kia đếm theo tá (12 quả). Cùng một rổ trứng mà hai người nói hai con số.",
+    "h1": "Có thể nào không mất gì cả, chỉ là hai bên đếm theo cách khác nhau?",
+    "h2": "Một bên gộp mỗi 1.000, bên kia gộp mỗi 1.024.",
+    "why": "Nhà sản xuất tính 1 GB là 1.000 × 1.000 × 1.000 byte. Windows gộp theo 1.024 ở cả ba bậc nên ra con số nhỏ hơn. Số byte thật không đổi.",
+    "skill": "Hiểu hai cách đếm dung lượng",
+    "err": "Nghĩ ổ cứng bị thiếu hoặc bị lừa.",
+    "lv": 3,
+    "les": "",
+    "no": [
+     null,
+     "Ổ lỗi thì khó mà ổ nào cũng thiếu đúng một tỉ lệ như nhau.",
+     "Ổ mới mua chưa có gì bên trong mà vẫn hiện 931 GB, nên không phải do virus.",
+     "Nén chỉ làm tệp gọn hơn, không làm ổ cứng nhỏ đi."
+    ],
+    "eq": {
+     "q": "USB ghi 64 GB cắm vào Windows sẽ hiện khoảng bao nhiêu?",
+     "o": [
+      "Khoảng 59,6 GB",
+      "Đúng 64 GB",
+      "Khoảng 128 GB",
+      "Khoảng 6 GB"
+     ],
+     "a": 0,
+     "e": "64 tỉ byte chia cho 1.024 ba lần ra khoảng 59,6."
+    }
+   }
+  },
+  {
+   "id": "2-1-06",
+   "sig": "9b15353315",
+   "goc": {
+    "t": "yesno",
+    "q": "Các phát biểu về điện toán đám mây đúng hay sai?",
+    "s": [
+     "Gmail và Google Docs là dịch vụ SaaS (phần mềm như một dịch vụ).",
+     "Dữ liệu trên đám mây được lưu trong trung tâm dữ liệu.",
+     "Dùng dịch vụ đám mây không bao giờ cần Internet."
+    ],
+    "a": [
+     true,
+     true,
+     false
+    ]
+   },
+   "giup": {
+    "easy": "Có ba câu về dịch vụ chạy qua Internet. Với mỗi câu, chọn Đúng hoặc Sai.",
+    "short": "Ba câu về đám mây: đúng hay sai?",
+    "real": "Em mở hộp thư ở nhà rồi ở trường, thư vẫn y nguyên. Vậy thư nằm ở đâu?",
+    "h1": "Ý thứ ba có cụm “không bao giờ”. Thử tìm một trường hợp ngược lại.",
+    "h2": "“Đám mây” thật ra là các máy tính lớn đặt trong những toà nhà.",
+    "why": "Gmail chạy qua trình duyệt, không phải cài. Dữ liệu nằm trong trung tâm dữ liệu. Muốn tới đó thì cần có mạng, trừ phần đã tải sẵn.",
+    "skill": "Biết dịch vụ đám mây là gì và cần gì",
+    "err": "Nghĩ dữ liệu bay lơ lửng, không nằm ở máy nào.",
+    "lv": 2,
+    "les": "may",
+    "no": [
+     "Gmail và Google Docs được dùng thẳng qua mạng, nhà cung cấp lo phần cài đặt.",
+     "“Đám mây” chỉ là cách gọi. Dữ liệu nằm trong những máy chủ có thật.",
+     "Tắt mạng rồi thử mở hộp thư trên web xem sao."
+    ],
+    "eq": {
+     "q": "Trường mất Internet cả buổi. Việc nào vẫn làm được?",
+     "o": [
+      "Mở tệp đã lưu trong ổ cứng",
+      "Tải tệp mới từ Drive",
+      "Gửi email",
+      "Cùng sửa tài liệu với bạn ở nhà"
+     ],
+     "a": 0,
+     "e": "Tệp trong ổ cứng nằm ngay trên máy nên không cần mạng."
+    }
+   }
+  },
+  {
+   "id": "2-1-07",
+   "sig": "a3da3e1b80",
+   "goc": {
+    "t": "one",
+    "q": "Tốc độ mạng 100 Mbps tải tối đa khoảng bao nhiêu MB mỗi giây?",
+    "o": [
+     "12,5 MB/s",
+     "100 MB/s",
+     "800 MB/s",
+     "1 MB/s"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Mạng ghi 100 Mbps (megabit mỗi giây). Mỗi giây tải được nhiều nhất khoảng bao nhiêu MB (megabyte)?",
+    "short": "100 Mbps bằng bao nhiêu MB/s?",
+    "real": "Vòi nước chảy 100 ca nhỏ mỗi giây. Cứ 8 ca nhỏ mới đầy 1 xô. Mỗi giây được mấy xô?",
+    "h1": "Để ý chữ b thường và chữ B hoa. Hai đơn vị khác nhau.",
+    "h2": "1 byte gồm 8 bit. Vậy em cần nhân hay chia?",
+    "why": "Byte lớn gấp 8 lần bit, nên số byte phải ít hơn: 100 : 8 = 12,5.",
+    "skill": "Đổi từ bit sang byte",
+    "err": "Coi Mb và MB là một.",
+    "lv": 3,
+    "les": "",
+    "no": [
+     null,
+     "Như vậy là coi bit và byte bằng nhau. Một byte gồm tới 8 bit.",
+     "Em đã nhân với 8. Byte lớn hơn bit nên kết quả phải nhỏ đi.",
+     "Chưa đúng phép chia. Thử lại: 100 chia cho 8."
+    ],
+    "eq": {
+     "q": "Mạng 80 Mbps tải tệp 100 MB, nhanh nhất mất khoảng mấy giây?",
+     "o": [
+      "1 giây",
+      "10 giây",
+      "80 giây",
+      "800 giây"
+     ],
+     "a": 1,
+     "e": "80 : 8 = 10 MB mỗi giây. 100 MB cần 10 giây."
+    }
+   }
+  },
+  {
+   "id": "2-2-02",
+   "sig": "9946f9942c",
+   "goc": {
+    "t": "one",
+    "q": "Em muốn bán áo in hình. Ảnh với giấy phép nào dùng được?",
+    "o": [
+     "CC BY",
+     "CC BY-NC",
+     "CC BY-NC-SA",
+     "CC BY-NC-ND"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em định in ảnh lên áo rồi BÁN lấy tiền. Có bốn ảnh, mỗi ảnh một giấy phép. Ảnh nào cho phép làm việc đó?",
+    "short": "Bán áo in hình: giấy phép nào cho phép?",
+    "real": "Bốn chủ vườn treo biển khác nhau ở cổng. Có vườn ghi “hái về ăn thì được, đem bán thì không”.",
+    "h1": "Từ quan trọng trong đề là “bán”. Trong các kí hiệu, kí hiệu nào nói về chuyện buôn bán?",
+    "h2": "NC là viết tắt của NonCommercial. Hãy xem phương án nào có và phương án nào không có.",
+    "why": "BY chỉ yêu cầu ghi tên tác giả, không cấm bán. Ba giấy phép còn lại đều có NC, nghĩa là không dùng để kiếm tiền.",
+    "skill": "Đọc kí hiệu giấy phép để biết được dùng vào việc gì",
+    "err": "Thấy chữ CC là nghĩ dùng gì cũng được.",
+    "lv": 3,
+    "les": "",
+    "no": [
+     null,
+     "Giấy phép này có NC: được dùng nhưng không được kiếm tiền. Bán áo là kiếm tiền.",
+     "Có NC nên không được bán. SA còn yêu cầu chia sẻ lại theo cùng giấy phép.",
+     "Có NC nên không được bán. ND còn không cho chia sẻ bản đã chỉnh sửa."
+    ],
+    "eq": {
+     "q": "Em làm báo tường không bán, muốn cắt ghép một ảnh. Ảnh nào KHÔNG phù hợp?",
+     "o": [
+      "CC BY",
+      "CC BY-SA",
+      "CC BY-NC",
+      "CC BY-ND"
+     ],
+     "a": 3,
+     "e": "ND không cho chia sẻ bản đã chỉnh sửa, mà ghép ảnh thành hình mới là chỉnh sửa. Ba ảnh kia vẫn phải ghi tên tác giả."
+    }
+   }
+  },
+  {
+   "id": "2-3-01",
+   "sig": "77c39fc8ce",
+   "goc": {
+    "t": "one",
+    "q": "Câu lệnh nào chỉ tìm tệp PDF về “biến đổi khí hậu” trên trang của cơ quan nhà nước Việt Nam?",
+    "o": [
+     "\"biến đổi khí hậu\" site:gov.vn filetype:pdf",
+     "biến đổi khí hậu pdf gov",
+     "filetype:gov.vn \"pdf\"",
+     "site:pdf biến đổi khí hậu"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em cần tài liệu PDF, nói về biến đổi khí hậu, và phải nằm trên trang của cơ quan nhà nước Việt Nam. Câu tìm nào đáp ứng cả ba điều?",
+    "short": "PDF + trang nhà nước + đúng cụm: gõ gì?",
+    "real": "Em nhờ mua: áo trắng, cỡ M, ở đúng cửa hàng này. Thiếu một điều là mua nhầm.",
+    "h1": "Gạch ra ba điều kiện trong đề. Mỗi điều kiện cần một phần trong câu tìm.",
+    "h2": "Sau site: phải là tên miền của trang. Sau filetype: phải là đuôi tệp.",
+    "why": "Ngoặc kép giữ cụm từ, site:gov.vn chỉ lấy trang nhà nước Việt Nam, filetype:pdf chỉ lấy tệp PDF.",
+    "skill": "Kết hợp nhiều điều kiện tìm kiếm",
+    "err": "Đổi chỗ site: và filetype:.",
+    "lv": 3,
+    "les": "",
+    "no": [
+     null,
+     "Viết như vậy thì “pdf” và “gov” chỉ là từ thường, máy không hiểu là điều kiện.",
+     "filetype: cần một đuôi tệp, còn gov.vn là tên miền. Hai phần đang nằm nhầm chỗ.",
+     "site: cần tên trang, còn pdf là loại tệp. Hai thứ bị lẫn."
+    ],
+    "eq": {
+     "q": "Muốn tìm bài trình chiếu về núi lửa trên các trang giáo dục Việt Nam, em gõ gì?",
+     "o": [
+      "núi lửa site:edu.vn filetype:pptx",
+      "núi lửa filetype:edu.vn",
+      "site:pptx núi lửa",
+      "núi lửa -edu.vn"
+     ],
+     "a": 0,
+     "e": "site: đi với tên miền edu.vn, filetype: đi với đuôi pptx."
+    }
+   }
+  },
+  {
+   "id": "2-3-04",
+   "sig": "67b7382b55",
+   "goc": {
+    "t": "one",
+    "q": "Kết quả tìm kiếm có nhãn “Được tài trợ” nghĩa là gì?",
+    "o": [
+     "Là quảng cáo được trả tiền để hiện lên đầu",
+     "Là kết quả chính xác nhất",
+     "Là trang của chính phủ",
+     "Là trang không có virus"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Trong kết quả tìm kiếm có mục ghi “Được tài trợ”. Chữ đó cho em biết điều gì?",
+    "short": "“Được tài trợ” nghĩa là gì?",
+    "real": "Trên đường có tấm biển rất to. Biển to vì cửa hàng trả tiền thuê, chưa chắc vì đồ ăn ngon nhất.",
+    "h1": "“Tài trợ” liên quan tới việc bỏ ra thứ gì?",
+    "h2": "Nhãn này nói về cách trang được đưa lên, không nói về chất lượng của trang.",
+    "why": "Chủ trang trả tiền để được hiển thị. Nội dung vẫn có thể tốt hoặc không, em phải tự kiểm tra.",
+    "skill": "Nhận ra quảng cáo trong kết quả tìm kiếm",
+    "err": "Tin kết quả đầu tiên là đúng nhất.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     "Vị trí cao có thể nhờ trả tiền. Đúng hay không thì phải đọc và kiểm tra.",
+     "Trang nhà nước nhận ra qua tên miền như gov.vn, không qua nhãn này.",
+     "Nhãn này không nói gì về virus. Trang quảng cáo vẫn có thể không an toàn."
+    ],
+    "eq": {
+     "q": "Em tìm chỗ tải phần mềm miễn phí. Kết quả đầu có nhãn “Được tài trợ”. Nên làm gì?",
+     "o": [
+      "Tải ngay vì đứng đầu",
+      "Xem tên miền, ưu tiên trang chính thức",
+      "Nhập email để nhận quà",
+      "Tắt máy"
+     ],
+     "a": 1,
+     "e": "Kẻ xấu cũng mua được quảng cáo. Tên miền cho biết trang của ai."
+    }
+   }
+  },
+  {
+   "id": "2-3-06",
+   "sig": "a04a63a1f0",
+   "goc": {
+    "t": "yesno",
+    "q": "Về đồng bộ đám mây, các phát biểu sau đúng hay sai?",
+    "s": [
+     "Sửa tệp trên máy tính thì bản trên điện thoại cũng được cập nhật khi có mạng.",
+     "Tệp “chỉ trên mây” vẫn có thể tải về khi mở.",
+     "Đồng bộ nghĩa là tệp bị xoá vĩnh viễn khỏi máy."
+    ],
+    "a": [
+     true,
+     true,
+     false
+    ]
+   },
+   "giup": {
+    "easy": "Có ba câu nói về việc các máy tự cập nhật cho giống nhau qua đám mây. Câu nào đúng, câu nào sai?",
+    "short": "Ba câu về đồng bộ: đúng hay sai?",
+    "real": "Em sửa bài trên máy ở trường. Tối về mở điện thoại, bài đã có đoạn vừa sửa.",
+    "h1": "“Đồng bộ” nghĩa là làm cho giống nhau. Xét xem mỗi câu có khớp với nghĩa đó không.",
+    "h2": "Ý thứ ba dùng cụm “xoá vĩnh viễn”. Làm cho hai bên giống nhau có cần phải xoá mất không?",
+    "why": "Đồng bộ làm các bản giống nhau khi có mạng. Tệp chỉ nằm trên mây sẽ được tải về lúc em mở. Đồng bộ không có nghĩa là làm mất tệp khỏi máy.",
+    "skill": "Hiểu đồng bộ là giữ các bản giống nhau",
+    "err": "Nghĩ đồng bộ là chuyển hẳn tệp lên mạng.",
+    "lv": 2,
+    "les": "may",
+    "no": [
+     "Đó chính là điều đồng bộ làm: sửa một nơi, nơi khác cập nhật theo khi có mạng.",
+     "Biểu tượng đám mây cạnh tệp cho biết tệp chưa tải về. Bấm mở thì máy sẽ tải.",
+     "Đồng bộ là giữ cho giống nhau, không phải đem đi nơi khác rồi xoá."
+    ],
+    "eq": {
+     "q": "Em xoá một tệp trong thư mục đang đồng bộ trên máy tính. Trên điện thoại, tệp đó sẽ thế nào?",
+     "o": [
+      "Vẫn còn mãi",
+      "Cũng biến mất sau khi đồng bộ",
+      "Tự nhân đôi",
+      "Đổi tên"
+     ],
+     "a": 1,
+     "e": "Đồng bộ làm hai bên giống nhau, kể cả khi xoá. Vì thế đồng bộ không thay được sao lưu."
+    }
+   }
+  },
+  {
+   "id": "2-4-01",
+   "sig": "85b90302cb",
+   "goc": {
+    "t": "match",
+    "q": "Ghép mục đích với loại biểu đồ phù hợp.",
+    "L": [
+     "Nhiệt độ thay đổi qua 12 tháng",
+     "Tỉ lệ phần trăm của một tổng thể",
+     "So sánh số học sinh các lớp",
+     "Mối liên hệ giữa giờ tự học và điểm"
+    ],
+    "R": [
+     "Biểu đồ đường",
+     "Biểu đồ tròn",
+     "Biểu đồ cột",
+     "Biểu đồ phân tán"
+    ],
+    "a": [
+     0,
+     1,
+     2,
+     3
+    ]
+   },
+   "giup": {
+    "easy": "Bên trái là điều em muốn cho người xem thấy. Bên phải là bốn loại biểu đồ. Nối cho phù hợp.",
+    "short": "Nối mục đích với loại biểu đồ.",
+    "real": "Muốn khoe mình cao lên theo từng năm, em vẽ hình khác với khi muốn chia chiếc bánh cho bốn người.",
+    "h1": "Hỏi từng dòng: muốn thấy thay đổi, so sánh, chia phần, hay hai thứ có liên quan nhau không?",
+    "h2": "“Tỉ lệ phần trăm của một tổng thể” giống như những miếng của một chiếc bánh.",
+    "why": "Đường cho thấy thay đổi theo thời gian, tròn cho thấy phần của tổng thể, cột để so sánh các nhóm, phân tán để xem hai đại lượng có liên quan không.",
+    "skill": "Chọn biểu đồ theo điều muốn cho người xem thấy",
+    "err": "Chọn biểu đồ vì trông đẹp.",
+    "lv": 2,
+    "les": "",
+    "no": [
+     "Có 12 tháng nối tiếp nhau. Loại nào vẽ được một nét liền lên xuống?",
+     "Các phần cộng lại là 100%. Nghĩ tới chiếc bánh cắt miếng.",
+     "Mỗi lớp một con số, đặt cạnh nhau xem ai cao hơn.",
+     "Mỗi bạn có hai con số: giờ học và điểm. Mỗi bạn là một chấm."
+    ],
+    "eq": {
+     "q": "Lớp bầu chọn món ăn: phở 50%, bún 30%, cơm 20%. Biểu đồ nào hợp để thấy phần của mỗi món?",
+     "o": [
+      "Biểu đồ đường",
+      "Biểu đồ tròn",
+      "Biểu đồ phân tán",
+      "Không vẽ được"
+     ],
+     "a": 1,
+     "e": "Ba phần cộng lại 100% nên hợp với biểu đồ tròn."
+    }
+   }
+  },
+  {
+   "id": "2-4-04",
+   "sig": "51835e4063",
+   "goc": {
+    "t": "one",
+    "q": "Em muốn gửi bài cho thầy cô mà bố cục không bị xô lệch trên máy khác. Nên lưu dưới định dạng nào?",
+    "o": [
+     "PDF",
+     "TXT",
+     "BMP",
+     "MP3"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Em gửi một bài nhiều trang cho thầy cô. Em muốn mở ở máy nào cũng giống hệt như máy em. Lưu dạng gì?",
+    "short": "Gửi bài không bị xô lệch: lưu dạng gì?",
+    "real": "Em gửi tranh xếp hình đã dán keo, không phải tranh rời để người nhận tự xếp lại.",
+    "h1": "Loại phương án nào không giữ được chữ và trang như một tài liệu?",
+    "h2": "Loại tệp cần tìm hay dùng cho giấy mời, đề thi, sách điện tử.",
+    "why": "PDF giữ sẵn phông chữ, hình và vị trí nên mở ở đâu cũng gần như nhau, lại vẫn tìm kiếm được chữ.",
+    "skill": "Chọn định dạng tệp theo mục đích",
+    "err": "Nghĩ tệp Word mở ở đâu cũng giống nhau.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     "TXT chỉ giữ chữ trơn, mất hết đậm nghiêng, ảnh và bố cục.",
+     "BMP là ảnh. Tệp nặng, mỗi trang một ảnh và không tìm được chữ bên trong.",
+     "MP3 là âm thanh, không chứa trang giấy."
+    ],
+    "eq": {
+     "q": "Bạn cùng nhóm cần sửa tiếp bài của em. Em nên gửi dạng nào?",
+     "o": [
+      ".pdf",
+      ".docx",
+      ".jpg",
+      ".mp3"
+     ],
+     "a": 1,
+     "e": "PDF để xem và in. Muốn sửa tiếp thì gửi .docx."
+    }
+   }
+  },
+  {
+   "id": "2-5-01",
+   "sig": "1bee100cee",
+   "goc": {
+    "t": "hot",
+    "q": "Em gửi thư cho cả lớp mà không muốn ai thấy địa chỉ email của nhau. Bấm vào ô cần dùng.",
+    "a": "bcc"
+   },
+   "giup": {
+    "easy": "Em gửi một thư cho cả lớp. Em muốn không bạn nào nhìn thấy địa chỉ email của bạn khác. Bấm vào ô mà em sẽ điền địa chỉ các bạn.",
+    "short": "Gửi cả lớp, giấu địa chỉ: dùng ô nào?",
+    "real": "Cô phát thiệp cho 40 nhà. Nếu ghi danh sách 40 địa chỉ lên mặt sau, nhà nào cũng biết địa chỉ nhà khác. Cô cần cách phát mà không ai thấy danh sách.",
+    "h1": "Có ba ô để điền người nhận. Hai ô ai cũng đọc được, một ô thì không.",
+    "h2": "Chữ cái đầu của ô cần tìm là viết tắt của “blind”, nghĩa là không nhìn thấy.",
+    "why": "Người ở ô BCC vẫn nhận được thư, nhưng địa chỉ của họ không hiện ra với bất kì người nhận nào khác.",
+    "skill": "Chọn ô người nhận theo ai được thấy ai",
+    "err": "Nghĩ CC đã giấu được địa chỉ.",
+    "lv": 2,
+    "les": "email",
+    "eq": {
+     "q": "Hội phụ huynh có 30 người chưa quen nhau. Thư kí để cả 30 địa chỉ vào ô CC. Điều gì xảy ra?",
+     "o": [
+      "Không ai nhận được thư",
+      "Chỉ người đầu tiên nhận được",
+      "Ai cũng thấy địa chỉ của 29 người còn lại",
+      "Địa chỉ được giấu kín"
+     ],
+     "a": 2,
+     "e": "Ô CC hiện với mọi người nhận. Muốn giấu thì phải dùng BCC."
+    }
+   }
+  },
+  {
+   "id": "2-5-02",
+   "sig": "2a01eff3eb",
+   "goc": {
+    "t": "match",
+    "q": "Ghép thao tác với ý nghĩa.",
+    "L": [
+     "Trả lời (Reply)",
+     "Trả lời tất cả (Reply all)",
+     "Chuyển tiếp (Forward)",
+     "CC"
+    ],
+    "R": [
+     "Chỉ gửi lại cho người đã gửi thư",
+     "Gửi cho mọi người trong To và CC",
+     "Gửi thư cho người khác",
+     "Gửi bản sao để người khác biết, mọi người đều thấy"
+    ],
+    "a": [
+     0,
+     1,
+     2,
+     3
+    ]
+   },
+   "giup": {
+    "easy": "Nối bốn thao tác khi dùng email với điều nó làm. Hãy để ý: thư sẽ tới tay ai?",
+    "short": "Nối thao tác email với ý nghĩa.",
+    "real": "Nhận được một lá thư, em có thể viết lại cho người gửi, viết cho cả nhóm, hoặc đưa lá thư đó cho người khác đọc.",
+    "h1": "Với mỗi thao tác, hãy hỏi: ai sẽ nhận được?",
+    "h2": "Có một thao tác đưa thư tới người chưa từng có trong thư đó.",
+    "why": "Khác nhau ở người nhận: Trả lời chỉ tới người gửi, Trả lời tất cả tới cả nhóm, Chuyển tiếp tới người mới, CC là thêm người để biết.",
+    "skill": "Phân biệt bốn thao tác với thư",
+    "err": "Lẫn chuyển tiếp với trả lời.",
+    "lv": 2,
+    "les": "email",
+    "no": [
+     "Chỉ một người nhận được, là người đã viết cho em.",
+     "Có chữ “tất cả” nên thư tới cả nhóm.",
+     "Em đưa thư cho người mới, chưa có trong thư ban đầu.",
+     "Người này nhận để biết chuyện, ai cũng thấy tên họ."
+    ],
+    "eq": {
+     "q": "Bạn em nghỉ học, chưa nhận được thư dặn bài của cô. Em gửi thư đó cho bạn bằng cách nào?",
+     "o": [
+      "Trả lời",
+      "Chuyển tiếp",
+      "Xoá",
+      "Trả lời tất cả"
+     ],
+     "a": 1,
+     "e": "Bạn chưa có trong thư ban đầu nên phải chuyển tiếp."
+    }
+   }
+  },
+  {
+   "id": "2-6-01",
+   "sig": "46385b1d74",
+   "goc": {
+    "t": "one",
+    "q": "Lỡ xoá mất một đoạn trong tài liệu chung từ hôm qua, em dùng tính năng nào để lấy lại?",
+    "o": [
+     "Lịch sử phiên bản",
+     "Kiểm tra chính tả",
+     "Đếm từ",
+     "Phóng to"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Hôm qua có người lỡ xoá một đoạn trong bài chung. Hôm nay em muốn lấy lại đoạn đó. Dùng tính năng nào?",
+    "short": "Lấy lại đoạn đã xoá hôm qua: dùng gì?",
+    "real": "Mỗi ngày có người chụp ảnh quyển vở. Mất trang nào thì xem lại ảnh hôm trước.",
+    "h1": "Em cần quay lại xem bài của ngày hôm qua.",
+    "h2": "Tính năng này ghi lại bài ở nhiều thời điểm, kèm tên người sửa.",
+    "why": "Tài liệu trên mây tự ghi lại nhiều bản theo thời gian. Mở bản hôm qua là thấy lại đoạn đã mất.",
+    "skill": "Khôi phục nội dung cũ trong tài liệu chung",
+    "err": "Nghĩ xoá rồi là hết cách, phải viết lại.",
+    "lv": 1,
+    "les": "chiase",
+    "no": [
+     null,
+     "Kiểm tra chính tả tìm lỗi gõ sai, không nhớ đoạn đã bị xoá.",
+     "Đếm từ chỉ cho biết bài dài bao nhiêu.",
+     "Phóng to chỉ làm chữ to hơn trên màn hình."
+    ],
+    "eq": {
+     "q": "Em muốn biết bạn nào đã sửa câu mở bài của nhóm. Xem ở đâu?",
+     "o": [
+      "Lịch sử phiên bản",
+      "Thùng rác",
+      "Cài đặt trang",
+      "Từ điển"
+     ],
+     "a": 0,
+     "e": "Lịch sử phiên bản ghi cả thời gian lẫn người sửa."
+    }
+   }
+  },
+  {
+   "id": "2-6-03",
+   "sig": "a23ed86300",
+   "goc": {
+    "t": "yesno",
+    "q": "Về chế độ chia sẻ “Bất kỳ ai có đường liên kết”, các nhận định sau đúng hay sai?",
+    "s": [
+     "Người không được mời vẫn mở được nếu có link.",
+     "Phù hợp với tài liệu chứa thông tin cá nhân.",
+     "Có thể đổi về “Bị hạn chế” bất cứ lúc nào."
+    ],
+    "a": [
+     true,
+     false,
+     true
+    ]
+   },
+   "giup": {
+    "easy": "Em bật chế độ: ai có đường liên kết đều mở được. Ba câu sau nói đúng hay sai về chế độ này?",
+    "short": "Ba câu về “ai có link đều xem được”.",
+    "real": "Em treo chìa khoá nhà ở cổng kèm dòng chữ “ai cầm được thì vào”.",
+    "h1": "Nếu bạn em gửi tiếp đường liên kết cho người lạ thì sao?",
+    "h2": "Ý thứ hai: thông tin cá nhân có nên để cho “bất kì ai” không?",
+    "why": "Ai có đường liên kết đều mở được, kể cả người không được mời. Vì vậy không dùng cho thông tin riêng. Muốn khoá lại thì đổi chế độ bất cứ lúc nào.",
+    "skill": "Hiểu rủi ro của liên kết công khai",
+    "err": "Nghĩ chỉ người mình gửi mới mở được.",
+    "lv": 2,
+    "les": "chiase",
+    "no": [
+     "Đúng như tên gọi: chỉ cần có đường liên kết, không cần được mời.",
+     "Đường liên kết có thể bị gửi đi tiếp. Danh sách số điện thoại thì không nên để vậy.",
+     "Chủ tài liệu luôn đổi được quyền, kể cả sau khi đã gửi."
+    ],
+    "eq": {
+     "q": "Bảng số điện thoại phụ huynh cả lớp nên chia sẻ thế nào?",
+     "o": [
+      "Bất kì ai có đường liên kết",
+      "Chỉ những người được mời",
+      "Đăng lên mạng xã hội",
+      "Gửi cho mọi nhóm"
+     ],
+     "a": 1,
+     "e": "Thông tin cá nhân chỉ nên mở cho đúng người cần."
+    }
+   }
+  },
+  {
+   "id": "2-7-05",
+   "sig": "f62115f5e8",
+   "goc": {
+    "t": "one",
+    "q": "Khi dùng Wi-Fi công cộng ở quán cà phê, em KHÔNG nên làm gì?",
+    "o": [
+     "Đăng nhập tài khoản ngân hàng, chuyển tiền",
+     "Đọc tin tức",
+     "Xem bản đồ",
+     "Tra từ điển"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Ở quán cà phê có Wi-Fi cho mọi người dùng chung. Việc nào nguy hiểm, nên tránh?",
+    "short": "Wi-Fi công cộng: tránh việc gì?",
+    "real": "Đang ở chỗ đông người, em đọc truyện thì được, nhưng có nên đọc to mật khẩu của mình không?",
+    "h1": "Đề hỏi điều KHÔNG nên. Tìm việc có thể làm em mất thứ quan trọng.",
+    "h2": "Trong bốn việc, việc nào có mật khẩu hoặc tiền?",
+    "why": "Ai cũng vào được mạng này nên có người có thể lập mạng giả để rình thông tin. Việc liên quan tới tiền và mật khẩu nên để khi dùng mạng tin cậy.",
+    "skill": "Biết việc nên tránh khi dùng Wi-Fi công cộng",
+    "err": "Bỏ sót chữ KHÔNG.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     null,
+     "Đọc tin là nội dung ai cũng xem được, không lộ gì của em.",
+     "Xem bản đồ không cần nhập mật khẩu hay thông tin tiền bạc.",
+     "Tra từ điển không có gì để kẻ xấu lấy."
+    ],
+    "eq": {
+     "q": "Đang ngoài đường và cần chuyển tiền gấp. Cách nào an toàn hơn?",
+     "o": [
+      "Dùng Wi-Fi miễn phí không mật khẩu",
+      "Dùng 4G của điện thoại mình",
+      "Mượn máy người lạ",
+      "Đọc mật khẩu nhờ người khác bấm"
+     ],
+     "a": 1,
+     "e": "Mạng di động của riêng mình khó bị rình hơn Wi-Fi lạ."
+    }
+   }
+  },
+  {
+   "id": "2-1-31",
+   "sig": "77c10afa7e",
+   "goc": {
+    "t": "one",
+    "q": "Máy có RAM 4 GB chạy rất chậm khi mở 20 thẻ trình duyệt. Nâng cấp nào giúp nhiều nhất?",
+    "o": [
+     "Màn hình lớn hơn",
+     "Loa tốt hơn",
+     "Thêm RAM",
+     "Bàn phím cơ"
+    ],
+    "a": 2
+   },
+   "giup": {
+    "easy": "Máy tính đang phải mở 20 trang web cùng lúc nên rất chậm. Nên thay hoặc thêm bộ phận nào để máy đỡ chậm nhất?",
+    "short": "Mở 20 thẻ thì chậm. Nâng cấp gì?",
+    "real": "Bàn học của em nhỏ mà phải bày 20 quyển sách. Em cứ phải cất quyển này để lấy quyển kia. Máy tính trong đề cũng đang gặp chuyện như vậy.",
+    "h1": "Mỗi thẻ đang mở đều cần một chỗ để nằm tạm. Chỗ đó trong máy là bộ phận nào?",
+    "h2": "Đề cho một con số 4 GB. Con số đó nói về bộ phận nào, và nó đang đủ hay thiếu?",
+    "why": "Các thẻ đang mở nằm trong RAM. 4 GB không đủ cho 20 thẻ nên máy phải đổi chỗ liên tục. Thêm RAM là thêm chỗ, đúng vào nơi đang thiếu.",
+    "skill": "Liên hệ triệu chứng máy chậm với bộ phận gây ra",
+    "err": "Nghĩ cứ thiết bị đắt hơn thì máy nhanh hơn.",
+    "lv": 2,
+    "les": "ram",
+    "no": [
+     "Màn hình lớn cho em nhìn được nhiều hơn, nhưng số việc máy phải giữ không đổi, nên máy vẫn chậm.",
+     "Loa chỉ phát âm thanh. Nó không giữ các thẻ đang mở.",
+     null,
+     "Bàn phím cơ gõ thích tay hơn, còn việc giữ 20 thẻ vẫn do bên trong máy làm."
+    ],
+    "eq": {
+     "q": "Máy của Nam mở một mình Word thì nhanh, mở thêm trò chơi và trình duyệt thì giật. Việc nào giúp ngay mà không tốn tiền?",
+     "o": [
+      "Tăng độ sáng màn hình",
+      "Đóng bớt chương trình không dùng",
+      "Đổi hình nền",
+      "Cắm thêm loa"
+     ],
+     "a": 1,
+     "e": "Đóng bớt chương trình sẽ trả lại chỗ trong RAM cho việc đang làm."
+    }
+   }
+  },
+  {
+   "id": "2-1-32",
+   "sig": "22be2e56f6",
+   "goc": {
+    "t": "one",
+    "q": "Khác nhau chính giữa SSD và HDD là gì?",
+    "o": [
+     "SSD chỉ dùng cho điện thoại",
+     "SSD không có bộ phận quay nên đọc ghi nhanh hơn",
+     "HDD không lưu được ảnh",
+     "HDD luôn đắt hơn SSD"
+    ],
+    "a": 1
+   },
+   "giup": {
+    "easy": "SSD và HDD đều cất dữ liệu lâu dài. Điểm khác nhau quan trọng nhất là gì?",
+    "short": "SSD khác HDD ở điểm nào?",
+    "real": "Một thư viện có người phải chạy tới từng kệ, một thư viện chỉ cần bấm nút là sách hiện ra.",
+    "h1": "Một loại có bộ phận chuyển động bên trong. Điều đó ảnh hưởng gì tới tốc độ?",
+    "h2": "Loại phương án nào nói rằng một trong hai không lưu được thứ gì đó.",
+    "why": "HDD phải chờ đĩa quay và đầu đọc chạy tới. SSD đọc thẳng bằng chip nên nhanh hơn và không có tiếng động.",
+    "skill": "So sánh hai loại ổ lưu trữ",
+    "err": "Nghĩ SSD là bộ nhớ tạm như RAM.",
+    "lv": 2,
+    "les": "ram",
+    "no": [
+     "Máy tính xách tay và để bàn ngày nay cũng dùng SSD rất nhiều.",
+     null,
+     "HDD lưu được mọi loại tệp, cả ảnh, phim lẫn bài tập.",
+     "Cùng dung lượng thì HDD thường rẻ hơn. Đó là lí do người ta vẫn còn dùng."
+    ],
+    "eq": {
+     "q": "Em hay mang máy đi học, sợ va đập làm hỏng dữ liệu. Ổ nào hợp hơn?",
+     "o": [
+      "HDD, vì có đĩa quay",
+      "SSD, vì không có bộ phận chuyển động",
+      "Ổ nào cũng như nhau",
+      "Không cần ổ lưu trữ"
+     ],
+     "a": 1,
+     "e": "Đĩa quay dễ hỏng khi bị xóc. SSD chịu va đập tốt hơn."
+    }
+   }
+  },
+  {
+   "id": "2-2-31",
+   "sig": "2b4db8d40c",
+   "goc": {
+    "t": "one",
+    "q": "Ảnh có giấy phép CC BY. Khi dùng ảnh này trong bài, em bắt buộc phải làm gì?",
+    "o": [
+     "Trả tiền cho tác giả",
+     "Xin phép bằng văn bản",
+     "Không cần làm gì",
+     "Ghi tên tác giả"
+    ],
+    "a": 3
+   },
+   "giup": {
+    "easy": "Tác giả cho dùng ảnh theo giấy phép CC BY. Để dùng đúng luật, em phải làm điều gì?",
+    "short": "Dùng ảnh CC BY phải làm gì?",
+    "real": "Bạn cho em mượn tranh để trưng bày và chỉ dặn một điều: nhớ nói đây là tranh của bạn.",
+    "h1": "BY trong tiếng Anh nghĩa là “bởi”, như trong “vẽ bởi ai đó”.",
+    "h2": "Giấy phép đã cho phép sẵn, nên không cần xin nữa. Còn điều kiện nào kèm theo?",
+    "why": "BY yêu cầu ghi công tác giả. Tốt nhất ghi đủ: tên ảnh, tác giả, nguồn, giấy phép.",
+    "skill": "Làm đúng yêu cầu của giấy phép BY",
+    "err": "Nghĩ miễn phí là không phải làm gì.",
+    "lv": 1,
+    "les": "",
+    "no": [
+     "Giấy phép này cho dùng miễn phí.",
+     "Tác giả đã cho phép trước bằng giấy phép rồi, không cần viết thư xin.",
+     "Miễn phí nhưng vẫn có một điều kiện. Bỏ qua điều kiện là vi phạm.",
+     null
+    ],
+    "eq": {
+     "q": "Cách ghi nào đúng nhất cho một ảnh CC BY?",
+     "o": [
+      "“Ảnh trên mạng”",
+      "“Nguồn: Google”",
+      "“Cánh đồng, Trần An, truonganh.vn, CC BY 4.0”",
+      "Không ghi gì"
+     ],
+     "a": 2,
+     "e": "Đủ tên ảnh, tác giả, nơi lấy và giấy phép. Google chỉ là nơi tìm, không phải tác giả."
+    }
+   }
+  },
+  {
+   "id": "2-3-32",
+   "sig": "8ab32c4358",
+   "goc": {
+    "t": "one",
+    "q": "Bảng điểm có 300 dòng. Muốn chỉ hiện học sinh lớp 7A, em dùng tính năng nào?",
+    "o": [
+     "Lọc (Filter)",
+     "Gộp ô",
+     "Đổi màu nền",
+     "Chèn hình"
+    ],
+    "a": 0
+   },
+   "giup": {
+    "easy": "Bảng điểm có 300 dòng của nhiều lớp. Em chỉ muốn nhìn thấy các bạn lớp 7A. Dùng tính năng nào?",
+    "short": "Chỉ hiện học sinh 7A: dùng gì?",
+    "real": "Danh sách dài, em lấy tờ giấy che hết, chỉ để hở những dòng của lớp mình.",
+    "h1": "Em muốn ẩn những dòng khác đi, không phải đổi màu hay thêm gì.",
+    "h2": "Tính năng này giống cái rây: giữ lại thứ khớp điều kiện.",
+    "why": "Bộ lọc tạm ẩn các dòng không khớp. Dữ liệu vẫn còn, bỏ lọc là hiện lại đủ 300 dòng.",
+    "skill": "Dùng bộ lọc",
+    "err": "Nghĩ lọc là xoá các dòng khác.",
+    "lv": 1,
+    "les": "ham",
+    "no": [
+     null,
+     "Gộp ô biến nhiều ô thành một ô lớn. Danh sách vẫn đủ 300 dòng.",
+     "Tô màu giúp dễ nhìn nhưng các lớp khác vẫn hiện.",
+     "Chèn hình thêm ảnh vào bảng, không làm danh sách ngắn lại."
+    ],
+    "eq": {
+     "q": "Em lọc còn 40 dòng lớp 7A, làm xong thì bỏ lọc. Bảng còn bao nhiêu dòng?",
+     "o": [
+      "40",
+      "260",
+      "300",
+      "0"
+     ],
+     "a": 2,
+     "e": "Lọc chỉ ẩn, không xoá. Bỏ lọc thì đủ 300 dòng."
+    }
+   }
+  },
+  {
+   "id": "2-4-31",
+   "sig": "268ad76201",
+   "goc": {
+    "t": "one",
+    "q": "Ô C1 có công thức =A1*B1. Kéo công thức xuống ô C2 thì được gì?",
+    "o": [
+     "=A1*B1",
+     "=A2*B2",
+     "=B1*C1",
+     "Báo lỗi"
+    ],
+    "a": 1
+   },
+   "giup": {
+    "easy": "Ô C1 đang nhân số ở A1 với số ở B1. Em nắm góc ô C1 kéo xuống ô C2. Lúc đó trong C2 là công thức nào?",
+    "short": "Kéo =A1*B1 xuống một hàng thì thành gì?",
+    "real": "Cột A là số vở, cột B là giá tiền, cột C là thành tiền. Em tính xong dòng 1 rồi kéo xuống để tính cho dòng 2.",
+    "h1": "Từ C1 xuống C2 thì điều gì thay đổi: cột hay hàng?",
+    "h2": "Công thức hiểu là “lấy hai ô bên trái cùng hàng với mình”. Ở hàng 2, hai ô bên trái là những ô nào?",
+    "why": "Kéo xuống một hàng thì số hàng trong địa chỉ cũng tăng một. Cột không đổi. Nhờ vậy mỗi dòng tự tính bằng số của chính dòng đó.",
+    "skill": "Đoán công thức sau khi kéo",
+    "err": "Nghĩ rằng kéo là chép y nguyên.",
+    "lv": 2,
+    "les": "congthuc",
+    "no": [
+     "Nếu giữ nguyên như vậy thì dòng nào cũng ra kết quả của dòng 1. Thử nghĩ xem dòng 2 cần nhân hai số nào.",
+     null,
+     "Chữ cột chỉ đổi khi em kéo sang ngang. Ở đây em kéo xuống.",
+     "Công thức vẫn tính được, vì hàng 2 cũng có số."
+    ],
+    "eq": {
+     "q": "Ô D1 có =A1*$B$1. Kéo xuống D2 thì được công thức nào?",
+     "o": [
+      "=A2*$B$2",
+      "=A1*$B$1",
+      "=A2*$B$1",
+      "=B2*$B$1"
+     ],
+     "a": 2,
+     "e": "Dấu $ giữ B1 đứng yên. A1 không có dấu $ nên đổi thành A2."
+    }
+   }
+  },
+  {
+   "id": "2-4-32",
+   "sig": "9ac4df4bf1",
+   "goc": {
+    "t": "one",
+    "q": "Muốn mọi tiêu đề trong bài Word đổi kiểu cùng lúc, em nên dùng gì?",
+    "o": [
+     "Tô từng tiêu đề một",
+     "WordArt",
+     "Chụp ảnh tiêu đề",
+     "Kiểu có sẵn (Styles) như Heading 1"
+    ],
+    "a": 3
+   },
+   "giup": {
+    "easy": "Bài Word có nhiều tiêu đề. Em muốn đổi màu, đổi cỡ tất cả tiêu đề chỉ trong một lần. Dùng gì?",
+    "short": "Đổi kiểu mọi tiêu đề một lúc: dùng gì?",
+    "real": "Cả đội mặc đồng phục cùng mẫu. Đổi mẫu là cả đội đổi, không phải sửa từng chiếc áo.",
+    "h1": "Từ quan trọng là “cùng lúc”. Cách nào phải làm đi làm lại nhiều lần?",
+    "h2": "Các tiêu đề cần được gắn chung một nhãn. Đổi nhãn thì tất cả đổi theo.",
+    "why": "Khi mọi tiêu đề cùng dùng kiểu Heading 1, sửa kiểu đó là mọi tiêu đề đổi theo. Word còn tạo được mục lục tự động.",
+    "skill": "Dùng kiểu có sẵn để định dạng một lần",
+    "err": "Sửa tay từng tiêu đề.",
+    "lv": 2,
+    "les": "",
+    "no": [
+     "Cách này được nhưng phải lặp lại cho từng tiêu đề, dễ sót. Đề muốn đổi cùng lúc.",
+     "WordArt làm chữ trang trí riêng lẻ, không nối các tiêu đề với nhau.",
+     "Ảnh thì không sửa chữ được nữa.",
+     null
+    ],
+    "eq": {
+     "q": "Em muốn Word tự tạo mục lục. Trước đó phải làm gì với các tên chương?",
+     "o": [
+      "Tô đỏ",
+      "Đặt kiểu Heading",
+      "Viết hoa hết",
+      "Đóng khung"
+     ],
+     "a": 1,
+     "e": "Word dựa vào kiểu Heading để biết đâu là tên chương."
+    }
+   }
+  },
+  {
+   "id": "2-5-31",
+   "sig": "f99c5fafd8",
+   "goc": {
+    "t": "one",
+    "q": "CC trong email dùng để làm gì?",
+    "o": [
+     "Mã hoá thư",
+     "Gửi bản sao cho người cần biết",
+     "Hẹn giờ gửi thư",
+     "Đánh dấu thư rác"
+    ],
+    "a": 1
+   },
+   "giup": {
+    "easy": "Khi viết email có một ô tên là CC. Người ta điền địa chỉ vào ô đó nhằm mục đích gì?",
+    "short": "Ô CC dùng làm gì?",
+    "real": "Em viết thư nộp bài cho cô giáo bộ môn và muốn cô chủ nhiệm cũng biết là em đã nộp.",
+    "h1": "Ô CC nằm ngay dưới ô người nhận chính. Vậy em sẽ điền gì vào đó?",
+    "h2": "Có người không cần làm gì theo thư, họ chỉ cần nắm được chuyện. Ô nào dành cho họ?",
+    "why": "Người ở CC nhận một bản giống hệt để biết chuyện, thường không phải trả lời. Mọi người nhận đều thấy địa chỉ ở CC.",
+    "skill": "Biết khi nào dùng CC",
+    "err": "Lẫn CC với BCC hoặc với chuyển tiếp.",
+    "lv": 1,
+    "les": "email",
+    "no": [
+     "Mã hoá là làm cho người ngoài không đọc được nội dung. Ô CC chỉ chứa địa chỉ người nhận.",
+     null,
+     "Hẹn giờ là một lệnh ở nút gửi. Còn ô CC là chỗ điền địa chỉ email.",
+     "Đánh dấu thư rác là việc làm với thư em nhận được, không phải khi viết thư."
+    ],
+    "eq": {
+     "q": "An gửi thư cho Bình và để cô Hoa ở CC. Bình mở thư ra. Bình có biết cô Hoa cũng nhận thư này không?",
+     "o": [
+      "Có, vì địa chỉ ở CC hiện với mọi người",
+      "Không, vì CC là bí mật",
+      "Chỉ biết khi cô Hoa trả lời",
+      "Chỉ biết nếu An nói"
+     ],
+     "a": 0,
+     "e": "Địa chỉ ở CC ai cũng thấy. Chỉ địa chỉ ở BCC mới được giấu."
+    }
+   }
+  },
+  {
+   "id": "2-5-34",
+   "sig": "fcc36b635f",
+   "goc": {
+    "t": "yesno",
+    "q": "Về tệp đính kèm, các phát biểu sau đúng hay sai?",
+    "s": [
+     "Tệp quá lớn có thể gửi bằng đường liên kết đám mây.",
+     "Nên nhắc tới tệp đính kèm trong nội dung thư.",
+     "Tệp .exe từ người lạ mở ra xem thử cũng không sao."
+    ],
+    "a": [
+     true,
+     true,
+     false
+    ]
+   },
+   "giup": {
+    "easy": "Ba câu nói về tệp gửi kèm theo thư. Mỗi câu nên tin (Đúng) hay không (Sai)?",
+    "short": "Ba câu về tệp đính kèm: đúng hay sai?",
+    "real": "Bưu phẩm quá to thì gửi ở kho rồi đưa mã nhận hàng. Bưu phẩm của người lạ thì đừng vội mở.",
+    "h1": "Ý thứ ba: đuôi .exe là loại tệp gì?",
+    "h2": "Tệp .exe khi mở ra sẽ chạy như một chương trình trên máy em.",
+    "why": "Tệp lớn thì gửi đường liên kết. Nhắc tới tệp trong thư để người nhận không bỏ sót. Tệp .exe từ người lạ có thể là mã độc.",
+    "skill": "Gửi và nhận tệp đính kèm an toàn",
+    "err": "Mở tệp lạ cho biết.",
+    "lv": 1,
+    "les": "email",
+    "no": [
+     "Hộp thư thường giới hạn dung lượng, còn đường liên kết thì không nặng.",
+     "Người nhận có thể không để ý biểu tượng ghim nhỏ.",
+     "Chỉ cần mở một lần là chương trình đã chạy. “Xem thử” vẫn nguy hiểm."
+    ],
+    "eq": {
+     "q": "Em viết “gửi thầy bài tập” nhưng quên kèm tệp, thư đã đi. Nên làm gì?",
+     "o": [
+      "Chờ thầy hỏi",
+      "Gửi thư tiếp, xin lỗi và kèm tệp",
+      "Xoá thư đã gửi là xong",
+      "Đổi mật khẩu"
+     ],
+     "a": 1,
+     "e": "Gửi bổ sung ngay, nói rõ để thầy biết thư nào có tệp."
+    }
+   }
+  },
+  {
+   "id": "2-6-31",
+   "sig": "80b3d19fde",
+   "goc": {
+    "t": "one",
+    "q": "Trong tài liệu chung, chế độ “Đề xuất” (Suggesting) khác chế độ “Chỉnh sửa” ở điểm nào?",
+    "o": [
+     "Chữ tự đổi sang tiếng Anh",
+     "Chủ tài liệu phải chấp nhận thì thay đổi mới có hiệu lực",
+     "Không ai xem được tài liệu",
+     "Tài liệu bị khoá vĩnh viễn"
+    ],
+    "a": 1
+   },
+   "giup": {
+    "easy": "Khi sửa bài chung, em có thể sửa thẳng, hoặc sửa ở chế độ Đề xuất. Hai cách khác nhau ở điểm nào?",
+    "short": "Đề xuất khác Chỉnh sửa ở đâu?",
+    "real": "Cô ghi bút chì bên lề bài văn. Em đọc rồi mới quyết định có sửa theo không.",
+    "h1": "“Đề xuất” nghĩa là đưa ra ý kiến. Ý kiến đã thành quyết định chưa?",
+    "h2": "Sau khi em đề xuất, ai đó còn phải bấm một nút nữa.",
+    "why": "Chữ sửa ở chế độ Đề xuất hiện khác màu và chờ. Người có quyền duyệt chấp nhận thì bản chính mới đổi.",
+    "skill": "Phân biệt đề xuất với chỉnh sửa",
+    "err": "Nghĩ “đề xuất” là một quyền chia sẻ như Người xem.",
+    "lv": 2,
+    "les": "chiase",
+    "no": [
+     "Chế độ này không dịch bài. Chữ vẫn là chữ em gõ.",
+     null,
+     "Mọi người vẫn mở và đọc bài bình thường.",
+     "Tài liệu không bị khoá, vẫn sửa tiếp được."
+    ],
+    "eq": {
+     "q": "Bạn cho em quyền Chỉnh sửa nhưng dặn “đừng đổi luôn, để mình xem đã”. Em nên làm gì?",
+     "o": [
+      "Sửa thẳng rồi báo sau",
+      "Bật chế độ Đề xuất rồi sửa",
+      "Tải về sửa bản riêng",
+      "Không góp ý nữa"
+     ],
+     "a": 1,
+     "e": "Có quyền sửa vẫn nên bật Đề xuất để bạn xem từng chỗ."
+    }
+   }
+  },
+  {
+   "id": "2-7-31",
+   "sig": "6690fd15b4",
+   "goc": {
+    "t": "one",
+    "q": "Email “Ngân hàng” có địa chỉ gửi là hotro@ngan-hang-vn.xyz123.com. Em kết luận gì?",
+    "o": [
+     "An toàn vì có chữ “ngan-hang”",
+     "An toàn vì có dấu @",
+     "Cần trả lời ngay",
+     "Đáng ngờ vì tên miền thật là xyz123.com"
+    ],
+    "a": 3
+   },
+   "giup": {
+    "easy": "Một thư xưng là ngân hàng, gửi từ hotro@ngan-hang-vn.xyz123.com. Nhìn địa chỉ đó, em rút ra điều gì?",
+    "short": "Địa chỉ này đáng tin không, vì sao?",
+    "real": "Một người mặc áo có chữ “Công an”, nhưng thẻ ghi là của một cửa hàng quần áo.",
+    "h1": "Bỏ phần trước dấu @. Đọc phần còn lại từ phải sang trái.",
+    "h2": "Hai phần cuối cùng cho biết chủ thật. Ở đây hai phần cuối là gì?",
+    "why": "Phần cuối là xyz123.com, đó mới là chủ địa chỉ. “ngan-hang-vn” chỉ là tên đặt thêm phía trước, ai cũng đặt được.",
+    "skill": "Đọc tên miền trong địa chỉ email",
+    "err": "Thấy tên quen ở giữa là tin.",
+    "lv": 3,
+    "les": "",
+    "no": [
+     "Chữ đó nằm phía trước, chủ của tên miền muốn đặt gì cũng được. Phải nhìn phần cuối.",
+     "Mọi địa chỉ email đều có dấu @, kể cả của kẻ lừa đảo.",
+     "Thư giục trả lời gấp càng phải kiểm tra kĩ. Chưa biết ai gửi thì đừng trả lời.",
+     null
+    ],
+    "eq": {
+     "q": "Đường dẫn nào thật sự thuộc trang truonglehong.edu.vn?",
+     "o": [
+      "truonglehong.edu.vn.dangnhap.com",
+      "diemthi.truonglehong.edu.vn",
+      "truonglehong-edu-vn.net",
+      "truonglehong.edu.vn-hocsinh.com"
+     ],
+     "a": 1,
+     "e": "Phần cuối là truonglehong.edu.vn. Ba địa chỉ kia kết thúc bằng tên miền khác."
+    }
+   }
+  }
+ ]
+}

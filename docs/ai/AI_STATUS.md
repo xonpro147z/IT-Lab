@@ -1,4 +1,6 @@
 # Tình trạng từng AI
+**Kiểm tra lại cho 2.23.0 (20:35, 28/12/2026):** Codex CONNECTED, trả lời hai việc. Gemini và Antigravity QUOTA_EXHAUSTED, còn khoảng 96 giờ. ChatGPT MANUAL_HANDOFF_REQUIRED.
+
 **Kiểm tra lại cho 2.22.0 (tối 28/12/2026):** Codex CONNECTED, trả lời hai việc. Gemini và Antigravity vẫn QUOTA_EXHAUSTED. ChatGPT vẫn MANUAL_HANDOFF_REQUIRED.
 
 Lần trước:

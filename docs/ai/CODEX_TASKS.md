@@ -1,3 +1,9 @@
+# Việc cho Codex, 2.23.0 (X-12)
+Làm sau khi mã 2.23 đã có trong `~/IT-Lab`. Chỉ đọc.
+> Đọc `help-store.js`, phần `/api/help` và `cleanHl` trong `lan.js`, các hàm quanh `canAsk`, `openDec`, `checkPractice`, `goLesson` trong `src/ic3/ic3.js`, và `src/ic3/learn/sim-core.js`. Tìm đường nào khiến học sinh nhận lời giải trong lúc thi, nhật ký hl làm sai sổ điểm, mất nội dung đã duyệt, và nhiệm vụ thực hành chấm sai một cách làm đúng. Mỗi lỗi: tệp, dòng, cách tái hiện, mức độ.
+
+---
+# Bản trước
 # Việc của Codex
 Codex đọc được thư mục `~/IT-Lab` trên máy thầy cô và trả lời bằng chữ, không sửa tệp.
 ## X-01: Rà soát mất dữ liệu khi máy thầy cô tắt
