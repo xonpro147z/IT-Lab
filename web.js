@@ -59,7 +59,7 @@ class WebServer {
 
   // ---------- phục vụ ----------
   handle(q, s) {
-    this.reqs++; const ip = (q.socket.remoteAddress || '').replace('::ffff:', ''), json = (c, v) => { s.writeHead(c, { 'Content-Type': MIME.json, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); s.end(JSON.stringify(v)); };
+    this.reqs++; const ip = ((this.proxy && String(q.headers['x-forwarded-for'] || '').split(',').pop().trim()) || q.socket.remoteAddress || '').replace('::ffff:', '') /* proxy: đứng sau máy chủ HTTPS, lấy địa chỉ do chính proxy đó ghi */, json = (c, v) => { s.writeHead(c, { 'Content-Type': MIME.json, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); s.end(JSON.stringify(v)); };
     if (!this.hostOk(q) || !this.originOk(q)) return json(403, { ok: false }); let u; try { u = new URL(q.url, 'http://x'); u.p = decodeURIComponent(u.pathname); } catch { return json(400, { ok: false }); }
     const ses = this.t.sesOf(q), d = ip + '|' + String(q.headers['user-agent'] || '').slice(0, 60); this.seen.set(d + (ses ? ses.u : ''), { d, u: ses && ses.u, at: Date.now() });
     const body = (max, f) => { let b = ''; q.setEncoding('utf8'); q.on('data', (c) => { b += c; if (b.length > max) q.destroy(); }); q.on('end', () => { let v; try { v = JSON.parse(b); } catch { return json(400, { ok: false }); } f(v); }); };
@@ -85,7 +85,7 @@ class WebServer {
   // trang của desktop dùng lại nguyên vẹn: chỉ thêm lớp nền tảng, khung nhìn cho điện thoại, và cho phép WebSocket trong chính sách bảo mật
   page(f) {
     let h = fs.readFileSync(path.join(ROOT, f), 'utf8'); const up = '../'.repeat(f.split('/').length - 1), isle = f.endsWith('world/world.html');
-    h = h.replace(/(http-equiv="Content-Security-Policy" content=")([^"]*)"/, (_, a, c) => `${a}${c.replace(/ file:| http:/g, '')}; connect-src 'self' data: blob: ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'"`);
+    h = h.replace(/(http-equiv="Content-Security-Policy" content=")([^"]*)"/, (_, a, c) => `${a}${c.replace(/ file:| http:/g, '').replace(/;?\s*(connect-src|object-src|base-uri|form-action)[^;]*/g, '')}; connect-src 'self' data: blob: ws: wss:; object-src 'none'; base-uri 'self'; form-action 'self'"`);
     if (!/name="viewport"/.test(h)) h = h.replace(/<meta charset[^>]*>/i, (m) => m + '\n<meta name="viewport" content="width=device-width, initial-scale=1">'); h = h.replace(/(name="viewport" content="[^"]*)"/, '$1, viewport-fit=cover"');
     // phòng mô phỏng phần mềm máy tính (Word, bàn phím, sơ đồ mạng…) cần màn hình rộng: màn hẹp thì hiện nguyên khung 1024 và cho phóng to bằng hai ngón, thay vì cắt mất nút
     const wide = /^src\/(office\/|keys\/|network\/|explore\/|pcbuild\/|scratch\/|space\/)/.test(f) ? `<script>if (Math.min(screen.width, innerWidth) < 900) { document.querySelector('meta[name=viewport]').content = 'width=1024, viewport-fit=cover'; addEventListener('load', () => { try { if (sessionStorage.getItem('web.wide')) return; sessionStorage.setItem('web.wide', 1); } catch {} const b = document.createElement('button'); b.className = 'web-wide'; b.textContent = 'Phòng này vẽ cho màn hình máy tính. Em xoay ngang máy và chụm hai ngón để phóng to. Bấm để đóng.'; b.onclick = () => b.remove(); document.body.append(b); }); }</script>` : '';
