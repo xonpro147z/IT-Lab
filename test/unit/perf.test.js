@@ -25,12 +25,12 @@ test('máy khoẻ luôn bắt đầu nét, máy yếu giữ mức nhẹ như cũ
   assert.deepEqual(rangeOf('low', true, true), [6, 5]); assert.deepEqual(rangeOf('low', true, false), [5, 5]); assert.deepEqual(rangeOf('auto', true, false), [5, 4]); assert.deepEqual(rangeOf('auto', true, true), [6, 4]);
 });
 const { touchPr } = await import('data:text/javascript;base64,' + (await readFile(new URL('../../src/ic3/world/perf.js', import.meta.url))).toString('base64'));
-test('máy tính bảng, điện thoại chọn Đẹp: không rơi xuống hình mờ, khựng vì dịch shader không bị coi là yếu', () => {
-  const [start, best] = rangeOf('high', false, false, true), g = createGov({ start, best, worst: 3, slow: 1.45 }); run(g, () => 60, 60); assert.ok(g.level <= 3); assert.ok(LEVELS[g.level].post >= 1);
-  const h = createGov({ start: 1, best: 1, slow: 1.45 }); for (let i = 0; i < 1200; i++) h.tick(i % 40 === 5 ? 200 : 16.7); assert.equal(h.level, 1);
+test('máy tính bảng, điện thoại chọn Đẹp: không kịp thì hạ tới khi mượt, khựng lẻ vì dịch shader không bị coi là yếu', () => {
+  const [start, best] = rangeOf('high', false, false, true), g = createGov({ start, best }); run(g, (l) => [0, 0, 90, 60, 40, 24, 16, 14, 12][l], 60); assert.ok(g.level >= 5, 'iPad từng kẹt ở 11 hình/giây'); assert.equal(g.locked, false);
+  const h = createGov({ start: 2, best: 2 }); for (let i = 0; i < 1200; i++) h.tick(i % 40 === 5 ? 200 : 16.7); assert.equal(h.level, 2);
   assert.equal(rangeOf('high', false, false)[1], 0, 'máy tính giữ như cũ');
 });
-test('độ nét màn cảm ứng: nét hơn mức gốc nhưng không quá 3,2 triệu điểm ảnh', () => {
-  for (const [w, h, d] of [[1180, 820, 2], [1366, 1024, 2], [390, 844, 3], [360, 740, 3]]) for (const L of LEVELS) { const p = touchPr(L.pr, w, h, d); assert.ok(p >= Math.min(L.pr, Math.sqrt(3.2e6 / (w * h))) - 1e-9 && p <= d && p * p * w * h <= 3.2e6 + 1, `${w}x${h} ${L.pr} ${p}`); }
-  assert.ok(touchPr(LEVELS[3].pr, 1180, 820, 2) > 1.4);
+test('độ nét màn cảm ứng: nét hơn mức gốc nhưng không quá 2 triệu điểm ảnh', () => {
+  for (const [w, h, d] of [[1180, 820, 2], [1366, 1024, 2], [390, 844, 3], [360, 740, 3]]) for (const L of LEVELS) { const p = touchPr(L.pr, w, h, d); assert.ok(p >= Math.min(L.pr, Math.sqrt(2e6 / (w * h))) - 1e-9 && p <= d && p * p * w * h <= 2e6 + 1, `${w}x${h} ${L.pr} ${p}`); }
+  assert.ok(touchPr(LEVELS[3].pr, 1180, 820, 2) > 1.3);
 });

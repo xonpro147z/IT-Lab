@@ -16,17 +16,17 @@ export const LEVELS = [
 ];
 // [mức bắt đầu, mức đẹp nhất được phép] theo lựa chọn và sức máy
 // weak: máy yếu thật. Máy khoẻ chọn "Nhẹ" vẫn bắt đầu nét (pr 1), không kịp mới hạ như mọi mức
-// touch: máy tính bảng, điện thoại. Mức 0 (bóng 4096) tốn bộ nhớ tới mức Safari đóng trang nên không dùng
-export const rangeOf = (pref, weak, tiny, touch) => (touch && pref === 'high' ? [1, 1] : touch && pref !== 'low' && !weak ? [2, 1] : pref === 'high' ? [1, 0] : pref === 'low' ? (!weak ? [4, 4] : [tiny ? 6 : 5, 5]) : tiny ? [6, 4] : weak ? [5, 4] : [1, 1]);
+// touch: máy tính bảng, điện thoại. Vẽ thẳng, không hậu kỳ; mức 0, 1 chỉ thêm điểm ảnh mà mắt không thấy khác nên không dùng
+export const rangeOf = (pref, weak, tiny, touch) => (touch && pref === 'high' ? [2, 2] : touch && pref !== 'low' && !weak ? [3, 2] : pref === 'high' ? [1, 0] : pref === 'low' ? (!weak ? [4, 4] : [tiny ? 6 : 5, 5]) : tiny ? [6, 4] : weak ? [5, 4] : [1, 1]);
 
-// Màn cảm ứng nhỏ mà dày điểm ảnh: cùng một mức thì vẽ nét hơn, miễn tổng số điểm ảnh không quá màn Full HD của mức đó và không quá 3,2 triệu (bộ nhớ Safari)
-export const touchPr = (pr, w, h, dpr) => Math.min(dpr, pr * Math.min(1.6, Math.max(1, Math.sqrt(2073600 / (w * h)))), Math.sqrt(3.2e6 / (w * h)));
+// Màn cảm ứng nhỏ mà dày điểm ảnh: cùng một mức thì vẽ nét hơn, miễn tổng số điểm ảnh không quá màn Full HD của mức đó và không quá 2 triệu (iPad nóng máy)
+export const touchPr = (pr, w, h, dpr) => Math.min(dpr, pr * Math.min(w * h < 5e5 ? 1.6 : 1.35, Math.max(1, Math.sqrt(2073600 / (w * h)))), Math.sqrt(2e6 / (w * h)));
 
 // Chỉ dò mức trong ~15 giây đầu, xong thì ĐỨNG YÊN: đổi mức giữa lúc chơi làm hình nhảy và máy khựng.
 // Sau đó chỉ hạ khi tụt hẳn dưới ~42 hình/giây suốt 3 giây, và không bao giờ tự nâng trong cùng một lần chơi.
 // Máy dư sức lâu (easy) → world.js nhớ lại để lần vào sau thử đẹp hơn một bậc.
-export function createGov({ start, best = 0, worst = LEVELS.length - 1, now = 0, locked = false, slow = 1 }) { // slow > 1: chấp nhận chậm hơn 60 hình/giây để giữ hình đẹp
-  const BAD = 18.2 * slow, OK = 17.6 * slow, DROP = 24 * slow; // ms mỗi khung; 60 khung/giây = 16,7
+export function createGov({ start, best = 0, worst = LEVELS.length - 1, now = 0, locked = false }) {
+  const BAD = 18.2, OK = 17.6, DROP = 24; // ms mỗi khung; 60 khung/giây = 16,7
   let lv = start, sum = 0, n = 0, top = 0, t = now, rest = now + 1500, good = 0, calm = 0, settled = false, first = null, last = now;
   const go = (to) => { lv = to; sum = n = top = good = calm = 0; last = t; rest = t + 700; return lv; };
   return {

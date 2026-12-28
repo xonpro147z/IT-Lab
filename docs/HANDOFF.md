@@ -1,4 +1,6 @@
-# Bàn giao 2.24.1
+# Bàn giao 2.24.2
+**2.24.2:** `post` là null khi TOUCH; nhịp vẽ ở đầu `loop()`; màn chờ mở qua `ldOpen()`; `web.js` `model()` nén GLB.
+
 **2.24.1:** sửa đồ hoạ iPad (`lowfx.js` TOUCH, `perf.js` touchPr và createGov slow, `stream.js` full) và bố cục dựng đứng (`touch.css`, cuối `web.css`, TALL trong `hud.js`). Chờ thầy cô gửi Bảng đo tốc độ trên iPad thật.
 
 **Trạng thái:** đã commit trên máy Claude, nhánh `feature/web-platform`, tách từ `bang-ve-hieu-de` (2.23.0). Chưa đẩy GitHub, chưa phát hành, chưa đặt lên Internet.

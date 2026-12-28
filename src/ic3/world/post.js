@@ -28,6 +28,8 @@ export function createPost(renderer, scene, camera) {
   const aoRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), aoRT2 = aoRT.clone();
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.32, 0.65, 1.05);
   for (const v of [bloom.materialHighPassFilter, bloom.compositeMaterial, bloom.blendMaterial, ...bloom.separableBlurMaterials]) if (v && v.isShaderMaterial) v.onBeforeCompile = () => {};
+  // một điểm ảnh hỏng (NaN, vô cực) mà lọt vào quầng sáng thì loang đen cả màn: lọc ngay ở bước đầu. So bằng bit vì có card bỏ qua isnan
+  { const m = bloom.materialHighPassFilter, a = 'vec4 texel = texture2D( tDiffuse, vUv );', f = m.fragmentShader.replace(a, a + ' uvec3 hb = floatBitsToUint(texel.rgb) & 0x7f800000u; if (any(equal(hb, uvec3(0x7f800000u)))) texel.rgb = vec3(0.0); texel.rgb = clamp(texel.rgb, 0.0, 200.0);'); if (f === m.fragmentShader) console.warn('post: không gắn được bộ lọc điểm ảnh hỏng'); m.fragmentShader = f; }
   const px = new THREE.Vector2(), uInv = { value: camera.projectionMatrixInverse };
   const ao = own({
     uniforms: { tDepth: { value: depth }, uInv, uProj: { value: camera.projectionMatrix }, uPx: { value: px }, uN: { value: 16 } },
@@ -83,7 +85,7 @@ export function createPost(renderer, scene, camera) {
     // 2: đầy đủ · 1: khử răng cưa 2 mẫu, bóng khe 8 mẫu, bỏ xoá phông · 0: chỉ chỉnh màu.
     // Mức nào cũng vẽ qua ảnh HDR: đổi giữa "vẽ thẳng" và "vẽ qua ảnh" bắt máy biên dịch lại mọi shader → đứng hình
     mode: 2, target: rt,
-    set(m, few) { this.mode = m; ao.uniforms.uN.value = m < 2 ? 8 : 16; const n = [0, 2, few ? 2 : 4][m]; // few: màn dày điểm ảnh chỉ cần 2 mẫu
+    set(m) { this.mode = m; ao.uniforms.uN.value = m < 2 ? 8 : 16; const n = [0, 2, 4][m];
       if (rt.samples !== n) { rt.samples = n; rt.dispose(); } },
     // st: trạng thái trời; focus: khoảng cách tới nhân vật; dof: 0 tắt xoá phông (bản đồ, chụp ảnh)
     render(st, focus, dof = 1) {

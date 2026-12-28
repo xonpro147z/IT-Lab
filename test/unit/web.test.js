@@ -53,3 +53,11 @@ test('ghép nối: phải có mã, phải được máy chính cho phép, đăng
   } finally { end(); clearInterval(w.pair.t); }
 });
 test('bộ cài Giáo viên chứa đủ phòng học và tệp máy chủ web', () => { const c = require('../../build/teacher.config.js'), F = c.files || require('../../package.json').build.files; for (const f of ['web.js', 'web-pair.js', 'live-client.js', 'rt-client.js', 'preload.js', 'src/**/*']) assert.ok(F.includes(f), f); assert.ok(!F.some((x) => /^!src\/vendor/.test(x))); });
+test('web: mô hình 3D gửi bản nén, giải ra đúng từng byte, nhiều máy xin cùng lúc chỉ nén một lần', async () => {
+  const zlib = require('zlib'), f = 'src/ic3/world/models/architecture/school.glb', raw = fs.readFileSync(path.join(__dirname, '../..', f)), { w, end } = await boot(3491); try {
+    const get = (h) => new Promise((ok, no) => http.get({ host: '127.0.0.1', port: w.port, path: '/' + f, agent: false, headers: { host: `127.0.0.1:${w.port}`, ...h } }, (r) => { const b = []; r.on('data', (c) => b.push(c)); r.on('end', () => ok({ s: r.statusCode, h: r.headers, b: Buffer.concat(b) })); }).on('error', no));
+    let n = 0; const gz = zlib.gzip; zlib.gzip = (...a) => { n++; return gz(...a); }; const L = await Promise.all(Array.from({ length: 12 }, () => get({ 'accept-encoding': 'gzip' }))).finally(() => (zlib.gzip = gz));
+    assert.deepEqual(L.map((r) => r.s), Array(12).fill(200)); assert.equal(n, 1); for (const r of L) { assert.equal(r.h['content-encoding'], 'gzip'); assert.ok(r.b.length < raw.length / 2); assert.ok(zlib.gunzipSync(r.b).equals(raw)); }
+    assert.ok((await get({})).b.equals(raw), 'máy không nhận nén vẫn được bản gốc'); assert.equal((await get({ 'accept-encoding': 'gzip', 'if-none-match': L[0].h.etag })).s, 304);
+  } finally { end(); }
+});

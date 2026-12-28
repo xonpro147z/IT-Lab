@@ -1,6 +1,8 @@
-# Vấn đề đã biết (2.24.1)
+# Vấn đề đã biết (2.24.2)
 
-**Chưa đo trên iPad thật (2.24.1):** độ nét và mức đồ hoạ chỉ mới thử bằng trình duyệt giả lập iPad, không có card đồ hoạ nên không đo được fps. Nếu iPad đời cũ chạy chậm ở mức Rất đẹp thì chọn Tự động, và chụp Bảng đo tốc độ trong Cài đặt, Nâng cao.
+**iPad thật (2.24.2):** video ngày 28/12 của bản 2.24.1 cho thấy khoảng 11 hình/giây và nháy đen mỗi 0,7 giây. Bản 2.24.2 bỏ hậu kỳ HDR trên máy cảm ứng, chưa thử lại trên iPad thật. Nguyên nhân nháy đen là suy luận (điểm ảnh NaN loang qua bloom), không tái hiện được trên máy thử.
+
+**Chưa đo trên iPad thật:** độ nét và mức đồ hoạ chỉ mới thử bằng trình duyệt giả lập iPad, không có card đồ hoạ nên không đo được fps. Nếu iPad đời cũ chạy chậm ở mức Rất đẹp thì chọn Tự động, và chụp Bảng đo tốc độ trong Cài đặt, Nâng cao.
 
 ## Chưa kiểm thử
 - Điện thoại, máy tính bảng thật. Safari, Edge. Firefox với đảo 3D.

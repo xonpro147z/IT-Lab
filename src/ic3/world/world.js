@@ -102,7 +102,7 @@ addEventListener('thl-xp', (e) => { if (!me) return; drawMe(); const d = e.detai
 const canvas = $('#cv');
 document.body.classList.toggle("lowfx", LOW);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW || !WEAK, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = LOW || TOUCH ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 // ảnh phản chiếu studio cho sơn xe, crôm, kính (chỉ gán vào vật liệu xe, không ảnh hưởng cảnh)
@@ -112,7 +112,7 @@ const audio = createAudio(store, { tier: BARE ? 0 : LOW || WEAK ? 1 : 2 }), vfx 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 600);
 const hemi = new THREE.HemisphereLight('#ffffff', '#88b36a', 1.35); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff6e0', 1.9); sun.castShadow = true;
-sun.shadow.mapSize.setScalar(LOW ? 1024 : 4096); /* applyFx đổi theo mức */ sun.shadow.normalBias = LOW ? 0 : 0.03; Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 130 }); sun.shadow.bias = -0.0006;
+sun.shadow.mapSize.setScalar(LOW ? 1024 : TOUCH ? 2048 : 4096); /* applyFx đổi theo mức */ sun.shadow.normalBias = LOW ? 0 : 0.03; Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 130 }); sun.shadow.bias = -0.0006;
 scene.add(sun, sun.target);
 const W = buildWorld(scene);
 const nav = createNav(W, ISLAND_R);
@@ -124,7 +124,8 @@ const navHere = () => { const i = P.ground > 1.5 ? wingAt() : -1; return i >= 0 
 const farm = createFarm({ scene, W, store, toast, tone, audio });
 const garden = createGarden({ scene, W, store, toast: (...a) => toast(...a), modal: (...a) => modal(...a), audio, emote: (...a) => emote(...a), addXP: (x) => gainXP('island', x, 'Hoa nở'), onWater: () => markDaily('water'), low: LOW, tiny: TINY });
 const sky = createSky({ scene, W, sun, hemi, renderer, ISLAND_R, mat: W.mat, store });
-const post = LOW ? null : createPost(renderer, scene, camera); if (LIGHT2) { if (!post) renderer.toneMapping = THREE.CustomToneMapping; sun.shadow.bias = LOW ? -0.0004 : -0.00025; if (LOW) Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26 }); /* bản đồ bóng 1024: thu vùng phủ cho nét hơn thay vì tăng cỡ */ } /* -0,0006 trên tầm 129 m là hở chân gần 8 cm */ const SKY = { night: 0, warm: 0 };
+// iPad, điện thoại vẽ thẳng ra màn hình: card kiểu ô khử răng cưa gần như miễn phí khi vẽ thẳng, còn ảnh HDR nhiều lớp vừa nóng máy vừa từng nháy đen trên Safari
+const post = LOW || TOUCH ? null : createPost(renderer, scene, camera); if (LIGHT2) { if (!post) renderer.toneMapping = THREE.CustomToneMapping; sun.shadow.bias = LOW ? -0.0004 : -0.00025; if (LOW) Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26 }); /* bản đồ bóng 1024: thu vùng phủ cho nét hơn thay vì tăng cỡ */ } /* -0,0006 trên tầm 129 m là hở chân gần 8 cm */ const SKY = { night: 0, warm: 0 };
 const FX = { ...LEVELS[rangeOf(store.get('thl.ic3.prefs', {}).quality, WEAK, TINY, TOUCH)[0]] }; let gov = null, lamps = null, liteOn = false, shadowsHere = true; // mức đồ hoạ đang chạy (perf.js)
 function drawScene(dof = 1) { if (LIGHT2) onIsland(() => drawIsland(dof)); else drawIsland(dof); }
 function drawIsland(dof) { if (viewNow() !== 'top') dof = 0; /* xoá phông chỉ hợp góc trên cao */ if (post) post.render(SKY, camera.position.distanceTo(cam.look), dof); else renderer.render(scene, camera); }
@@ -1095,6 +1096,8 @@ addEventListener('thl-prof', (e) => { if (me && e.detail.u === meKey) { loadMe()
 // nhớ vị trí nhân vật (5 giây/lần và khi đóng app) để lần sau vào lại đứng đúng chỗ cũ
 function savePos() { if (!me || !player || !P.pos) return; me.pos = { x: Math.round(P.pos.x * 100) / 100, z: Math.round(P.pos.z * 100) / 100, y: Math.round(Math.max(P.ground || 0, 0) * 100) / 100, f: Math.round(P.face * 100) / 100 }; saveMe(); }
 setInterval(savePos, 5000); addEventListener('beforeunload', savePos);
+// màn chờ chỉ mở khi đủ hai việc: em đã vào lớp VÀ đảo đã vẽ được. Trước đây xong một việc là mở nên có lúc thấy nền xanh trống
+let entered = false, booted = false; const ldOpen = () => { if (entered && booted) window.ldDone(); };
 function enter(firstTime) {
   farm.setUser(meKey); garden.setUser(meKey);
   spawnPlayer(); P.pos.set(0, 0, 9); P.face = 0; if (W.buildMyHouse) (fixHome(me), W.buildMyHouse(meKey, me.name, me.home));
@@ -1106,7 +1109,7 @@ function enter(firstTime) {
   else if (!store.get('thl.ic3.helped4', false)) { store.set('thl.ic3.helped4', true); help(); }
   else if (!store.get('thl.ic3.animal1', false)) { store.set('thl.ic3.animal1', true); if (myLook().animal === 'none') setTimeout(() => { openCloset(); toast('Đảo có 12 nhân vật thú bông. Chọn một bạn em thích, hoặc bấm Huỷ để giữ nhân vật cũ', 7000); }, 700); }
   wallet.load(); wallet.hud(); setTimeout(wallet.refresh, 3000 + Math.random() * 2000); rt.start(); arena.resume(); setTimeout(loadGoal, 12000); setTimeout(loadSky, 4000); setTimeout(loadSets, 2500); if (window.gfxBack) toast('Thiết lập đồ hoạ vừa chọn không chạy được trên máy này, đảo đã trả lại lựa chọn cũ', 7000); setTimeout(() => localStorage.removeItem('thl.ic3.gfxTry'), 6000); setInterval(loadSky, 20000); loadAud(); setInterval(loadAud, 5000);
-  window.ldDone(); const go = new URLSearchParams(location.search).get('go'); // trang Khám phá mở thẳng một nơi: ?go=arena
+  entered = true; ldOpen(); const go = new URLSearchParams(location.search).get('go'); // trang Khám phá mở thẳng một nơi: ?go=arena
   if (go && !firstTime && !arena.active()) setTimeout(() => goTo(go), 900);
 }
 
@@ -1336,14 +1339,14 @@ function updateAudio(dt, st) {
   });
 }
 // Bộ điều tốc 60 khung/giây (perf.js). Mức hợp với máy được nhớ lại: lần sau vào đảo là đúng mức ngay, không phải dò nữa.
-const fxKey = () => prefs.quality + '|' + devicePixelRatio + (TOUCH ? '|c1' : ''), nice = () => TOUCH && !WEAK && prefs.quality === 'high'; // máy cảm ứng chọn Đẹp: giữ hình đẹp, chấp nhận khoảng 40 hình/giây
+const fxKey = () => prefs.quality + '|' + devicePixelRatio + (TOUCH ? '|c2' : '');
 function applyQuality(fresh) {
-  const [start, best0] = rangeOf(prefs.quality, WEAK, TINY, TOUCH), best = post ? best0 : Math.max(4, best0), got = store.get('thl.ic3.fx3', null), old = !fresh && got && got.key === fxKey() ? got : null;
+  const [start, best0] = rangeOf(prefs.quality, WEAK, TINY, TOUCH), best = LOW ? Math.max(4, best0) : best0, got = store.get('thl.ic3.fx3', null), old = !fresh && got && got.key === fxKey() ? got : null;
   let lv = old && old.lv >= best && old.lv < LEVELS.length ? old.lv : Math.max(start, best);
   if (old && old.easy && lv - 1 >= best && lv - 1 > (old.bad ?? -1)) lv--; // lần trước dư sức suốt: thử đẹp hơn một bậc
   // hai thứ này đổi là phải biên dịch lại mọi shader → chốt một lần lúc vào đảo (hoặc khi em tự đổi mức), không đổi giữa chừng
   shadowsHere = LEVELS[lv].sh > 0; if (LEVELS[lv].lite) liteOn = true;
-  fxMem = { key: fxKey(), lv, bad: old ? old.bad : undefined, locked: !!(old && old.locked) }; gov = createGov({ start: lv, best, locked: fxMem.locked, ...(nice() ? { worst: 3, slow: 1.45 } : {}) }); applyFx(lv);
+  fxMem = { key: fxKey(), lv, bad: old ? old.bad : undefined, locked: !!(old && old.locked) }; gov = createGov({ start: lv, best, locked: fxMem.locked }); applyFx(lv);
 }
 let fxMem = null;
 function govTick(ms) {
@@ -1353,7 +1356,7 @@ function govTick(ms) {
 function applyFx(lv) {
   const L = LEVELS[lv], pr = TOUCH ? touchPr(L.pr, innerWidth, innerHeight, devicePixelRatio) : Math.min(devicePixelRatio, L.pr); Object.assign(FX, L, { lv }); globalThis.THL_FAR = L.far; if (sky.ocean) sky.ocean.mat.uniforms.uOn.value.x = lv < 4 ? 1 : 0; // máy hụt hơi: bỏ gợn nhỏ và vân sáng đáy, không phải dịch lại shader
   if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); }
-  if (post) post.set(L.post, TOUCH);
+  if (post) post.set(L.post);
   const sh = shadowsHere && L.sh > 0; sun.castShadow = shadowsHere; sun.shadow.intensity = sh ? 1 : 0; blobOn(!sh); // tắt bóng thật thì hiện vệt bóng tròn dưới chân
   const sm = LOW || lv >= 5 ? 1024 : lv > 0 ? 2048 : 4096; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.setScalar(sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   garden.detail(L.det); if (env) env.detail(L.det);
@@ -1409,10 +1412,14 @@ function lightRoom() {
   for (const w of W.wings || []) if (on(w.B)) { const f = Math.max(0, Math.min(w.n - 1, Math.floor((P.ground + 0.4) / w.h))); return { B: w.LB || (w.LB = { ...w.B, zw: w.zc }), y: f * w.h, h: w.h }; }
   for (const r of W.roofs || []) if (on(r.B)) return { B: r.B, y: 0, h: r.name === 'hall' ? 9 : 4.6 }; return null;
 }
+// Nhịp vẽ: tối đa 60 hình/giây (màn 120 Hz không cần gấp đôi việc); chọn "Mát máy" hoặc đứng yên 4 giây thì 30. Máy nguội và đỡ tốn pin
+let actAt = 0, slowBeat = false; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove']) addEventListener(e, () => (actAt = performance.now()), { passive: true, capture: true });
 function loop(now) {
   requestAnimationFrame(loop);
+  if (P.path || riding || fwView || cam.focus || P.vel.lengthSq() > 0.01 || arena.active() || acts.busy()) actAt = now;
+  const slow = +prefs.fps === 30 || now - actAt > 4000; if (now > last && now - last < (slow ? 29 : 12)) return; if (slow !== slowBeat) { slowBeat = slow; drawn = false; } // nhịp 30 cố ý: bộ điều tốc tính nửa thời gian nên không coi là máy yếu
   if (liteOn && now - liteAt > 2000) { liteAt = now; liteMats(scene); }
-  if (gov && now > last && !document.hidden && drawn) govTick(now - last);
+  if (gov && now > last && !document.hidden && drawn) govTick((now - last) / (slow ? 2 : 1));
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); /* khung đầu: rAF có thể trả giờ cũ hơn 'last' → âm, camera văng xa */ last = now; T += dt; auraClock.value = T; /* máy yếu (<20 khung/giây) vẫn đi đúng tốc độ, không bị "chậm như quay chậm" */
   const vn = me && player ? viewNow() : 'top'; globalThis.THL_FAR = FX.far * (vn === 'top' ? 1 : 0.62); // nhìn ngang thấy tới chân trời: sương gần hơn để giữ tốc độ
   const skySt = sky.update(dt, T, cam.look); W.fireLight = skySt.night; isleNight(skySt.night); if (env) env.update(dt, T, camera.position, cam.look, skySt, envSun.copy(sun.position).sub(sun.target.position));
@@ -1505,9 +1512,9 @@ async function boot() {
   if (liteOn) { liteAt = performance.now(); liteMats(scene); }
   window.ldStep(3, 'Đang nạp cảnh quanh em…'); await new Promise((r) => setTimeout(r, 0));
   stream = createStream(THREE, { renderer, scene, camera, target: post && post.target, all: !LOW });
-  try { await stream.start(P.pos, 62, undefined, (k) => window.ldStep(3 + k * 2), TOUCH ? 15000 : 0); window.ldStep(5, 'Đang kết nối với lớp…'); renderer.shadowMap.needsUpdate = true; drawScene(); } catch (e) { console.warn('Nạp cảnh:', e); for (const i of stream.items) i.o.layers.mask = 1; stream = null; } // lỗi thì hiện hết như cũ
+  try { await stream.start(P.pos, 62, undefined, (k) => window.ldStep(3 + k * 2), TOUCH ? 6000 : 0); window.ldStep(5, 'Đang kết nối với lớp…'); renderer.shadowMap.needsUpdate = true; drawScene(); } catch (e) { console.warn('Nạp cảnh:', e); for (const i of stream.items) i.o.layers.mask = 1; stream = null; } // lỗi thì hiện hết như cũ
 }
-boot().then(() => { last = performance.now(); requestAnimationFrame(loop); if (me) setTimeout(() => window.ldDone(), 200); }).catch((e) => { console.error(e); window.dispatchEvent(new ErrorEvent('error', { message: String(e) })); });
+boot().then(() => { last = performance.now(); requestAnimationFrame(loop); setTimeout(() => { booted = true; ldOpen(); }, 200); }).catch((e) => { console.error(e); window.dispatchEvent(new ErrorEvent('error', { message: String(e) })); });
 loadMe();
 // mọi đường vào Đảo đi qua một cổng: có mạng thật (LAN/Online) + tài khoản đã xác thực trong lần chạy này
 (async () => {

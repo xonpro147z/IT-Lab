@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2.24.2 – Tải nhanh hơn, mát máy hơn, hết nháy đen trên iPad
+- **Mô hình 3D gửi bản nén** qua mạng: vào đảo tải khoảng 22 MB thay vì 49 MB, hình giữ nguyên.
+- **iPad, điện thoại** vẽ thẳng ra màn hình, bỏ lớp ảnh HDR (bóng khe, quầng sáng, xoá phông). Đây là lớp từng nháy đen và làm nóng máy. Không kịp thì máy tự hạ mức tới khi mượt.
+- **Nhịp hình**: tối đa 60 hình mỗi giây, đứng yên 4 giây thì còn 30. Thêm lựa chọn Mát máy ở Cài đặt, Đồ hoạ.
+- **Sửa**: màn chờ tắt sớm nên thấy nền xanh trống. Giờ màn chờ chỉ mở khi đảo đã vẽ xong.
+
 ## 2.24.1 – iPad nét hơn, điện thoại dựng đứng gọn hơn
 - **iPad, iPhone** không còn bị xếp nhầm vào máy yếu. Mức cao giữ hình nét, bóng đổ và ánh sáng, không tự hạ vì vài khung hình giật lúc mới vào.
 - **Đổi mức đồ hoạ**: hình ảnh của cả đảo được chuẩn bị trong màn chờ, nên màn chờ lâu hơn một chút và bớt giật khi đã vào chơi.

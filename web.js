@@ -99,13 +99,18 @@ class WebServer {
   // nội dung chữ dựng một lần rồi giữ trong bộ nhớ, kèm bản nén
   text(q, s, k, type, make) { let x = this.gz.get(k); if (!x || this.dev) { let raw; try { raw = Buffer.from(make()); } catch { s.writeHead(404); return s.end(); } x = { raw, gz: zlib.gzipSync(raw), tag: `"${crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 16)}"` }; this.gz.set(k, x); } this.reply(q, s, x, type); }
   reply(q, s, x, type) { if (q.headers['if-none-match'] === x.tag) { s.writeHead(304, this.headers({ ETag: x.tag })); return s.end(); } const z = x.gz && /\bgzip\b/.test(q.headers['accept-encoding'] || ''), b = z ? x.gz : x.raw; this.bytes += b.length; s.writeHead(200, this.headers({ 'Content-Type': type, 'Content-Length': b.length, ETag: x.tag, Vary: 'Accept-Encoding', ...(z ? { 'Content-Encoding': 'gzip' } : {}) })); s.end(q.method === 'HEAD' ? undefined : b); }
+  // mô hình 3D nén còn khoảng một nửa. Nén một lần ở luồng phụ rồi giữ trong RAM (cả bộ khoảng 60 MB), 48 máy vào cùng lúc vẫn chỉ nén một lần
+  async model(q, s, abs, tag, type) {
+    let p = this.gz.get(tag); if (!p) { p = fs.promises.readFile(abs).then((raw) => new Promise((ok, no) => zlib.gzip(raw, { level: 6 }, (e, gz) => (e ? no(e) : ok({ gz, raw: null, tag }))))); this.gz.set(tag, p); p.catch(() => this.gz.delete(tag)); }
+    try { const x = await p; this.reply(q, s, x, type || 'model/gltf-binary'); } catch { if (!s.headersSent) s.writeHead(500); s.end(); }
+  }
   // Thẻ ETag theo nội dung: bản cập nhật chỉ khiến máy học sinh tải lại đúng tệp đã đổi. Tệp lớn đọc thẳng từ đĩa, không nằm trong RAM máy thầy cô
   file(q, s, abs, k) {
     const ext = path.extname(k).slice(1).toLowerCase(), type = MIME[ext]; if (/^(js|mjs|css|json|svg|txt|md|xml|gltf|map)$/.test(ext)) { let st; try { st = fs.statSync(abs); } catch { s.writeHead(404); return s.end(); } if (st.size < 3e6) return this.text(q, s, k, type, () => fs.readFileSync(abs)); }
     fs.stat(abs, (e, st) => {
       if (e || !st.isFile()) { s.writeHead(404); return s.end(); }
       const go = (tag) => {
-        if (q.headers['if-none-match'] === tag) { s.writeHead(304, this.headers({ ETag: tag })); return s.end(); } const r = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range || ''); let a = 0, b = st.size - 1, code = 200;
+        if (q.headers['if-none-match'] === tag) { s.writeHead(304, this.headers({ ETag: tag })); return s.end(); } if (ext === 'glb' && !q.headers.range && /\bgzip\b/.test(q.headers['accept-encoding'] || '')) return this.model(q, s, abs, tag, type); const r = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range || ''); let a = 0, b = st.size - 1, code = 200;
         if (r && (r[1] || r[2])) { a = r[1] ? +r[1] : Math.max(0, st.size - +r[2]); b = r[1] && r[2] ? Math.min(+r[2], b) : b; if (a > b) { s.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return s.end(); } code = 206; } // Safari cần tải từng khúc mới phát được video
         this.bytes += b - a + 1; s.writeHead(code, this.headers({ 'Content-Type': type || 'application/octet-stream', 'Content-Length': b - a + 1, 'Accept-Ranges': 'bytes', ETag: tag, ...(code === 206 ? { 'Content-Range': `bytes ${a}-${b}/${st.size}` } : {}) })); if (q.method === 'HEAD' || !st.size) return s.end(); const f = fs.createReadStream(abs, { start: a, end: b }); f.on('error', () => s.destroy()); s.on('close', () => f.destroy()); f.pipe(s);
       };
