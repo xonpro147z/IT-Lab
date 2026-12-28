@@ -244,8 +244,9 @@ canvas.addEventListener('pointermove', (e) => {
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.hypot(dx, dy) > 6) drag.moved = true;
   if (drag.moved && snap) { snap.off = (drag.so ?? (drag.so = snap.off)) - dx * 0.006; snap.h = Math.max(-0.1, Math.min(0.9, (drag.sh ?? (drag.sh = snap.h)) + dy * 0.004)); return; }
-  if (drag.moved) glideTo(drag.yaw - dx * 0.006, clampPitch(viewNow(), drag.pitch + dy * 0.004));
+  const s = e.pointerType === 'touch' && globalThis.THL_PAD ? THL_PAD.sens : 1; if (drag.moved) glideTo(drag.yaw - dx * 0.006 * s, clampPitch(viewNow(), drag.pitch + dy * 0.004 * s));
 });
+canvas.addEventListener('pointercancel', () => (drag = null));
 canvas.addEventListener('pointerup', (e) => {
   const d = drag; drag = null; if (!d || d.moved || d.btn !== 0 || P.lock || overlayOpen() || !me) return;
   const r = canvas.getBoundingClientRect(); const v = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -324,6 +325,7 @@ function step(dt) {
   let ix = 0, iz = 0;
   const free = !P.lock && !overlayOpen() && !people.led();
   if (free) { if (down('KeyW', 'ArrowUp')) iz -= 1; if (down('KeyS', 'ArrowDown')) iz += 1; if (down('KeyA', 'ArrowLeft')) ix -= 1; if (down('KeyD', 'ArrowRight')) ix += 1; }
+  const pad = globalThis.THL_PAD, joy = free && pad && !ix && !iz && (pad.x || pad.z) ? Math.min(1, Math.hypot(pad.x, pad.z)) : 0; if (joy) { ix = pad.x; iz = pad.z; } // cần ảo trên màn cảm ứng (src/web/touch.js): đẩy nhẹ đi chậm, đẩy hết chạy
   if (acts.busy()) {
     if ((ix || iz || P.path) && acts.mode !== 'slide') acts.cancelOnMove();
     else { P.vel.set(0, 0, 0); player.position.set(P.pos.x, P.y, P.pos.z); player.rotation.y = P.face; const u = player.userData; u.speed = acts.mode === 'slide' ? u.speed : 0; u.mps = 0; u.fly = false; u.groundY = P.ground; return; }
@@ -335,12 +337,12 @@ function step(dt) {
     if (L < (P.path.length > 1 ? (riding ? 1.6 : 0.8) : 0.45)) { P.path.shift(); if (!P.path.length) { const cb = P.onArrive; P.target = null; if (mark) mark.visible = false; if (cb) cb(); } }
     else dir = d.normalize();
   }
-  const run = down('ShiftLeft', 'ShiftRight');
+  const run = down('ShiftLeft', 'ShiftRight') || (joy && pad.run), brake = riding && pad && pad.brake;
   const wasSwim = P.swim; P.swim = inWater();
   if (P.swim && riding) toggleRide(false);
   if (P.swim !== wasSwim) { audio.sfx('splash'); splashAt(P.pos.x, P.pos.z, 2); if (P.swim && !store.get('thl.ic3.swimTip', false)) { store.set('thl.ic3.swimTip', true); toast('🏊 Đang bơi! Đừng bơi quá xa bờ nhé – phao giới hạn ở phía ngoài.', 4000); } }
-  const speed = (riding ? (RIDE_SPEED[player.userData.L.ride] || 12) * (run ? 1.15 : 1) : run ? 10.5 : 7.2) * (P.swim ? 0.5 : 1);
-  P.vel.lerp(dir.multiplyScalar(speed), 1 - Math.exp(-dt * (riding ? 5 : 11)));
+  const speed = (riding ? (RIDE_SPEED[player.userData.L.ride] || 12) * (run ? 1.15 : 1) : run ? 10.5 : 7.2) * (P.swim ? 0.5 : 1) * (brake ? 0 : joy ? Math.max(0.35, joy) : 1);
+  P.vel.lerp(dir.multiplyScalar(speed), 1 - Math.exp(-dt * (brake ? 7 : riding ? 5 : 11)));
   const before = P.pos.clone();
   // đi từng bước nhỏ (≤0,3 m) để xe chạy nhanh / máy yếu (dt lớn) không "nhảy" xuyên qua tường mỏng
   const disp = P.vel.clone().multiplyScalar(dt), nSub = Math.min(12, Math.max(1, Math.ceil(disp.length() / 0.3)));
