@@ -14,7 +14,7 @@ class Keeper {
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true }); this.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       const s = freeze(A, Date.now(), this.id), t = this.file + '.tmp', f = fs.openSync(t, 'w'); try { fs.writeSync(f, s); fs.fsyncSync(f); } finally { fs.closeSync(f); } fs.renameSync(t, this.file);
-      if (this.fd === null) this.fd = fs.openSync(this.log, 'a'); fs.ftruncateSync(this.fd, 0); // dòng cũ mang mã ảnh cũ: tắt máy đúng lúc này thì lúc mở lại tự bỏ qua
+      if (this.fd === null) this.fd = fs.openSync(this.log, 'w'); fs.ftruncateSync(this.fd, 0); // không mở kiểu 'a': Windows không cho cắt ngắn tệp mở nối đuôi. Dòng cũ mang mã ảnh cũ: tắt máy đúng lúc này thì lúc mở lại tự bỏ qua
       this.size = 0; this.a = JSON.stringify(small(A)); this.nlog = A.log ? A.log.length : 0; this.last = new Map([...A.players.values()].map((p) => [p.pid, JSON.stringify(bare(p))])); this.err = '';
     } catch (e) { this.err = e.message; this.id = ''; }
   }
@@ -25,7 +25,7 @@ class Keeper {
     this.put(`{"id":"${this.id}","at":${Date.now()}${a === this.a ? '' : ',"A":' + a}${L.length ? ',"L":' + JSON.stringify(L) : ''},"P":[${P.join()}]}\n`); this.a = a;
   }
   end(why) { if (this.id) this.put(`{"id":"${this.id}","at":${Date.now()},"end":${JSON.stringify(why)},"P":[]}\n`); }
-  put(s) { try { this.size += fs.writeSync(this.fd, s); this.err = ''; } catch (e) { this.err = e.message; this.id = ''; return; } if (!this.sync) { this.sync = setTimeout(() => { this.sync = null; if (this.fd !== null) fs.fdatasync(this.fd, () => {}); }, 1000); this.sync.unref?.(); } }
+  put(s) { try { this.size += fs.writeSync(this.fd, s, this.size); this.err = ''; } catch (e) { this.err = e.message; this.id = ''; return; } if (!this.sync) { this.sync = setTimeout(() => { this.sync = null; if (this.fd !== null) fs.fdatasync(this.fd, () => {}); }, 1000); this.sync.unref?.(); } }
   clear() { clearTimeout(this.sync); this.sync = null; if (this.fd !== null) { try { fs.closeSync(this.fd); } catch {} this.fd = null; } this.id = ''; this.last = new Map(); for (const f of [this.file, this.log]) try { fs.unlinkSync(f); } catch {} }
   // ảnh chụp + các dòng nhật ký cùng mã. Dòng cuối ghi dở thì bỏ
   load() {

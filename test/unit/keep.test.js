@@ -13,7 +13,7 @@ test('dòng nhật ký ghi dở và dòng của ảnh chụp cũ thì bỏ, ph�
   const X = room({ mode: 'solo' }); ans(X.T, X.P[0]); const want = strip(X.T.arena), f = path.join(X.dir, 'arena-live.log'); fs.appendFileSync(f, '{"id":"cũ","at":1,"P":[{"pid":"x"}]}\n{"id":"' + X.T.keep.id + '","at":2,"P":[{"pi'); assert.equal(strip(new TeacherServer(X.dir, () => {}).arena), want);
 });
 test('tắt đúng lúc đang chốt kết quả: mở lại tự chốt tiếp, sổ điểm và báo cáo chỉ có một bản', async () => {
-  const X = room({ mode: 'solo' }); ans(X.T, X.P[0]); ans(X.T, X.P[1], false); X.T.keep.end('stop'); const Y = new TeacherServer(X.dir, () => {}); await new Promise((r) => setTimeout(r, 30)); assert.equal(Y.arena.phase, 'end'); assert.equal(Y.results.length, 2); assert.equal(fs.readdirSync(path.join(X.dir, 'matches')).length, 1); assert.ok(!fs.existsSync(path.join(X.dir, 'arena-live.json')));
+  const X = room({ mode: 'solo' }); ans(X.T, X.P[0]); ans(X.T, X.P[1], false); assert.ok(X.T.keep.id && !X.T.keep.err && fs.statSync(X.T.keep.log).size > 0, 'nhật ký phải ghi được: ' + X.T.keep.err); X.T.keep.end('stop'); const Y = new TeacherServer(X.dir, () => {}); for (let i = 0; i < 100 && Y.arena.phase !== 'end'; i++) await new Promise((r) => setTimeout(r, 20)); assert.equal(Y.arena.phase, 'end'); assert.equal(Y.results.length, 2); assert.equal(fs.readdirSync(path.join(X.dir, 'matches')).length, 1); assert.ok(!fs.existsSync(path.join(X.dir, 'arena-live.json')));
   assert.equal(JSON.parse(fs.readFileSync(Y.file)).length, 2, 'sổ điểm đã nằm trên đĩa'); assert.equal(new TeacherServer(X.dir, () => {}).arena, null);
 });
 test('mời một em ra thì mở lại không thấy em đó; hết giờ thì không nhận đáp án muộn', () => {
