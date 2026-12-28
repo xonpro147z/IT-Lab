@@ -47,7 +47,7 @@ setInterval(beat, 15000); addEventListener('online', beat); document.addEventLis
 
 // bài chờ gửi nằm ở localStorage: ghi đồng bộ, đóng thẻ đột ngột không mất. Điểm chính thức vẫn do máy thầy cô chấm và giữ
 const out = () => J(localStorage.getItem(OUT), []), setOut = (L) => localStorage.setItem(OUT, JSON.stringify(L.slice(-200))), graded = {}, coins = {}; let fl = null;
-const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('')); // randomUUID không có trên http
+const uuid = () => crypto.randomUUID(); // http.js bù khi trang chạy trên http
 const flush = () => (fl = fl || (async () => { for (const r of out()) { if (r.u && (!st.cred || r.u !== st.cred.u)) continue; const x = await student.request('POST', '/api/result', r).catch(() => null); if (!x) break; if (x.ok !== true) { if (x.auth) break; continue; } if (x.g) graded[r.id] = x.g; if (x.eco) coins[r.id] = x.eco; setOut(out().filter((y) => y.id !== r.id)); } })().finally(() => (fl = null)));
 
 // ---------- kênh thời gian thực: RtClient của bản desktop, chỉ thay phần mở kết nối ----------

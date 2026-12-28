@@ -30,7 +30,7 @@
     "start:lan": "node tools/web/start.js --demo 48 --desktop",
     "dev:web": "node tools/web/start.js --demo 48 --desktop --dev",
     "test": "node --test test/unit/*.test.js",
-    "test:web": "node --test test/unit/web.test.js test/unit/web-pair.test.js",
+    "test:web": "node --test test/unit/web.test.js",
     "test:multiplayer": "node tools/web/load-web.js --n 48",
     "dist": "electron-builder"
   },

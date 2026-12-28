@@ -53,3 +53,4 @@ body.showon .gx:has(.num, .go) { top: 50vh; } /* không che màn LED lúc đếm
 .sx-end li, .sx-end li.me { color: #0d3f45; }
 .gx-i.win, .tcol.win { position: static; } /* .win trong world.css là khung cửa sổ máy tính */
 .tcol .tm.me { color: #0d3f45; } .sp-fb .big, .ar-res .big { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#arenaUI:not([hidden]) ~ #arInv, body:has(#arenaUI:not([hidden])) #arInv { display: none; } /* gõ mã vào phòng rồi thì lời mời thừa */
