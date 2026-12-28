@@ -40,7 +40,7 @@ class Conn {
 const refuse = (sock, code, text) => { try { sock.end(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); } catch {} };
 function upgrade(req, sock, head, max = 32768) {
   const k = req.headers['sec-websocket-key']; if (!k || String(req.headers.upgrade).toLowerCase() !== 'websocket' || req.headers['sec-websocket-version'] !== '13') { refuse(sock, 400, 'Bad Request'); return null; }
-  sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept(k)}\r\n\r\n`); const c = new Conn(sock, false, max); if (head && head.length) setImmediate(() => c.feed(head)); return c;
+  sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept(k)}\r\n${/^thl(,|$)/.test(req.headers['sec-websocket-protocol'] || '') ? 'Sec-WebSocket-Protocol: thl\r\n' : ''}\r\n`); const c = new Conn(sock, false, max); if (head && head.length) setImmediate(() => c.feed(head)); return c;
 }
 function connect({ host, port, path = '/', headers = {}, timeout = 4000, max = 1 << 20 }) {
   return new Promise((ok, no) => {

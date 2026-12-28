@@ -860,4 +860,4 @@ class StudentClient {
   async leaderboard(cls, period, kind) { const r = await this.request('GET', `/api/leaderboard?class=${encodeURIComponent(cls || '')}&period=${period || 'all'}&kind=${kind || 'xp'}`); return r.rows || []; }
 }
 
-module.exports = { TeacherServer, StudentClient, lanIPs, HTTP_PORT, UDP_PORT, weekKey, sniff, hkFix };
+module.exports = { TeacherServer, StudentClient, lanIPs, MEDIA_RE, HTTP_PORT, UDP_PORT, weekKey, sniff, hkFix };
