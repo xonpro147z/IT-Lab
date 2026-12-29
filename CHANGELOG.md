@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2.24.3 – Mức Đẹp giữ nguyên, hết mờ và sương lạ
+- **Sửa lỗi của 2.24.2**: trên màn hình 75, 90, 100 Hz, hình đẹp vài giây rồi tự mờ và có sương. App đếm sai nhịp nên tưởng máy yếu.
+- **Chọn Đẹp hoặc Rất đẹp**: không còn bị hạ tới mờ, mất bóng hay kéo sương lại gần. Máy tính chậm thì app báo để em tự chọn mức nhẹ hơn.
+
 ## 2.24.2 – Tải nhanh hơn, mát máy hơn, hết nháy đen trên iPad
 - **Mô hình 3D gửi bản nén** qua mạng: vào đảo tải khoảng 22 MB thay vì 49 MB, hình giữ nguyên.
 - **iPad, điện thoại** vẽ thẳng ra màn hình, bỏ lớp ảnh HDR (bóng khe, quầng sáng, xoá phông). Đây là lớp từng nháy đen và làm nóng máy. Không kịp thì máy tự hạ mức tới khi mượt.

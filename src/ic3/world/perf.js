@@ -19,6 +19,21 @@ export const LEVELS = [
 // touch: máy tính bảng, điện thoại. Vẽ thẳng, không hậu kỳ; mức 0, 1 chỉ thêm điểm ảnh mà mắt không thấy khác nên không dùng
 export const rangeOf = (pref, weak, tiny, touch) => (touch && pref === 'high' ? [2, 2] : touch && pref !== 'low' && !weak ? [3, 2] : pref === 'high' ? [1, 0] : pref === 'low' ? (!weak ? [4, 4] : [tiny ? 6 : 5, 5]) : tiny ? [6, 4] : weak ? [5, 4] : [1, 1]);
 
+// Bậc thấp nhất được tự hạ tới. Em đã chọn Đẹp thì không hạ tới mức mờ, mất bóng: máy tính dừng ở bậc 3, máy cảm ứng ở bậc 5
+export const floorOf = (pref, touch) => (pref === 'high' ? (touch ? 5 : 3) : LEVELS.length - 1);
+
+// Nhịp vẽ: bỏ bớt khung theo SỐ LẦN màn hình quét, không theo mili giây. Màn 75, 90, 100 Hz không chia đều được cho 60:
+// bỏ khung ở đó làm nhịp tụt còn 45–50 và bộ điều tốc tưởng máy yếu, hạ hình tới mờ (lỗi của bản 2.24.2).
+// Trả về null: bỏ khung này | số ms để chấm điểm tốc độ (nhịp 30 là cố ý nên coi như đủ nhanh, trừ khi chậm hẳn).
+export function createPace() {
+  let raf = 0, last = 0, p = 16.7, n = 0;
+  return (now, slow) => {
+    const d = now - raf; raf = now; if (d > 2 && d < 100) p += (d - p) * 0.05;
+    const goal = slow ? 1000 / 30 : 1000 / 60, every = Math.max(1, Math.floor(goal / p + 0.1)), ms = now - last; if (++n < every && ms < goal - 2 && ms >= 0) return null;
+    n = 0; last = now; return slow ? (ms < 50 ? 16 : ms / 2) : ms;
+  };
+}
+
 // Màn cảm ứng nhỏ mà dày điểm ảnh: cùng một mức thì vẽ nét hơn, miễn tổng số điểm ảnh không quá màn Full HD của mức đó và không quá 2 triệu (iPad nóng máy)
 export const touchPr = (pr, w, h, dpr) => Math.min(dpr, pr * Math.min(w * h < 5e5 ? 1.6 : 1.35, Math.max(1, Math.sqrt(2073600 / (w * h)))), Math.sqrt(2e6 / (w * h)));
 
@@ -27,16 +42,16 @@ export const touchPr = (pr, w, h, dpr) => Math.min(dpr, pr * Math.min(w * h < 5e
 // Máy dư sức lâu (easy) → world.js nhớ lại để lần vào sau thử đẹp hơn một bậc.
 export function createGov({ start, best = 0, worst = LEVELS.length - 1, now = 0, locked = false }) {
   const BAD = 18.2, OK = 17.6, DROP = 24; // ms mỗi khung; 60 khung/giây = 16,7
-  let lv = start, sum = 0, n = 0, top = 0, t = now, rest = now + 1500, good = 0, calm = 0, settled = false, first = null, last = now;
+  let lv = start, sum = 0, n = 0, top = 0, t = now, rest = now + 1500, good = 0, calm = 0, settled = false, first = null, last = now, slow = false;
   const go = (to) => { lv = to; sum = n = top = good = calm = 0; last = t; rest = t + 700; return lv; };
   return {
-    get level() { return lv; }, get locked() { return locked; }, get settled() { return settled; }, get easy() { return !locked && lv > best && calm > 90000; },
+    get level() { return lv; }, get locked() { return locked; }, get settled() { return settled; }, get slow() { return slow; }, get easy() { return !locked && lv > best && calm > 90000; },
     // gọi mỗi khung với ms giữa hai khung; trả về mức mới khi cần đổi, không thì null
     tick(ms) {
       t += ms; if (locked || ms > 250 || t < rest) return null; // vừa mở lại cửa sổ, đang nạp cảnh, vừa đổi mức: bỏ qua
       sum += ms; n++; top = Math.max(top, ms); if (sum < (settled ? 3000 : 800)) return null;
       const avg = n > 8 ? (sum - top) / (n - 1) : sum / n, span = sum; sum = n = top = 0; // bỏ khung chậm nhất: một lần dịch shader không phải là máy yếu
-      if (settled) { calm = avg <= OK ? calm + span : 0; return avg > DROP && t - last > 20000 && lv < worst ? go(lv + 1) : null; }
+      if (settled) { slow = lv >= worst && avg > DROP; calm = avg <= OK ? calm + span : 0; return avg > DROP && t - last > 20000 && lv < worst ? go(lv + 1) : null; }
       if (avg <= BAD) { if (++good >= 3) settled = true; return null; }
       good = 0; if (!first) first = { lv, avg };
       if (lv >= worst) { settled = true; if (first.lv < worst && avg > first.avg * 0.92) { locked = true; return go(first.lv); } return null; } // hạ hết cỡ vẫn thế → không phải do đồ hoạ (màn 30 Hz, máy đang bận): trả lại hình đẹp

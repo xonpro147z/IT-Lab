@@ -15,7 +15,7 @@ import { createSecret } from './secret.js';
 import { createTurtle } from './turtle.js';
 import { screenTex } from './school.js';
 import { createPost } from './post.js';
-import { LEVELS, rangeOf, touchPr, createGov, createLightPool, stage } from './perf.js';
+import { LEVELS, rangeOf, touchPr, floorOf, createPace, createGov, createLightPool, stage } from './perf.js';
 import { createStream, viewRange } from './stream.js';
 import { finishEnv } from './env2.js';
 import { CUT } from './envkit.js';
@@ -1339,22 +1339,24 @@ function updateAudio(dt, st) {
   });
 }
 // Bộ điều tốc 60 khung/giây (perf.js). Mức hợp với máy được nhớ lại: lần sau vào đảo là đúng mức ngay, không phải dò nữa.
-const fxKey = () => prefs.quality + '|' + devicePixelRatio + (TOUCH ? '|c2' : '');
+const fxKey = () => prefs.quality + '|' + devicePixelRatio + '|d3' + (TOUCH ? 'c' : '');
 function applyQuality(fresh) {
   const [start, best0] = rangeOf(prefs.quality, WEAK, TINY, TOUCH), best = LOW ? Math.max(4, best0) : best0, got = store.get('thl.ic3.fx3', null), old = !fresh && got && got.key === fxKey() ? got : null;
-  let lv = old && old.lv >= best && old.lv < LEVELS.length ? old.lv : Math.max(start, best);
+  const worst = LOW ? LEVELS.length - 1 : floorOf(prefs.quality, TOUCH);
+  let lv = old && old.lv >= best && old.lv <= worst ? old.lv : Math.max(start, best);
   if (old && old.easy && lv - 1 >= best && lv - 1 > (old.bad ?? -1)) lv--; // lần trước dư sức suốt: thử đẹp hơn một bậc
   // hai thứ này đổi là phải biên dịch lại mọi shader → chốt một lần lúc vào đảo (hoặc khi em tự đổi mức), không đổi giữa chừng
   shadowsHere = LEVELS[lv].sh > 0; if (LEVELS[lv].lite) liteOn = true;
-  fxMem = { key: fxKey(), lv, bad: old ? old.bad : undefined, locked: !!(old && old.locked) }; gov = createGov({ start: lv, best, locked: fxMem.locked }); applyFx(lv);
+  fxMem = { key: fxKey(), lv, bad: old ? old.bad : undefined, locked: !!(old && old.locked) }; gov = createGov({ start: lv, best, worst, locked: fxMem.locked }); applyFx(lv);
 }
-let fxMem = null;
+let fxMem = null, slowTold = false; const pace = createPace();
 function govTick(ms) {
   const was = gov.level, lv = gov.tick(ms); if (lv !== null) { if (gov.locked) fxMem.locked = true; else fxMem.bad = was; fxMem.easy = false; applyFx(lv); }
+  else if (gov.slow && !slowTold) { slowTold = true; toast('Máy chạy hơi chậm ở mức Đẹp. Vào Cài đặt, Đồ hoạ, chọn Cân bằng để mượt hơn', 8000); }
   else if (gov.easy && !fxMem.easy) { fxMem.easy = true; store.set('thl.ic3.fx3', fxMem); }
 }
 function applyFx(lv) {
-  const L = LEVELS[lv], pr = TOUCH ? touchPr(L.pr, innerWidth, innerHeight, devicePixelRatio) : Math.min(devicePixelRatio, L.pr); Object.assign(FX, L, { lv }); globalThis.THL_FAR = L.far; if (sky.ocean) sky.ocean.mat.uniforms.uOn.value.x = lv < 4 ? 1 : 0; // máy hụt hơi: bỏ gợn nhỏ và vân sáng đáy, không phải dịch lại shader
+  const L = LEVELS[lv], pr = TOUCH ? touchPr(L.pr, innerWidth, innerHeight, devicePixelRatio) : Math.min(devicePixelRatio, L.pr); Object.assign(FX, L, { lv }); if (prefs.quality === 'high' && !LOW) FX.far = 1; /* chọn Đẹp thì không kéo sương lại gần */ globalThis.THL_FAR = FX.far; if (sky.ocean) sky.ocean.mat.uniforms.uOn.value.x = lv < 4 ? 1 : 0; // máy hụt hơi: bỏ gợn nhỏ và vân sáng đáy, không phải dịch lại shader
   if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); }
   if (post) post.set(L.post);
   const sh = shadowsHere && L.sh > 0; sun.castShadow = shadowsHere; sun.shadow.intensity = sh ? 1 : 0; blobOn(!sh); // tắt bóng thật thì hiện vệt bóng tròn dưới chân
@@ -1417,11 +1419,11 @@ let actAt = 0, slowBeat = false; for (const e of ['pointerdown', 'pointermove', 
 function loop(now) {
   requestAnimationFrame(loop);
   if (P.path || riding || fwView || cam.focus || P.vel.lengthSq() > 0.01 || arena.active() || acts.busy()) actAt = now;
-  const slow = +prefs.fps === 30 || now - actAt > 4000; if (now > last && now - last < (slow ? 29 : 12)) return; if (slow !== slowBeat) { slowBeat = slow; drawn = false; } // nhịp 30 cố ý: bộ điều tốc tính nửa thời gian nên không coi là máy yếu
+  const slow = +prefs.fps === 30 || now - actAt > 4000, beat = pace(now, slow); if (beat === null) return; if (slow !== slowBeat) { slowBeat = slow; drawn = false; }
   if (liteOn && now - liteAt > 2000) { liteAt = now; liteMats(scene); }
-  if (gov && now > last && !document.hidden && drawn) govTick((now - last) / (slow ? 2 : 1));
+  if (gov && now > last && !document.hidden && drawn) govTick(beat);
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); /* khung đầu: rAF có thể trả giờ cũ hơn 'last' → âm, camera văng xa */ last = now; T += dt; auraClock.value = T; /* máy yếu (<20 khung/giây) vẫn đi đúng tốc độ, không bị "chậm như quay chậm" */
-  const vn = me && player ? viewNow() : 'top'; globalThis.THL_FAR = FX.far * (vn === 'top' ? 1 : 0.62); // nhìn ngang thấy tới chân trời: sương gần hơn để giữ tốc độ
+  const vn = me && player ? viewNow() : 'top'; globalThis.THL_FAR = FX.far * (vn === 'top' ? 1 : prefs.quality === 'high' && !LOW ? 0.9 : 0.62); // nhìn ngang thấy tới chân trời: sương gần hơn để giữ tốc độ
   const skySt = sky.update(dt, T, cam.look); W.fireLight = skySt.night; isleNight(skySt.night); if (env) env.update(dt, T, camera.position, cam.look, skySt, envSun.copy(sun.position).sub(sun.target.position));
   SKY.night = skySt.night; SKY.warm = Math.max(0, 1 - Math.abs(skySt.hour - 17.8) / 1.9, 1 - Math.abs(skySt.hour - 6.2) / 1.5) * (1 - skySt.cloud * 0.6);
   if (LIGHT2) { const R = lightRoom(); updateLight(dt, skySt, { sun, hemi, fog: scene.fog, look: cam.look, box: R && R.B, floor: R ? R.y : 0, height: R ? R.h : 4, snow: SNOW.value }); renderer.toneMappingExposure = LS.boost; aimHour(skySt); }
