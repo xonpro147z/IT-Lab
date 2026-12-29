@@ -2,6 +2,7 @@
 Mỗi tệp một chủ. Muốn sửa tệp của bên khác thì ghi vào bảng việc, không tự sửa.
 | Tệp | Chủ | Ghi chú |
 |---|---|---|
+| `src/duan/*`, `src/robot/*`, `src/scratch/*`, `src/space/*`, `src/office/{duan-office,exercises-duan,excel-loc,ppt-loc}.js`, `src/ui/{home.js,home.css,nen.js}`, `tools/duan/*` | Claude | 2.25.0 |
 | `lan.js`, `ic3main.js`, `quiz/*` | Claude | Chấm điểm, lưu trận. AI khác chỉ đọc |
 | `src/ic3/world/play-client.js`, `src/ic3/play-*.js`, `arena-*.js`, `modes-hub.js` | Claude | |
 | `src/ic3/world/{grid3d,summit3d,vault3d,energy3d}.js` | Claude, giao cho Antigravity khi A-01 bắt đầu | Không hai bên sửa cùng lúc |

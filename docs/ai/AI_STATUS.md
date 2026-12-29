@@ -1,4 +1,6 @@
 # Tình trạng từng AI
+**Kiểm tra cho 2.25.0 (sáng 29/12/2026):** Codex CONNECTED, đọc mã 2.24.3 và nêu 8 lỗi, cả 8 đã sửa. Gemini CONNECTED (hạn mức mở lại), góp ý bố cục đảo và màu từng khu, phần lớn đã dùng. Antigravity không dùng tới. ChatGPT MANUAL_HANDOFF_REQUIRED, chưa có ý kiến nào từ ChatGPT trong bản này.
+
 **Kiểm tra cho 2.24.0 (22:06, 28/12/2026):** Codex CONNECTED, trả lời một việc. Gemini và Antigravity QUOTA_EXHAUSTED, còn khoảng 95 giờ. ChatGPT MANUAL_HANDOFF_REQUIRED. Từ 21:00 tới 22:00 máy thầy cô mất kết nối nên Claude làm tiếp một mình.
 
 **Kiểm tra lại cho 2.23.0 (20:35, 28/12/2026):** Codex CONNECTED, trả lời hai việc. Gemini và Antigravity QUOTA_EXHAUSTED, còn khoảng 96 giờ. ChatGPT MANUAL_HANDOFF_REQUIRED.

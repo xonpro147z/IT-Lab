@@ -11,6 +11,8 @@ export const APP_ICONS = {
   python: T('#2c5f8a', '<path d="M2 30L46 14v20a12 12 0 0 1-12 12H14A12 12 0 0 1 2 34z" fill="#f2c94c"/>' + L('Py', 19, 31, '#fff').replace('fill="#fff"', 'fill="#fff" stroke="#1d3d5a" stroke-width=".8"')),
   web: T('#e4572e', L('&lt;/&gt;', 16, 30)),
   html: T('#e4572e', L('&lt;/&gt;', 16, 30)),
+  js: T('#c79a00', L('JS', 20, 32)),
+  sql: T('#0f766e', '<ellipse cx="24" cy="15" rx="11" ry="4.5" fill="#fff"/><path d="M13 19c0 2.500 5 4.500 11 4.500s11-2 11-4.500v6c0 2.500-5 4.500-11 4.500s-11-2-11-4.500zM13 29c0 2.500 5 4.500 11 4.500s11-2 11-4.500v4c0 2.500-5 4.500-11 4.500s-11-2-11-4.500z" fill="#fff"/>'),
   cpp: T('#1e4f9c', L('C', 22, 32).replace('x="24"', 'x="15"') + L('++', 13, 29).replace('x="24"', 'x="32"')),
   scratch: T('#f59f00', '<path d="M12 18h6l2 3h8l2-3h6v14H12z" fill="#fff" opacity=".95"/><circle cx="20" cy="25" r="1.8" fill="#f59f00"/><circle cx="28" cy="25" r="1.8" fill="#f59f00"/>'),
   pcbuild: T('#334155', '<rect x="14" y="14" width="20" height="20" rx="3" fill="#94a3b8"/><rect x="19" y="19" width="10" height="10" rx="1.5" fill="#0ea5e9"/>' + P('M18 10v4M24 10v4M30 10v4M18 34v4M24 34v4M30 34v4M10 18h4M10 24h4M10 30h4M34 18h4M34 24h4M34 30h4', '#cbd5e1', 2)),

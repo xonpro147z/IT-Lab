@@ -1,4 +1,6 @@
 # Bàn giao cho AI tiếp theo
+**2.25.0:** đọc `docs/PROJECT_LEARNING_REPORT.md` và `PRODUCT_AUDIT.md`. Sửa nội dung một dự án thì chạy lại công cụ kiểm của môn đó trong `tools/duan/`. Đừng gỡ dòng `onbeforeunload` trong `scratch.html`: thiếu nó cửa sổ Electron không đóng được khi vừa sửa bài.
+
 **2.24.0:** đọc `docs/WEB_ARCHITECTURE.md` trước. Trang học sinh dùng chung cho desktop và web: sửa trong `src/` phải thử cả hai. Không gọi thẳng `crypto.subtle`, `navigator.mediaDevices` hay hàm nào cần HTTPS.
 
 **2.22.0:** đọc `docs/KNOWN_ISSUES.md` mục "chưa làm". Việc cho Codex khi máy thầy cô có bản này: đọc lại `class-live.js`, `safefile.js`, `preload.js`. Đụng tới lớp học thì chạy `node tools/class/load-live.js`.

@@ -1,9 +1,11 @@
 // IT Island Space – chạy Python (Pyodide) trong Web Worker để không treo giao diện và dừng được bất cứ lúc nào.
 // Nhận: { id, code, stdin, turtle }  →  gửi lại: { id, type: 'out'|'err'|'done'|'ready'|'turtle', ... }
-importScripts('../../vendor/pyodide/pyodide.js');
+importScripts('../../vendor/pyodide/pyodide.js', 'khoa.js', 'vet.js');
+const LENH = ['di', 'quay_trai', 'quay_phai', 'nhat', 'sua', 'bat', 'truoc_trong', 'trai_trong', 'phai_trong', 'co_pin', 'co_may_hong', 'co_cong_tac', 'tai_dich', 'so_pin', 'noi'];
 let py = null;
 const ready = (async () => {
   py = await loadPyodide({ indexURL: '../../vendor/pyodide/', stdout: () => {}, stderr: () => {} });
+  khoaMay(); // từ đây mã Python (kể cả import js) không gọi được mạng hay kho dữ liệu của app
   postMessage({ type: 'ready' });
 })();
 
@@ -101,8 +103,25 @@ _mod.Turtle = Turtle; _mod.Screen = Screen; _mod.done = done; _mod.mainloop = do
 sys.modules['turtle'] = _mod
 `;
 
+// trước mỗi lần chạy: trả random, time về như mới (bài chấm có thể đã thay), bỏ tệp phụ của lần trước
+const DON = `
+import sys, os, json, random, time, importlib
+importlib.reload(random)
+time._ngu = getattr(time, '_ngu', time.sleep); time.sleep = time._ngu
+def _nap_tep(j):
+    for t in list(globals().get('_tep', [])):
+        sys.modules.pop(t[:-3], None)
+        try: os.remove(t)
+        except OSError: pass
+    globals()['_tep'] = []
+    for t, nd in json.loads(j).items():
+        with open(t, 'w', encoding='utf-8') as f: f.write(nd)
+        _tep.append(t); sys.modules.pop(t[:-3], None)
+    importlib.invalidate_caches()
+    if os.getcwd() not in sys.path: sys.path.insert(0, os.getcwd())
+`;
 onmessage = async (e) => {
-  const { id, code, stdin } = e.data;
+  const { id, code, stdin, trace, robot, pre, tep } = e.data;
   try { await ready; } catch (er) { postMessage({ id, type: 'done', ok: false, error: 'Không khởi động được Python: ' + er.message }); return; }
   const lines = String(stdin || '').replace(/\r\n/g, '\n').split('\n');
   if (lines.length && lines[lines.length - 1] === '') lines.pop();
@@ -112,18 +131,26 @@ onmessage = async (e) => {
   py.setStderr({ write: (b) => { emit('err', new TextDecoder().decode(b)); return b.length; } });
   py.setStdin({ stdin: () => (li < lines.length ? lines[li++] : undefined), autoEOF: true });
   const t0 = performance.now();
+  let ns = null;
   try {
     py.runPython(TURTLE + '\n_ops.clear()\n');
+    py.runPython(DON); if (tep) { py.globals.get('_nap_tep')(JSON.stringify(tep)); }
+    if (pre) py.runPython(pre);
     // mỗi lần chạy dùng một không gian tên mới
-    const ns = py.toPy({ __name__: '__main__' });
-    await py.runPythonAsync(code, { globals: ns, filename: 'main.py' });
+    ns = py.toPy({ __name__: '__main__' });
+    if (trace) py.runPython(VET);
+    if (robot) { py.runPython(ROBOT); py.globals.get('_nap')(JSON.stringify(robot)); for (const k of LENH) ns.set(k, py.globals.get(k)); }
+    if (trace) { const r = JSON.parse(await py.globals.get('_chay')(code, ns, robot ? 1 : 0));
+      if (robot) postMessage({ id, type: 'robot', r: JSON.parse(py.globals.get('_ket')()) });
+      postMessage({ id, type: 'trace', trace: r.trace, cut: r.cut });
+      if (r.err) throw new Error(r.err);
+    } else await py.runPythonAsync(code, { globals: ns, filename: 'main.py' });
     const ops = py.runPython('import json; json.dumps(sys.modules["turtle"]._ops)');
     if (ops && ops !== '[]') postMessage({ id, type: 'turtle', ops: JSON.parse(ops) });
-    ns.destroy();
     postMessage({ id, type: 'done', ok: true, ms: Math.round(performance.now() - t0) });
   } catch (er) {
     postMessage({ id, type: 'done', ok: false, error: cleanTrace(String(er.message || er)), ms: Math.round(performance.now() - t0) });
-  }
+  } finally { if (ns) ns.destroy(); }
 };
 // bỏ các dòng nội bộ của Pyodide khỏi thông báo lỗi
 function cleanTrace(s) {

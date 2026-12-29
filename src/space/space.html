@@ -2,23 +2,28 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' data: blob:; worker-src 'self' blob: data:">
-<title>Space – IT Island</title>
+<title>Phòng Lập trình – IT Island</title>
+<script src="../ui/nen.js"></script>
 <link rel="stylesheet" href="../ui/mono.css">
+<link rel="stylesheet" href="../ds/tokens.css">
 <link rel="stylesheet" href="space.css">
 </head>
 <body>
 <header id="top">
-  <button class="tb" data-nav="../index.html">‹ IT Island</button>
-  <a class="brand" href="#/">space</a>
+  <button class="tb" data-nav="../index.html" id="veNha">Trang chủ</button>
+  <a class="brand" href="#/">Phòng Lập trình</a>
   <span id="crumb"></span>
   <span class="grow"></span>
   <span id="actions"></span>
 </header>
 <div id="app"></div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="../ds/ds.js"></script>
 <script src="../ui/xp.js"></script>
 <script src="../ui/motion.js"></script>
+<script src="../duan/phien.js"></script>
 <script src="../vendor/monaco/vs/loader.js"></script>
 <script type="module" src="space.js"></script>
 </body>

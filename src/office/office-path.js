@@ -9,7 +9,7 @@ const OfficeX = (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   const who = () => { const p = window.THLXP && THLXP.me && THLXP.me(); return p ? { name: p.name, cls: p.class || '', school: p.school || '' } : { name: (typeof Progress !== 'undefined' && Progress.student()) || '', cls: '', school: '' }; };
-  const regular = (list) => list.filter((e) => !e.speed && !e.custom);
+  const regular = (list) => list.filter((e) => !e.speed && !e.custom && !e.duan); // dự án có hướng dẫn không tính vào huy chương: mốc cũ giữ nguyên
   const doneOf = (app, e) => { const r = typeof Progress !== 'undefined' && Progress.get(app, e.id); return !!r && r.score === r.max; };
 
   const API = {

@@ -3,7 +3,7 @@
 import { execFileSync as run, spawnSync } from 'node:child_process'; import { createHash } from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '..'), out = path.resolve(process.argv[2] || 'it-island-source.zip'), bad = []; process.chdir(ROOT);
 // khoá kết nối, mật khẩu và đồ của máy cá nhân không bao giờ vào gói
-const DENY = /(^|\/)(package-lock\.json|cloud\.json|cloud-auth\.json|\.env[^/]*|node_modules|dist|dist-teacher|__pycache__|\.DS_Store|_msc\.html|_t\.html)(\/|$)|serviceAccount|LabControl|\.(pem|p12|zip)$/i;
+const DENY = /(^|\/)(package-lock\.json|cloud\.json|cloud-auth\.json|\.env[^/]*|node_modules|dist|dist-teacher|__pycache__|\.DS_Store|_msc\.html|_t\.html)(\/|$)|serviceAccount|LabControl|\.(pem|p12)$|^(?!src\/vendor\/).*\.zip$/i;
 const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY|\bghp_\w{30}|\bmsy_\w{20}|"private_key"\s*:/, TEXT = /\.(js|mjs|cjs|css|html|json|md|py|sh|yml|txt)$/;
 const files = [...new Set(run('git', ['ls-files', '-z', '-co', '--exclude-standard'], { maxBuffer: 1e8 }).toString().split('\0'))].filter((f) => f && f !== 'SOURCE_MANIFEST.txt' && !DENY.test(f) && fs.existsSync(f) && fs.statSync(f).isFile() && path.resolve(f) !== out).sort();
 const sha = (f) => createHash('sha256').update(fs.readFileSync(f)).digest('hex');

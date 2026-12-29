@@ -4,7 +4,7 @@
 import { mergeProf } from '../ic3/levels.js';
 
 const LOOKS = 'thl.ic3.looks';
-const NET = ['thl.progress', 'thl.space', 'thl.scratch', 'thl.net', 'thl.safe', 'thl.wiki', 'thl.career', 'thl.office.stars', 'thl.office.time', 'thl.office.mos', 'thl.type.pb', 'thl.type.hist', 'thl.pc.student', 'thl.last'];
+const NET = ['thl.progress', 'thl.space', 'thl.scratch', 'thl.net', 'thl.safe', 'thl.wiki', 'thl.career', 'thl.office.stars', 'thl.office.time', 'thl.office.mos', 'thl.type.pb', 'thl.type.hist', 'thl.pc.student', 'thl.last', 'thl.duan', 'thl.robot'];
 const LOCAL = ['thl.simfs', 'thl.asm.saved', 'thl.student']; // riêng từng em nhưng chỉ để trên máy này (tệp Word/Excel lưu tạm có thể rất nặng)
 const SLICE = ['thl.ic3.farm', 'thl.ic3.garden', 'thl.ic3.games', 'thl.xp.days', 'thl.xp.daily', 'thl.xp.week', 'thl.eco', 'thl.wardrobe', LOOKS]; // kho chung chia theo tài khoản: chỉ lấy phần của em
 const UNION = new Set(NET.filter((k) => k !== 'thl.last' && k !== 'thl.office.mos' && k !== 'thl.type.hist')); // làm ở hai máy thì gộp, không bỏ bên nào

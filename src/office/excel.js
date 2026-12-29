@@ -219,6 +219,7 @@ function commitEdit(move = null) {
   editing = false; editor.hidden = true; refInsert = null;
   const m = mergeAt(act.r, act.c); const r = m ? m.r1 : act.r, c = m ? m.c1 : act.c;
   const o = cell(r, c);
+  if ((!o || o.raw !== val) && typeof xlKiem === 'function' && !xlKiem(r, c, val)) { drawSel(); updateStatus(); return; } // Data Validation chặn giá trị sai
   if (!o || o.raw !== val) {
     if (val.startsWith('=') && val.length > 1) { try { XL.parse(val.slice(1)); } catch (e) { toast('There\'s a problem with this formula: ' + e.message, 'err', 3500); } }
     snapshot(); setRaw(r, c, autoClose(val));
@@ -794,7 +795,7 @@ $('.fxsep i').addEventListener('click', () => funcDialog());
 let bookName = 'Book1';
 function setBookName(n) { bookName = n; setDocTitle(n, 'Excel'); }
 function loadBook(d) {
-  S.cells = {}; S.merges = []; S.cond = []; S.charts = []; S.tables = []; S.colW = Array(COLS).fill(DEFW);
+  S.cells = {}; S.merges = []; S.cond = []; S.charts = []; S.tables = []; S.filter = null; S.valid = []; S.pivots = []; S.colW = Array(COLS).fill(DEFW);
   if (d) {
     if (d.cells) Object.entries(d.cells).forEach(([a, v]) => { S.cells[a] = typeof v === 'object' ? { raw: v.raw ?? '', s: { ...(v.s || {}) } } : { raw: String(v), s: {} }; });
     if (d.styles) Object.entries(d.styles).forEach(([rng, st]) => { const [a, b] = rng.split(':').map(parseAddr); for (let r = a.r; r <= (b || a).r; r++) for (let c = a.c; c <= (b || a).c; c++) setStyle(r, c, st); });

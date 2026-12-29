@@ -1,0 +1,7 @@
+// Kiểm 10 dự án C++ bằng g++: mã mẫu mỗi bước phải đạt, mã bước trước phải chưa đạt. Chạy: node tools/duan/thu_cpp.mjs
+import { CPP } from '../../src/duan/kho-cpp.js'; import { maBuoc, chamBuoc } from '../../src/duan/ma.js';
+import { spawnSync } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path';
+const tam = fs.mkdtempSync(path.join(os.tmpdir(), 'cpp-'));
+const kho = new Map(); const chay = async (code, vao) => { if (!kho.has(code)) { const f = path.join(tam, 'c' + kho.size); fs.writeFileSync(f + '.cpp', code); const r = spawnSync('g++', ['-std=c++17', '-Wall', f + '.cpp', '-o', f]); kho.set(code, r.status ? { e: String(r.stderr) } : { f, w: String(r.stderr) }); if (!r.status && String(r.stderr)) console.log('CẢNH BÁO', String(r.stderr).slice(0, 200)); } const k = kho.get(code); if (k.e) return { out: '', error: k.e }; const r = spawnSync(k.f, { input: vao, timeout: 3000 }); return { out: String(r.stdout), error: r.status ? 'ma ' + r.status : '' }; };
+let n = 0; for (const p of CPP) for (let k = 0; k < p.b.length; k++) { n++; const r = await chamBuoc(p, k, maBuoc(p, k + 1), chay); if (!r.every((x) => x.ok)) console.log('SAI', p.id, k + 1, JSON.stringify(r.filter((x) => !x.ok)).slice(0, 500)); const t = await chamBuoc(p, k, k ? maBuoc(p, k) : 'int main(){}\n', chay); if (t.every((x) => x.ok)) console.log('LỌT', p.id, k + 1); }
+console.log('buoc', n);

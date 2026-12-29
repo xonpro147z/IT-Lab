@@ -1,83 +1,30 @@
-/* IT Island Scratch – khung kiểu tài liệu (đơn cách, trắng, viền xám) bao quanh trình soạn Scratch 3 */
-:root {
-  --bg: #ffffff; --bg2: #f7f7f7; --bg3: #efefef; --ink: #111111; --ink2: #3d3d3d; --mute: #767676;
-  --line: #e2e2e2; --line2: #cfcfcf; --ok: #0a7a3a; --okbg: #eaf6ee; --bad: #c0261e; --badbg: #fdeeed;
-  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --topH: 48px;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); }
-button { font: inherit; color: inherit; }
-
-#top { height: var(--topH); display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid var(--line); font: 13px/1 var(--mono); background: var(--bg); position: relative; z-index: 30; }
-#top .tb { border: 0; background: none; cursor: pointer; padding: 6px 4px; color: var(--ink2); }
-#top .tb:hover { color: var(--ink); }
-#top .brand { font-weight: 700; font-size: 15px; letter-spacing: -.2px; }
-#top .brand::before { content: '~/'; color: var(--mute); font-weight: 400; }
-#crumb { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#crumb b { color: var(--ink); font-weight: 500; }
-#save { color: var(--mute); font-size: 12px; white-space: nowrap; }
-.grow { flex: 1; }
-.btn { border: 1px solid var(--line2); background: var(--bg); padding: 6px 12px; cursor: pointer; border-radius: 4px; white-space: nowrap; font: 13px var(--mono); }
-.btn:hover { background: var(--bg2); }
-.btn small { color: var(--mute); margin-left: 4px; }
-.btn.pri { background: var(--ink); color: #fff; border-color: var(--ink); }
-.btn.pri:hover { background: #333; }
-.btn:disabled { opacity: .45; cursor: default; }
-
-#wrap { position: relative; height: calc(100vh - var(--topH)); display: flex; }
-#scratch-root { flex: 1; min-width: 0; height: 100%; position: relative; }
-/* scratch-gui dùng chiều cao 100% của vùng chứa */
-#scratch-root > div { height: 100% !important; }
-
-/* bảng thử thách bên phải */
-#side { width: 310px; flex: none; border-left: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; font: 13px/1.65 var(--mono); }
-#side[hidden] { display: none; }
-#side .sh { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-#side .sh b { flex: 1; font-size: 14px; }
-#side .x { border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--mute); }
-#sBody { padding: 14px; overflow: auto; flex: 1; color: var(--ink2); }
-#sBody p { margin: 0 0 12px; }
-#sBody b { color: var(--ink); }
-#sBody code { background: var(--bg2); border: 1px solid var(--line); padding: 0 4px; border-radius: 3px; }
-#sBody .codebox { background: var(--bg2); border: 1px solid var(--line2); padding: 10px 12px; margin: 0 0 12px; white-space: pre-wrap; }
-#sBody .lv { color: var(--mute); font-size: 12px; margin-bottom: 8px; }
-#sBody details { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
-#sBody summary { cursor: pointer; color: var(--ink); }
-#sRes { border-top: 1px solid var(--line); padding: 12px 14px; max-height: 45%; overflow: auto; }
-#sRes:empty { display: none; }
-#sRes .sum { padding: 8px 10px; border: 1px solid var(--line2); margin-bottom: 8px; font-weight: 700; }
-#sRes .sum.ok { background: var(--okbg); border-color: #b9e0c6; color: var(--ok); }
-#sRes .sum.bad { background: var(--badbg); border-color: #f2c6c3; color: var(--bad); }
-#sRes .it { display: flex; gap: 8px; padding: 3px 0; }
-#sRes .it i { font-style: normal; width: 14px; flex: none; }
-#sRes .it.ok i { color: var(--ok); }
-#sRes .it.bad i { color: var(--bad); }
-#sRes .it small { display: block; color: var(--mute); }
-
-/* danh sách thử thách */
-#list { position: absolute; left: 0; top: 0; bottom: 0; width: 420px; max-width: 100%; z-index: 600; background: var(--bg); border-right: 1px solid var(--line); overflow: auto; font: 13px/1.6 var(--mono); box-shadow: 8px 0 30px rgba(0,0,0,.06); }
-#list[hidden] { display: none; }
-#list h3 { margin: 0; padding: 16px 18px 6px; font-size: 12px; color: var(--mute); font-weight: 400; }
-#list .intro { padding: 16px 18px; border-bottom: 1px solid var(--line); color: var(--ink2); }
-#list .intro b { color: var(--ink); font-size: 16px; display: block; margin-bottom: 4px; }
-#list a { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 9px 18px; border-top: 1px solid var(--line); text-decoration: none; color: var(--ink); cursor: pointer; }
-#list a:hover { background: var(--bg2); }
-#list a .st { color: var(--line2); }
-#list a.done .st { color: var(--ok); }
-#list a small { color: var(--mute); }
-#list a.on { box-shadow: inset 2px 0 0 var(--ink); font-weight: 700; }
-
-#boot { position: absolute; inset: 0; z-index: 700; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font: 13px var(--mono); color: var(--mute); }
-#boot.gone { display: none; }
-.spin { width: 22px; height: 22px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: sp 0.8s linear infinite; }
-@keyframes sp { to { transform: rotate(360deg); } }
-
-#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .2s; background: var(--ink); color: #fff; padding: 8px 14px; font: 13px var(--mono); border-radius: 4px; z-index: 99; pointer-events: none; }
-#toast.on { opacity: 1; transform: translateX(-50%); }
-
-/* làm dịu màu tím của thanh menu Scratch cho hợp phong cách tối giản */
-#scratch-root [class*="menu-bar_menu-bar_"] { background: #111 !important; font-family: var(--mono); }
-#scratch-root [class*="menu-bar_menu-bar_"] [class*="menu-bar_hoverable_"]:hover,
-#scratch-root [class*="menu-bar_menu-bar_"] [class*="menu-bar_active_"] { background: #333 !important; }
-#scratch-root [class*="menu-bar_menu-bar_"] input { background: #2a2a2a !important; border-color: #444 !important; }
+/* Xưởng Scratch: trang chọn dự án, khung hướng dẫn và lớp vỏ quanh trình soạn Scratch 3 */
+@font-face { font-family: 'Grandstander'; font-weight: 100 900; font-display: swap; src: url('../fonts/grandstander-vietnamese-wght-normal.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Grandstander'; font-weight: 100 900; font-display: swap; src: url('../fonts/grandstander-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC; }
+:root { --cam: #a35100; --camn: #fff0dd; --camd: #ff8f1f; --story: 'Grandstander', var(--font); } :root[data-theme="dark"] { --cam: #ffb35c; --camn: #3d2a14; }
+* { box-sizing: border-box; } [hidden] { display: none !important; } html, body { margin: 0; min-width: 0 !important; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 15.5px/1.55 var(--font); } button { font: inherit; color: inherit; } h1, h2 { font-family: var(--story); margin: 0; text-wrap: balance; }
+#top, #list { --o: 3px solid #2f9bf0; } #top :focus-visible, #list :focus-visible { outline: var(--o); outline-offset: 2px; border-radius: 8px; }
+#top { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--surface); position: relative; z-index: 30; } #top .tb { border: 0; background: var(--surface-2); cursor: pointer; padding: 8px 13px; border-radius: 10px; font-weight: 600; font-size: 14px; } #top .tb:hover { background: var(--camn); } #top .brand { font: 700 19px var(--story); color: var(--cam); text-decoration: none; white-space: nowrap; }
+#crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; } #save { color: var(--text-2); font-size: 13.5px; white-space: nowrap; } #save.xau { color: var(--danger-text); font-weight: 650; } .grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); padding: 8px 14px; cursor: pointer; border-radius: 10px; white-space: nowrap; font-weight: 600; font-size: 14.5px; line-height: 1.2; text-decoration: none; } .btn:hover { border-color: var(--camd); background: var(--camn); } .btn.pri { background: #ffc53d; border-color: #e0a21c; color: #3a2400; } .btn.pri:hover { background: #ffd267; }
+#wrap { position: relative; height: calc(100vh - 52px); display: flex; } #scratch-root { flex: 1; min-width: 0; height: 100%; position: relative; } #scratch-root > div { height: 100% !important; }
+#scratch-root [class*="menu-bar_menu-bar_"] { background: #7a3d00 !important; } #scratch-root [class*="menu-bar_menu-bar_"] [class*="menu-bar_hoverable_"]:hover, #scratch-root [class*="menu-bar_menu-bar_"] [class*="menu-bar_active_"] { background: #5e2f00 !important; }
+.scratchCategoryMenuItem.chi { background: #ffe7a8; box-shadow: 0 0 0 3px #ffb300 inset; border-radius: 8px; animation: chi 1s ease-in-out 5; } @keyframes chi { 50% { background: #ffd04d; } }
+/* khung hướng dẫn */
+#side { width: 350px; flex: none; border-left: 1px solid var(--border); overflow: auto; } #side .da-than { grid-template-columns: minmax(0, 1fr); } #side .da-byte { display: flex; } #side .da-byte svg.bt { width: 74px; height: 84px; } #side .da-nut { flex-direction: column; } #side .da-nut button { padding: 11px 14px; } #side .da-tien { position: sticky; top: -12px; background: var(--dn); padding: 6px 0; z-index: 2; }
+.nh { display: inline-block; background: var(--k); color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .45); font-weight: 650; font-size: 13.5px; padding: 2px 9px; border-radius: 7px; } .nvt { font-weight: 700; margin: 10px 0 4px; }
+.tt h3 { font: 700 20px/1.3 var(--story); margin: 0 0 8px; } .tt .codebox { background: var(--dlt); padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; margin: 0 0 12px; } .tt p { margin: 0 0 10px; } .tt summary { cursor: pointer; font-weight: 600; } .tt .kq ul { padding: 0; list-style: none; } .tt .kq li { padding: 6px 10px; border-left: 4px solid; margin-bottom: 6px; } .tt .kq small { display: block; color: var(--dt2); } .tt .ok { color: var(--dx); } .tt .bad { color: var(--do); } .tt button { width: 100%; padding: 12px; margin-top: 10px; }
+/* hình khối trong gợi ý */
+.khoi { font: 600 12.5px/1.25 var(--font); color: #fff; overflow-x: auto; padding: 2px 4px 6px 2px; } .khoi .k { position: relative; width: max-content; min-width: 90px; margin-bottom: 1px; } .khoi .kd { background: var(--k); border-radius: 5px; padding: 6px 9px; min-height: 30px; display: flex; align-items: center; gap: 5px; white-space: nowrap; text-shadow: 0 1px 1px rgba(0, 0, 0, .35); border: 1px solid rgba(0, 0, 0, .16); } .khoi .mu > .kd { border-radius: 16px 16px 5px 5px; padding-top: 9px; } .khoi .kt { border-left: 13px solid var(--k); padding: 1px 0 1px 2px; min-height: 20px; } .khoi .kh { background: var(--k); height: 11px; width: 90px; border-radius: 0 5px 5px 5px; }
+.khoi .moi > .kd:first-child { box-shadow: 0 0 0 2.5px #ffb300; z-index: 1; position: relative; } .ko, .kc, .kr, .kv { border-radius: 12px; padding: 2px 8px; display: inline-flex; align-items: center; gap: 4px; } .ko { background: #fff; color: #33405e; text-shadow: none; min-width: 20px; justify-content: center; } .kc { background: rgba(0, 0, 0, .2); } .kr, .kv { background: var(--k); border: 1px solid rgba(0, 0, 0, .25); } .kb { border-radius: 4px; clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); padding: 3px 13px; border: 0; background: color-mix(in srgb, var(--k) 82%, #000); } .km { width: 26px; height: 18px; border-radius: 9px; border: 2px solid #fff; }
+/* xem mẫu */
+#mau { position: absolute; left: 0; right: 0; top: 0; z-index: 610; background: #14213d; color: #fff; padding: 9px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 52px; } #mau span { flex: 1; }
+/* trang chọn */
+#list { position: fixed; inset: 52px 0 0; z-index: 600; background: var(--bg); overflow: auto; } .tr { max-width: 1240px; margin: 0 auto; padding: 22px 24px 70px; } .bia { position: relative; display: block; aspect-ratio: 4/3; overflow: hidden; border-radius: 14px; background: #cfe3f5; container-type: inline-size; } .bia img { position: absolute; transform: translate(-50%, -50%); } .bia .nen { inset: 0; width: 100%; height: 100%; transform: none; }
+.mo { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 40px; align-items: center; margin-bottom: 34px; } .mo .to .bia { border-radius: 26px; rotate: -2deg; box-shadow: 0 0 0 8px var(--surface), 0 20px 40px -18px rgba(90, 45, 0, .5); } .mo h1 { font-size: clamp(30px, 3.7vw, 48px); line-height: 1.1; } .mo p { font-size: 18px; max-width: 46ch; } .nu { display: flex; flex-wrap: wrap; gap: 10px; } .nu .btn { padding: 13px 20px; font-size: 16px; border-radius: 14px; white-space: normal; }
+.cap { margin-top: 30px; } .cap header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 12px; } .cap h2 { font-size: 26px; } .cap header p { margin: 0; color: var(--text-2); } .luoi { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 20px 18px; } .luoi a { display: block; text-decoration: none; color: inherit; } .luoi b { display: block; margin-top: 9px; font-size: 16.5px; line-height: 1.3; } .luoi small { color: var(--text-2); font-size: 14px; } .luoi .ok { font-style: normal; color: var(--ok-text); font-weight: 650; } .luoi a:hover .bia { box-shadow: 0 0 0 3px var(--camd); } .luoi a:hover b { color: var(--cam); } .luoi i { display: block; height: 6px; border-radius: 9px; margin-top: 6px; background: linear-gradient(90deg, var(--camd) calc(var(--p) * 100%), var(--surface-sunk) 0); }
+.thu { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; } .thu a { display: block; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 9px 15px; } .thu a:hover { border-color: var(--camd); } .thu small { display: block; color: var(--text-2); } .thu .x small { color: var(--ok-text); font-weight: 650; }
+.da-bia { max-width: 270px; margin: auto; }
+#boot { position: absolute; inset: 0; z-index: 590; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text-2); } #boot.gone { display: none; } .spin { width: 30px; height: 30px; border: 4px solid var(--border); border-top-color: var(--camd); border-radius: 50%; animation: sp .8s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } }
+@media (max-width: 860px) { .mo { grid-template-columns: minmax(0, 1fr); gap: 24px; } .luoi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; } #wrap { overflow-x: auto; } #scratch-root { min-width: 1024px; } #top .tb { white-space: nowrap; } #side { position: absolute; right: 0; top: 0; bottom: 0; z-index: 500; width: min(350px, 92vw); } #save { display: none; } }
+@media (prefers-reduced-motion: reduce) { .scratchCategoryMenuItem.chi, .spin { animation: none; } }

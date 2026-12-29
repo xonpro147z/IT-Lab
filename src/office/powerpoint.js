@@ -379,7 +379,7 @@ $('#qaShow').addEventListener('click', () => startShow(0));
 // ================= Tệp =================
 let presName = 'Presentation1';
 function setPresName(n) { presName = n; setDocTitle(n, 'PowerPoint'); }
-function loadPres(d) { P = d ? JSON.parse(JSON.stringify(d)) : newPres(); P.slides.forEach((s) => { s.id = s.id || nid(); s.els.forEach((e) => { e.id = e.id || nid(); e.st = e.st || {}; }); }); cur = 0; selId = editId = null; played = false; undoStack.length = 0; redoStack.length = 0; renderAll(); }
+function loadPres(d) { P = d ? JSON.parse(JSON.stringify(d)) : newPres(); P.slides.forEach((s) => { s.id = s.id || nid(); s.els.forEach((e) => { e.id = e.id || nid(); e.st = e.st || {}; if (e.html) e.html = sachHTML(e.html); }); }); cur = 0; selId = editId = null; played = false; undoStack.length = 0; redoStack.length = 0; renderAll(); }
 const savePres = () => { commitText(); saveJSON(presName, 'thp', P); };
 function exportHTML() {
   commitText();

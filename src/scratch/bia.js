@@ -1,0 +1,6 @@
+// Ảnh bìa của một dự án Scratch, ghép từ chính phông nền và nhân vật trong dự án (dùng ở Xưởng Scratch và Thư viện dự án)
+import { NEN, PHANG } from './hinh.js';
+const HOA = `<img src="data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-90 -90 180 180">' + Array.from({ length: 12 }, (_, i) => `<rect width="58" height="58" fill="none" stroke="hsl(${i * 30} 75% 55%)" stroke-width="3" transform="rotate(${i * 30})"/>`).join('') + '</svg>')}" alt="" style="width:62%;left:50%;top:50%">`;
+const GOC = new URL('.', import.meta.url).href;
+const hinh = (h) => (PHANG[h] ? `data:image/svg+xml;utf8,${encodeURIComponent(PHANG[h])}` : `${GOC}hinh/${h}.png`);
+export const biaDuAn = (d) => `<span class="bia"><img class="nen" src="data:image/svg+xml;utf8,${encodeURIComponent(NEN[d.nen[0]])}" alt="">${Object.values(d.nv).filter((v) => v.s <= 210).map((v) => { const h = v.h.split(',')[0], f = PHANG[h] ? +PHANG[h].match(/width="(\d+)/)[1] : 120, w = (f * v.s) / 100 / 4.8, y = Math.max(-120, Math.min(120, v.y)); return `<img src="${hinh(h)}" alt="" style="width:${w}%;left:${50 + v.x / 4.8}%;top:${50 - y / 3.6}%;${v.xoay ? `rotate:${v.d ?? 90}deg;` : ''}${v.mau ? `filter:hue-rotate(${v.mau}deg)` : ''}">`; }).join('')}${d.pen ? HOA : ''}</span>`;

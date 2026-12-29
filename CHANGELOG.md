@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2.25.0 – Học bằng dự án, trang chủ chín hòn đảo
+- **97 dự án có Byte hướng dẫn**: 31 Scratch, 12 Python, 12 trang web, 10 C++, 10 Word, 12 Excel, 10 PowerPoint. Dự án nào cũng có sản phẩm mẫu, từng bước, gợi ý nhiều tầng, máy chạy thử rồi chỉ đúng chỗ sai.
+- **Trang chủ mới**: chín hòn đảo, Byte gợi ý việc tiếp theo, việc thầy cô giao, nhiệm vụ, thử thách trong ngày, sản phẩm và huy hiệu gần đây. Có nền sáng, nền tối và chế độ nhẹ cho máy yếu.
+- **Phòng Lập trình**: thêm JavaScript và SQL, nhiều tệp, chế độ dễ và đầy đủ, xem chương trình chạy từng dòng với giá trị biến thật, nút Dừng dừng được cả vòng lặp vô hạn.
+- **Robot phiêu lưu**: 20 màn viết Python để robot tìm đường, mỗi màn tối đa ba sao.
+- **Excel** có lọc dữ liệu, kiểm tra dữ liệu nhập, PivotTable. **PowerPoint** có liên kết tới trang khác.
+- **Thư viện dự án** và **Góc của em** để tìm dự án, mở lại sản phẩm đã làm.
+- **Không mất bài**: Scratch, Lập trình, Office lưu bản nháp riêng cho từng dự án. Mở lại là làm tiếp. Lưu không được thì báo rõ.
+- **Sửa**: Scratch giữ cửa sổ không cho đóng khi vừa sửa bài; tệp Word, PowerPoint lạ không còn chạy được mã ẩn; mạng chậm không còn làm mất danh sách bài Office đã nhận.
+
 ## 2.24.3 – Mức Đẹp giữ nguyên, hết mờ và sương lạ
 - **Sửa lỗi của 2.24.2**: trên màn hình 75, 90, 100 Hz, hình đẹp vài giây rồi tự mờ và có sương. App đếm sai nhịp nên tưởng máy yếu.
 - **Chọn Đẹp hoặc Rất đẹp**: không còn bị hạ tới mờ, mất bóng hay kéo sương lại gần. Máy tính chậm thì app báo để em tự chọn mức nhẹ hơn.

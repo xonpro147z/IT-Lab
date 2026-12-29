@@ -1,5 +1,6 @@
 // Chạy chương trình C++ đã biên dịch (WebAssembly + WASI) với dữ liệu vào cho trước. Worker này bị huỷ khi quá giờ.
 import { WASI, File, OpenFile, ConsoleStdout, WASIProcExit } from '../../vendor/wasi-shim/index.js';
+import './khoa.js';
 onmessage = async (e) => {
   const { wasm, stdin } = e.data;
   const dec = new TextDecoder(); let total = 0, cut = false;
@@ -8,6 +9,7 @@ onmessage = async (e) => {
   const wasi = new WASI(['main'], [], fds);
   const t0 = performance.now();
   try {
+    khoaMay();
     const mod = await WebAssembly.compile(wasm);
     const inst = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: wasi.wasiImport });
     const code = wasi.start(inst);

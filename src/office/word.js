@@ -447,9 +447,9 @@ let docName = 'Document1';
 function setDocName(n) { docName = n; setDocTitle(n, 'Word'); }
 function getDoc() { return { html: body.innerHTML, hdr: $('#hdr').innerHTML, ftr: $('#ftr').innerHTML, L }; }
 function setDoc(d) {
-  body.innerHTML = d.html || '<p><br></p>';
-  $('#hdr').innerHTML = d.hdr || ''; $('#hdr').hidden = !d.hdr;
-  $('#ftr').innerHTML = d.ftr || ''; $('#ftr').hidden = !d.ftr;
+  body.innerHTML = sachHTML(d.html) || '<p><br></p>';
+  $('#hdr').innerHTML = sachHTML(d.hdr); $('#hdr').hidden = !d.hdr;
+  $('#ftr').innerHTML = sachHTML(d.ftr); $('#ftr').hidden = !d.ftr;
   Object.assign(L, { margin: 'normal', orient: 'portrait', size: 'Letter', cols: 1, watermark: '', pageColor: '', pageBorder: '' }, d.L || {});
   applyLayout(); changed();
 }

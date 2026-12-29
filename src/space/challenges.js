@@ -5,8 +5,10 @@
 
 export const TRACKS = [
   { id: 'python', name: 'Python', file: 'main.py', lang: 'python', desc: 'Ngôn ngữ dễ học, dùng nhiều trong khoa học dữ liệu và AI.' },
+  { id: 'js', name: 'JavaScript', file: 'main.js', lang: 'javascript', desc: 'Ngôn ngữ của mọi trang web. Ở đây em viết chương trình chạy bằng dòng lệnh.' },
   { id: 'web', name: 'Web', file: 'index.html', lang: 'html', desc: 'HTML dựng khung trang, CSS trang trí, JavaScript làm trang tương tác.' },
   { id: 'cpp', name: 'C++', file: 'main.cpp', lang: 'cpp', desc: 'Ngôn ngữ nhanh, dùng trong thi lập trình và phần mềm hệ thống.' },
+  { id: 'sql', name: 'SQL', file: 'truyvan.sql', lang: 'sql', desc: 'Ngôn ngữ hỏi đáp với cơ sở dữ liệu: tìm, lọc, đếm, gom nhóm.' },
 ];
 export const LEVELS = { 1: 'Cơ bản', 2: 'Trung bình', 3: 'Nâng cao' };
 
@@ -353,9 +355,36 @@ Thử thách: chương trình phải chạy nhanh với n = 10⁶ – hãy tìm 
 
 function fib(n) { const r = []; let a = 1, b = 1; for (let i = 0; i < n; i++) { r.push(a); [a, b] = [b, a + b]; } return r; }
 
+const JS = [
+  { id: 'js-xin-chao', level: 1, title: 'Lời chào', body: 'Đọc tên bằng `prompt()` rồi in `Xin chào, <tên>!` bằng `console.log`.', starter: `const ten = prompt();\n`, hint: 'console.log("Xin chào, " + ten + "!") hoặc console.log(`Xin chào, ${ten}!`)', tests: [{ in: 'An', out: 'Xin chào, An!' }, { in: 'Bảo Ngọc', out: 'Xin chào, Bảo Ngọc!' }] },
+  { id: 'js-tong', level: 1, title: 'Tổng hai số', body: 'Đọc hai số, mỗi số một dòng. In tổng của chúng.\n\n`prompt()` trả về chữ. Muốn cộng số phải đổi bằng `Number()`.', starter: `const a = prompt();\nconst b = prompt();\n`, hint: 'console.log(Number(a) + Number(b))', tests: [{ in: '3\n5', out: '8' }, { in: '1.5\n2', out: '3.5' }, { in: '-4\n4', out: '0' }] },
+  { id: 'js-dem-nguoc', level: 1, title: 'Đếm ngược', body: 'Đọc số **n**, in từ n lùi về 1, mỗi số một dòng.', starter: `const n = Number(prompt());\n`, hint: 'for (let i = n; i >= 1; i--) { … }', tests: [{ in: '3', out: '3\n2\n1' }, { in: '1', out: '1' }, { in: '6', out: '6\n5\n4\n3\n2\n1' }] },
+  { id: 'js-loc-chan', level: 2, title: 'Lọc số chẵn', body: 'Đọc một dòng gồm các số cách nhau dấu cách. In các số chẵn trên một dòng, giữ nguyên thứ tự.', starter: `const so = prompt().split(" ").map(Number);\n`, hint: 'so.filter((x) => x % 2 === 0).join(" ")', tests: [{ in: '1 2 3 4 5 6', out: '2 4 6' }, { in: '10 7 8', out: '10 8' }, { in: '-2 3 0', out: '-2 0' }] },
+  { id: 'js-dem-tu', level: 2, title: 'Đếm từ', body: 'Đọc một câu. In mỗi từ và số lần xuất hiện dạng `từ: số`, theo thứ tự gặp lần đầu. Không phân biệt chữ hoa.', starter: `const cau = prompt().toLowerCase();\nconst dem = {};\n`, hint: 'for (const t of cau.split(" ")) dem[t] = (dem[t] || 0) + 1;', tests: [{ in: 'mèo con mèo mẹ', out: 'mèo: 2\ncon: 1\nmẹ: 1' }, { in: 'A a B', out: 'a: 2\nb: 1' }] },
+  { id: 'js-doi-xung', level: 3, title: 'Chuỗi đối xứng', body: 'Đọc một chuỗi. In `Có` nếu đọc xuôi và ngược giống nhau, bỏ qua dấu cách và chữ hoa. Ngược lại in `Không`.', starter: `const s = prompt();\n`, hint: 'Bỏ dấu cách bằng s.replaceAll(" ", ""), đảo bằng [...t].reverse().join("")', tests: [{ in: 'Able was I ere I saw Elba', out: 'Có' }, { in: 'tin hoc', out: 'Không' }, { in: 'a', out: 'Có' }] },
+];
+const LOP = `CREATE TABLE hocsinh (ten TEXT, lop TEXT, diem REAL);
+INSERT INTO hocsinh VALUES ('An','6A',8.5),('Bình','6B',6),('Chi','6A',9.5),('Dũng','6B',4.5),('Hà','6A',7),('Khoa','6C',8);`;
+const LOP2 = `CREATE TABLE hocsinh (ten TEXT, lop TEXT, diem REAL);
+INSERT INTO hocsinh VALUES ('Lan','7A',5),('Minh','7B',9),('Nga','7A',8),('Phúc','7B',7.5);`;
+const SACH = `CREATE TABLE sach (ma INTEGER, ten TEXT);
+CREATE TABLE muon (ma INTEGER, nguoi TEXT);
+INSERT INTO sach VALUES (1,'Dế Mèn'),(2,'Đất rừng'),(3,'Kính vạn hoa');
+INSERT INTO muon VALUES (1,'An'),(3,'Chi'),(1,'Hà');`;
+const SQL = [
+  { id: 'sql-tat-ca', level: 1, title: 'Xem cả lớp', body: 'Bảng `hocsinh` có ba cột `ten`, `lop`, `diem`. Lấy **tất cả** các cột của mọi học sinh.', starter: '-- Viết câu lệnh ở dưới\n', hint: 'SELECT * FROM hocsinh;', tests: [{ in: LOP, out: 'ten | lop | diem\nAn | 6A | 8.5\nBình | 6B | 6\nChi | 6A | 9.5\nDũng | 6B | 4.5\nHà | 6A | 7\nKhoa | 6C | 8' }, { in: LOP2, out: 'ten | lop | diem\nLan | 7A | 5\nMinh | 7B | 9\nNga | 7A | 8\nPhúc | 7B | 7.5' }] },
+  { id: 'sql-loc', level: 1, title: 'Lọc học sinh giỏi', body: 'Lấy cột `ten` và `diem` của các bạn có điểm **từ 8 trở lên**.', starter: 'SELECT ten, diem\nFROM hocsinh\n', hint: 'Thêm WHERE diem >= 8', tests: [{ in: LOP, out: 'ten | diem\nAn | 8.5\nChi | 9.5\nKhoa | 8' }, { in: LOP2, out: 'ten | diem\nMinh | 9\nNga | 8' }] },
+  { id: 'sql-sap-xep', level: 1, title: 'Xếp hạng', body: 'Lấy `ten`, `diem` của mọi bạn, xếp điểm **từ cao xuống thấp**.', starter: 'SELECT ten, diem FROM hocsinh\n', hint: 'ORDER BY diem DESC', tests: [{ in: LOP, out: 'ten | diem\nChi | 9.5\nAn | 8.5\nKhoa | 8\nHà | 7\nBình | 6\nDũng | 4.5' }, { in: LOP2, out: 'ten | diem\nMinh | 9\nNga | 8\nPhúc | 7.5\nLan | 5' }] },
+  { id: 'sql-dem', level: 2, title: 'Mỗi lớp có mấy bạn?', body: 'Lấy `lop` và số học sinh của lớp, đặt tên cột là `so`. Xếp theo tên lớp.', starter: 'SELECT lop, COUNT(*) AS so\nFROM hocsinh\n', hint: 'GROUP BY lop ORDER BY lop', tests: [{ in: LOP, out: 'lop | so\n6A | 3\n6B | 2\n6C | 1' }, { in: LOP2, out: 'lop | so\n7A | 2\n7B | 2' }] },
+  { id: 'sql-trung-binh', level: 2, title: 'Lớp có điểm cao', body: 'Lấy `lop` và điểm trung bình làm tròn 1 chữ số, đặt tên cột là `tb`. Chỉ lấy lớp có trung bình **từ 7 trở lên**. Xếp theo tên lớp.', starter: 'SELECT lop, ROUND(AVG(diem), 1) AS tb\nFROM hocsinh\nGROUP BY lop\n', hint: 'Lọc sau khi gom nhóm phải dùng HAVING, không dùng WHERE.', tests: [{ in: LOP, out: 'lop | tb\n6A | 8.3\n6C | 8' }, { in: LOP2, out: 'lop | tb\n7B | 8.3' }] },
+  { id: 'sql-noi-bang', level: 3, title: 'Ai mượn sách gì?', body: 'Hai bảng: `sach(ma, ten)` và `muon(ma, nguoi)`. Lấy `nguoi` và `ten` sách bạn đó mượn, xếp theo `nguoi`.', starter: 'SELECT muon.nguoi, sach.ten\nFROM muon\n', hint: 'JOIN sach ON sach.ma = muon.ma', tests: [{ in: SACH, out: 'nguoi | ten\nAn | Dế Mèn\nChi | Kính vạn hoa\nHà | Dế Mèn' }] },
+];
+
 export const CHALLENGES = [
   ...PY.map((c) => ({ ...c, track: 'python' })),
   ...WEB.map((c) => ({ ...c, track: 'web' })),
   ...CPP.map((c) => ({ ...c, track: 'cpp' })),
+  ...JS.map((c) => ({ ...c, track: 'js' })),
+  ...SQL.map((c) => ({ ...c, track: 'sql' })),
 ];
 export const byId = (id) => CHALLENGES.find((c) => c.id === id);

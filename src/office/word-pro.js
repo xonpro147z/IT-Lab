@@ -250,7 +250,7 @@ const WP = (() => {
 
   // ========================= COMPARE / COMBINE =========================
   function docBlocks(html) {
-    const d = document.createElement('div'); d.innerHTML = html || '';
+    const d = document.createElement('div'); d.innerHTML = sachHTML(html);
     d.querySelectorAll('del.tc,.toc,.footnotes').forEach((x) => x.remove());
     const blocks = [...d.querySelectorAll('p,h1,h2,h3,h4,blockquote,li')].filter((b) => !b.querySelector('p,h1,h2,h3,h4,blockquote,li'));
     return blocks.map((b) => ({ tag: b.tagName.toLowerCase() === 'li' ? 'p' : b.tagName.toLowerCase(), cls: b.className.replace(/\btc\b/g, '').trim(), text: b.textContent.replace(/ /g, ' ') }));
@@ -581,6 +581,7 @@ WP.buildRibbon();
 // Old file menu replaced by the full backstage
 if (typeof WORD_EXERCISES_PRO === 'function') runner.exercises.push(...WORD_EXERCISES_PRO());
 if (typeof WORD_EXERCISES_MORE === 'function') runner.exercises.push(...WORD_EXERCISES_MORE());
+if (typeof DUAN_WORD === 'function') runner.exercises.push(...DUAN_WORD());
 if (typeof OfficeX !== 'undefined') runner.exercises.push(...OfficeX.custom('word'));
 Object.assign(api, {
   get FILE() { return Office.FILE; }, WP, L,

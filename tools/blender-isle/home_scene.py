@@ -137,6 +137,46 @@ def islets():
         V=[(-.75,-.25),(.55,-.25),(.88,0),(.55,.25),(-.75,.25)]; V=[(x*s,q) for x,q in V][::s]; me=bpy.data.meshes.new('b'); n=5; me.from_pydata([(x,0,q) for x,q in V]+[(x,.12,q) for x,q in V],[],[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n)]); o=bpy.data.objects.new('b',me); S.collection.objects.link(o); o.data.materials.append(mat(c+'0',c)); q=o.modifiers.new('b','BEVEL'); q.width=.04; q.segments=3; o.parent=g.r; o.location=(-.2,.14,z); o.rotation_euler=(0,0,rz); g.l.append(o); [box(g,(w,.02,.07),(-.2-.1*s,.125-.0,z+dz),'#ffffff',rot=(0,0,rz),bv=.03) for w,dz in((.7,.06),(.45,-.08))]
     pet(g,'unicorn',(.95,-.55,.24),-.45,1.82); D(g,[('tree2',1.35,1.1,0,.27,None),('tree0',-1.45,.9,0,.25,PK),('flower',-1.0,-1.1,0,.65,None),('flower',.0,-1.7,0,.5,None)])
     return L
+# ---------- sáu đảo nhỏ của trang chủ 3.0 (việc: dao2) ----------
+def cyl(g,r,h,loc,c,rot=(0,0,0),par=None,em=0,rough=.45,r2=None,n=48,bv=.03):
+    bpy.ops.mesh.primitive_cone_add(vertices=n,radius1=r,radius2=r if r2 is None else r2,depth=h); o=bpy.context.object; q=o.modifiers.new('b','BEVEL'); q.width=bv; q.segments=3; q.limit_method='ANGLE'; bpy.ops.object.shade_smooth(); o.data.materials.append(mat(c+str(em)+str(rough),c,rough,em)); o.parent=par or g.r; o.location=loc; o.rotation_euler=rot; g.l.append(o); return o
+def ball(g,r,loc,c,par=None,em=0,sc=(1,1,1)):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40,ring_count=20,radius=r); o=bpy.context.object; o.scale=sc; bpy.ops.object.shade_smooth(); o.data.materials.append(mat(c+str(em)+'s',c,.35,em)); o.parent=par or g.r; o.location=loc; g.l.append(o); return o
+def tor(g,R,r,loc,c,rot=(0,0,0),par=None,rough=.35):
+    bpy.ops.mesh.primitive_torus_add(major_radius=R,minor_radius=r,major_segments=48,minor_segments=16); o=bpy.context.object; bpy.ops.object.shade_smooth(); o.data.materials.append(mat(c+'t',c,rough)); o.parent=par or g.r; o.location=loc; o.rotation_euler=rot; g.l.append(o); return o
+def islets2():
+    L={}; X=math.pi/2
+    def new(n): g=G(n); g.put('islet'); L[n]=g; return g
+    D=lambda g,l:[g.put(n,(x,y,.22),z,s*(1.35 if n=='flower' else 1.12),tint=c) for n,x,y,z,s,c in l]; PK='#ff9fc0'
+    g=new('lab'); j=g.joint((-.15,.3,.3),.16); box(g,(2.5,.16,1.6),(0,0,1.0),'#26324f',par=j,bv=.12); box(g,(2.5,.17,.26),(0,-.005,1.68),'#e9edf8',par=j,bv=.08)
+    for i,c in enumerate(('#ff7a6b','#ffc53d','#4cc38a')): ball(g,.055,(-1.08+i*.17,-.1,1.68),c,par=j)
+    for i,(ind,ws) in enumerate(((0,((.5,'#ff9fd0'),(.62,'#8fd3ff'))),(.25,((.36,'#ffd36b'),(.8,'#a8f0c6'))),(.25,((.95,'#8fd3ff'),)),(.5,((.4,'#ff9fd0'),(.5,'#ffd36b'))),(0,((.6,'#a8f0c6'),)))):
+        x=-1.02+ind
+        for w,c in ws: box(g,(w,.05,.1),(x+w/2,-.1,1.4-i*.215),c,par=j,bv=.045,em=.35); x+=w+.09
+    box(g,(.9,.5,.1),(0,.0,.02),'#cfd6ea',par=j); pet(g,'robot',(1.25,-.8,.22),-.35,1.75); D(g,[('tree1',-1.45,.9,0,.25,PK),('flower',-1.0,-1.2,0,.62,None),('bush0',1.55,.55,0,.28,None),('flower',.1,-1.6,0,.5,None)])
+    g=new('ic3'); g.put('arena',(-.15,.35,.24),.1,.098); cyl(g,.42,.07,(1.25,-.75,.95),'#ffc53d',rot=(X,0,-.25)); cyl(g,.32,.09,(1.25,-.76,.95),'#fff3cf',rot=(X,0,-.25))
+    for s in(-1,1): box(g,(.17,.05,.5),(1.25+s*.14,-.7,.45),'#e2604a',rot=(0,s*.2,-.25),bv=.02)
+    pet(g,'slime',(-1.2,-1.0,.2),.3,1.25); D(g,[('tree2',-1.5,.7,0,.24,PK),('flower',.2,-1.55,0,.6,None),('flower',1.55,.4,0,.5,None)])
+    g=new('arcade'); j=g.joint((-.15,.25,.22),.32); box(g,(1.35,.95,1.0),(0,0,.5),'#7a5af0',par=j,bv=.1); box(g,(1.35,.75,1.25),(0,.1,1.45),'#7a5af0',par=j,bv=.1); box(g,(1.37,.8,.34),(0,.03,2.1),'#ffc53d',par=j,bv=.08,em=.4); box(g,(1.08,.05,.74),(0,-.28,1.5),'#17324a',par=j,bv=.03)
+    for x,z,c in((-.32,1.68,'#ff9f8a'),(-.1,1.68,'#ff9f8a'),(.12,1.68,'#ff9f8a'),(.34,1.68,'#ff9f8a'),(-.2,1.5,'#8fe3ff'),(.2,1.5,'#8fe3ff'),(0,1.25,'#a8f0c6')): box(g,(.13,.04,.1),(x,-.32,z),c,par=j,bv=.02,em=1.1)
+    box(g,(1.35,.55,.12),(0,-.5,1.02),'#5a3fc9',rot=(.2,0,0),par=j,bv=.05); cyl(g,.035,.3,(-.38,-.52,1.2),'#e9edf8',par=j); ball(g,.11,(-.38,-.52,1.38),'#ff5d5d',par=j)
+    for x,c in((.05,'#4cc38a'),(.3,'#ffc53d'),(.5,'#ff7ab0')): cyl(g,.085,.09,(x,-.52,1.1),c,rot=(.2,0,0),par=j)
+    pet(g,'unicorn',(1.25,-.7,.24),-.5,1.6); D(g,[('tree0',1.35,1.0,0,.25,PK),('flower',-1.25,-1.0,0,.6,None),('bush0',-1.5,.4,0,.28,None)])
+    g=new('cup'); cyl(g,.95,.3,(0,.15,.36),'#f3e3c0'); cyl(g,.7,.26,(0,.15,.62),'#fff6e2'); cyl(g,.42,.16,(0,.15,.83),'#e0a21c',rough=.25); cyl(g,.13,.5,(0,.15,1.12),'#ffc53d',rough=.22); cyl(g,.32,.78,(0,.15,1.68),'#ffc53d',r2=.66,rough=.22); cyl(g,.60,.06,(0,.15,2.05),'#e0a21c',rough=.3)
+    for s in(-1,1): tor(g,.27,.06,(s*.64,.15,1.74),'#ffc53d',rot=(X,0,0))
+    V=[]; [V.append((r*math.sin(a),0,r*math.cos(a))) for i in range(10) for r,a in(((.23 if i%2==0 else .1),i*math.pi/5),)]; me=bpy.data.meshes.new('s'); me.from_pydata(V+[(x,.08,z) for x,_,z in V],[],[tuple(range(10)),tuple(range(19,9,-1))]+[(i,i+10,(i+1)%10+10,(i+1)%10) for i in range(10)]); me.materials.append(mat('#ffffffs2','#ffffff',.4,.2)); o=bpy.data.objects.new('s',me); S.collection.objects.link(o); o.parent=g.r; o.location=(0,-.44,1.72); o.rotation_euler=(-.42,0,0); g.l.append(o)
+    pet(g,'cloud',(1.2,-.85,.6),-.35,1.35); D(g,[('tree1',-1.4,.9,0,.26,PK),('flower',-1.05,-1.0,0,.62,None),('flower',1.5,.5,0,.5,None)])
+    g=new('desk'); j=g.joint((-.1,.25,.22),.18); box(g,(2.5,1.1,.14),(0,0,.86),'#e2a868',par=j,bv=.05)
+    for x in(-1.08,1.08):
+        for y in(-.4,.4): box(g,(.13,.13,.8),(x,y,.4),'#c98d4f',par=j,bv=.04)
+    box(g,(1.0,.66,.05),(-.35,-.1,.96),'#dfe4f2',par=j,bv=.02); k=g.joint((-.35,.24,.98),0,par=j); k.rotation_euler=(-.25,0,0); box(g,(1.0,.05,.66),(0,0,.33),'#dfe4f2',par=k,bv=.02); box(g,(.9,.02,.55),(0,-.03,.34),'#4fb7ff',par=k,bv=.01,em=.6); box(g,(.4,.02,.2),(-.15,-.045,.38),'#ffffff',par=k,bv=.02,em=.5)
+    box(g,(.8,.62,.1),(.8,0,.98),'#ffb84d',par=j,bv=.04); box(g,(.3,.2,.1),(.58,.33,.99),'#ffb84d',par=j,bv=.03); box(g,(.7,.5,.04),(.8,-.02,1.05),'#ffffff',rot=(0,0,.08),par=j,bv=.01); box(g,(.8,.6,.06),(.8,-.03,1.11),'#ffc970',rot=(.12,0,0),par=j,bv=.03)
+    pet(g,'ghost',(1.35,-.95,.72),-.4,1.35); D(g,[('tree2',1.4,1.05,0,.25,PK),('flower',-1.25,-1.05,0,.62,None),('lamp',-1.5,.35,0,.42,None)])
+    g=new('duan'); j=g.joint((0,.2,.28),0); j.rotation_euler=(.05,.2,.0); cyl(g,.42,1.35,(0,0,1.25),'#fffaf1',par=j,bv=.06); cyl(g,.42,.75,(0,0,2.3),'#e2604a',r2=.03,par=j); cyl(g,.44,.12,(0,0,.62),'#e2604a',par=j); cyl(g,.26,.24,(0,0,.45),'#5a6684',r2=.18,par=j); tor(g,.2,.05,(0,-.42,1.5),'#ffc53d',rot=(X,0,0),par=j); ball(g,.19,(0,-.36,1.5),'#4fb7ff',par=j,em=.3,sc=(1,.45,1))
+    for a in(0,2.09,4.19): box(g,(.1,.5,.62),(.55*math.sin(a),.55*math.cos(a),.72),'#0b9a8c',rot=(0,0,-a),par=j,bv=.045)
+    for x,y,r in((-.55,-.25,.3),(.5,-.2,.34),(0,-.55,.3),(-.3,.4,.3),(.45,.45,.28),(-.9,.1,.22),(.95,.1,.2)): ball(g,r,(x,y+.2,.34),'#ffffff')
+    pet(g,'dragon',(-1.35,-.75,.55),.45,1.5); D(g,[('tree0',1.4,.95,0,.26,PK),('flower',1.25,-1.0,0,.62,None),('flower',-.3,-1.6,0,.5,None)])
+    return L
 # ---------- ánh sáng, máy ảnh ----------
 W=bpy.data.worlds.new('w'); W.use_nodes=True; S.world=W; bg=W.node_tree.nodes['Background']
 def lamp(n,rx,rz,e,c,a=.06): L=bpy.data.lights.new(n,'SUN'); o=bpy.data.objects.new(n,L); S.collection.objects.link(o); o.rotation_euler=(math.radians(rx),0,math.radians(rz)); L.energy=e; L.color=c; L.angle=a; return o
@@ -179,4 +219,44 @@ if 'thu' in JOBS:
 if 'dao' in JOBS:
     S.view_settings.exposure=-.22; mood('sang'); L=islets(); [g.show(False) for g in L.values()]
     for n,g in L.items(): g.show(True); shot(f'khu-{n}.png',820,820,(-1.6,-13.5,5.6),(0,0,.32),68); g.show(False)
+if 'dao2' in JOBS:
+    S.view_settings.exposure=-.22; mood('sang'); L=islets2(); [g.show(False) for g in L.values()]
+    for n,g in L.items(): g.show(True); shot(f'khu-{n}.png',820,820,(-1.6,-13.5,5.6),(0,0,.32),68); g.show(False)
+if 'robot' in JOBS: # hình cho Robot phiêu lưu: mỗi ô một ảnh, máy ảnh trực giao 2:1
+    S.view_settings.exposure=-.12; mood('sang'); c.type='ORTHO'; c.ortho_scale=2.0; X=math.pi/2
+    def anh(n,f,cao=.42):
+        g=G(n); f(g); cam.location=(8,-8,8*math.sqrt(2)*math.tan(math.pi/6)+cao); cam.rotation_euler=(math.radians(60),0,math.radians(45)); S.render.resolution_x=S.render.resolution_y=int(300*PC); S.render.filepath=BASE+'out/rb-'+n+'.png'; bpy.ops.render.render(write_still=True); print('XONG',n,flush=True); g.show(False)
+    def san(g,a,b): box(g,(.98,.98,.30),(0,0,-.15),b,bv=.07); box(g,(.92,.92,.05),(0,0,-.02),a,bv=.03)
+    anh('san1',lambda g:san(g,'#f6e7c4','#c9a26a')); anh('san2',lambda g:san(g,'#eed9ad','#c9a26a'))
+    def ho(g): box(g,(.98,.98,.30),(0,0,-.15),'#8a6a4a',bv=.07); cyl(g,.38,.04,(0,0,.0),'#1d1730',bv=.01); tor(g,.38,.045,(0,0,.01),'#7a5a3c')
+    anh('ho',ho)
+    def da(g): san(g,'#8cc665','#6f9a4a'); box(g,(.80,.80,.62),(0,0,.30),'#9fb0b8',bv=.16,rough=.8); box(g,(.52,.5,.22),(.05,.04,.66),'#b7c6cc',bv=.1,rough=.8); g.put('bush0',(-.26,-.3,.0),.4,.20)
+    anh('tuong1',da)
+    def cay(g): san(g,'#8cc665','#6f9a4a'); g.put('tree1',(0,0,0),.6,.135)
+    anh('tuong2',cay)
+    def thung(g): san(g,'#8cc665','#6f9a4a'); box(g,(.66,.66,.60),(0,0,.31),'#d9964a',bv=.05); [box(g,(.70,.70,.08),(0,0,z),'#a8692c',bv=.03) for z in(.06,.56)]; box(g,(.09,.70,.52),(0,0,.31),'#a8692c',bv=.03); box(g,(.70,.09,.52),(0,0,.31),'#a8692c',bv=.03)
+    anh('tuong3',thung)
+    def co_(g): cyl(g,.16,.06,(0,0,.03),'#fff6e2'); cyl(g,.025,.95,(0,0,.5),'#a8744a'); box(g,(.42,.03,.28),(.22,0,.80),'#ff5d5d',bv=.02); cyl(g,.05,.05,(0,0,.98),'#ffc53d')
+    anh('co',co_)
+    def pin(g): cyl(g,.15,.36,(0,0,.30),'#2fc27a',bv=.04); cyl(g,.155,.12,(0,0,.17),'#1b7a4b',bv=.02); cyl(g,.07,.07,(0,0,.51),'#f1f4f8'); tor(g,.24,.02,(0,0,.06),'#ffe27a')
+    anh('pin',pin)
+    def may(ok):
+        def f(g):
+            box(g,(.6,.44,.42),(0,0,.24),'#5a8fe0' if ok else '#8b8f9c',bv=.07); box(g,(.36,.03,.2),(-.02,-.225,.28),'#a8f0c6' if ok else '#3a3040',bv=.02,em=.9 if ok else 0); cyl(g,.08,.22,(.17,.05,.54),'#d5dbe8'); ball(g,.075,(-.18,.02,.50),'#4cc38a' if ok else '#ff4d4d',em=1.2)
+            if not ok: [ball(g,r,(.17+x,.05,z),'#6b6675') for x,z,r in((0,.74,.08),(.07,.86,.10),(-.03,.99,.07))]; box(g,(.3,.02,.05),(.05,-.24,.12),'#ff8a3d',rot=(0,.6,0),bv=.01)
+        return f
+    anh('may0',may(0)); anh('may1',may(1))
+    def nut(on):
+        def f(g): cyl(g,.27,.10,(0,0,.05),'#59607a'); cyl(g,.18,.06 if on else .16,(0,0,.12 if on else .16),'#4cc38a' if on else '#ff5d5d',bv=.03,em=.8 if on else .1)
+        return f
+    anh('nut0',nut(0)); anh('nut1',nut(1))
+    def cua(mo):
+        def f(g):
+            for q in(-1,1): box(g,(.14,.14,.86),(0,q*.40,.43),'#8a5a34',bv=.03)
+            box(g,(.18,.98,.13),(0,0,.90),'#a8692c',bv=.04)
+            if mo: cyl(g,.05,.03,(.1,0,.90),'#4cc38a',rot=(0,X,0),em=1.5)
+            else: [box(g,(.06,.10,.74),(0,y,.42),'#e2604a',bv=.02) for y in(-.26,-.09,.09,.26)]; cyl(g,.05,.03,(.1,0,.90),'#ff4d4d',rot=(0,X,0),em=1.5)
+        return f
+    anh('cua0',cua(0)); anh('cua1',cua(1))
+    for h,z in((0,math.pi),(1,X),(2,0),(3,-X)): anh(f'robot{h}',lambda g:pet(g,'robot',(0,0,.0),z,1.02))
 print('HET',flush=True)

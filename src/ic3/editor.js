@@ -754,13 +754,13 @@ function drawReview() {
 let OFFCAT = null;
 async function officeCatalog() {
   if (OFFCAT) return OFFCAT;
-  for (const f of ['exercises-vi', 'exercises-word', 'exercises-word-pro', 'exercises-excel', 'exercises-excel-pro', 'exercises-ppt', 'exercises-ppt-pro', 'exercises-more', 'office-path']) {
+  for (const f of ['exercises-vi', 'exercises-word', 'exercises-word-pro', 'exercises-excel', 'exercises-excel-pro', 'exercises-ppt', 'exercises-ppt-pro', 'exercises-more', 'exercises-duan', 'office-path']) {
     if (document.querySelector(`script[data-off="${f}"]`)) continue;
     await new Promise((ok) => { const sc = document.createElement('script'); sc.src = `../office/${f}.js`; sc.dataset.off = f; sc.onload = sc.onerror = ok; document.head.appendChild(sc); });
   }
   const dummy = () => ({}), loc = (l) => (window.OfficeLang ? OfficeLang.localize(l) : l);
   try {
-    OFFCAT = { word: loc([...WORD_EXERCISES(), ...WORD_EXERCISES_PRO(), ...WORD_EXERCISES_MORE()]), excel: loc([...EXCEL_EXERCISES(), ...EXCEL_EXERCISES_PRO(), ...EXCEL_EXERCISES_MORE()]), ppt: loc([...PPT_EXERCISES(dummy), ...PPT_EXERCISES_PRO(dummy), ...PPT_EXERCISES_MORE(dummy)]) };
+    OFFCAT = { word: loc([...WORD_EXERCISES(), ...WORD_EXERCISES_PRO(), ...WORD_EXERCISES_MORE(), ...DUAN_WORD()]), excel: loc([...EXCEL_EXERCISES(), ...EXCEL_EXERCISES_PRO(), ...EXCEL_EXERCISES_MORE(), ...DUAN_EXCEL()]), ppt: loc([...PPT_EXERCISES(dummy), ...PPT_EXERCISES_PRO(dummy), ...PPT_EXERCISES_MORE(dummy), ...DUAN_PPT(dummy)]) };
   } catch (e) { console.warn(e); OFFCAT = { word: [], excel: [], ppt: [] }; }
   return OFFCAT;
 }

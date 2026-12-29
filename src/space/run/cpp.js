@@ -8,17 +8,19 @@ export class CppRunner {
   }
   call(msg) { const id = ++this.seq; return new Promise((res) => { this.waiting.set(id, res); this.cw.postMessage({ ...msg, id }); }); }
   warm() { if (!this.warmP) this.warmP = this.call({ type: 'warm' }).then(() => (this.ready = true)); return this.warmP; }
-  async compile(code) {
-    if (this.cache.has(code)) return this.cache.get(code);
-    const r = await this.call({ type: 'compile', code }); this.ready = true;
+  async compile(code, tep) {
+    const kh = tep ? code + JSON.stringify(tep) : code; if (this.cache.has(kh)) return this.cache.get(kh);
+    let t; const r = await Promise.race([this.call({ type: 'compile', code, tep }), new Promise((ok) => (t = setTimeout(() => ok(null), 90000)))]); clearTimeout(t);
+    if (!r) { this.cw.terminate(); this.ready = false; this.warmP = null; this.spawnCompiler(); return { ok: false, diag: 'Biên dịch quá 90 giây nên đã dừng. Em thử lại nhé.', ms: 90000 }; }
+    this.ready = true;
     const v = { ok: r.ok, wasm: r.wasm, diag: clean(r.diag || ''), ms: r.ms };
-    this.cache.clear(); this.cache.set(code, v); // chỉ giữ bản gần nhất
+    this.cache.clear(); this.cache.set(kh, v); // chỉ giữ bản gần nhất
     return v;
   }
-  async run(code, stdin = '', { timeoutMs = 8000, onOut } = {}) {
+  async run(code, stdin = '', { timeoutMs = 8000, onOut, tep } = {}) {
     this.stop();
     const token = (this.token = {});
-    const c = await this.compile(code);
+    const c = await this.compile(code, tep);
     if (token !== this.token) return { ok: false, out: '', err: '', error: 'Đã dừng.', ms: 0, stopped: true };
     if (!c.ok) return { ok: false, out: '', err: c.diag, error: c.diag || 'Biên dịch thất bại', ms: c.ms, compile: true };
     if (c.diag && onOut) onOut(c.diag + '\n', 'warn');

@@ -65,6 +65,9 @@ const ICONS = (() => {
     legend: ro(3, 5, 18, 14, D, 1) + r(6, 9, 3, 3, B, 0) + r(6, 14, 3, 3, '#ed7d31', 0) + s('M11 10.5h7 M11 15.5h7', GR), charttitle: ro(3, 3, 18, 18, D, 1) + r(6, 6, 12, 2.5, B, .5) + r(6, 13, 2.5, 5, GR, 0) + r(11, 11, 2.5, 7, GR, 0), trash: s('M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13', D),
     changechart: r(4, 12, 3.5, 8, B, 0) + r(10, 6, 3.5, 14, '#ed7d31', 0) + s('M17 5a4 4 0 0 1 3 4 M20 9l1-2 M20 9l-2-1', D),
     save: ro(4, 4, 16, 16, W, 2) + r(7, 4, 10, 5, W, 0) + r(8, 13, 8, 7, W, 0), undo: s('M9 6L4 11l5 5 M4 11h10a6 6 0 0 1 0 12', W, 1.8), redo: s('M15 6l5 5-5 5 M20 11H10a6 6 0 0 0 0 12', W, 1.8),
+    filter: f('M4 4h16l-6.2 7.4V19l-3.6 2v-9.600z', B), datavalid: ro(3, 4, 13, 16, D, 1) + s('M6 9l1.500 1.500L10 8 M6 15l1.500 1.500L10 14 M12 9.500h2 M12 15.500h2', G) + `<circle cx="18" cy="17" r="4.5" fill="${R}"/>` + s('M16 19l4-4', W, 1.4),
+    refresh: s('M5 11a7 7 0 0 1 12-4l2 2 M19 4v5h-5 M19 13a7 7 0 0 1-12 4l-2-2 M5 20v-5h5', G, 1.8), pivot: ro(3, 3, 18, 18, D, 1) + r(3, 3, 18, 5, B, 1) + r(3, 3, 5, 18, L, 1) + s('M8 13h13 M8 17h13 M13 8v13', GR, 1) + s('M11 16l3-3 3 3', G, 1.6),
+    slidelink: ro(3, 5, 12, 9, D, 1) + ro(9, 11, 12, 9, B, 1, W) + s('M12 15.500h5 M15 13.500l2 2-2 2', B),
     // 1.77: thêm cho ribbon giống Office thật
     multilevel: t(5, 8, '1', D, 6) + s('M8 6h12', D) + t(8, 14, 'a', B, 6) + s('M11 12h9', D) + t(11, 20, 'i', D, 6) + s('M14 18h6', D),
     texteffect: t(12, 18, 'A', W, 17, 700) + `<text x="12" y="18" fill="none" stroke="${B}" stroke-width="1.3" font-size="17" font-weight="700" font-family="Segoe UI, Arial" text-anchor="middle">A</text>`,

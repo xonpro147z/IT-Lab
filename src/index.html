@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:">
 <title>IT Island – Khám phá</title>
-<script>{ const h = new Date().getHours() + new Date().getMinutes() / 60; document.documentElement.dataset.sky = h >= 5 && h < 16 ? 'sang' : h >= 16 && h < 18.5 ? 'chieu' : 'toi'; }
+<script src="ui/nen.js"></script>
+<script>{ const h = new Date().getHours() + new Date().getMinutes() / 60; document.documentElement.dataset.sky = Nen.dang() === 'dark' ? 'toi' : h >= 5 && h < 16 ? 'sang' : h >= 16 && h < 18.5 ? 'chieu' : 'toi'; }
 try { if (window.desktop && !sessionStorage.getItem('thl.ic3.me') && !sessionStorage.getItem('thl.guest')) location.replace('login.html'); } catch {}</script>
 <link rel="stylesheet" href="ds/components.css">
+<link rel="stylesheet" href="ui/byte.css">
 <link rel="stylesheet" href="ui/home.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
@@ -18,12 +20,14 @@ try { if (window.desktop && !sessionStorage.getItem('thl.ic3.me') && !sessionSto
   <nav class="ds-nav" aria-label="Điều hướng chính">
     <a href="#top" aria-current="page"><i data-ic="compass"></i>Khám phá</a>
     <a data-nav="ic3/world/world.html" href="ic3/world/world.html"><i data-ic="island"></i>Đảo 3D</a>
-    <a href="#hoc"><i data-ic="book"></i>Phòng học</a>
+    <a data-nav="duan/duan.html" href="duan/duan.html"><i data-ic="rocket"></i>Dự án</a>
+    <a data-nav="duan/duan.html#cua-em" href="duan/duan.html#cua-em"><i data-ic="briefcase"></i>Góc của em</a>
     <a data-nav="career/career.html#me" href="career/career.html#me"><i data-ic="medal"></i>Thành tích</a>
   </nav>
   <span class="grow"></span>
   <label class="ds-search"><i data-ic="search"></i><input class="ds-input" id="find" type="search" placeholder="Tìm phòng học…" aria-label="Tìm phòng học"></label>
   <span class="net wait" id="netPill" role="status" aria-live="polite"><i></i><span>Đang kiểm tra kết nối…</span></span>
+  <button class="ds-btn ghost icon" id="btnNen" aria-label="Giao diện sáng, tối và chế độ nhẹ" title="Giao diện sáng, tối và chế độ nhẹ"><i data-ic="sun"></i></button>
   <button class="ds-btn ghost icon" id="btnUpdate" aria-label="Kiểm tra cập nhật" title="Kiểm tra phiên bản mới và kiến thức mới"><i data-ic="download"></i><b id="updDot"></b></button>
   <button class="ds-btn ghost icon" id="btnOut" aria-label="Đăng xuất" title="Đăng xuất để bạn khác dùng máy"><i data-ic="logout"></i></button>
   <span id="who"><input class="ds-input" id="studentName" placeholder="Họ tên học sinh" aria-label="Họ tên học sinh"></span>
@@ -46,6 +50,14 @@ try { if (window.desktop && !sessionStorage.getItem('thl.ic3.me') && !sessionSto
     <div class="paper todo" id="todoBox"></div>
   </section>
 
+  <section class="ds-container bando" id="bando" aria-labelledby="bdT">
+    <h2 id="bdT">Em muốn ghé hòn đảo nào?</h2>
+    <svg class="loi" viewBox="0 0 1200 1130" preserveAspectRatio="none" aria-hidden="true"><path d="M190 200C330 80 420 300 600 190S880 80 1010 190M1000 210C960 320 830 280 815 400S900 520 1010 530C860 620 720 470 560 560S330 630 200 540M210 560C330 590 395 640 385 720S310 860 200 880C340 960 470 830 580 900S850 800 1010 890"/></svg>
+    <ul id="dao9"></ul>
+  </section>
+
+  <section class="ds-container gan" id="ganBox" aria-label="Thử thách và sản phẩm gần đây"></section>
+
   <section class="ds-container ds-section" id="xephang" hidden>
     <div class="ds-section-head"><div><h2>Bảng xếp hạng</h2><p id="rkSub"></p></div>
       <div class="rkt"><div class="seg" role="group" aria-label="Phạm vi"><button data-rk="cls" aria-pressed="true">Lớp em</button><button data-rk="school" aria-pressed="false">Cả trường</button></div><div class="seg" role="group" aria-label="Thời gian"><button data-rk="week" aria-pressed="true">Tuần này</button><button data-rk="all" aria-pressed="false">Tất cả</button></div></div></div>
@@ -53,7 +65,7 @@ try { if (window.desktop && !sessionStorage.getItem('thl.ic3.me') && !sessionSto
   </section>
 
   <section class="ds-container ds-section" id="hoc">
-    <div class="ds-section-head"><div><h2>Em muốn ghé hòn đảo nào?</h2><p>19 phòng học, dùng được cả khi không có mạng.</p></div><button class="ds-btn secondary" id="allZones" data-z="all" aria-pressed="true">Xem tất cả phòng</button></div>
+    <div class="ds-section-head"><div><h2>Tất cả phòng học</h2><p>19 phòng, dùng được cả khi không có mạng.</p></div><button class="ds-btn secondary" id="allZones" data-z="all" aria-pressed="true">Xem tất cả phòng</button></div>
     <div class="zones" id="zones" role="group" aria-label="Lọc theo khu"></div>
     <div id="rooms"></div>
     <div class="ds-empty" id="none" hidden><h3>Không tìm thấy phòng nào</h3><p>Thử từ khác, ví dụ “word”, “python”, “mật khẩu”.</p><button class="ds-btn secondary" id="clearFind">Xem tất cả phòng</button></div>

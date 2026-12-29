@@ -1,3 +1,15 @@
+# Bảng việc 2.25.0
+| Mã | AI | Việc | Trạng thái |
+|---|---|---|---|
+| X-30 | Codex | Rà trang chủ, Lập trình, Office, Scratch của 2.24.3 | DONE, 8 lỗi |
+| G-30 | Gemini | Bố cục chín đảo, màu, chuyển động | DONE |
+| C-30 | Claude | Dự án, Robot, trang chủ, Scratch, Office, kiểm thử | DONE |
+| C-31 | Claude | Đưa các phòng còn lại và trang Giáo viên về cùng hệ thiết kế | TODO |
+| C-32 | Claude | Giao dự án Scratch và Lập trình, thầy cô duyệt sản phẩm nổi bật | TODO |
+| X-31 | Codex | Đọc lại mã 2.25.0 | TODO, chờ có trong `~/IT-Lab` |
+| P-30 | ChatGPT | Phê bình lời hướng dẫn 97 dự án với học sinh lớp 3 đến 6 | MANUAL_HANDOFF_REQUIRED |
+
+---
 # Bảng việc 2.24.0
 | Mã | AI | Việc | Trạng thái |
 |---|---|---|---|

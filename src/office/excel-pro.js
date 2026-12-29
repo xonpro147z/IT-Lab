@@ -5,12 +5,12 @@ const XP = (() => {
   const FLAGS = {};
   let loading = false;
   const blank = () => ({ cells: {}, merges: [], cond: [], charts: [], tables: [], colW: Array(COLS).fill(DEFW) });
-  const sheetData = () => JSON.parse(JSON.stringify({ cells: S.cells, merges: S.merges, cond: S.cond, charts: S.charts, tables: S.tables || [], colW: S.colW }));
+  const sheetData = () => JSON.parse(JSON.stringify({ cells: S.cells, merges: S.merges, cond: S.cond, charts: S.charts, tables: S.tables || [], colW: S.colW, filter: S.filter || null, valid: S.valid || [], pivots: S.pivots || [] }));
   const cur = () => BK.sheets[BK.active];
   function putSheetData(d) {
     loading = true;
     d = d || blank();
-    S.cells = JSON.parse(JSON.stringify(d.cells || {})); S.merges = d.merges || []; S.cond = d.cond || []; S.charts = d.charts || []; S.tables = d.tables || []; S.colW = (d.colW || Array(COLS).fill(DEFW)).slice();
+    S.cells = JSON.parse(JSON.stringify(d.cells || {})); S.merges = d.merges || []; S.cond = d.cond || []; S.charts = d.charts || []; S.tables = d.tables || []; S.filter = d.filter || null; S.valid = d.valid || []; S.pivots = d.pivots || []; S.colW = (d.colW || Array(COLS).fill(DEFW)).slice();
     undoStack.length = 0; redoStack.length = 0; selChart = null; $('#tabChart').hidden = true;
     buildGrid(); renderAll(); select(0, 0);
     loading = false;
@@ -411,6 +411,7 @@ XP.buildRibbon();
 loadBook(null);
 if (typeof EXCEL_EXERCISES_PRO === 'function') runner.exercises.push(...EXCEL_EXERCISES_PRO());
 if (typeof EXCEL_EXERCISES_MORE === 'function') runner.exercises.push(...EXCEL_EXERCISES_MORE());
+if (typeof DUAN_EXCEL === 'function') runner.exercises.push(...DUAN_EXCEL());
 if (typeof OfficeX !== 'undefined') runner.exercises.push(...OfficeX.custom('excel'));
 Object.assign(api, {
   XP, get FILE() { return Office.FILE; },

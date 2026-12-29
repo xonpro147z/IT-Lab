@@ -4,6 +4,8 @@ import { levelInfo } from '../ic3/levels.js';
 import { platesOf, plateNeed, PLATES } from '../ic3/world/turtle.js';
 import { appIcon } from './appicons.js';
 import { push } from './bag.js';
+import { byteSVG } from '../ic3/learn/byte.js';
+import { BADGES } from '../ic3/badges.js';
 
 const $ = (id) => document.getElementById(id), { DS } = window; // Progress: biến toàn cục của common.js
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -24,9 +26,11 @@ const quests = () => { const st = me && window.THLXP && THLXP.state && THLXP.sta
 
 // ---- tiến độ từng phòng: [đã xong, tổng] ----
 const cnt = (k) => Object.keys(get(k, {}).done || {}).length;
-const P = { pc: [Progress.doneCount('pc'), 4], space: [cnt('thl.space'), 31], scratch: [cnt('thl.scratch'), 9], net: [cnt('thl.net'), 9], w: [Progress.doneCount('word'), 17], x: [Progress.doneCount('excel'), 13], p: [Progress.doneCount('ppt'), 11] };
+const P = { pc: [Progress.doneCount('pc'), 4], space: [cnt('thl.space'), 43], scratch: [cnt('thl.scratch'), 11], net: [cnt('thl.net'), 9], w: [Progress.doneCount('word'), 17], x: [Progress.doneCount('excel'), 13], p: [Progress.doneCount('ppt'), 11] };
 { const sf = get('thl.safe', {}); P.safe = [Object.keys((sf.pass || {}).done || {}).length + ((sf.priv || {}).done ? 1 : 0) + Object.keys((sf.mail || {}).ans || {}).length + Object.keys((sf.cases || {}).ans || {}).length, 22]; }
 { const q = Progress.get('explore', 'quiz'); if (q) P.quiz = [q.score, q.max]; }
+const DU = get('thl.duan', {}), RB = get('thl.robot', {}), duX = (...a) => Object.values(DU).filter((d) => d.fin && a.includes(d.app)).length, duDo = (...a) => Object.entries(DU).filter(([, d]) => !d.fin && d.x && a.includes(d.app)).sort((x, y) => y[1].at - x[1].at)[0];
+const APPS = { python: 'space/space.html#/d/', web: 'space/space.html#/d/', cpp: 'space/space.html#/d/', word: 'office/word.html?ex=', excel: 'office/excel.html?ex=', ppt: 'office/powerpoint.html?ex=', scratch: 'scratch/scratch.html#du-an-' }, TENAPP = { python: 'Python', web: 'Web', cpp: 'C++', word: 'Word', excel: 'Excel', ppt: 'PowerPoint', scratch: 'Scratch' };
 const tbw = Math.max(0, ...Object.values(get('thl.type.pb', {})).map((x) => (x && x.wpm) || 0));
 
 // ---- các khu và phòng: [ảnh bìa, đường dẫn, tên, mô tả, tiến độ | ghi chú, từ khoá tìm] ----
@@ -38,8 +42,8 @@ const ZONES = [
     ['network', 'network/network.html', 'Phòng Mạng', 'Nối máy tính, switch, router rồi nhìn từng gói tin chạy.', 'net', 'internet wifi packet tracer'],
   ]],
   ['code', 'Lập trình', '#dcd2ff', [
-    ['space', 'space/space.html', 'Space', 'Python, HTML/CSS/JS và C++ với thử thách chia cấp độ.', 'space', 'code vs code web'],
-    ['scratch', 'scratch/scratch.html', 'Scratch 3', 'Lập trình kéo thả. Bấm Kiểm tra, máy tự chạy và chấm bài.', 'scratch', 'keo tha khoi lenh'],
+    ['space', 'space/space.html', 'Phòng Lập trình', 'Python, web, C++, JavaScript và SQL với 43 thử thách và 34 dự án.', 'space', 'code vs code web'],
+    ['scratch', 'scratch/scratch.html', 'Xưởng Scratch', '31 dự án có Byte hướng dẫn và 11 thử thách máy tự chấm.', 'scratch', 'keo tha khoi lenh'],
     ['python', 'space/space.html#/play/python', 'Sân chơi Python', 'Viết code tự do, vẽ hoa vẽ sao bằng chú rùa turtle.', 'Tự do', 'turtle'],
   ]],
   ['office', 'Tin học văn phòng', '#cbe0ff', [
@@ -94,18 +98,19 @@ function drawMe() {
   const L = levelInfo(me.xp || 0), pc = L.max ? 100 : Math.round((L.cur / L.need) * 100);
   if (Progress.student() !== me.name) Progress.setStudent(me.name); // các phòng ghi tên đúng em đang đăng nhập
   $('meBox').innerHTML = `<div><h3>${esc(me.name)}</h3><p>${[me.class && 'Lớp ' + me.class, me.school].filter(Boolean).map(esc).join(', ')}</p></div>
-    <div class="lv"><div class="ds-ring" style="--v:${pc}" data-label="${L.lv}" role="img" aria-label="Cấp ${L.lv}"></div><div><b>Cấp ${L.lv} · ${esc(L.title)}</b>${bar(pc / 100)}<span class="ds-caption ds-num">${L.max ? 'Đã đạt cấp cao nhất' : `${L.cur}/${L.need} XP tới cấp ${L.lv + 1}`} · tổng ${me.xp || 0} XP</span></div></div>`;
+    <div class="lv"><div class="ds-ring" style="--v:${pc}" data-label="${L.lv}" role="img" aria-label="Cấp ${L.lv}"></div><div><b>Cấp ${L.lv} · ${esc(L.title)}</b>${bar(pc / 100)}<span class="ds-caption ds-num">${L.max ? 'Đã đạt cấp cao nhất' : `${L.cur}/${L.need} XP tới cấp ${L.lv + 1}`} · tổng ${me.xp || 0} XP</span></div></div>${(() => { const c = get('thl.eco', {})[key]; return `${c && c.t ? `<a class="xu" ${nav(WORLD)}><i></i><b class="ds-num">${(+c.bal || 0).toLocaleString('vi')}</b> IT Coin</a>` : ''}`; })()}`;
   $('who').innerHTML = `<span class="mechip"><span class="ds-avatar" style="--sz:36px">${esc(me.name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase())}</span><span>${esc(me.name.trim().split(/\s+/).pop())}<small>Cấp ${L.lv}</small></span></span>`;
 }
 
 // ---- việc của em: bài thầy cô giao (có hạn lên đầu) + tiếp tục phòng đang học ----
 let TODO = [];
-async function drawTodo() {
-  const box = $('todoBox'), rows = [], today = localDay(), best = (me && me.best) || {};
-  let sets = [];
-  if (api && api.sets) try { sets = ((await Promise.race([api.sets(), new Promise((r) => setTimeout(() => r({ sets: [] }), 5000))])).sets || []).filter((s) => s.kind !== 'lesson'); } catch {}
+async function drawTodo(lai) {
+  const box = $('todoBox'), rows = [], today = localDay(), best = (me && me.best) || {}; let sets = lai || null, cho = null;
+  if (!lai && api && api.sets) { cho = api.sets().then((r) => (r && r.sets) || null, () => null); sets = await Promise.race([cho, new Promise((r) => setTimeout(() => r(null), 5000))]); }
+  const moi = !!sets; if (!sets && cho) cho.then((L) => L && drawTodo(L)); // mạng chậm: tạm dùng bài đã nhận lần trước, có bản mới thì vẽ lại
+  sets = (sets || get('thl.office.asg', [])).filter((s) => s.kind !== 'lesson');
   drawNotices(sets.filter((s) => s.kind === 'notice')); sets = sets.filter((s) => s.kind !== 'notice');
-  const off = sets.filter((s) => s.kind === 'office'); if (api && api.sets) try { localStorage.setItem('thl.office.asg', JSON.stringify(off)); } catch {}
+  const off = sets.filter((s) => s.kind === 'office'); if (moi) try { localStorage.setItem('thl.office.asg', JSON.stringify(off)); } catch {}
   const prog = get('thl.progress', {}), ofDone = (s) => [...(s.office || []), ...(s.officeCustom || []).map((d) => ({ app: d.app, id: 'c_' + String(d.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 24) }))].every((x) => { const r = (prog[x.app] || {})[x.id]; return r && r.score === r.max; });
   const undone = (s) => (s.kind === 'office' ? !ofDone(s) : !(('T-' + s.id) in best));
   TODO = sets.filter(undone);
@@ -113,11 +118,13 @@ async function drawTodo() {
   for (const s of sets.filter(undone).slice(0, 3)) {
     const d = s.due ? Math.round((new Date(s.due) - new Date(today)) / 864e5) : null, of = s.kind === 'office';
     const tag = d === null ? '<span class="ds-badge primary">Mới</span>' : d < 0 ? '<span class="ds-badge danger">Quá hạn</span>' : `<span class="ds-badge ${d <= 2 ? 'warn' : ''}">${d === 0 ? 'Hạn hôm nay' : d === 1 ? 'Hạn ngày mai' : 'Hạn ' + s.due.split('-').reverse().slice(0, 2).join('/')}</span>`;
-    rows.push(`<a class="todo-i" ${nav(of ? 'office/practice.html#giao' : 'ic3/ic3.html')}>${ic(of ? 'briefcase' : 'edit')}<span class="t"><b>${esc(s.title)}</b><small>${of ? `Dự án Office thầy cô giao · ${(s.office || []).length + (s.officeCustom || []).length} dự án` : `Bài thầy cô giao · ${(s.qs || []).length} câu`}</small></span>${tag}</a>`);
+    rows.push(`<a class="todo-i" ${nav(of ? 'office/practice.html#giao' : 'ic3/ic3.html')}>${ic(of ? 'briefcase' : 'edit')}<span class="t"><b>${esc(s.title)}</b><small>${of ? `Dự án Office thầy cô giao, ${(s.office || []).length + (s.officeCustom || []).length} dự án` : `Bài thầy cô giao, ${(s.qs || []).length} câu`}</small></span>${tag}</a>`);
   }
-  const last = get('thl.last', null);
+  const dd = duDo(...Object.keys(APPS)), last = get('thl.last', null);
+  if (dd) rows.push(`<a class="todo-i" ${nav(APPS[dd[1].app] + dd[0])}>${ic('rocket')}<span class="t"><b>${esc(dd[1].ten || 'Dự án đang làm')}</b><small>Dự án ${TENAPP[dd[1].app]}, xong ${dd[1].x} trên ${dd[1].n} bước</small></span><span class="ds-badge">Làm tiếp</span></a>`);
   if (last && last.href && Date.now() - last.at < 30 * 864e5) rows.push(`<a class="todo-i" ${nav(last.href)}>${ic('clock')}<span class="t"><b>${esc(last.title)}</b><small>Phòng em mở gần nhất</small></span><span class="ds-badge">Học tiếp</span></a>`);
-  box.innerHTML = `<h3>Việc của em</h3>${rows.join('') || '<p class="ds-muted">Chưa có bài thầy cô giao. Chọn một phòng học bên dưới để bắt đầu nhé.</p>'}`;
+  const q = quests(); box.classList.toggle('hai', !!q);
+  box.innerHTML = `<div><h3>Việc của em</h3>${rows.join('') || '<p class="ds-muted">Chưa có bài thầy cô giao. Chọn một hòn đảo bên dưới để bắt đầu nhé.</p>'}</div>${q ? `<div><h3>Nhiệm vụ hôm nay</h3><ul class="nv">${q.map((x) => `<li class="${x.done ? 'x' : ''}"><i>${DS.icon(x.done ? 'check' : 'target', 16)}</i>${x.go && THLXP.link(x.go, 0) ? `<a ${nav(THLXP.link(x.go, 0))}>${esc(x.t)}</a>` : `<span>${esc(x.t)}</span>`}<small class="ds-num">${x.have}/${x.need}</small></li>`).join('')}</ul></div>` : ''}`;
   drawPlan();
 }
 
@@ -134,10 +141,11 @@ function drawPlan() {
   const today = localDay(); let p = null;
   const due = TODO.filter((s) => s.due).sort((a, b) => a.due.localeCompare(b.due))[0] || TODO[0];
   if (due) { const d = due.due ? Math.round((new Date(due.due) - new Date(today)) / 864e5) : null; p = { ic: due.kind === 'office' ? 'briefcase' : 'edit', t: due.title, why: d === null ? 'Bài thầy cô mới giao' : d < 0 ? 'Bài đã quá hạn, làm ngay nhé' : d === 0 ? 'Hết hạn hôm nay' : `Còn ${d} ngày là hết hạn`, nav: due.kind === 'office' ? 'office/practice.html#giao' : 'ic3/ic3.html', hot: d !== null && d <= 1 }; }
+  const dd = !p && duDo(...Object.keys(APPS)); if (dd) p = { t: `Làm tiếp ${dd[1].ten || 'dự án đang dở'}`, why: `Còn ${dd[1].n - dd[1].x} bước là xong sản phẩm`, nav: APPS[dd[1].app] + dd[0] };
   const q = !p && (quests() || []).find((x) => !x.done && x.go && THLXP.link(x.go, 0));
   if (q) p = { ic: 'target', t: q.t, why: `Nhiệm vụ hôm nay (${q.have}/${q.need}) · +${q.xp} XP`, nav: THLXP.link(q.go, 0) };
-  if (!p) { const z = ZONES.map((x) => [x, zoneP(x)]).filter((x) => x[1] !== null).sort((a, b) => a[1] - b[1])[0]; p = { ic: 'compass', t: `Thử khu ${z[0][1]}`, why: `Khu em làm ít nhất (${Math.round(z[1] * 100)}%)`, nav: z[0][3][0][1] }; }
-  $('planBox').innerHTML = `<a class="plan ${p.hot ? 'hot' : ''}" ${nav(p.nav)}><span class="ic">${DS.icon(p.ic, 24)}</span><span class="t"><small>Hôm nay em nên làm</small><b>${esc(p.t)}</b><small>${esc(p.why)}</small></span><span class="ds-btn light">Làm ngay${ic('arrowR', 16)}</span></a>`;
+  if (!p) p = Object.keys(DU).length ? { t: 'Chọn một dự án mới', why: 'Thư viện có 97 dự án, từ dễ đến khó', nav: 'duan/duan.html' } : { t: 'Dạy mèo Scratch bước đi', why: 'Dự án đầu tiên, chỉ có 4 bước', nav: 'scratch/scratch.html#du-an-sc-biet-di' };
+  $('planBox').innerHTML = `<div class="byte">${byteSVG(p.hot ? 'chi' : 'vay')}<a class="plan ${p.hot ? 'hot' : ''}" ${nav(p.nav)}><span class="t"><small>Byte gợi ý việc tiếp theo</small><b>${esc(p.t)}</b><small>${esc(p.why)}</small></span><span class="ds-btn light">Làm ngay</span></a></div>`;
 }
 
 // ---- bảng xếp hạng: chỉ các bạn cùng trường / cùng lớp theo tài khoản thầy cô cấp (rank.js; Firebase hoặc máy thầy cô) ----
@@ -170,7 +178,7 @@ document.querySelector('.rkt').onclick = (e) => { const b = e.target.closest('[d
 let zone = 'all';
 function drawRooms() {
   const room = ([img, href, t, d, p], c) => { const g = P[p], full = g && g[0] >= g[1]; return `<a class="room" ${nav(href)}><div class="art" style="--c:${c}"><img src="ds/shots/${img}.jpg" alt="" loading="lazy"></div><div class="tx"><h4>${t}</h4><p>${d}</p><div class="pg">${g ? `${bar(g[0] / g[1], full ? 'ok' : '')}<span class="ds-num ${full ? 'done' : ''}">${full ? 'Đã xong' : g[0] + '/' + g[1]}</span>` : `<span>${p === 'quiz' ? 'Chưa làm đố vui' : esc(p)}</span>`}</div></div></a>`; };
-  $('zones').innerHTML = ZONES.map((z) => { const p = zoneP(z); return `<button data-z="${z[0]}" aria-pressed="false"><img src="ui/sky/khu-${z[0]}.webp" alt=""><b>${z[1]}</b><small>${p === null ? z[3].length + ' phòng' : `Đã xong ${Math.round(p * 100)}%`}</small></button>`; }).join('');
+  $('zones').innerHTML = ZONES.map((z) => `<button data-z="${z[0]}" aria-pressed="false">${z[1]}</button>`).join('');
   $('rooms').innerHTML = ZONES.map((z) => `<section class="zone" data-zone="${z[0]}"><header><h3>${z[1]}</h3></header>${z[0] === 'office' ? officeRow() : ''}<div class="rg">${z[3].map((r) => room(r, z[2])).join('')}</div></section>`).join('');
   $('zones').onclick = $('allZones').onclick = (e) => { const b = e.target.closest('[data-z]'); if (b) { zone = b.dataset.z === zone ? 'all' : b.dataset.z; filter(); } };
 }
@@ -192,7 +200,35 @@ function officeRow() {
     return `<a class="offr" ${nav('office/practice.html' + h)}>${appIcon(a, 30)}<span class="t"><b>Lộ trình ${n}</b><small>${['Chưa có huy chương', 'Huy chương Đồng', 'Huy chương Bạc', 'Huy chương Vàng'][t]}${best ? ` · MOS ${best}` : ''}</small></span><span class="md" aria-hidden="true">${[1, 2, 3].map((k) => `<i class="${k <= t ? 'on' : ''}">${DS.icon('medal', 14)}</i>`).join('')}</span></a>`; }).join('')}</div>`;
 }
 
-drawHello(); drawMe(); drawRooms(); drawTodo(); loadRank();
+// ---- chín hòn đảo: [mã, ảnh, tên, mô tả, đường dẫn, đã xong, tổng, việc tiếp theo, đường dẫn việc đó] ----
+function drawIsles() {
+  const viec = (apps, id, ten) => { const d = duDo(...apps); return d ? [`Làm tiếp: ${d[1].ten || 'dự án đang dở'}`, APPS[d[1].app] + d[0]] : DU[id] && DU[id].fin ? ['Chọn dự án tiếp theo', 'duan/duan.html#' + apps[0]] : [`Bắt đầu: ${ten}`, APPS[apps[0]] + id]; };
+  const sao = Object.values(RB).reduce((a, x) => a + (x.s ? 1 : 0), 0), dung = (me && me.st && me.st.correct) || 0, hh = me ? BADGES.filter((b) => (me.badges || {})[b.id]).length : 0, sum = (L) => L.reduce((a, k) => a + Math.min(...P[k]), 0);
+  const D = [
+    ['ic3', 'ic3', 'Đảo IC3', 'Bài học và câu hỏi thi quốc tế', 'ic3/ic3.html', platesOf(dung), PLATES, 'Ôn một lượt 10 câu', 'ic3/ic3.html', 'tấm mai'],
+    ['lab', 'lab', 'Phòng Lập trình', 'Python, C++, web, SQL và robot phiêu lưu', 'space/space.html', duX('python', 'cpp', 'web') + cnt('thl.space') + sao, 97, ...viec(['python', 'web', 'cpp'], 'py-may-tinh-bo-tui', 'Máy tính bỏ túi'), 'bài'],
+    ['office', 'office', 'Học viện Office', 'Word, Excel, PowerPoint qua sản phẩm thật', 'office/practice.html', duX('word', 'excel', 'ppt'), 32, ...viec(['word', 'excel', 'ppt'], 'dw-thoi-khoa-bieu', 'Thời khoá biểu'), 'dự án'],
+    ['scratch', 'code', 'Xưởng Scratch', 'Kéo khối làm trò chơi, phim hoạt hình', 'scratch/scratch.html', duX('scratch'), 31, ...viec(['scratch'], 'sc-biet-di', 'Nhân vật biết đi'), 'dự án'],
+    ['hw', 'hw', 'Xưởng Phần cứng', 'Lắp máy tính và nối mạng 3D', 'pcbuild/pcbuild.html', sum(['pc', 'net']), 13, 'Lắp một bộ máy', 'pcbuild/pcbuild.html#practice', 'bài'],
+    ['arcade', 'arcade', 'Khu trò chơi', 'Thi cùng cả lớp trên Đảo 3D', WORLD + '?go=arena', null, 0, 'Vào Đấu trường', WORLD + '?go=arena', ''],
+    ['know', 'know', 'Thư viện', 'Bách khoa Tin học và an toàn số', 'wiki/wiki.html', Math.min(...P.safe), 22, 'Đọc một bài ngắn', 'wiki/wiki.html', 'bài an toàn số'],
+    ['cup', 'cup', 'Tháp Thành tích', 'Huy hiệu và hồ sơ năng lực', 'career/career.html#me', hh, BADGES.length, 'Xem hồ sơ của em', 'career/career.html#me', 'huy hiệu'],
+    ['desk', 'desk', 'Góc của em', 'Mọi sản phẩm em đã làm ra', 'duan/duan.html#cua-em', null, 0, duX(...Object.keys(APPS)) ? `Xem ${duX(...Object.keys(APPS))} sản phẩm` : 'Bày sản phẩm đầu tiên', 'duan/duan.html#cua-em', ''],
+  ];
+  $('dao9').innerHTML = D.map(([id, img, t, d, href, x, n, v, vh, dv]) => `<li class="d-${id}"><a class="anh" ${nav(href)} tabindex="-1" aria-hidden="true"><img src="ui/sky/khu-${img}.webp" alt="" loading="lazy" width="440" height="440"></a><div><h3><a ${nav(href)}>${t}</a></h3><p>${d}</p>${n && x !== null ? `<div class="tdo" role="img" aria-label="${x} trên ${n} ${dv}"><i style="--v:${Math.min(100, (x / n) * 100)}%"></i></div><small>${x}/${n} ${dv}</small>` : ''}<a class="di" ${nav(vh)}>${esc(v)}</a></div></li>`).join('');
+}
+// ---- thử thách trong ngày (cả trường cùng một bài, chọn theo ngày), sản phẩm và huy hiệu gần đây ----
+const THU = [['Robot vượt màn Hành lang dài', 'robot/robot.html#/r04', () => RB.r04], ['Viết chương trình kiểm tra chẵn lẻ', 'space/space.html#/c/py-chan-le', () => 'py-chan-le'], ['Cho Mèo nhảy múa trong Scratch', 'scratch/scratch.html#sc-nhay-mua', () => 'sc-nhay-mua'], ['Tìm số nguyên tố', 'space/space.html#/c/py-so-nguyen-to', () => 'py-so-nguyen-to'], ['Robot nhặt pin có điều kiện', 'robot/robot.html#/r08', () => RB.r08], ['Đếm từ trong một câu bằng JavaScript', 'space/space.html#/c/js-dem-tu', () => 'js-dem-tu'], ['Đếm ngược trong Scratch', 'scratch/scratch.html#sc-dem-nguoc', () => 'sc-dem-nguoc'], ['Xếp hạng học sinh bằng SQL', 'space/space.html#/c/sql-sap-xep', () => 'sql-sap-xep'], ['Robot mở cửa bằng công tắc', 'robot/robot.html#/r10', () => RB.r10], ['Tính tổng các chữ số bằng C++', 'space/space.html#/c/cpp-tong-chu-so', () => 'cpp-tong-chu-so'], ['Làm thẻ giới thiệu bằng HTML', 'space/space.html#/c/web-the-card', () => 'web-the-card']];
+function drawRecent() {
+  const [t, h, f] = THU[Math.floor(Date.parse(localDay()) / 864e5) % THU.length], r = f(), xong = typeof r === 'string' ? (get('thl.space', {}).done || {})[r] || (get('thl.scratch', {}).done || {})[r] : r && r.s, G = Object.entries(DU).filter(([, d]) => d.x || d.fin).sort((a, b) => b[1].at - a[1].at).slice(0, 4), H = me ? BADGES.filter((b) => (me.badges || {})[b.id]).sort((a, b) => me.badges[b.id] - me.badges[a.id]).slice(0, 3) : [];
+  $('ganBox').innerHTML = `<div class="tt"><h2>Thử thách hôm nay</h2><p>${esc(t)}</p><a class="ds-btn lg go" ${nav(h)}>${xong ? 'Đã đạt, làm lại' : 'Nhận thử thách'}</a></div><div class="gd"><h2>Sản phẩm gần đây</h2>${G.length ? `<ul>${G.map(([id, d]) => `<li><a ${nav(APPS[d.app] + id)}><b>${esc(d.ten || TENAPP[d.app])}</b><small>${TENAPP[d.app]}, ${d.fin ? 'đã xong' : `bước ${d.x}/${d.n}`}</small></a></li>`).join('')}</ul>` : '<p>Dự án em làm sẽ hiện ở đây để mở lại cho nhanh.</p>'}<a class="di" ${nav('duan/duan.html')}>Mở thư viện 97 dự án</a></div><div class="hh"><h2>Huy hiệu mới</h2>${H.length ? `<ul>${H.map((b) => `<li><i>${DS.icon('medal', 26)}</i><span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></li>`).join('')}</ul>` : `<p>${me ? 'Huy hiệu đầu tiên là Khởi đầu: hoàn thành một bài ôn luyện IC3.' : 'Đăng nhập để giữ huy hiệu và cấp độ của em.'}</p>`}</div>`;
+}
+$('btnNen').onclick = async () => {
+  const t = Nen.chon(), n = document.documentElement.classList.contains('ds-lite');
+  await DS.dialog({ title: 'Giao diện', body: `<fieldset class="nenf"><legend>Màu nền</legend>${[['light', 'Sáng'], ['dark', 'Tối'], ['tu-dong', 'Theo máy']].map(([k, l]) => `<label><input type="radio" name="nen" value="${k}" ${t === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset><label class="nenf"><input type="checkbox" id="nhe" ${n ? 'checked' : ''}> Chế độ nhẹ cho máy yếu: tắt chuyển động và bóng đổ</label>`, actions: [['Xong', null, 'primary']] });
+};
+document.addEventListener('change', (e) => { if (e.target.name === 'nen') { Nen.dat(e.target.value); const h = new Date().getHours() + new Date().getMinutes() / 60; document.documentElement.dataset.sky = Nen.dang() === 'dark' ? 'toi' : h >= 5 && h < 16 ? 'sang' : h >= 16 && h < 18.5 ? 'chieu' : 'toi'; document.querySelectorAll('[data-img]').forEach((x) => (x.src = `ui/sky/${x.dataset.img}-${document.documentElement.dataset.sky}.webp`)); } if (e.target.id === 'nhe') Nen.datNhe(e.target.checked); });
+drawHello(); drawMe(); drawIsles(); drawRecent(); drawRooms(); drawTodo(); loadRank();
 if (me) { setTimeout(push, 1500); setInterval(push, 60000); } // vừa học xong một phòng quay về: gửi tiến độ mới lên mạng
 $('btnOut').onclick = () => { location.href = me ? 'login.html?out' : 'login.html'; };
 

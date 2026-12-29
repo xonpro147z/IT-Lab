@@ -31,6 +31,11 @@ function buildTitlebar({ app, letter }) {
   });
   document.addEventListener('keydown', (e) => { if (e.altKey && e.key.toLowerCase() === 'q') { e.preventDefault(); $('#tellme').focus(); } });
 }
+// tệp mở từ ngoài có thể chứa mã chạy: chỉ giữ chữ, hình, bảng và định dạng
+function sachHTML(html) {
+  if (!html) return ''; const d = new DOMParser().parseFromString(String(html), 'text/html'); d.querySelectorAll('script,iframe,object,embed,link,meta,base,form,noscript,template').forEach((x) => x.remove());
+  d.querySelectorAll('*').forEach((x) => [...x.attributes].forEach((a) => { const v = a.value.replace(/[\u0000-\u0020]/g, '').toLowerCase(); if (/^on/i.test(a.name) || a.name === 'srcdoc' || (/^(href|src|xlink:href|action|formaction|data|from|to|values)$/i.test(a.name) && /^(javascript|vbscript|data:text)/.test(v))) x.removeAttribute(a.name); })); return d.body.innerHTML;
+}
 function setDocTitle(name, app) { $('#docname').textContent = `${name} - ${app}`; document.title = `${name} - ${app}`; }
 
 // ---- Ribbon tabs ----
@@ -362,7 +367,7 @@ class TaskRunner {
   }
   // ---------- Thi thử MOS: 4 dự án ngẫu nhiên, 50 phút, không gợi ý, chấm khi nộp, điểm /1000 ----------
   startExam(n = 4, mins = 50) {
-    const pool = this.exercises.filter((e) => !e.speed && !e.custom).sort(() => Math.random() - 0.5);
+    const pool = this.exercises.filter((e) => !e.speed && !e.custom && !e.duan).sort(() => Math.random() - 0.5);
     this.exam = { list: pool.slice(0, Math.min(n, pool.length)), i: 0, got: [], t0: Date.now(), end: Date.now() + mins * 60e3 };
     clearInterval(this.examTm);
     this.examTm = setInterval(() => { const E = this.exam; if (!E) return clearInterval(this.examTm); const left = Math.max(0, Math.round((E.end - Date.now()) / 1000)), el = $('#xmLeft'); if (el) { el.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; el.classList.toggle('low', left < 300); } if (!left) this.examFinish(true); }, 1000);

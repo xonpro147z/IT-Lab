@@ -1,4 +1,6 @@
-# Vấn đề đã biết (2.24.3)
+# Vấn đề đã biết (2.25.0)
+
+**2.25.0 chưa thử:** Windows, macOS, iPad, máy 2 GB RAM, 48 máy cùng mở Scratch hoặc Python. Bản nháp dự án nằm trên máy đã làm: em đổi máy thì tiến độ đi theo tài khoản, còn mã và tệp thì không. Các phòng Phím tắt, Mạng, An toàn số, Bách khoa, Hướng nghiệp và trang Giáo viên chưa đổi giao diện, chưa có nền tối.
 
 **iPad thật (2.24.2):** video ngày 28/12 của bản 2.24.1 cho thấy khoảng 11 hình/giây và nháy đen mỗi 0,7 giây. Bản 2.24.2 bỏ hậu kỳ HDR trên máy cảm ứng, chưa thử lại trên iPad thật. Nguyên nhân nháy đen là suy luận (điểm ảnh NaN loang qua bloom), không tái hiện được trên máy thử.
 

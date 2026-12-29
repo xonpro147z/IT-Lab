@@ -32,7 +32,7 @@ function skills() {
     { k: 'F', name: 'Python', v: sp('py-'), max: 15, room: 'py', c: '#2346ff' },
     { k: 'F', name: 'Web (HTML/CSS/JS)', v: sp('web-'), max: 8, room: 'web', c: '#2346ff' },
     { k: 'F', name: 'C++', v: sp('cpp-'), max: 8, room: 'cpp', c: '#2346ff' },
-    { k: 'F', name: 'Scratch', v: Object.keys(ls('thl.scratch').done || {}).length, max: 9, room: 'scratch', c: '#8b5cf6' },
+    { k: 'F', name: 'Scratch', v: Object.keys(ls('thl.scratch').done || {}).length, max: 11, room: 'scratch', c: '#8b5cf6' },
   ];
   rows.forEach((r) => (r.p = Math.min(1, r.v / r.max)));
   const g = (n) => rows.find((r) => r.name === n).p;

@@ -2,40 +2,43 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' data: blob:; worker-src 'self' blob: data:; img-src 'self' data: blob: https://cdn.assets.scratch.mit.edu https://assets.scratch.mit.edu; connect-src 'self' data: blob: https://cdn.assets.scratch.mit.edu https://assets.scratch.mit.edu; media-src 'self' data: blob: https://cdn.assets.scratch.mit.edu">
-<title>Scratch – IT Island</title>
+<title>Xưởng Scratch – IT Island</title>
+<script src="../ui/nen.js"></script>
 <link rel="stylesheet" href="../ui/mono.css">
+<link rel="stylesheet" href="../ds/tokens.css">
+<link rel="stylesheet" href="../ui/byte.css">
 <link rel="stylesheet" href="scratch.css">
 </head>
 <body>
 <header id="top">
-  <button class="tb" data-nav="../index.html">‹ IT Island</button>
-  <span class="brand">scratch</span>
-  <button class="btn" id="bList">☰ Thử thách <small id="prog"></small></button>
+  <button class="tb" data-nav="../index.html">Trang chủ</button>
+  <a class="brand" id="bList" href="#/">Xưởng Scratch</a>
   <span id="crumb"></span>
   <span class="grow"></span>
-  <span id="save" title="Dự án được tự lưu trên máy này"></span>
-  <button class="btn" id="bNew" title="Bắt đầu dự án trống">Dự án mới</button>
-  <button class="btn pri" id="bCheck" disabled>▶ Kiểm tra</button>
+  <span id="save" role="status"></span>
+  <button class="btn" id="bNew" hidden>Làm lại từ đầu</button>
+  <button class="btn" id="bSide" hidden>Hướng dẫn</button>
 </header>
 <main id="wrap">
   <div id="scratch-root"></div>
-  <aside id="side" hidden>
-    <div class="sh"><b id="sTitle"></b><button class="x" id="sClose" title="Thu gọn">×</button></div>
-    <div id="sBody"></div>
-    <div id="sRes"></div>
-  </aside>
+  <aside id="side" aria-label="Hướng dẫn" hidden></aside>
+  <div id="mau" hidden><b>Sản phẩm mẫu đang chạy.</b> <span id="mauT"></span><button class="btn" id="mauCo">Chạy lại</button><button class="btn pri" id="mauX">Bắt đầu làm</button></div>
   <div id="list" hidden></div>
   <div id="boot"><div class="spin"></div><p>Đang mở Scratch…</p></div>
 </main>
-<div id="toast"></div>
 <script>
   window.THL_SCRATCH_BASE = '../vendor/scratch/';
-  window.THL_SCRATCH_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="32"><text x="0" y="22" font-family="JetBrains Mono,Menlo,monospace" font-size="17" font-weight="700" fill="#fff">~/scratch</text></svg>');
+  window.THL_SCRATCH_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="70" height="32"><text x="0" y="22" font-family="Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#fff">Dự án</text></svg>');
+  Object.defineProperty(window, 'onbeforeunload', { get: () => null, set() {} }); // Scratch tự chặn rời trang: trong Electron cửa sổ sẽ không đóng được. Trang này đã tự lưu bản nháp
+  window.__hash0 = location.hash; // Scratch xóa phần sau dấu # khi khởi động
   if (!/[?&]locale=/.test(location.search)) history.replaceState(null, '', location.pathname + '?locale=vi' + location.hash);
 </script>
+<script src="../ds/ds.js"></script>
 <script src="../ui/xp.js"></script>
 <script src="../ui/motion.js"></script>
+<script src="../duan/phien.js"></script>
 <script src="../vendor/scratch/thl.js"></script>
 <script type="module" src="scratch.js"></script>
 </body>
