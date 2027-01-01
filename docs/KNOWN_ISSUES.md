@@ -1,4 +1,6 @@
-# Vấn đề đã biết (2.25.0)
+# Vấn đề đã biết (2.26.0)
+
+**2.26.0 chưa thử:** Windows, macOS, iPad, máy 2 GB RAM, 48 máy thật, tốc độ khung hình của tám đường đua mới trên máy có card đồ hoạ. Hacker lấy 20% số ₿ của bạn bị hack vì tài liệu gốc không công bố tỉ lệ; thầy cô đổi được ở phần thiết lập. Trò nhỏ ở trạm nghỉ của Đỉnh cao do máy em tự báo kết quả, tối đa 150 điểm và không đổi độ cao. Phòng thi mở dở từ bản cũ của ba trò làm lại thì nên kết thúc trước khi cập nhật.
 
 **2.25.0 chưa thử:** Windows, macOS, iPad, máy 2 GB RAM, 48 máy cùng mở Scratch hoặc Python. Bản nháp dự án nằm trên máy đã làm: em đổi máy thì tiến độ đi theo tài khoản, còn mã và tệp thì không. Các phòng Phím tắt, Mạng, An toàn số, Bách khoa, Hướng nghiệp và trang Giáo viên chưa đổi giao diện, chưa có nền tối.
 

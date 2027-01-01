@@ -66,7 +66,7 @@ function elStyle(e, t) {
     textAlign: st.align || 'left', lineHeight: st.line || '', textShadow: st.shadow ? '2px 2px 4px rgba(0,0,0,.45)' : '',
     letterSpacing: st.ls ? st.ls + 'px' : '', columnCount: st.cols > 1 ? st.cols : '', columnGap: st.cols > 1 ? '28px' : '',
     writingMode: st.dir ? 'vertical-rl' : '', transform: st.dir === 'r270' ? 'rotate(180deg)' : '', textOrientation: st.dir === 'stack' ? 'upright' : '',
-    ...(st.va ? { display: 'flex', flexDirection: 'column', justifyContent: { top: 'flex-start', middle: 'center', bottom: 'flex-end' }[st.va] } : {}), ...(st.cols > 1 ? { display: 'block' } : {}),
+    ...(st.va ? { alignContent: { top: 'start', middle: 'center', bottom: 'end' }[st.va] } : {}),
   };
 }
 function slideDOM(s, { interactive = false, forShow = false } = {}) {
@@ -90,7 +90,7 @@ function slideDOM(s, { interactive = false, forShow = false } = {}) {
       if (e.ph && !forShow) tx.dataset.ph = PH_TEXT[e.ph];
       tx.innerHTML = e.html || '';
       Object.assign(tx.style, elStyle(e, t));
-      if (e.type === 'shape') { tx.style.position = 'relative'; tx.style.justifyContent = 'center'; if (!e.st.color) tx.style.color = '#fff'; if (!e.st.align) tx.style.textAlign = 'center'; }
+      if (e.type === 'shape') { tx.style.position = 'relative'; tx.style.alignContent = 'center'; if (!e.st.color) tx.style.color = '#fff'; if (!e.st.align) tx.style.textAlign = 'center'; }
       if (e.wordart) { tx.style.webkitTextStroke = '1px rgba(0,0,0,.3)'; tx.style.fontWeight = 'bold'; }
       el.appendChild(tx);
     }
@@ -143,11 +143,12 @@ function commitText() {
   if (el && e) { const h = el.innerHTML.replace(/^<br>$/, ''); if (h !== e.html) { e.html = h; } }
   editId = null;
 }
-function selectEl(id, edit = false) {
+let dangGo = null; // ô chữ vừa gõ: bấm sang ribbon để chỉnh cỡ, màu xong thì con trỏ trở lại ô này
+function selectEl(id, edit = false, at = null) {
   if (editId && editId !== id) { commitText(); renderThumbs(); }
-  selId = id; editId = edit ? id : null;
+  selId = id; editId = edit ? id : null; dangGo = null;
   renderStage();
-  if (edit) { const tx = $(`#slideHost .el[data-id="${id}"] .tx`); if (tx) { tx.focus(); const r = document.createRange(); r.selectNodeContents(tx); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }
+  if (edit) { const tx = $(`#slideHost .el[data-id="${id}"] .tx`); if (tx) { tx.focus(); let r = at && document.caretRangeFromPoint(at.clientX, at.clientY); if (!r || !tx.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(tx); r.collapse(false); } const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }
 }
 $('#slideHost').addEventListener('mousedown', (e) => {
   const elDiv = e.target.closest('.el');
@@ -155,7 +156,7 @@ $('#slideHost').addEventListener('mousedown', (e) => {
   const id = elDiv.dataset.id; const obj = findEl(id);
   if (editId === id && !e.target.classList.contains('hd')) return; // typing text
   e.preventDefault();
-  const wasSel = selId === id;
+  const wasSel = selId === id, bx = elDiv.getBoundingClientRect(), vien = Math.min(e.clientX - bx.left, bx.right - e.clientX, e.clientY - bx.top, bx.bottom - e.clientY) < 6;
   if (!wasSel || editId) selectEl(id);
   const handle = e.target.classList.contains('hd') ? e.target.dataset.h : null;
   const x0 = e.clientX, y0 = e.clientY, o = { x: obj.x, y: obj.y, w: obj.w, h: obj.h };
@@ -177,13 +178,13 @@ $('#slideHost').addEventListener('mousedown', (e) => {
   const up = () => {
     document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up);
     if (moved) renderThumbs();
-    else if (wasSel && (obj.type === 'text' || obj.type === 'shape') && !handle) selectEl(id, true);
+    else if (!handle && ((obj.type === 'text' && !vien) || (wasSel && obj.type === 'shape'))) selectEl(id, true, e); // như PowerPoint: bấm vào chữ là gõ được ngay, bấm vào viền mới là chọn cả ô
   };
   document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
 });
 $('#slideHost').addEventListener('dblclick', (e) => { const elDiv = e.target.closest('.el'); if (elDiv) { const o = findEl(elDiv.dataset.id); if (o.type !== 'image') selectEl(o.id, true); } });
 $('#slideHost').addEventListener('input', () => { const tx = $(`#slideHost .el[data-id="${editId}"] .tx`); if (tx) tx.parentElement.classList.toggle('has', !!tx.textContent.trim()); });
-$('#slideHost').addEventListener('focusout', () => { setTimeout(() => { if (editId && !$('#slideHost').contains(document.activeElement) && !document.querySelector('.dropdown')) { const id = editId; commitText(); selId = id; renderThumbs(); } }, 0); });
+$('#slideHost').addEventListener('focusout', () => { setTimeout(() => { if (editId && !$('#slideHost').contains(document.activeElement) && !document.querySelector('.dropdown')) { const id = editId; commitText(); selId = id; dangGo = id; renderThumbs(); } }, 0); });
 $('#notes').addEventListener('input', (e) => { slide().notes = e.target.value; });
 
 // ================= Bàn phím =================
@@ -200,7 +201,12 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && editId) { const id = editId; commitText(); selId = id; renderAll(); }
     return;
   }
-  if (selId && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); snap(); slide().els = slide().els.filter((x) => x.id !== selId); selId = null; renderAll(); return; }
+  if (selId && (e.key === 'Delete' || e.key === 'Backspace')) {
+    e.preventDefault(); const o = findEl(selId), chu = o && o.type !== 'image' && (o.html || '').replace(/<[^>]+>|&nbsp;/g, '').trim();
+    if (o && e.key === 'Backspace' && (chu || o.ph)) { selectEl(o.id, true); if (chu) { snap(); document.execCommand('delete'); } return; } // Backspace chỉ xoá chữ, không bao giờ làm mất ô
+    if (o && o.ph && chu) { snap(); o.html = ''; renderAll(); return; } // Delete ở ô có sẵn của bố cục: trả về "Click to add…"
+    snap(); slide().els = slide().els.filter((x) => x.id !== selId); selId = null; renderAll(); if (o && o.type === 'text') toast('Text box deleted. Press Ctrl+Z to bring it back.', 'info'); return;
+  }
   if (selId && e.key.startsWith('Arrow')) { e.preventDefault(); const o = findEl(selId); const d = e.shiftKey ? 10 : 2; snap(); if (e.key === 'ArrowLeft') o.x -= d; if (e.key === 'ArrowRight') o.x += d; if (e.key === 'ArrowUp') o.y -= d; if (e.key === 'ArrowDown') o.y += d; renderAll(); return; }
   if (selId && e.key.length === 1 && !ctrl) { const o = findEl(selId); if (o.type !== 'image') { selectEl(selId, true); } return; }
   if (document.activeElement === $('#thumbs') || !selId) {
@@ -257,11 +263,11 @@ let saved = null;
 document.addEventListener('selectionchange', () => { const s = getSelection(); if (editId && s.rangeCount && $('#slideHost').contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); });
 function restoreSel() { const tx = $(`#slideHost .el[data-id="${editId}"] .tx`); if (!tx) return false; tx.focus(); if (saved && tx.contains(saved.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); } return true; }
 function withTarget(onWhole, onInline) {
-  const o = selId && findEl(selId);
+  const o = selId && findEl(selId), go = editId || (dangGo === selId && dangGo);
   if (!o) return toast('Select a text box or shape first.', 'warn');
   if (editId && restoreSel() && !getSelection().isCollapsed && onInline) { snap(); onInline(); const tx = $(`#slideHost .el[data-id="${editId}"] .tx`); findEl(editId).html = tx.innerHTML; renderThumbs(); return; }
   if (editId) commitText();
-  snap(); onWhole(o); selId = o.id; renderAll();
+  snap(); onWhole(o); selId = o.id; renderAll(); if (go) selectEl(o.id, true);
 }
 $$('[data-tx]').forEach((b) => b.addEventListener('click', () => {
   const c = b.dataset.tx;
@@ -300,7 +306,7 @@ const shapeMenu = () => Object.entries(SHAPES).map(([k, [n, f]]) => `<div class=
 const addShape = (k) => addEl({ type: 'shape', shape: k, x: 380, y: 190, w: 200, h: 160, html: '', st: {} });
 $('#btnShapes').addEventListener('click', () => dropdown($('#btnShapes'), shapeMenu(), addShape));
 $('#btnShapes2').addEventListener('click', () => dropdown($('#btnShapes2'), shapeMenu(), addShape));
-$('#btnPicture').addEventListener('click', () => dropdown($('#btnPicture'), `<div class="it" data-v="file"><span data-i="picture"></span> This Device...</div><div class="sep"></div><div class="hd">Stock Images</div>${SAMPLE_IMAGES.map((im, i) => `<div class="it" data-v="${i}"><img src="${im.url}" style="width:48px;height:32px;border:1px solid #ddd"> ${im.name}</div>`).join('')}`, async (v) => {
+$('#btnPicture').addEventListener('click', () => dropdown($('#btnPicture'), `<div class="it" data-v="file"><span data-i="picture"></span> This Device...</div><div class="sep"></div><div class="hd">Stock Images</div><div class="kho">${SAMPLE_IMAGES.map((im, i) => `<div class="it" data-v="${i}"><img src="${im.url}" style="width:48px;height:32px;border:1px solid #ddd"> ${im.name}</div>`).join('')}</div>`, async (v) => {
   const url = v === 'file' ? await pickImage() : SAMPLE_IMAGES[+v].url; if (!url) return;
   const img = new Image(); img.onload = () => { const ratio = img.width / img.height || 1.5; const w = Math.min(480, 320 * ratio); addEl({ type: 'image', src: url, ratio, x: (SW - w) / 2, y: (SH - w / ratio) / 2, w, h: w / ratio }); }; img.src = url;
 }));

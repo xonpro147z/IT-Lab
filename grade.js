@@ -7,9 +7,9 @@ function isCorrect(q, a) {
     switch (q.t) {
       case 'one': case 'drop': return a === q.a;
       case 'multi': return a.length === q.a.length && q.a.every((x) => a.includes(x));
-      case 'yesno': return a.every((x, i) => x === q.a[i]);
-      case 'match': return a.every((x, i) => x !== null && String(q.R[x]).trim() === String(q.R[q.a[i]]).trim());
-      case 'order': return a.every((x, i) => x === i);
+      case 'yesno': return a.length === q.a.length && a.every((x, i) => x === q.a[i]);
+      case 'match': return a.length === q.L.length && a.every((x, i) => x !== null && String(q.R[x]).trim() === String(q.R[q.a[i]]).trim());
+      case 'order': return a.length === q.items.length && a.every((x, i) => x === i);
       case 'hot': { const B = q.box; if (q.img && B && typeof a.x === 'number') return a.x >= B.x && a.x <= B.x + B.w && a.y >= B.y && a.y <= B.y + B.h; return a.id === (q.img ? 'box' : q.a); } // ảnh: kiểm toạ độ bấm, không tin 'box' máy HS báo
     }
   } catch {}

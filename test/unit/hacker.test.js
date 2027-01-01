@@ -1,59 +1,34 @@
-// Hacker: máy GV giữ mật khẩu giả lập, ổ dữ liệu, hack, nâng cấp – số ₿ không bao giờ âm
-const { test } = require('node:test'); const assert = require('assert');
-const os = require('os'), fs = require('fs'), path = require('path'); const { TeacherServer } = require('../../lan.js');
+// Hacker (quiz/hacker.js): máy thầy cô giữ mật khẩu, ổ dữ liệu, lượt hack và đề sửa máy
+const { test } = require('node:test'), assert = require('assert'), os = require('os'), fs = require('fs'), path = require('path'), { TeacherServer } = require('../../lan.js'), H = require('../../quiz/hacker.js');
 const qs = Array.from({ length: 6 }, (_, i) => ({ id: 'q' + i, t: 'one', q: 'C' + i, o: ['a', 'b'], a: 0 }));
-function game() {
-  const T = new TeacherServer(fs.mkdtempSync(path.join(os.tmpdir(), 'h')), () => {});
-  const A = T.arenaCreate({ title: 't', qs, mode: 'hacker', dur: 5 });
-  const a = T.arenaJoin({ code: A.code, name: 'An', class: '7A' }), b = T.arenaJoin({ code: A.code, name: 'Bình', class: '7A' });
-  T.arenaNext(); let seq = 0;
-  const act = (pid, ans) => T.arenaAnswer({ code: A.code, pid, qi: ++seq, ans });
-  const P = (pid) => T.arena.players.get(pid), me = (pid) => T.arenaStudentState(A.code, pid).me;
-  return { T, a: a.pid, b: b.pid, act, P, me };
+function game(opt = {}) {
+  const T = new TeacherServer(fs.mkdtempSync(path.join(os.tmpdir(), 'h')), () => {}), A = T.arenaCreate({ title: 't', qs, mode: 'hacker', dur: 5, opt: { explain: true }, ...opt }), J = ['An', 'Bình', 'Chi'].map((name) => T.arenaJoin({ code: A.code, name, class: '7A' }).pid);
+  T.arenaNext(); T.arena.qStart = 0; let seq = 0; const act = (i, ans) => T.arenaAnswer({ code: A.code, pid: J[i], qi: ++seq, ans }), P = (i) => T.arena.players.get(J[i]), me = (i) => T.arenaStudentState(A.code, J[i]).me;
+  return { T, J, act, P, me, ready() { for (const i of [0, 1, 2]) act(i, { k: 'setpw', w: P(i).pwOpts[0] }); }, answer(i, ok) { const m = me(i); return act(i, { k: 'a', i: m.cur, n: m.qn, a: m.q.o.indexOf(ok ? 'a' : 'b') }); } };
 }
-test('chọn 1 trong 5 mật khẩu giả lập; chưa chọn thì chưa được trả lời; hết giờ tự chọn; không lộ mật khẩu bạn khác', () => {
-  const G = game(); const ma = G.me(G.a);
-  assert.ok(!ma.pw && ma.pwOpts.length === 5 && ma.pwLeft > 0);
-  assert.strictEqual(G.act(G.a, { k: 'a', i: G.P(G.a).cur, a: 0 }).ok, false);
-  G.act(G.a, { k: 'setpw', w: 'KHÔNG CÓ' }); assert.ok(!G.P(G.a).pw);
-  G.act(G.a, { k: 'setpw', w: ma.pwOpts[2] }); assert.strictEqual(G.me(G.a).pw, ma.pwOpts[2]);
-  G.act(G.a, { k: 'setpw', w: ma.pwOpts[0] }); assert.strictEqual(G.P(G.a).pw, ma.pwOpts[2]); // không đổi giữa trận
-  G.P(G.b).pwDue = 0; assert.ok(G.P(G.b).pwOpts.includes(G.me(G.b).pw));
-  assert.ok(!JSON.stringify(G.T.arenaStudentState(G.T.arena.code, G.a)).includes(G.P(G.b).pw) || G.P(G.b).pw === G.P(G.a).pw || ma.pwOpts.includes(G.P(G.b).pw));
+test('chọn một trong năm mật khẩu, không đổi được giữa trận, hết giờ máy chọn giúp, không lộ mật khẩu bạn khác', () => {
+  const G = game(), m = G.me(0); assert.ok(!m.pw && m.pwOpts.length === 5 && m.pwLeft > 0 && !m.q); assert.strictEqual(G.act(0, { k: 'a', i: G.P(0).cur, n: 1, a: 0 }).ok, false);
+  G.act(0, { k: 'setpw', w: 'LẠ' }); assert.ok(!G.P(0).pw); G.act(0, { k: 'setpw', w: m.pwOpts[2] }); G.act(0, { k: 'setpw', w: m.pwOpts[0] }); assert.strictEqual(G.me(0).pw, m.pwOpts[2]);
+  G.P(1).pwDue = 1; assert.ok(G.P(1).pwOpts.includes(G.me(1).pw)); assert.ok(!('pw' in G.T.arenaStudentState(G.T.arena.code, G.J[0]).top[0]));
 });
-function ready(G) { for (const id of [G.a, G.b]) G.P(id).pwDue = 0, G.me(id); }
-test('hack: 3 mật khẩu, sai mất lượt + ghi nhớ, đúng lấy 20%, nạn nhân phải khôi phục hệ thống, bảo vệ 30 s', () => {
-  const G = game(); ready(G); const A = G.P(G.a), B = G.P(G.b); B.score = 1000;
-  A.pend = { t: 'hack' }; G.act(G.a, { k: 'hack', p: G.b }); const opts = A.pend.opts;
-  assert.ok(opts.length === 3 && opts.includes(B.pw));
-  const bad = opts.find((x) => x !== B.pw); G.act(G.a, { k: 'pw', w: bad });
-  assert.ok(!A.pend && A.hackCd > Date.now() && A.reward.denied && B.score === 1000 && A.tried[G.b].includes(bad));
-  A.pend = { t: 'hack' }; G.act(G.a, { k: 'hack', p: G.b }); assert.ok(!A.pend.opts.includes(bad)); // đã sai thì không hiện lại
-  assert.deepStrictEqual(G.me(G.a).pend.tried, [bad]);
-  G.act(G.a, { k: 'pw', w: B.pw }); assert.ok(A.reward.granted && B.score === 800 && A.score === 200);
-  const mb = G.me(G.b); assert.ok(mb.lock && mb.lock.g && !('a' in mb.lock));
-  assert.strictEqual(G.act(G.b, { k: 'a', i: B.cur, a: 0 }).ok, false); // bị khoá tới khi khôi phục
-  G.act(G.b, { k: 'fix', v: 'sai' }); assert.ok(B.lock && B.fixN === 1);
-  G.act(G.b, { k: 'fix', v: B.lock.a }); assert.ok(!B.lock && B.fixes === 1);
-  A.pend = { t: 'hack' }; const r = G.act(G.a, { k: 'hack', p: G.b }); assert.ok(r.ok === false && /bảo vệ/.test(r.msg));
+test('câu đúng mở ổ: cộng, nhân, trống; nội dung ổ chỉ hiện sau khi chọn', () => {
+  const G = game(); G.ready(); G.answer(0, false); assert.ok(!G.P(0).pend && G.P(0).score === 0); G.P(0).hold = 0; G.answer(0, true); assert.deepStrictEqual(G.me(0).pend, { t: 'chest' }); assert.strictEqual(G.me(0).q, null);
+  const B = (r, s) => { G.P(0).score = s; G.P(0).pend = { t: 'chest', opts: [r, r, r] }; G.act(0, { k: 'chest', c: 1 }); return G.P(0).score; };
+  assert.strictEqual(B({ t: 'add', v: 50 }, 10), 60); assert.strictEqual(B({ t: 'mul', v: 3 }, 40), 120); assert.strictEqual(B({ t: 'none' }, 7), 7); assert.strictEqual(G.me(0).ev.all.length, 3);
+  assert.strictEqual(H.GIFT.reduce((s, g) => s + g[0], 0), 74);
 });
-test('không hack 1 bạn quá 2 lần liền; bộ giải mã còn 2 lựa chọn; khiên chặn; nhân đôi có trần', () => {
-  const G = game(); ready(G); const A = G.P(G.a), B = G.P(G.b); B.score = 500;
-  for (let k = 0; k < 2; k++) { A.pend = { t: 'hack' }; G.act(G.a, { k: 'hack', p: G.b }); G.act(G.a, { k: 'pw', w: A.pend.opts.find((x) => x !== B.pw) }); }
-  A.pend = { t: 'hack' }; assert.ok(/bạn khác/.test(G.act(G.a, { k: 'hack', p: G.b }).msg));
-  A.tgt = null; A.hint = 1; G.act(G.a, { k: 'hack', p: G.b }); assert.strictEqual(A.pend.opts.length, 2);
-  B.shield = 1; G.act(G.a, { k: 'pw', w: B.pw }); assert.ok(!B.shield && B.score === 500 && !B.lock);
-  A.score = 100000; A.pend = { t: 'chest', opts: [{ t: 'mul', v: 2 }, { t: 'mul', v: 2 }, { t: 'mul', v: 2 }] }; G.act(G.a, { k: 'chest', c: 0 }); assert.strictEqual(A.score, 101500);
+test('hack: ba mật khẩu một đúng; sai thì ghi vào sổ; đúng thì lấy 20% và bạn kia phải sửa máy', () => {
+  const G = game(); G.ready(); G.P(1).score = 1000; G.P(0).pend = { t: 'hack' }; const L = G.me(0).pend.list; assert.ok(L.length === 2 && L.find((x) => x[0] === G.J[2])[2] === 'empty'); assert.strictEqual(G.act(0, { k: 'hack', p: G.J[2] }).ok, false);
+  G.act(0, { k: 'hack', p: G.J[1] }); const O = G.P(0).pend.opts, pw = G.P(1).pw; assert.ok(O.length === 3 && new Set(O).size === 3 && O.includes(pw)); const bad = O.find((w) => w !== pw); G.act(0, { k: 'pw', w: bad }); assert.ok(G.P(1).score === 1000 && G.P(0).hackFail === 1 && G.me(0).ev.k === 'deny');
+  G.P(0).pend = { t: 'hack' }; assert.strictEqual(G.me(0).pend.list.find((x) => x[0] === G.J[1])[3], 1); G.act(0, { k: 'hack', p: G.J[1] }); assert.deepStrictEqual(G.me(0).pend.no, [bad]); G.act(0, { k: 'pw', w: pw }); assert.ok(G.P(1).score === 800 && G.P(0).score === 200 && G.P(0).hacks === 1);
+  const mb = G.me(1); assert.ok(mb.lock && !('a' in mb.lock) && !mb.q && mb.ev.k === 'hit' && mb.ev.d === -200); assert.strictEqual(G.act(1, { k: 'a', i: G.P(1).cur, n: G.P(1).qn, a: 0 }).ok, false);
+  G.P(0).pend = { t: 'hack' }; assert.strictEqual(G.act(0, { k: 'hack', p: G.J[1] }).ok, false); if (G.P(1).lock.at) G.P(1).lock.at = 0; G.act(1, { k: 'fix', v: G.P(1).lock.a }); assert.ok(!G.P(1).lock && G.me(1).q);
 });
-test('mini game khôi phục: đề hợp lệ, đáp án đúng định dạng', () => {
-  const G = game(); ready(G); const B = G.P(G.b);
-  for (const g of ['wire', 'mem', 'bin', 'fw', 'sym']) for (let k = 0; k < 20; k++) {
-    B.score = 50; G.P(G.a).pend = { t: 'hack' }; B.hitAt = 0; G.P(G.a).tgt = null; G.act(G.a, { k: 'hack', p: G.b }); G.act(G.a, { k: 'pw', w: B.pw });
-    if (!B.lock) continue; const L = B.lock;
-    if (L.g === 'wire') assert.strictEqual([...L.a].map((c, i) => L.d.r[+c]).join(''), '0123');
-    if (L.g === 'bin') { const v = [...L.a].map((c) => parseInt(L.d.b[+c], 2)); assert.ok(v.every((x, i) => !i || x > v[i - 1])); }
-    if (L.g === 'sym') assert.strictEqual(L.d.c.map((x) => L.d.t.find((t) => t[0] === x)[1]).join(''), L.a);
-    if (L.g === 'fw') assert.strictEqual(L.d.o.join(','), L.a);
-    G.act(G.b, { k: 'fix', v: L.a }); assert.ok(!B.lock); G.P(G.a).hackCd = 0;
-  }
+test('bốn kiểu sửa máy: đề đúng định dạng; sai ba lần vẫn được chơi tiếp; tải tệp phải chờ đủ giờ', () => {
+  for (let k = 0; k < 40; k++) { const w = H.fix('wire'), l = H.fix('light'), c = H.fix('cool'); assert.strictEqual([...w.a].map((x) => w.d.r[+x]).join(''), '0123'); assert.ok(l.d.s.length === 4 && l.d.s.every((x, i) => x >= 0 && x < 9 && x !== l.d.s[i - 1])); assert.ok(c.d.t >= 18 && c.d.t < 38 && c.d.from > c.d.t + 20); }
+  const G = game(); G.ready(); const p = G.P(0); p.lock = H.fix('light'); for (let i = 0; i < 3; i++) G.act(0, { k: 'fix', v: 'x' }); assert.ok(!p.lock); p.lock = H.fix('load'); G.act(0, { k: 'fix', v: 'xong' }); assert.ok(p.lock); p.lock.at -= 5000; G.act(0, { k: 'fix', v: 'xong' }); assert.ok(!p.lock);
+});
+test('mốc ₿ thầy cô đặt: ai chạm mốc thì trận dừng; không đặt thì chơi tới hết giờ', () => {
+  const G = game({ gold: 500 }); G.ready(); G.P(0).score = 480; G.P(0).pend = { t: 'chest', opts: Array(3).fill({ t: 'add', v: 30 }) }; G.act(0, { k: 'chest', c: 0 }); assert.strictEqual(G.T.arena.phase, 'end'); assert.ok(G.me(0).win);
+  const F = game(); F.ready(); F.P(0).score = 1e6; F.T.arenaTick(); assert.strictEqual(F.T.arena.phase, 'play');
 });

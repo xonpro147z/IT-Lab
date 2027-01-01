@@ -1,10 +1,10 @@
-// 97 dự án có hướng dẫn: dữ liệu đủ và nhất quán; mã mẫu Python chạy thật bằng Pyodide. Scratch, web, C++, Office kiểm bằng tools/duan/*
+// 127 dự án có hướng dẫn: dữ liệu đủ và nhất quán; mã mẫu Python chạy thật bằng Pyodide. Scratch, web, C++, Office kiểm bằng tools/duan/*
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '../../src'), nap = (f) => import('../../src/' + f);
 test('dự án: đủ số lượng, mã không trùng, bước nào cũng có việc và gợi ý', async () => {
   const [{ PY }, { CPP }, web, { DU_AN }] = await Promise.all(['duan/kho-py.js', 'duan/kho-cpp.js', 'duan/kho-web.js', 'scratch/du-an.js'].map(nap)), WEB = Object.values(web).find(Array.isArray), O = require('../../src/office/exercises-duan.js'), of = [O.DUAN_WORD(), O.DUAN_EXCEL(), O.DUAN_PPT(() => ({}))];
-  assert.deepEqual([PY, WEB, CPP, ...of, DU_AN].map((x) => x.length), [12, 12, 10, 10, 12, 10, 31]); assert.deepEqual([1, 2, 3, 4].map((c) => DU_AN.filter((d) => d.lv === c).length), [7, 8, 8, 8]);
-  const id = [...PY, ...WEB, ...CPP, ...of.flat(), ...DU_AN].map((x) => x.id); assert.equal(new Set(id).size, 97);
+  assert.deepEqual([PY, WEB, CPP, ...of, DU_AN].map((x) => x.length), [12, 12, 10, 20, 22, 20, 31]); assert.deepEqual([1, 2, 3, 4].map((c) => DU_AN.filter((d) => d.lv === c).length), [7, 8, 8, 8]);
+  const id = [...PY, ...WEB, ...CPP, ...of.flat(), ...DU_AN].map((x) => x.id); assert.equal(new Set(id).size, 127);
   for (const p of [...PY, ...WEB, ...CPP]) for (const b of p.b) assert.ok(b.t && b.g && b.h.length, p.id); for (const d of DU_AN) for (const b of d.buoc) assert.ok(b.t && b.v && b.g && Object.keys(b.m).length, d.id);
 });
 test('Scratch: mọi khối đọc được, chỉ dùng nhân vật, hình, biến, danh sách, tin nhắn có trong dự án; so mã bắt được khối thiếu', async () => {

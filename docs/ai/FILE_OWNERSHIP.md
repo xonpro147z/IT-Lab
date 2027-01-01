@@ -5,7 +5,7 @@ Mỗi tệp một chủ. Muốn sửa tệp của bên khác thì ghi vào bản
 | `src/duan/*`, `src/robot/*`, `src/scratch/*`, `src/space/*`, `src/office/{duan-office,exercises-duan,excel-loc,ppt-loc}.js`, `src/ui/{home.js,home.css,nen.js}`, `tools/duan/*` | Claude | 2.25.0 |
 | `lan.js`, `ic3main.js`, `quiz/*` | Claude | Chấm điểm, lưu trận. AI khác chỉ đọc |
 | `src/ic3/world/play-client.js`, `src/ic3/play-*.js`, `arena-*.js`, `modes-hub.js` | Claude | |
-| `src/ic3/world/{grid3d,summit3d,vault3d,energy3d}.js` | Claude, giao cho Antigravity khi A-01 bắt đầu | Không hai bên sửa cùng lúc |
+| `src/ic3/world/{grid3d,summit3d,vault3d,energy2d}.js` | Claude, giao cho Antigravity khi A-01 bắt đầu | Không hai bên sửa cùng lúc |
 | `tools/blender-architecture/play5.py` | Claude | Nguồn của `play5.glb` |
 | `class-live.js`, `safefile.js`, `preload.js`, `src/ic3/teacher-live.*`, `teacher-heat.js`, `heat-calc.js` | Claude | 2.22.0 |
 | `help-store.js`, `src/ic3/learn/*`, `teacher-studio.js`, `teacher-hieu.js`, `hieu-calc.js` | Claude | 2.23.0. `learn/learn.css`, `byte.js`, `scenes.js` giao cho Antigravity khi A-10 bắt đầu |

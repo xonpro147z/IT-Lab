@@ -111,39 +111,41 @@ export function renderQ(q, st, onChange) {
     st.reveal = () => tb.querySelectorAll('.ynb').forEach((b) => { const i = +b.dataset.i, v = b.dataset.v === '1'; b.classList.remove('sel'); if (q.a[i] === v) b.classList.add('right'); else if (st.ans[i] === v) b.classList.add('wrong'); });
     paint(); box.appendChild(tb);
   }
-  if (q.t === 'match') {
+  if (q.t === 'match') { // ghép nối: kéo thẻ, hoặc bấm thẻ rồi bấm ô (hay ngược lại). Ô đã có thẻ thì đổi chỗ, không kẹt
     if (!st.ans) st.ans = q.L.map(() => null);
     // vế phải trùng chữ → gộp thành một thẻ dùng nhiều lần (ghép nhiều mục vào cùng một nhóm)
-    const uniq = q.R.map((r, i) => i).filter((i) => q.R.findIndex((x) => String(x).trim() === String(q.R[i]).trim()) === i);
-    const reuse = uniq.length < q.L.length;
+    const txt = (i) => String(q.R[i]).trim(), uniq = q.R.map((_, i) => i).filter((i) => q.R.findIndex((x) => String(x).trim() === txt(i)) === i), reuse = uniq.length < q.L.length;
     st.rperm = st.rperm || shuffle(uniq);
-    const wrap = document.createElement('div'); wrap.className = 'match';
-    const left = document.createElement('div'), bank = document.createElement('div'); bank.className = 'bank';
-    let picked = null;
-    const chipEl = (ri) => { const c = document.createElement('div'); c.className = 'chip'; c.draggable = true; c.dataset.ri = ri; c.textContent = q.R[ri]; c.ondragstart = (e) => { const s = c.closest('.slot'); e.dataTransfer.setData('text', ri + '|' + (s ? s.dataset.li : '')); }; c.onclick = (e) => { e.stopPropagation(); if (st.locked) return; picked = picked === ri ? null : ri; draw(); }; return c; };
-    const place = (li, ri, from = '') => { if (st.locked) return; if (!reuse) st.ans = st.ans.map((x) => (x === ri ? null : x)); else if (from !== '') st.ans[+from] = null; if (li !== null) st.ans[li] = ri; picked = null; draw(); ch(); };
-    const dropped = (e) => { const [ri, from] = e.dataTransfer.getData('text').split('|'); return [+ri, from || '']; };
+    const wrap = document.createElement('div'); wrap.className = 'gn'; let cam = null, oDang = null, keo = null; // cam: thẻ đang cầm { ri, from }, oDang: ô đang chờ thẻ
+    const dat = (li, ri, from) => { const cu = st.ans[li]; if (from === li) { cam = oDang = null; return draw(); } if (from !== null) st.ans[from] = reuse ? null : cu; st.ans[li] = ri; cam = oDang = null; draw(); ch(); };
+    const bo = (from) => { if (from !== null) { st.ans[from] = null; ch(); } cam = oDang = null; draw(); };
+    const the = (ri, from) => `<button type="button" class="gn-the${cam && cam.ri === ri && cam.from === from ? ' cam' : ''}" data-ri="${ri}"${from === null ? '' : ` data-tu="${from}"`}${st.locked ? ' disabled' : ''}>${esc(q.R[ri])}</button>`;
     const draw = () => {
-      left.innerHTML = ''; bank.innerHTML = `<div class="ttl">${reuse ? 'KÉO THẺ VÀO Ô BÊN TRÁI – MỖI THẺ DÙNG ĐƯỢC NHIỀU LẦN' : 'KÉO CÁC THẺ NÀY VÀO Ô BÊN TRÁI'}</div>`;
-      q.L.forEach((l, li) => {
-        const row = document.createElement('div'); row.className = 'mrow';
-        row.innerHTML = `<div class="ml">${esc(l)}</div>`;
-        const slot = document.createElement('div'); slot.className = 'slot'; slot.dataset.li = li;
-        if (st.ans[li] !== null) { const c = chipEl(st.ans[li]); if (reuse) c.onclick = (e) => { e.stopPropagation(); if (st.locked) return; if (picked !== null) return place(li, picked); st.ans[li] = null; draw(); ch(); }; slot.appendChild(c); }
-        slot.ondragover = (e) => { e.preventDefault(); slot.classList.add('over'); }; slot.ondragleave = () => slot.classList.remove('over');
-        slot.ondrop = (e) => { e.preventDefault(); slot.classList.remove('over'); const [ri, from] = dropped(e); place(li, ri, from); };
-        slot.onclick = () => { if (picked !== null) place(li, picked); };
-        const same = st.revealed && st.ans[li] !== null && String(q.R[st.ans[li]]).trim() === String(q.R[q.a[li]]).trim(); // đấu trường giấu q.a khi đang làm: chỉ so khi đã hiện đáp án (trước đây lỗi ngay lần thả thẻ đầu → câu ghép bị "đứng")
-        if (st.revealed) slot.classList.add(same ? 'right' : 'wrong');
-        row.appendChild(slot);
-        if (st.revealed && !same) row.insertAdjacentHTML('beforeend', `<small style="color:#1f8a3b">✓ ${esc(q.R[q.a[li]])}</small>`);
-        left.appendChild(row);
-      });
-      st.rperm.filter((ri) => reuse || !st.ans.includes(ri)).forEach((ri) => { const c = chipEl(ri); if (picked === ri) c.classList.add('pick'); bank.appendChild(c); });
-      bank.ondragover = (e) => e.preventDefault(); bank.ondrop = (e) => { e.preventDefault(); const [ri, from] = dropped(e); if (reuse) { if (from !== '') place(null, ri, from); } else place(null, ri); };
+      const con = st.rperm.filter((ri) => reuse || !st.ans.includes(ri)), het = !st.ans.includes(null);
+      wrap.innerHTML = `<div class="gn-trai">${q.L.map((l, li) => {
+        const ri = st.ans[li], dung = st.revealed && ri !== null && txt(ri) === txt(q.a[li]); // đấu trường giấu q.a khi đang làm: chỉ so khi đã hiện đáp án
+        return `<div class="gn-hang${ri === null ? '' : ' co'}${st.revealed ? (dung ? ' right' : ' wrong') : ''}" data-li="${li}"><span class="gn-l">${esc(l)}</span><span class="gn-noi" aria-hidden="true"></span>${ri === null ? `<button type="button" class="gn-o${oDang === li ? ' cho' : ''}"${st.locked ? ' disabled' : ''} aria-label="Ô ghép với ${esc(l)}">${oDang === li ? 'Chọn một thẻ' : cam ? 'Đặt vào đây' : ''}</button>` : the(ri, li)}${st.revealed && !dung ? `<small class="gn-da">Đúng là: ${esc(q.R[q.a[li]])}</small>` : ''}</div>`; }).join('')}</div>
+        ${st.revealed ? '' : `<div class="gn-kho" data-kho><p>${cam ? 'Bấm vào ô muốn ghép' : het && !reuse ? 'Đã ghép hết. Muốn sửa, bấm một thẻ rồi bấm ô khác.' : reuse ? 'Kéo thẻ vào ô, hoặc bấm thẻ rồi bấm ô. Mỗi thẻ dùng được nhiều lần.' : 'Kéo thẻ vào ô, hoặc bấm thẻ rồi bấm ô.'}</p><div>${con.map((ri) => the(ri, null)).join('')}</div>${cam && cam.from !== null ? '<button type="button" class="gn-bo">Bỏ thẻ này ra</button>' : ''}</div>`}`;
     };
-    st.reveal = () => { st.revealed = true; draw(); };
-    draw(); wrap.append(left, bank); box.appendChild(wrap);
+    const so = (v) => (v === undefined ? null : +v);
+    wrap.onclick = (e) => {
+      if (st.locked) return; const t = e.target.closest('.gn-the'), h = e.target.closest('.gn-hang'), li = h ? +h.dataset.li : null; if (keo && keo.xong) return;
+      if (e.target.closest('.gn-bo')) return bo(cam.from);
+      if (h && cam) return dat(li, cam.ri, cam.from);
+      if (t && li === null && oDang !== null) return dat(oDang, +t.dataset.ri, null);
+      if (t) { const c = { ri: +t.dataset.ri, from: so(t.dataset.tu) }; cam = cam && cam.ri === c.ri && cam.from === c.from ? null : c; oDang = null; return draw(); }
+      if (h) { oDang = oDang === li ? null : li; return draw(); }
+      if (cam && cam.from !== null && e.target.closest('[data-kho]')) bo(cam.from);
+    };
+    wrap.onpointerdown = (e) => {
+      const t = e.target.closest('.gn-the'); if (!t || st.locked || e.button) return; const r = t.getBoundingClientRect(), K = (keo = { ri: +t.dataset.ri, from: so(t.dataset.tu), x: e.clientX, y: e.clientY, bay: null, xong: false });
+      const di = (v) => { if (!K.bay && Math.hypot(v.clientX - K.x, v.clientY - K.y) < 7) return; if (!K.bay) { K.bay = t.cloneNode(true); K.bay.className = 'gn-the gn-bay'; K.bay.style.width = r.width + 'px'; (wrap.closest('dialog') || document.body).appendChild(K.bay); t.classList.add('di'); } K.bay.style.transform = `translate(${v.clientX - (K.x - r.left)}px, ${v.clientY - (K.y - r.top)}px) rotate(-2deg)`; const d = duoi(v); wrap.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); if (d) d.classList.add('over'); };
+      const duoi = (v) => { const d = document.elementFromPoint(v.clientX, v.clientY), h = d && d.closest('.gn-hang, [data-kho]'); return h && wrap.contains(h) ? h : null; };
+      const tha = (v) => { removeEventListener('pointermove', di); removeEventListener('pointerup', tha); removeEventListener('pointercancel', tha); if (!K.bay) return; K.bay.remove(); K.xong = true; setTimeout(() => (K.xong = false)); const d = v.type === 'pointerup' ? duoi(v) : null; if (st.locked) return; if (d && d.dataset.li !== undefined) dat(+d.dataset.li, K.ri, K.from); else if (d && K.from !== null) bo(K.from); else draw(); };
+      addEventListener('pointermove', di); addEventListener('pointerup', tha); addEventListener('pointercancel', tha);
+    };
+    st.reveal = () => { st.revealed = true; cam = oDang = null; draw(); };
+    draw(); box.appendChild(wrap);
   }
   if (q.t === 'order') {
     if (!st.ans) { let p; do { p = shuffle(q.items.map((_, i) => i)); } while (p.every((x, i) => x === i)); st.ans = p; }
@@ -207,9 +209,9 @@ export function isCorrect(q, st) {
   switch (q.t) {
     case 'one': case 'drop': return a === q.a;
     case 'multi': return a.length === q.a.length && q.a.every((x) => a.includes(x));
-    case 'yesno': return a.every((x, i) => x === q.a[i]);
-    case 'match': return a.every((x, i) => x !== null && String(q.R[x]).trim() === String(q.R[q.a[i]]).trim()); // so theo chữ: vế phải trùng nhau vẫn đúng
-    case 'order': return a.every((x, i) => x === i);
+    case 'yesno': return a.length === q.a.length && a.every((x, i) => x === q.a[i]);
+    case 'match': return a.length === q.L.length && a.every((x, i) => x !== null && String(q.R[x]).trim() === String(q.R[q.a[i]]).trim()); // so theo chữ: vế phải trùng nhau vẫn đúng
+    case 'order': return a.length === q.items.length && a.every((x, i) => x === i);
     case 'hot': return a.id === (q.img ? 'box' : q.a);
   }
   return false;

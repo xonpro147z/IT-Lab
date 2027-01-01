@@ -1,4 +1,4 @@
-// Chế độ hướng dẫn từng bước cho 32 dự án Office và bản nháp tự lưu cho mọi tài liệu. Nạp trước *-pro.js (nơi bài được mở), sau office-path.js.
+// Chế độ hướng dẫn từng bước cho 62 dự án Office và bản nháp tự lưu cho mọi tài liệu. Nạp trước *-pro.js (nơi bài được mở), sau office-path.js.
 (() => {
   const T = TaskRunner.prototype, _start = T.start, _render = T.render, _free = T.free, D = window.Duan, A = () => Office.adapter, app = () => A() && A().app;
   let giu = '', kiem = null, demT = 0, luot = {};
@@ -31,8 +31,8 @@
   };
   const MAU = {
     excel() { let R = 0, C = 0; for (const [a, o] of Object.entries(S.cells)) if (o.raw !== '') { const p = XL.parseAddr(a); R = Math.max(R, p.r); C = Math.max(C, p.c); } renderCharts(); let h = '<table class="xl">'; for (let r = 0; r <= R; r++) { if (grid.tBodies[0].rows[r].classList.contains('loc-an')) continue; h += '<tr>'; for (let c = 0; c <= C; c++) { const e = td(r, c); if (e.style.display === 'none') continue; h += `<td colspan="${e.colSpan}" style="${escapeHtml(e.style.cssText.replace(/overflow[^;]*;/, ''))}">${escapeHtml(e.textContent)}</td>`; } h += '</tr>'; } return h + '</table>' + $$('#charts canvas').map((c) => `<p><img src="${c.toDataURL()}" alt="Biểu đồ mẫu" style="max-width:380px"></p>`).join(''); },
-    word() { const w = body.cloneNode(true); w.querySelectorAll('[contenteditable]').forEach((e) => e.removeAttribute('contenteditable')); return `<div class="giay" style="column-count:${L.cols > 1 ? L.cols : 'auto'};background:${L.pageColor || '#fff'};${L.pageBorder ? 'border:' + L.pageBorder : ''}">${$('#hdr').innerText.trim() ? `<div style="color:#666">${escapeHtml($('#hdr').innerText)}</div>` : ''}${w.innerHTML}</div>`; },
-    ppt() { return `<div class="trangs">${P.slides.map((s) => { const d = slideDOM(s, { forShow: true }); d.style.transform = 'scale(calc(100cqw / 960px))'; d.style.zoom = ''; return `<div>${d.outerHTML.replace(/class="slide"/, 'class="slide" data-thu')}</div>`; }).join('')}</div>`; },
+    word() { const w = body.cloneNode(true); w.querySelectorAll('[contenteditable]').forEach((e) => e.removeAttribute('contenteditable')); return `<div class="giay page" style="column-count:${L.cols > 1 ? L.cols : 'auto'};background:${L.pageColor || '#fff'};${L.pageBorder ? 'border:' + L.pageBorder : ''}">${$('#hdr').innerText.trim() ? `<div style="color:#666">${escapeHtml($('#hdr').innerText)}</div>` : ''}<div class="body">${w.innerHTML}</div></div>`; },
+    ppt() { return `<div class="trangs">${P.slides.map((s) => { return `<svg viewBox="0 0 960 540" role="img" aria-label="Trang mẫu"><foreignObject width="960" height="540">${slideDOM(s, { forShow: true }).outerHTML}</foreignObject></svg>`; /* SVG tự co theo khung ở mọi bản Chrome */ }).join('')}</div>`; },
   };
   // ---------- giao diện ----------
   T.render = function () {

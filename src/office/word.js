@@ -231,7 +231,7 @@ $('#btnTable').addEventListener('click', () => {
     d.querySelector('#tgLbl').textContent = `${c}x${r} Table`;
   }));
 });
-$('#btnPicture').addEventListener('click', () => dropdown($('#btnPicture'), `<div class="it" data-v="file"><span data-i="picture"></span> This Device...</div><div class="sep"></div><div class="hd">Stock Images</div>${SAMPLE_IMAGES.map((im, i) => `<div class="it" data-v="${i}"><img src="${im.url}" style="width:48px;height:32px;border:1px solid #ddd"> ${im.name}</div>`).join('')}`, async (v) => {
+$('#btnPicture').addEventListener('click', () => dropdown($('#btnPicture'), `<div class="it" data-v="file"><span data-i="picture"></span> This Device...</div><div class="sep"></div><div class="hd">Stock Images</div><div class="kho">${SAMPLE_IMAGES.map((im, i) => `<div class="it" data-v="${i}"><img src="${im.url}" style="width:48px;height:32px;border:1px solid #ddd"> ${im.name}</div>`).join('')}</div>`, async (v) => {
   const url = v === 'file' ? await pickImage() : SAMPLE_IMAGES[+v].url;
   if (url) insertHTML(`<img src="${url}" style="width:50%">`);
 }));

@@ -1,49 +1,33 @@
-// Đỉnh cao tinh thông: máy GV quyết định độ cao, trạm nghỉ, dây bảo hiểm, câu sai quay lại, lên đỉnh theo mục tiêu %
-const { test } = require('node:test'); const assert = require('assert');
-const os = require('os'), fs = require('fs'), path = require('path'); const { TeacherServer } = require('../../lan.js');
-const qs = Array.from({ length: 12 }, (_, i) => ({ id: 'q' + i, t: 'one', q: 'Câu ' + i, o: ['a', 'b'], a: 0 }));
-function game(opts) {
-  const T = new TeacherServer(fs.mkdtempSync(path.join(os.tmpdir(), 'm')), () => {});
-  const A = T.arenaCreate({ title: 't', qs, mode: 'mastery', dur: 5, ...opts }); const j = T.arenaJoin({ code: A.code, name: 'An', class: '7A' });
-  T.arenaNext(); let seq = 0;
-  const me = () => T.arenaStudentState(A.code, j.pid).me;
-  const answer = (ok) => { const m = me(); T.arenaAnswer({ code: A.code, pid: j.pid, qi: ++seq, ans: { k: 'a', i: m.cur, a: ok ? 0 : 1 } }); return me(); };
-  const act = (ans) => T.arenaAnswer({ code: A.code, pid: j.pid, qi: ++seq, ans }); const P = () => T.arena.players.get(j.pid);
-  return { T, me, answer, act, P };
+// Đỉnh cao tinh thông (quiz/peak.js): máy thầy cô giữ độ cao, trạm nghỉ, câu quay lại và danh hiệu
+const { test } = require('node:test'), assert = require('assert'), os = require('os'), fs = require('fs'), path = require('path'), { TeacherServer } = require('../../lan.js');
+const Q = (n, f = {}) => Array.from({ length: n }, (_, i) => ({ id: 'q' + i, t: 'one', q: 'Câu ' + i, o: ['a', 'b', 'c', 'd'], a: 0, ...f }));
+function game(n, d = {}, names = ['An'], f) {
+  const T = new TeacherServer(fs.mkdtempSync(path.join(os.tmpdir(), 'm')), () => {}), A = T.arenaCreate({ title: 't', qs: Q(n, f), mode: 'mastery', dur: 20, opt: { explain: true }, ...d }), J = names.map((name) => T.arenaJoin({ code: A.code, name, class: '7A' }).pid); T.arenaNext(); T.arena.qStart = 0; let seq = 0;
+  const act = (ans, i = 0) => T.arenaAnswer({ code: A.code, pid: J[i], qi: ++seq, ans }), P = (i = 0) => T.arena.players.get(J[i]), me = (i = 0) => T.arenaStudentState(A.code, J[i]).me, rest = (i = 0) => { for (let k = 0; k < 3 && P(i).pend; k++) act(P(i).pend.t === 'rest' ? { k: 'pick', c: 0 } : { k: 'game', r: 0 }, i); };
+  const ans = (ok, i = 0) => { const m = me(i); P(i).hold = 0; act({ k: 'a', i: m.cur, n: m.qn, a: m.q.o.indexOf(ok ? 'a' : 'b') }, i); return me(i); };
+  return { T, J, act, P, me, rest, ans };
 }
-test('số câu theo GV chọn, đáp án không gửi xuống HS', () => {
-  const G = game({ nq: 8 }); const m = G.me();
-  assert.strictEqual(m.total, 8); assert.strictEqual(m.need, 8); assert.ok(m.q && m.q.a === undefined);
+test('trạm chia theo 3 hoặc 4 câu, trạm cuối là đỉnh; đáp án không gửi xuống; núi lạ thì về Fansipan', () => {
+  for (const n of [1, 5, 10, 14, 30, 60]) { const G = game(n), c = G.T.arena.camps; assert.strictEqual(c[c.length - 1], n); assert.ok(c.every((x, i) => x > (c[i - 1] || 0))); if (n >= 10 && n <= 28) assert.ok(c.every((x, i) => x - (c[i - 1] || 0) >= 3 && x - (c[i - 1] || 0) <= 4)); }
+  const G = game(10, { map: 'fuji' }); assert.ok(G.T.arenaStudentState(G.T.arena.code, G.J[0]).map === 'fuji' && G.me().q.a === undefined); assert.strictEqual(game(10, { map: '<x>' }).T.arena.map, 'fansipan');
 });
-test('5 chặng: trạm nghỉ 20/40/60/80%, phải chọn vật phẩm trước khi trả lời tiếp; vật phẩm không tăng độ cao', () => {
-  const G = game({ nq: 10 }); let m;
-  m = G.answer(true); m = G.answer(true); assert.strictEqual(m.cp, 1); assert.ok(m.pend && m.pend.t === 'rest' && m.pend.opts.length === 3 && !m.pend.opts.includes('hint')); // GV chưa bật gợi ý
-  const mast = m.mast; assert.strictEqual(G.act({ k: 'a', i: m.cur, a: 0 }).ok, false);
-  for (const it of ['oxy', 'rope', 'compass', 'shield', 'gift', 'game']) { G.P().pend = { t: 'rest', opts: [it, it, it] }; G.act({ k: 'rest', c: 0 }); if (it === 'game') { assert.strictEqual(G.P().pend.t, 'game'); G.act({ k: 'game', r: 5 }); } }
-  m = G.me(); assert.ok(!m.pend && m.mast === mast && m.rope && m.shield && m.boost === 3 && m.games === 1);
+test('câu sai không tụt độ cao và quay lại sau ba câu; đúng lần đầu và làm lại ghi riêng', () => {
+  const G = game(10, { items: false }); let m = G.ans(true); assert.strictEqual(m.mast, 1); const bad = m.cur; m = G.ans(false); assert.ok(m.mast === 1 && m.back === 1 && m.ev.k === 'miss' && m.ev.d === 0); const seen = []; for (let i = 0; i < 4; i++) { seen.push(G.me().cur); G.ans(true); } assert.strictEqual(seen[3], bad); m = G.me(); assert.ok(m.retryN === 1 && m.wrongN === 1 && m.firstN === 5 && m.firstOk === 4);
 });
-test('câu sai: quay lại sau 2 câu, −40 điểm (khiên chặn), dây leo giữ chuỗi; lưu riêng đúng lần đầu và làm lại', () => {
-  const G = game({ nq: 10 }); let m = G.answer(true); const s0 = m.score;
-  G.P().shield = 1; G.P().rope = 1; m = G.answer(false); assert.ok(m.last.shield && m.last.saved && m.score === s0 && m.last.retry);
-  m = G.answer(false); assert.strictEqual(m.score, s0 - 40); const wrongQ = G.P().queue[2];
-  m = G.answer(true); m = G.answer(true); if (G.P().pend) G.act({ k: 'rest', c: 0 }); m = G.me();
-  assert.strictEqual(m.wrongN, 2); assert.strictEqual(m.firstN, m.retryN ? m.answered - m.retryN : m.answered); assert.ok(m.firstOk <= m.firstN);
+test('qua chặng thì vào trạm nghỉ, chọn một trong ba; trò nhỏ tối đa 150 điểm; đồ không làm tăng độ cao', () => {
+  const G = game(10); while (!G.P().pend) G.ans(true); const c = G.T.arena.camps[0]; assert.strictEqual(G.P().mast.length, c); assert.ok(G.me().clear === 1 && !G.me().q); assert.strictEqual(G.act({ k: 'a', i: 0, n: 1, a: 0 }).ok, false); G.act({ k: 'pick', c: 1 }); assert.strictEqual(G.me().ev.all.length, 3);
+  G.P().pend = { t: 'game', g: 'circle' }; const s = G.P().score; G.act({ k: 'game', r: 9 }); assert.ok(G.P().score === s + 150 && G.P().circle === 100 && G.P().mast.length === c && G.me().q);
 });
-test('gợi ý (khi GV cho phép) ẩn đúng 1 phương án sai, không bao giờ ẩn đáp án', () => {
-  const q4 = Array.from({ length: 6 }, (_, i) => ({ id: 'q' + i, t: 'one', q: 'C' + i, o: ['a', 'b', 'c', 'd'], a: i % 4 }));
-  const T = new TeacherServer(fs.mkdtempSync(path.join(os.tmpdir(), 'm')), () => {}); const A = T.arenaCreate({ title: 't', qs: q4, mode: 'mastery', hint: true });
-  const j = T.arenaJoin({ code: A.code, name: 'An', class: '7A' }); T.arenaNext(); const P = T.arena.players.get(j.pid); P.hintN = 1; P.hideQ = P.qn;
-  const m = T.arenaStudentState(A.code, j.pid).me; assert.strictEqual(m.q.hide.length, 1); assert.notStrictEqual(m.q.hide[0], q4[m.cur].a);
-  T.arenaAnswer({ code: A.code, pid: j.pid, qi: 1, ans: { k: 'a', i: m.cur, a: q4[m.cur].a } }); assert.strictEqual(P.hintN, 0);
+test('đồ hỗ trợ: kính lúp giấu hai phương án sai, thêm lượt giữ nguyên câu, nhân đôi chỉ dùng cho câu đúng', () => {
+  const G = game(10, { items: false }); G.P().kit = { cut: 1, again: 1, twice: 1 }; G.act({ k: 'cut' }); let m = G.me(); assert.strictEqual(m.q.hide.length, 2); assert.ok(m.q.hide.every((i) => m.q.o[i] !== 'a')); const q = m.cur; m = G.ans(false); assert.ok(m.cur === q && m.again && m.wrongN === 0 && m.kit.again === 0 && m.kit.twice === 1); m = G.ans(true); assert.ok(m.score === 200 && m.kit.twice === 0);
 });
-test('lên đỉnh khi đạt mục tiêu 60%: không mở trạm nghỉ ở bước cuối', () => {
-  const G = game({ nq: 10, goal: 0.6 }); let m;
-  for (let i = 0; i < 6; i++) { m = G.answer(true); if (m.pend) G.act({ k: 'rest', c: 0 }); if (G.P().pend) G.act({ k: 'game', r: 0 }); }
-  m = G.me(); assert.ok(m.done && m.mast === 6 && m.need === 6 && m.cp === 4 && !m.pend);
+test('từ lượt thứ ba được bỏ qua câu ghép nối, không bao giờ được bỏ qua câu chọn một đáp án', () => {
+  const G = game(1, { items: false }, ['An'], { t: 'match', L: ['x', 'y'], R: ['1', '2'], a: [0, 1], o: undefined }), go = () => { const m = G.me(); G.P().hold = 0; G.act({ k: 'a', i: m.cur, n: m.qn, a: [0, 0] }); }; assert.ok(!G.me().pass); go(); go(); assert.ok(G.me().pass); G.act({ k: 'pass' }); assert.ok(G.P().done && !G.P().mast.length);
+  const S = game(1, { items: false }); for (let i = 0; i < 4; i++) S.ans(false); assert.ok(!S.me().pass); S.act({ k: 'pass' }); assert.ok(!S.P().done);
 });
-test('GV chọn ngọn núi; giá trị lạ về Đỉnh Tuyết', () => {
-  const T = new TeacherServer(fs.mkdtempSync(path.join(os.tmpdir(), 'm')), () => {});
-  let A = T.arenaCreate({ title: 't', qs, mode: 'mastery', map: 'volcano' }); const j = T.arenaJoin({ code: A.code, name: 'An', class: '7A' });
-  assert.strictEqual(T.arenaStudentState(A.code, j.pid).map, 'volcano');
-  A = T.arenaCreate({ title: 't', qs, mode: 'mastery', map: '<x>' }); assert.strictEqual(T.arena.map, 'snow');
+test('đạt mốc là tinh thông, vẫn leo tiếp tới đỉnh; chặng cuối thưởng gấp đôi; có đủ danh hiệu', () => {
+  const G = game(10, { goal: 0.8, items: false }); for (let i = 0; i < 8; i++) G.ans(true); let m = G.me(); assert.ok(m.top && !m.done && m.q); const s = m.score; assert.ok(m.last2); m = G.ans(false); assert.strictEqual(m.score, s - 50); while (!G.P().done) G.ans(true); assert.strictEqual(G.T.arena.phase, 'end'); m = G.me(); assert.ok(m.peak && m.win); assert.deepStrictEqual(Object.keys(G.T.arena.ttl).sort(), ['clear', 'fast', 'retry', 'score']);
+});
+test('lở tuyết rung cả lớp trừ người mở; phủi tuyết được 20 điểm, không đổi độ cao', () => {
+  const G = game(10, {}, ['An', 'Bình']); let n = 0; while (!G.P(1).storm && n++ < 400) { G.T.arena.stormAt = 0; Object.assign(G.P(0), { pend: { t: 'rest' }, k: 0, done: false }); G.act({ k: 'pick', c: 0 }); G.P(0).pend = null; } assert.ok(G.P(1).storm && !G.P(0).storm); const s = G.P(1).score; G.act({ k: 'dig' }, 1); assert.ok(!G.P(1).storm && G.P(1).score === s + 20 && G.P(1).mast.length === 0);
 });

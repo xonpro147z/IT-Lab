@@ -54,8 +54,8 @@ test('Đối đầu: số đội lẻ được làm tròn chẵn, thắng theo t
   const X = room(8, { mode: 'group', teams: 3, form: 'duel', q: 1, opt: { redeem: false, review: false } }); assert.equal(X.A.nTeams, 4); X.go(); X.P.forEach((_, i) => X.ans(i, [0, 3].includes(X.p(i).team))); assert.deepEqual(X.T.arena.gw, [0, 3]);
   const C = room(4, { mode: 'group', teams: 2, form: 'coop', goalK: 50, q: 2 }); C.go(); for (let i = 0; i < 4; i++) C.ans(i, true); assert.equal(C.T.arena.phase, 'end'); assert.ok(C.P.every((_, i) => C.me(i).me.win));
 });
-test('Leo núi: mốc tự chọn; hết lượt luyện thì đi tiếp, không kẹt; chưa đủ mốc thì không tính là lên đỉnh', () => {
-  const X = room(1, { mode: 'mastery', q: 4, goal: 0.7, tries: 2, items: false }); X.T.arenaNext(); assert.equal(X.A.goal, 0.7); for (let k = 0; k < 40 && !X.p(0).done; k++) { const c = X.p(0).cur; X.do(0, { k: 'a', i: c, a: c < 2 ? X.A.qs[c].a : 9 }); } assert.ok(X.p(0).done); assert.equal(X.p(0).peak, false); assert.equal(X.p(0).wrongN, 4); assert.equal(X.T.arena.players.get(X.P[0]).hist[2].n, 2);
+test('Leo núi: mốc tự chọn; câu làm sai được hỏi lại tới khi đúng; đủ mốc là tinh thông, đủ mọi câu mới là lên đỉnh', () => {
+  const X = room(1, { mode: 'mastery', q: 4, goal: 0.7, items: false }), one = (ok) => { const p = X.p(0), a = X.A.qs[p.cur].a; p.hold = 0; X.do(0, { k: 'a', i: p.cur, n: p.qn, a: ok ? a : (a + 1) % 3 }); }; X.T.arenaNext(); X.A.qStart = 0; assert.equal(X.A.goal, 0.7); one(false); one(true); one(true); assert.ok(!X.p(0).top); one(true); assert.ok(X.p(0).top && !X.p(0).done); one(true); assert.ok(X.p(0).done && X.p(0).peakAt); assert.equal(X.p(0).wrongN, 1);
 });
 test('Điều khiển chung: thêm bớt giờ, tạm dừng không làm trôi giờ, tắt tiếng gửi tới máy em', () => {
   const X = room(1, { mode: 'solo' }); X.go(); const e = X.A.endAt; X.T.arenaCtl('time', 60); assert.equal(X.A.endAt, e + 60000); X.T.arenaPause(true); X.A.pauseAt -= 5000; X.T.arenaPause(false); assert.ok(X.A.endAt >= e + 64900); X.T.arenaCtl('mute', true); assert.equal(X.me(0).mute, true); assert.ok(X.T.arenaCtl('gì đó').err);
@@ -71,5 +71,5 @@ test('Tiếp sức: báo cáo chỉ tính những câu tới lượt em; xem l�
 });
 test('Thảo luận: ý kiến chia đều quá 15 giây thì lấy ý đội trưởng; Leo núi mở lại sau khi máy tắt còn nguyên tiến độ', () => {
   const X = room(2, { mode: 'group', teams: 2, form: 'agree', q: 2, opt: { mix: false } }); X.P.forEach((_, i) => (X.p(i).team = 0)); X.go(); const A = X.T.arena, T = A.th[0], cap = X.P.indexOf(A.td[0].cap); X.do(cap, { k: 'a', i: T.cur, n: T.n, a: 0 }); X.do(1 - cap, { k: 'a', i: T.cur, n: T.n, a: 2 }); assert.equal(T.i, 0); T.full -= 16000; X.T.arenaTick(); assert.deepEqual([T.i, T.right], [1, 1]);
-  const M = room(1, { mode: 'mastery', q: 6, items: false }); M.go(); for (let k = 0; k < 3; k++) M.do(0, { k: 'a', i: M.p(0).cur, a: M.A.qs[M.p(0).cur].a }); const E = require('../../quiz/engine.js'), B = E.thaw(E.freeze(M.T.arena)); assert.ok(B.paused); assert.equal([...B.players.values()][0].mast.length, 3);
+  const M = room(1, { mode: 'mastery', q: 6, items: false }); M.go(); for (let k = 0; k < 3; k++) M.do(0, { k: 'a', i: M.p(0).cur, n: M.p(0).qn, a: M.A.qs[M.p(0).cur].a }); const E = require('../../quiz/engine.js'), B = E.thaw(E.freeze(M.T.arena)); assert.ok(B.paused); assert.equal([...B.players.values()][0].mast.length, 3);
 });

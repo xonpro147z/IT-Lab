@@ -23,9 +23,10 @@ const label = (txt, bg, fg) => { const t = drawTex(256, 64, (g) => { g.font = '8
 export const shortName = (n) => String(n || '').trim().split(/\s+/).pop().slice(0, 12);
 
 // host: phần tử chứa. build(show) chạy khi mô hình đã tải xong
-export function createShow(host, { cls = '', fov = 38, light = 'day', sets = ['show', 'mini'], tier = tierNow(), eye = [0, 9, 22], at = [0, 2, 0], span = 22 } = {}, build) {
+export function createShow(host, { cls = '', fov = 38, light = 'day', sets = ['show', 'mini'], tier = tierNow(), eye = [0, 9, 22], at = [0, 2, 0], span = 22, lights = null, fog = [60, 230], wide = false } = {}, build) {
+  const LT = lights ? { ...LIGHT, ...lights } : LIGHT; // wide: sân rộng, bóng đổ đi theo điểm đang nhìn
   const el = document.createElement('div'); el.className = 'sh3 ' + cls; host.appendChild(el);
-  const V = scene(el, { sky: LIGHT[light].slice(0, 2), fog: [60, 230], sunDir: [-13, 24, 15], span, shadow: tier > 0 }), { sc, cam, sun, r } = V, hemi = sc.children.find((o) => o.isHemisphereLight), dome = sc.userData.dome.material.uniforms; cam.fov = fov; cam.updateProjectionMatrix();
+  const V = scene(el, { sky: LT[light].slice(0, 2), fog, sunDir: [-13, 24, 15], span, shadow: tier > 0 }), { sc, cam, sun, r } = V, hemi = sc.children.find((o) => o.isHemisphereLight), dome = sc.userData.dome.material.uniforms; cam.fov = fov; cam.updateProjectionMatrix();
   const res = autoRes(r, { max: tier > 1 ? 1.5 : 1, low: tier < 2, onShadow: (v) => { sun.castShadow = v && tier > 1; } }), F = [], T = { set: null, k: 1 }, c = new THREE.Color();
   // ---------- máy quay ----------
   const P = V3(eye), L = V3(at), A = { p: P.clone(), l: L.clone() }, B = { p: P.clone(), l: L.clone() }; let ct = 1, cd = 1, lift = 0, liftT = 0, side = 0, sideT = 0, shake = 0, follow = null, sway = 1, fitW = 0;
@@ -35,7 +36,7 @@ export function createShow(host, { cls = '', fov = 38, light = 'day', sets = ['s
   function play(L0, o) { seq.L = L0.slice(); seq.t = 0; seq.o = o; nextShot(); }
   function nextShot() { const s = seq.L.shift(); if (!s) return; go(s[0], s[1], s[2], { ...seq.o, ...s[4] }); seq.t = s[2] + (s[3] || 0); }
   // ---------- đèn ----------
-  const cur = { a: new THREE.Color(), b: new THREE.Color(), g: new THREE.Color(), s: new THREE.Color(), m: new THREE.Color(), h: 0, i: 0, o: 0 }, lit = (n, k) => { const q = LIGHT[n]; cur.a.lerp(c.set(q[0]).convertLinearToSRGB(), k); cur.b.lerp(c.set(q[1]).convertLinearToSRGB(), k); cur.g.lerp(c.set(q[3]), k); cur.s.lerp(c.set(q[4][0]), k); cur.m.lerp(c.set(q[5]), k); cur.h += (q[2] - cur.h) * k; cur.i += (q[4][1] - cur.i) * k; cur.o += (q[6] - cur.o) * k; };
+  const cur = { a: new THREE.Color(), b: new THREE.Color(), g: new THREE.Color(), s: new THREE.Color(), m: new THREE.Color(), h: 0, i: 0, o: 0 }, lit = (n, k) => { const q = LT[n]; cur.a.lerp(c.set(q[0]).convertLinearToSRGB(), k); cur.b.lerp(c.set(q[1]).convertLinearToSRGB(), k); cur.g.lerp(c.set(q[3]), k); cur.s.lerp(c.set(q[4][0]), k); cur.m.lerp(c.set(q[5]), k); cur.h += (q[2] - cur.h) * k; cur.i += (q[4][1] - cur.i) * k; cur.o += (q[6] - cur.o) * k; };
   let mood = light; lit(light, 1);
   let beams = null, beamAt = []; const O = new THREE.Object3D();
   function lamps(list) { if (tier < 2) return; beamAt = list; const cone = new THREE.ConeGeometry(1, 1, 24, 1, true).translate(0, -0.5, 0), y = cone.attributes.position, k = new Float32Array(y.count * 3); for (let i = 0; i < y.count; i++) k.fill(y.getY(i) > -0.5 ? 1 : 0, i * 3, i * 3 + 3); cone.setAttribute('color', new THREE.BufferAttribute(k, 3)); /* sáng ở đèn, tắt dần về phía sàn */ beams = many(sc, cone, list.length, new THREE.MeshBasicMaterial({ color: '#fff', vertexColors: true, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); beams.renderOrder = 5; }
@@ -60,7 +61,7 @@ export function createShow(host, { cls = '', fov = 38, light = 'day', sets = ['s
     eyeP.copy(P); look.copy(L); if (fitW) { const need = fitW / 2 / (Math.tan((cam.fov * Math.PI) / 360) * cam.aspect), d = eyeP.distanceTo(look); if (need > d) eyeP.sub(look).multiplyScalar(need / d).add(look); }
     if (!calm()) { eyeP.x += Math.sin(clock * 0.23) * 0.35 * sway; eyeP.y += Math.sin(clock * 0.31) * 0.12 * sway; if (shake > 0.002) { eyeP.x += (Math.random() - 0.5) * shake; eyeP.y += (Math.random() - 0.5) * shake; shake *= Math.exp(-dt * 6); } }
     lift += (liftT - lift) * (1 - Math.exp(-dt * 4)); side += (sideT - side) * (1 - Math.exp(-dt * 4)); if (lift > 0.002 || side > 0.002) cam.setViewOffset(w, h, w * side, h * lift, w, h); else if (cam.view) cam.clearViewOffset();
-    cam.position.copy(eyeP); cam.lookAt(look); if (manual !== 2) V.draw(new THREE.Vector3(look.x * 0.5, 0, look.z * 0.5));
+    cam.position.copy(eyeP); cam.lookAt(look); if (manual !== 2) V.draw(wide ? look.clone() : new THREE.Vector3(look.x * 0.5, 0, look.z * 0.5));
   }
   S.ready = Promise.all(sets.map(loadSet)).then(() => { if (S.dead) return; build(S); last = performance.now(); raf = requestAnimationFrame(frame); }); return S;
 }

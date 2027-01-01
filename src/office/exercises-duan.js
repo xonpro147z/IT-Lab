@@ -1,4 +1,4 @@
-// 32 dự án Office có hướng dẫn từng bước. Mỗi bước ghi bằng các "việc" (o): cùng một việc vừa dùng để CHẤM, vừa dùng để DỰNG sản phẩm mẫu và kiểm thử.
+// 62 dự án Office có hướng dẫn từng bước. Mỗi bước ghi bằng các "việc" (o): cùng một việc vừa dùng để CHẤM, vừa dùng để DỰNG sản phẩm mẫu và kiểm thử.
 // Chấm trả về true, hoặc một câu nói rõ chỗ chưa đúng (em biết sửa gì, không chỉ "chưa đúng").
 const DuAn = (() => {
   const run = (L, a) => { for (const [k, ...x] of L) { const v = LUAT[k].ok(a, ...x); if (v !== true) return v || 'Chưa đúng, em xem lại nhé.'; } return true; };
@@ -8,6 +8,9 @@ const DuAn = (() => {
   const tinh = (a, f) => XL.evaluate(XL.parse(f.slice(1)), { get: (r, c) => a.val(XL.addr(r, c)) });
   const FMT = { so: ['number', 'int', 'accounting', 'currency'], phantram: ['percent'], ngay: ['date'] };
   const bang = (x, y) => (typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) < 0.01 : chuan(x) === chuan(y));
+  let M = {}; // nội dung thật cho sản phẩm mẫu của dự án đang dựng (MAU_ND ở cuối tệp)
+  const tranh = (k) => { const L = typeof SAMPLE_IMAGES === 'undefined' ? [] : SAMPLE_IMAGES; return (L.find((x) => x.key === k) || L[0] || { url: '' }).url; }, SAC = ['#2f6fd0', '#e2604a', '#1f8f7f', '#c77700', '#7a4fd0'];
+  const oHinh = (a, s, i, n, html) => { const w = Math.min(230, (840 - (n - 1) * 24) / n), x0 = (960 - n * w - (n - 1) * 24) / 2; a.P.slides[s - 1].els.push({ id: 'sh' + s + i + Math.random(), type: 'shape', shape: 'round', x: x0 + i * (w + 24), y: 396, w, h: 92, html, st: { fill: SAC[i % 5], stroke: 'transparent', color: '#ffffff', fontSize: 24, bold: true }, anim: null }); };
   const lamO = (a, rg, f) => { for (const x of a.range(rg)) f(x, a.S.cells[x] || (a.S.cells[x] = { raw: '', s: {} })); };
   const LUAT = {
     // công thức: [vùng, công thức của ô đầu, tên hàm phải dùng]
@@ -32,7 +35,7 @@ const DuAn = (() => {
     },
     gop: { ok: (a, rg) => a.merged(rg) || `Vùng ${rg} chưa gộp thành một ô.`, lam: (a, rg) => { const [p, q] = rg.split(':').map(pa); a.S.merges.push({ r1: p.r, c1: p.c, r2: q.r, c2: q.c }); } },
     bd: { ok: (a, loai) => { const c = a.S.charts; return !c.length ? 'Trang tính chưa có biểu đồ nào.' : !loai || c.some((x) => x.type === loai) || 'Loại biểu đồ chưa đúng.'; }, lam: (a, loai, rg) => { const [p, q] = rg.split(':').map(pa); a.S.charts.push({ type: loai || 'column', r1: p.r, c1: p.c, r2: q.r, c2: q.c, x: 420, y: 40, w: 400, h: 240, title: 'Biểu đồ', legend: true }); } },
-    tenbd: { ok: (a) => a.S.charts.some((c) => c.title && !/^chart title$/i.test(c.title)) || 'Biểu đồ chưa có tên riêng.', lam: (a) => a.S.charts.forEach((c) => (c.title = 'Biểu đồ của em')) },
+    tenbd: { ok: (a) => a.S.charts.some((c) => c.title && !/^chart title$/i.test(c.title)) || 'Biểu đồ chưa có tên riêng.', lam: (a) => a.S.charts.forEach((c) => (c.title = M.bd || 'Biểu đồ của em')) },
     sx: { ok: (a, rg, giam) => { const v = a.range(rg).map((x) => a.val(x)); for (let i = 1; i < v.length; i++) { const d = typeof v[i] === 'number' ? v[i] - v[i - 1] : String(v[i]).localeCompare(String(v[i - 1]), 'vi'); if (giam ? d > 0 : d < 0) return `Vùng ${rg} chưa xếp ${giam ? 'từ lớn tới nhỏ' : 'từ nhỏ tới lớn'}.`; } return true; },
       lam: (a, rg, giam, vung) => { const [p, q] = vung.split(':').map(pa), k = pa(o1(rg)).c, H = []; for (let r = p.r; r <= q.r; r++) H.push({ r, k: a.val(XL.addr(r, k)), o: Array.from({ length: q.c - p.c + 1 }, (_, i) => a.S.cells[XL.addr(r, p.c + i)]) }); H.sort((x, y) => (typeof x.k === 'number' ? x.k - y.k : String(x.k).localeCompare(String(y.k), 'vi')) * (giam ? -1 : 1)); H.forEach((h, i) => h.o.forEach((o, j) => { const t = XL.addr(p.r + i, p.c + j); if (!o) delete a.S.cells[t]; else a.S.cells[t] = { raw: o.raw[0] === '=' ? XL.shift(o.raw, p.r + i - h.r, 0) : o.raw, s: o.s }; })); } },
     dk: { ok: (a, rg) => { const [p, q] = rg.split(':').map(pa); return a.S.cond.some((k) => k.r1 <= p.r && k.r2 >= q.r && k.c1 <= p.c && k.c2 >= q.c) || `Vùng ${rg} chưa có Conditional Formatting.`; }, lam: (a, rg, op, v) => { const [p, q] = rg.split(':').map(pa); a.S.cond.push({ r1: p.r, c1: p.c, r2: q.r, c2: q.c, op, v1: v, fill: '#ffc7ce', color: '#9c0006' }); } },
@@ -51,9 +54,9 @@ const DuAn = (() => {
     ds: { ok: (a, L, so) => { for (const p of L) { const b = a.block(p); if (!b || b.tagName !== 'LI' || !b.closest(so ? 'ol' : 'ul')) return `"${p}" chưa nằm trong danh sách ${so ? 'đánh số' : 'gạch đầu dòng'}.`; } return true; }, lam: (a, L, so) => { const u = document.createElement(so ? 'ol' : 'ul'), B = L.map((p) => a.block(p)); B[0].before(u); B.forEach((b) => { const li = document.createElement('li'); li.innerHTML = b.innerHTML; u.append(li); b.remove(); }); } },
     bangW: { ok: (a, h, c) => { const t = a.body.querySelector('table'); return !t ? 'Chưa có bảng.' : (t.rows.length >= h && t.rows[0].cells.length >= c) || `Bảng cần ít nhất ${h} hàng và ${c} cột.`; }, lam: (a, h, c) => { const t = document.createElement('table'); for (let i = 0; i < h; i++) { const r = t.insertRow(); for (let j = 0; j < c; j++) r.insertCell().innerHTML = '<br>'; } const e = [...a.body.querySelectorAll('p')].find((p) => !p.textContent.trim()); e ? e.before(t) : a.body.append(t); } },
     ob: { ok: (a, i, L) => { const t = a.body.querySelector('table'), r = t && t.rows[i]; if (!r) return 'Chưa có bảng đủ hàng.'; const k = L.findIndex((x, j) => !r.cells[j] || chuan(r.cells[j].innerText) !== chuan(x)); return k < 0 || `Hàng ${i + 1}, cột ${k + 1} cần ghi "${L[k]}".`; }, lam: (a, i, L) => L.forEach((x, j) => (a.body.querySelector('table').rows[i].cells[j].textContent = x)) },
-    dayb: { ok: (a, n) => { const t = a.body.querySelector('table'); if (!t) return 'Chưa có bảng.'; const d = [...t.rows].slice(1).filter((r) => [...r.cells].every((c) => c.innerText.trim())).length; return d >= n || `Mới có ${d} hàng điền đủ, cần ${n} hàng.`; }, lam: (a, n) => { [...a.body.querySelector('table').rows].slice(1, n + 1).forEach((r, i) => [...r.cells].forEach((c, j) => { if (!c.innerText.trim()) c.textContent = j ? 'Mẫu ' + (i + 1) : String(i + 1); })); } },
+    dayb: { ok: (a, n) => { const t = a.body.querySelector('table'); if (!t) return 'Chưa có bảng.'; const d = [...t.rows].slice(1).filter((r) => [...r.cells].every((c) => c.innerText.trim())).length; return d >= n || `Mới có ${d} hàng điền đủ, cần ${n} hàng.`; }, lam: (a, n) => { [...a.body.querySelector('table').rows].slice(1, n + 1).forEach((r, i) => [...r.cells].forEach((c, j) => { if (!c.innerText.trim()) c.textContent = ((M.hang || [])[i] || [])[j] || (j ? 'Mẫu ' + (i + 1) : String(i + 1)); })); } },
     nenb: { ok: (a) => { const t = a.body.querySelector('table'); return (!!t && [...t.rows[0].cells].every((c) => a.bg(c) && a.bg(c).slice(0, 3).some((x) => x < 250))) || 'Hàng đầu của bảng chưa tô màu nền.'; }, lam: (a) => [...a.body.querySelector('table').rows[0].cells].forEach((c) => (c.style.backgroundColor = '#cfe3ff')) },
-    anh: { ok: (a) => !!a.body.querySelector('img') || 'Chưa có hình ảnh nào.', lam: (a) => a.body.insertAdjacentHTML('beforeend', `<p><img src="${(typeof SAMPLE_IMAGES !== 'undefined' && SAMPLE_IMAGES[0].url) || ''}" style="width:40%"></p>`) },
+    anh: { ok: (a) => !!a.body.querySelector('img') || 'Chưa có hình ảnh nào.', lam: (a) => a.body.insertAdjacentHTML('beforeend', `<p style="text-align:center"><img src="${tranh(M.anh)}" style="width:${M.coanh || 60}%"></p>`) },
     hinh: { ok: (a, k) => !!a.body.querySelector('.shape' + (k ? `[data-shape="${k}"]` : '')) || 'Chưa có hình vẽ (Shapes)' + (k ? ' đúng loại.' : '.'), lam: (a, k) => a.body.insertAdjacentHTML('beforeend', `<p><span class="shape" contenteditable="false" data-shape="${k || 'star'}"><svg width="160" height="100" viewBox="0 0 160 100">${typeof SHAPES !== 'undefined' && SHAPES[k || 'star'] ? SHAPES[k || 'star'][1] : ''}</svg></span></p>`) },
     wa: { ok: (a, p) => { const w = a.body.querySelector('.wordart'); return !w ? 'Chưa có WordArt.' : chuan(w.innerText).includes(chuan(p)) || `WordArt cần ghi "${p}".`; }, lam: (a, p) => a.body.insertAdjacentHTML('afterbegin', `<p class="wordart">${p}</p>`) },
     trang: { ok: (a, k, v) => { const q = a.L[k]; return (v === undefined ? !!q : k === 'cols' ? +q === v : q === v) || { cols: `Văn bản chưa chia ${v} cột.`, orient: 'Trang chưa quay ngang.', margin: 'Lề trang chưa đúng.', pageBorder: 'Trang chưa có khung viền.', watermark: 'Chưa có hình mờ.', pageColor: 'Trang chưa có màu nền.' }[k]; }, lam: (a, k, v) => (a.L[k] = v ?? { pageBorder: '6px double #000', watermark: 'SAMPLE', pageColor: '#fff2cc' }[k]) },
@@ -61,24 +64,24 @@ const DuAn = (() => {
     sotrang: { ok: () => !!document.querySelector('#hdr .pgnum, #ftr .pgnum') || 'Chưa có số trang.', lam: () => { const f = document.querySelector('#ftr'); f.hidden = false; f.insertAdjacentHTML('beforeend', '<div class="pgnum" style="text-align:center">1</div>'); } },
     mucluc: { ok: (a) => (!!a.body.querySelector('.toc') && a.body.querySelector('.toc').innerText.trim().length > 10) || 'Chưa có mục lục, hoặc mục lục còn trống.', lam: (a) => a.body.insertAdjacentHTML('afterbegin', buildTOC()) },
     chu: { ok: (a, p) => chuan(a.text()).includes(chuan(p)) || `Chưa thấy dòng chữ "${p}".`, lam: (a, p) => a.body.insertAdjacentHTML('beforeend', `<p>${p}</p>`) },
-    themdoan: { ok: (a, sau, n) => { const b = a.block(sau); let e = b && b.nextElementSibling, d = 0; while (e && !/^H\d$/.test(e.tagName) && !e.querySelector('table')) { d += e.innerText.trim().length; e = e.nextElementSibling; } return d >= n || `Dưới "${sau}" mới có ${d} chữ cái, em viết thêm nhé (cần khoảng ${n}).`; }, lam: (a, sau, n) => a.block(sau).insertAdjacentHTML('afterend', `<p>${'Nội dung em tự viết. '.repeat(Math.ceil(n / 20))}</p>`) },
-    thaychu: { ok: (a, p, q) => (!chuan(a.text()).includes(chuan(p)) && (!q || chuan(a.text()).includes(chuan(q)))) || `Vẫn còn chữ "${p}".`, lam: (a, p, q) => (a.body.innerHTML = a.body.innerHTML.split(p).join(q || 'Lê Thu Hà')) },
-    tron: { ok: (a, L) => { const c = [...a.body.querySelectorAll('.mfield')].map((x) => x.dataset.f); const t = L.find((x) => !c.includes(x)); return !t || `Chưa chèn trường ${t}.`; }, lam: (a, L) => { window.MM.list = { name: 'MoiHop_PhuHuynh', cols: L, rows: [['Ông Nguyễn Văn Hùng', 'Nguyễn Gia Bảo', '6A3']] }; a.body.insertAdjacentHTML('beforeend', `<p>${L.map((f) => `<span class="mfield" data-f="${f}">«${f}»</span>`).join(' ')}</p>`); } },
+    themdoan: { ok: (a, sau, n) => { const b = a.block(sau); let e = b && b.nextElementSibling, d = 0; while (e && !/^H\d$/.test(e.tagName) && !e.querySelector('table')) { d += e.innerText.trim().length; e = e.nextElementSibling; } return d >= n || `Dưới "${sau}" mới có ${d} chữ cái, em viết thêm nhé (cần khoảng ${n}).`; }, lam: (a, sau, n) => a.block(sau).insertAdjacentHTML('afterend', `<p>${(M.doan || {})[sau] || 'Nội dung em tự viết. '.repeat(Math.ceil(n / 20))}</p>`) },
+    thaychu: { ok: (a, p, q) => (!chuan(a.text()).includes(chuan(p)) && (!q || chuan(a.text()).includes(chuan(q)))) || `Vẫn còn chữ "${p}".`, lam: (a, p, q) => (a.body.innerHTML = a.body.innerHTML.split(p).join(q || M.ten || 'Lê Thu Hà')) },
+    tron: { ok: (a, L) => { const c = [...a.body.querySelectorAll('.mfield')].map((x) => x.dataset.f); const t = L.find((x) => !c.includes(x)); return !t || `Chưa chèn trường ${t}.`; }, lam: (a, L) => { window.MM.list = { name: 'MoiHop_PhuHuynh', cols: L, rows: [['Ông Nguyễn Văn Hùng', 'Nguyễn Gia Bảo', '6A3']] }; L.forEach((f, i) => a.block(['Kính gửi', 'phụ huynh em'][i]).insertAdjacentHTML('beforeend', `<span class="mfield" data-f="${f}">«${f}»</span>`)); } },
     mm: { ok: (_, k) => !!(window.MM && window.MM[k]) || { list: 'Chưa chọn danh sách người nhận.', previewed: 'Chưa bấm Preview Results.', merged: 'Chưa bấm Finish & Merge.' }[k], lam: (_, k) => { window.MM[k] = k === 'list' ? { name: 'MoiHop_PhuHuynh', cols: ['PhuHuynh', 'HocSinh', 'Lop'], rows: [['Ông Nguyễn Văn Hùng', 'Nguyễn Gia Bảo', '6A3']] } : true; } },
     // ---------- POWERPOINT (s: số thứ tự trang, tính từ 1) ----------
-    st: { ok: (a, n) => a.P.slides.length >= n || `Mới có ${a.P.slides.length} trang, cần ${n} trang.`, lam: (a, n) => { while (a.P.slides.length < n) a.P.slides.push(makeSlide('titleContent', { title: 'Trang ' + (a.P.slides.length + 1) })); } },
-    td: { ok: (a, s, p) => { const t = a.title(s - 1); return p ? chuan(t).includes(chuan(p)) || `Tiêu đề trang ${s} cần có "${p}".` : t.length > 1 || `Trang ${s} chưa có tiêu đề.`; }, lam: (a, s, p) => { const e = a.els(s - 1, (x) => x.ph === 'title')[0]; e.html = p || 'Tiêu đề của em'; } },
-    phu: { ok: (a, s) => a.els(s - 1, (e) => e.ph === 'subtitle').some((e) => a.text(e).length >= 3) || `Dòng phụ đề ở trang ${s} còn trống.`, lam: (a, s) => (a.els(s - 1, (e) => e.ph === 'subtitle')[0].html = 'Nguyễn Minh An, lớp 6A') },
-    y: { ok: (a, s, n) => { const e = a.els(s - 1, (x) => x.ph === 'body')[0], k = e ? a.lines(e).length : 0; return k >= n || `Trang ${s} mới có ${k} ý, cần ít nhất ${n} ý.`; }, lam: (a, s, n) => { a.els(s - 1, (x) => x.ph === 'body')[0].html = '<ul>' + Array.from({ length: n }, (_, i) => `<li>Ý thứ ${i + 1} của em</li>`).join('') + '</ul>'; } },
+    st: { ok: (a, n) => a.P.slides.length >= n || `Mới có ${a.P.slides.length} trang, cần ${n} trang.`, lam: (a, n) => { while (a.P.slides.length < n) a.P.slides.push(makeSlide('titleContent', { title: (M.td || {})[a.P.slides.length + 1] || 'Trang ' + (a.P.slides.length + 1) })); } },
+    td: { ok: (a, s, p) => { const t = a.title(s - 1); return p ? chuan(t).includes(chuan(p)) || `Tiêu đề trang ${s} cần có "${p}".` : t.length > 1 || `Trang ${s} chưa có tiêu đề.`; }, lam: (a, s, p) => { const e = a.els(s - 1, (x) => x.ph === 'title')[0]; e.html = (M.td || {})[s] || p || 'Tiêu đề của em'; } },
+    phu: { ok: (a, s) => a.els(s - 1, (e) => e.ph === 'subtitle').some((e) => a.text(e).length >= 3) || `Dòng phụ đề ở trang ${s} còn trống.`, lam: (a, s) => (a.els(s - 1, (e) => e.ph === 'subtitle')[0].html = (M.phu || {})[s] || 'Nguyễn Minh An, lớp 6A') },
+    y: { ok: (a, s, n) => { const e = a.els(s - 1, (x) => x.ph === 'body')[0], k = e ? a.lines(e).length : 0; return k >= n || `Trang ${s} mới có ${k} ý, cần ít nhất ${n} ý.`; }, lam: (a, s, n) => { const e = a.els(s - 1, (x) => x.ph === 'body')[0]; e.st.fontSize = 32; e.html = '<ul>' + Array.from({ length: Math.max(n, ((M.y || {})[s] || []).length) }, (_, i) => `<li>${((M.y || {})[s] || [])[i] || 'Ý thứ ' + (i + 1) + ' của em'}</li>`).join('') + '</ul>'; } },
     ngan: { ok: (a, n) => { const i = a.P.slides.findIndex((s) => s.els.some((e) => e.ph === 'body' && a.lines(e).length > n)); return i < 0 || `Trang ${i + 1} có quá ${n} ý. Người xem sẽ khó đọc.`; }, lam: (a, n) => a.P.slides.forEach((s) => s.els.forEach((e) => { if (e.ph === 'body' && a.lines(e).length > n) e.html = '<ul>' + a.lines(e).slice(0, n).map((x) => `<li>${x}</li>`).join('') + '</ul>'; })) },
-    chude: { ok: (a) => a.P.theme !== 'office' || 'Bài vẫn đang dùng mẫu trắng mặc định.', lam: (a) => (a.P.theme = 'green') },
-    ap: { ok: (a, s) => (s ? a.els(s - 1, (e) => e.type === 'image').length > 0 : a.P.slides.some((x) => x.els.some((e) => e.type === 'image'))) || (s ? `Trang ${s} chưa có ảnh.` : 'Chưa có ảnh nào.'), lam: (a, s) => a.P.slides[(s || 1) - 1].els.push({ id: 'im' + Math.random(), type: 'image', src: (typeof SAMPLE_IMAGES !== 'undefined' && SAMPLE_IMAGES[0].url) || '', x: 600, y: 200, w: 280, h: 200, st: {}, anim: null }) },
-    hp: { ok: (a, s, n, p) => { const L = a.els(s - 1, (e) => e.type === 'shape'); return L.length < n ? `Trang ${s} mới có ${L.length} hình, cần ${n} hình.` : !p || L.filter((e) => a.text(e)).length >= n || `Có hình ở trang ${s} chưa ghi chữ.`; }, lam: (a, s, n, p) => { for (let i = 0; i < n; i++) a.P.slides[s - 1].els.push({ id: 'sh' + s + i + Math.random(), type: 'shape', shape: 'rect', x: 120 + i * 190, y: 400, w: 170, h: 80, html: p ? 'Ô ' + (i + 1) : '', st: {}, anim: null }); } },
+    chude: { ok: (a) => a.P.theme !== 'office' || 'Bài vẫn đang dùng mẫu trắng mặc định.', lam: (a) => (a.P.theme = M.chude || 'green') },
+    ap: { ok: (a, s) => (s ? a.els(s - 1, (e) => e.type === 'image').length > 0 : a.P.slides.some((x) => x.els.some((e) => e.type === 'image'))) || (s ? `Trang ${s} chưa có ảnh.` : 'Chưa có ảnh nào.'), lam: (a, s = 1) => { const t = a.P.slides[s - 1], bia = t.layout === 'title', im = { id: 'im' + Math.random(), type: 'image', src: tranh((M.ap || {})[s]), x: bia ? 285 : 540, y: bia ? 225 : 140, w: bia ? 390 : 360, h: bia ? 260 : 240, st: {}, anim: null }; for (const e of t.els) { if (bia && e.ph === 'title') Object.assign(e, { y: 30, h: 110 }); if (bia && e.ph === 'subtitle') Object.assign(e, { y: 145, h: 60 }); if (e.ph === 'body') e.w = 460; } t.els.push(im); } },
+    hp: { ok: (a, s, n, p) => { const L = a.els(s - 1, (e) => e.type === 'shape'); return L.length < n ? `Trang ${s} mới có ${L.length} hình, cần ${n} hình.` : !p || L.filter((e) => a.text(e)).length >= n || `Có hình ở trang ${s} chưa ghi chữ.`; }, lam: (a, s, n, p) => { for (let i = 0; i < n; i++) oHinh(a, s, i, n, p ? ((M.hp || {})[s] || [])[i] || String(i + 1) : ''); } },
     hu: { ok: (a, s, n) => a.els(s - 1, (e) => !!e.anim || (a.P.slides[s - 1].anims || []).some((x) => x.el === e.id)).length >= (n || 1) || `Trang ${s} chưa có đủ hiệu ứng Animation.`, lam: (a, s, n) => a.els(s - 1).slice(0, n || 1).forEach((e) => (e.anim = 'fade')) },
     cs: { ok: (a) => { const i = a.P.slides.findIndex((s) => !s.transition || s.transition === 'none'); return i < 0 || `Trang ${i + 1} chưa có hiệu ứng chuyển trang.`; }, lam: (a) => a.P.slides.forEach((s) => (s.transition = 'fade')) },
-    lk: { ok: (a, s, n) => { const c = a.els(s - 1, (e) => e.toi && a.P.slides.some((x) => x.id === e.toi)).length; return c >= n || `Trang ${s} mới có ${c} liên kết tới trang khác, cần ${n}.`; }, lam: (a, s, n) => { const L = a.els(s - 1, (e) => e.type === 'shape').length >= n ? a.els(s - 1, (e) => e.type === 'shape') : a.els(s - 1); L.slice(0, n).forEach((e, i) => (e.toi = a.P.slides[(s + i) % a.P.slides.length].id)); } },
-    gc: { ok: (a, s) => (a.P.slides[s - 1].notes || '').trim().length >= 10 || `Trang ${s} chưa có ghi chú cho người nói.`, lam: (a, s) => (a.P.slides[s - 1].notes = 'Nhớ chào khán giả và nói chậm.') },
-    nen: { ok: (a, s) => !!a.P.slides[s - 1].bg || `Nền trang ${s} chưa đổi.`, lam: (a, s) => (a.P.slides[s - 1].bg = '#fff2cc') },
+    lk: { ok: (a, s, n) => { const c = a.els(s - 1, (e) => e.toi && a.P.slides.some((x) => x.id === e.toi)).length; return c >= n || `Trang ${s} mới có ${c} liên kết tới trang khác, cần ${n}.`; }, lam: (a, s, n) => { if (!a.els(s - 1, (e) => e.type === 'shape').length && n === 1) oHinh(a, s, 0, 1, (M.nut || {})[s] || 'Về bảng'); const L = a.els(s - 1, (e) => e.type === 'shape').length >= n ? a.els(s - 1, (e) => e.type === 'shape') : a.els(s - 1); L.slice(0, n).forEach((e, i) => (e.toi = a.P.slides[((M.toi || {})[s] || [])[i] - 1 || (n === 1 ? 0 : (s + i) % a.P.slides.length)].id)); } },
+    gc: { ok: (a, s) => (a.P.slides[s - 1].notes || '').trim().length >= 10 || `Trang ${s} chưa có ghi chú cho người nói.`, lam: (a, s) => (a.P.slides[s - 1].notes = (M.gc || {})[s] || 'Nhớ chào khán giả và nói chậm.') },
+    nen: { ok: (a, s) => !!a.P.slides[s - 1].bg || `Nền trang ${s} chưa đổi.`, lam: (a, s) => (a.P.slides[s - 1].bg = (M.nen || {})[s] || '#fff2cc') },
     chieu: { ok: (a) => !!a.played || 'Em chưa trình chiếu thử (F5).', lam: () => { played = true; } },
   };
   function boc(a, p, css) {
@@ -89,7 +92,7 @@ const DuAn = (() => {
   }
   const bold = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<b class="ma">$1</b>');
   // dựng thành bài tập cho TaskRunner. b: [tên bước, việc cần làm, [gợi ý 1, gợi ý 2], việc…]
-  const tao = (id, app, lv, title, mo, kn, chuyen, start, b) => ({ id, duan: true, app, lv, title, intro: mo, skills: kn, chuyen, start, tasks: b.map(([ten, viec, goi, ...o]) => ({ ten, text: bold(viec), hint: bold(goi[0]), goi: goi.map(bold), o, why: (a) => run(o, a), check: (a) => run(o, a) === true, lam: (a) => o.forEach(([k, ...x]) => LUAT[k].lam(a, ...x)) })) });
+  const tao = (id, app, lv, title, mo, kn, chuyen, start, b) => ({ id, duan: true, app, lv, title, intro: mo, skills: kn, chuyen, start, tasks: b.map(([ten, viec, goi, ...o]) => ({ ten, text: bold(viec), hint: bold(goi[0]), goi: goi.map(bold), o, why: (a) => run(o, a), check: (a) => run(o, a) === true, lam: (a) => { M = MAU_ND[id] || {}; o.forEach(([k, ...x]) => LUAT[k].lam(a, ...x)); } })) });
   // bảng dữ liệu ghi gọn: mỗi dòng một hàng, cột cách nhau bằng dấu |
   const O = (s, extra = {}) => { const cells = {}; s.trim().split('\n').forEach((l, r) => l.split('|').forEach((v, c) => { if (v.trim()) cells[String.fromCharCode(65 + c) + (r + 1)] = v.trim(); })); return { cells, colW: { A: 150 }, ...extra }; };
   return { tao, O, LUAT };
@@ -246,7 +249,8 @@ Tổng`), [
       ['Nhận xét', 'Ở **F2:F5**, ghi `Vượt` nếu chênh lệch lớn hơn 0, còn lại ghi `Ổn`.', ['`=IF(D2>0,"Vượt","Ổn")`'], ['ct', 'F2:F5', '=IF(D2>0,"Vượt","Ổn")', 'IF']],
       ['Biểu đồ so sánh', 'Vẽ **biểu đồ cột** so dự tính và thực chi từ **A1:C5**, rồi đặt tên.', ['Chọn A1:C5 rồi Insert > Column Chart.'], ['bd', 'column', 'A1:C5'], ['tenbd']],
     ]),
-  ];
+    ...THEM_EXCEL(X, O),
+  ].sort((a, b) => a.lv - b.lv);
 }
 
 function DUAN_WORD() {
@@ -322,7 +326,8 @@ function DUAN_WORD() {
       ['Xem thử', 'Bấm **Preview Results** để xem thư của từng người.', ['Dùng hai mũi tên bên cạnh để xem người tiếp theo.'], ['mm', 'previewed']],
       ['Hoàn tất', 'Bấm **Finish & Merge** để tạo tất cả thư.', ['Chọn Edit Individual Documents.'], ['mm', 'merged']],
     ]),
-  ];
+    ...THEM_WORD(W, P),
+  ].sort((a, b) => a.lv - b.lv);
 }
 
 function DUAN_PPT(makeSlide) {
@@ -401,6 +406,330 @@ function DUAN_PPT(makeSlide) {
       ['Tập nói', 'Viết ghi chú cho trang 1 và trang 3. Chọn **Theme**.', ['Ghi ý chính, đừng chép cả bài nói.'], ['gc', 1], ['gc', 3], ['chude']],
       cuoi[0], cuoi[1],
     ]),
+    ...THEM_PPT(Q, T, N, bai, cuoi),
+  ].sort((a, b) => a.lv - b.lv);
+}
+// ================= 30 dự án thêm ở 2.26: việc thật ở nhà, ở lớp, ở câu lạc bộ =================
+function THEM_EXCEL(X, O) {
+  return [
+    X('dx-diem-danh', 1, 'Sổ điểm danh', 'Đếm buổi có mặt bằng COUNTIF.', ['COUNTIF', 'Căn giữa', 'Conditional Formatting'], 'Câu lạc bộ cờ vua ghi dấu x vào buổi có mặt. Cuối tuần, thầy muốn biết ai đi đủ.', O(`Họ tên|T2|T3|T4|T5|T6|Có mặt
+Minh An|x|x|x|x|x
+Bảo Ngọc|x||x|x|x
+Gia Huy|x|x|||x
+Thu Hà|x|x|x|x|
+Quốc Bảo||x||x|`, { colW: { A: 130, B: 44, C: 44, D: 44, E: 44, F: 44 } }), [
+      ['Đếm cho bạn đầu tiên', 'Ở ô **G2**, đếm số dấu `x` của Minh An bằng **COUNTIF**.', ['COUNTIF đếm những ô giống điều em đưa ra.', 'Gõ `=COUNTIF(B2:F2,"x")`.'], ['ct', 'G2', '=COUNTIF(B2:F2,"x")', 'COUNTIF']],
+      ['Cả câu lạc bộ', 'Chép công thức xuống **G3:G6**.', ['Kéo chấm vuông ở góc ô G2.'], ['ct', 'G2:G6', '=COUNTIF(B2:F2,"x")', 'COUNTIF']],
+      ['Dấu x nằm giữa ô', 'Căn giữa vùng **B1:G6**.', ['Chọn vùng rồi bấm Center ở thẻ Home.'], ['dd', 'B1:G6', 'giua']],
+      ['Ai vắng nhiều?', 'Dùng **Conditional Formatting** tô màu **G2:G6** nếu nhỏ hơn 4 buổi.', ['Highlight Cells > Less Than, nhập 4.'], ['dk', 'G2:G6', 'lt', 4]],
+      ['Trình bày', 'In đậm, tô nền **A1:G1** và kẻ khung **A1:G6**.', ['Bold, Fill Color, rồi Borders > All Borders.'], ['dd', 'A1:G1', 'b nen'], ['dd', 'A1:G6', 'vien']],
+    ]),
+    X('dx-thoi-tiet', 1, 'Nhật kí thời tiết', 'Tìm ngày nóng nhất và vẽ đường nhiệt độ.', ['MAX', 'MIN', 'AVERAGE', 'Biểu đồ đường'], 'Em đo nhiệt độ sân trường lúc 10 giờ mỗi ngày. Nhìn vào đường vẽ sẽ thấy tuần này nóng lên hay mát đi.', O(`Ngày|Nhiệt độ
+Thứ hai|29
+Thứ ba|31
+Thứ tư|33
+Thứ năm|34
+Thứ sáu|30
+Thứ bảy|28
+Cao nhất
+Thấp nhất
+Trung bình`), [
+      ['Ngày nóng nhất', 'Ở ô **B8**, tìm nhiệt độ cao nhất bằng **MAX**.', ['MAX nghĩa là lớn nhất. Gõ `=MAX(B2:B7)`.'], ['ct', 'B8', '=MAX(B2:B7)', 'MAX']],
+      ['Ngày mát nhất', 'Ở ô **B9**, tìm nhiệt độ thấp nhất bằng **MIN**.', ['Giống MAX, chỉ đổi tên hàm.'], ['ct', 'B9', '=MIN(B2:B7)', 'MIN']],
+      ['Trung bình cả tuần', 'Ở ô **B10**, tính trung bình bằng **AVERAGE**.', ['Cẩn thận: chỉ chọn B2:B7, đừng chọn cả B8, B9.'], ['ct', 'B10', '=AVERAGE(B2:B7)', 'AVERAGE']],
+      ['Đường nhiệt độ', 'Vẽ **biểu đồ đường** từ **A1:B7** và đặt tên.', ['Chọn A1:B7, Insert > Line Chart.'], ['bd', 'line', 'A1:B7'], ['tenbd']],
+      ['Làm nổi ba dòng cuối', 'In đậm và tô nền **A8:B10**.', ['Chọn vùng, Bold, Fill Color.'], ['dd', 'A8:B10', 'b nen']],
+    ]),
+    X('dx-nau-an', 1, 'Nấu ăn cho nhiều người', 'Đổi số người, nguyên liệu tự tính lại.', ['Tham chiếu tuyệt đối', 'Phép nhân'], 'Công thức phở cuốn viết cho một người. Hôm nay cả tổ sang nhà, em chỉ muốn sửa đúng một ô.', O(`Số người|6
+Nguyên liệu|Cho 1 người|Cần mua|Đơn vị
+Bánh phở|100||gam
+Thịt bò|80||gam
+Rau thơm|30||gam
+Nước chấm|40||ml
+Bánh đa nem|3||cái`), [
+      ['Nguyên liệu đầu tiên', 'Ở ô **C3**, lấy lượng cho một người nhân số người ở **B1**. Khoá B1 bằng dấu $.', ['Nhấn F4 khi con trỏ đang ở B1 trong công thức để thêm dấu $.', 'Gõ `=B3*$B$1`.'], ['ct', 'C3', '=B3*$B$1']],
+      ['Những thứ còn lại', 'Chép công thức xuống **C4:C7**.', ['Nhờ có $ nên B1 không bị trôi khi kéo.'], ['ct', 'C3:C7', '=B3*$B$1']],
+      ['Khách tới thêm', 'Sửa số người ở **B1** thành `10` và xem cột C tự đổi.', ['Bấm vào B1, gõ 10, nhấn Enter.'], ['gt', 'B1', 10]],
+      ['Ô cần sửa', 'Tô nền và in đậm **A1:B1** để ai cũng biết đó là ô được sửa.', ['Fill Color màu vàng nhạt là dễ thấy nhất.'], ['dd', 'A1:B1', 'b nen']],
+    ]),
+    X('dx-heo-dat', 2, 'Heo đất tiết kiệm', 'Theo dõi mục tiêu mua sách bằng phần trăm.', ['SUM', 'Phần trăm', 'IF'], 'Em muốn mua bộ sách 480.000 đồng. Mỗi tuần bỏ heo một ít, bảng này cho biết còn bao xa.', O(`Mục tiêu|480000
+Tuần|Bỏ heo|Cộng dồn|Đã đạt|Lời nhắn
+1|50000
+2|70000
+3|40000
+4|90000
+5|120000
+6|110000`), [
+      ['Tuần một', 'Ở ô **C3**, cộng dồn từ tuần 1 tới tuần đó: dùng **SUM** với ô đầu bị khoá.', ['Ô đầu đứng yên, ô cuối chạy theo.', 'Gõ `=SUM($B$3:B3)`.'], ['ct', 'C3', '=SUM($B$3:B3)', 'SUM']],
+      ['Các tuần sau', 'Chép xuống **C4:C8**.', ['Kéo xong, bấm vào C5 để xem vùng cộng dài ra thế nào.'], ['ct', 'C3:C8', '=SUM($B$3:B3)', 'SUM']],
+      ['Được mấy phần trăm', 'Ở **D3:D8**, lấy cộng dồn chia mục tiêu **B1**, hiện dạng phần trăm.', ['`=C3/$B$1`, rồi bấm Percent Style.'], ['ct', 'D3:D8', '=C3/$B$1'], ['dd', 'D3:D8', 'phantram']],
+      ['Lời nhắn', 'Ở **E3:E8**, ghi `Mua được rồi` nếu cộng dồn đủ mục tiêu, còn lại ghi `Cố lên`.', ['`=IF(C3>=$B$1,"Mua được rồi","Cố lên")`'], ['ct', 'E3:E8', '=IF(C3>=$B$1,"Mua được rồi","Cố lên")', 'IF']],
+      ['Biểu đồ', 'Vẽ **biểu đồ cột** từ **A2:B8** và đặt tên.', ['Chọn A2:B8 rồi Insert > Column Chart.'], ['bd', 'column', 'A2:B8'], ['tenbd']],
+    ]),
+    X('dx-khao-sat', 2, 'Khảo sát môn yêu thích', 'Đếm phiếu, tính phần trăm, vẽ biểu đồ tròn.', ['COUNTIF', 'Phần trăm', 'Biểu đồ tròn'], 'Mười bạn đã trả lời câu hỏi "Em thích môn nào nhất?". Em sẽ biến mười câu trả lời thành một hình dễ hiểu.', O(`Bạn|Chọn||Môn|Số phiếu|Tỉ lệ
+An|Tin học||Tin học
+Ngọc|Mĩ thuật||Mĩ thuật
+Huy|Thể dục||Thể dục
+Hà|Tin học||Âm nhạc
+Bảo|Tin học||Tổng
+Linh|Âm nhạc
+Nam|Thể dục
+Mai|Mĩ thuật
+Tú|Tin học
+Vy|Mĩ thuật`), [
+      ['Đếm phiếu', 'Ở **E2:E5**, đếm số bạn chọn từng môn bằng **COUNTIF**. Khoá vùng **B2:B11**.', ['Điều cần đếm đã có ở cột D, không cần gõ lại tên môn.', '`=COUNTIF($B$2:$B$11,D2)`'], ['ct', 'E2:E5', '=COUNTIF($B$2:$B$11,D2)', 'COUNTIF']],
+      ['Kiểm tra tổng', 'Ở ô **E6**, cộng số phiếu. Kết quả phải bằng số bạn.', ['`=SUM(E2:E5)`. Nếu không ra 10 thì có chỗ sai.'], ['ct', 'E6', '=SUM(E2:E5)', 'SUM']],
+      ['Tỉ lệ', 'Ở **F2:F5**, lấy số phiếu chia tổng, hiện dạng phần trăm.', ['`=E2/$E$6`'], ['ct', 'F2:F5', '=E2/$E$6'], ['dd', 'F2:F5', 'phantram']],
+      ['Biểu đồ tròn', 'Vẽ **biểu đồ tròn** từ **D2:E5** và đặt tên.', ['Biểu đồ tròn hợp khi muốn cho thấy từng phần của một tổng.'], ['bd', 'pie', 'D2:E5'], ['tenbd']],
+    ]),
+    X('dx-hoa-don', 2, 'Hoá đơn siêu thị', 'Giảm giá theo phần trăm và làm tròn tiền.', ['Phần trăm', 'ROUND', 'SUM'], 'Tờ hoá đơn dài ngoằng ghi "giảm 15%". Em tự tính lại để biết siêu thị tính có đúng không.', O(`Món|Giá|Số lượng|Giảm|Sau giảm|Phải trả
+Sữa tươi|32500|4|10%
+Bánh quy|27900|2|15%
+Táo (kg)|64900|1.5|0%
+Trứng (vỉ)|35700|1|5%
+Nước rửa tay|48300|2|20%
+Cộng`), [
+      ['Tiền sau khi giảm', 'Ở **E2:E6**, tính giá × số lượng × (1 - phần trăm giảm).', ['Giảm 10% nghĩa là chỉ trả 90%, tức 1 - 10%.', '`=B2*C2*(1-D2)`'], ['ct', 'E2:E6', '=B2*C2*(1-D2)']],
+      ['Làm tròn tới trăm đồng', 'Ở **F2:F6**, làm tròn cột E tới hàng trăm bằng **ROUND**.', ['ROUND(số, -2) làm tròn tới hàng trăm.', '`=ROUND(E2,-2)`'], ['ct', 'F2:F6', '=ROUND(E2,-2)', 'ROUND']],
+      ['Cộng hoá đơn', 'Ở ô **F7**, tính tổng phải trả.', ['`=SUM(F2:F6)`'], ['ct', 'F7', '=SUM(F2:F6)', 'SUM']],
+      ['Giống hoá đơn thật', 'Cho **E2:F7** có dấu phân cách hàng nghìn, in đậm **A7:F7**, kẻ khung **A1:F7**.', ['Comma Style, Bold, All Borders.'], ['dd', 'E2:F7', 'so'], ['dd', 'A7:F7', 'b'], ['dd', 'A1:F7', 'vien']],
+    ]),
+    X('dx-cham-trac-nghiem', 3, 'Máy chấm trắc nghiệm', 'So bài làm với đáp án, tính điểm, xếp hạng.', ['IF', 'SUM', 'RANK'], 'Cô có bài của bốn bạn và một hàng đáp án. Em làm bảng chấm xong trong chớp mắt.', O(`|Câu 1|Câu 2|Câu 3|Câu 4|Câu 5||Câu 1|Câu 2|Câu 3|Câu 4|Câu 5|Điểm|Hạng
+Đáp án|A|C|B|D|A
+Minh An|A|C|B|A|A
+Bảo Ngọc|A|C|B|D|A
+Gia Huy|B|C|D|D|C
+Thu Hà|A|B|B|D|A`, { colW: { A: 90, B: 52, C: 52, D: 52, E: 52, F: 52, G: 16, H: 52, I: 52, J: 52, K: 52, L: 52 } }), [
+      ['Chấm một ô', 'Ở ô **H3**, ghi `2` nếu **B3** giống đáp án **B2**, còn lại ghi `0`. Khoá hàng 2.', ['Chỉ khoá số hàng: B$2. Khi kéo sang phải, cột vẫn đổi.', '`=IF(B3=B$2,2,0)`'], ['ct', 'H3', '=IF(B3=B$2,2,0)', 'IF']],
+      ['Chấm cả lớp', 'Chép công thức ra **H3:L6**.', ['Kéo sang phải tới L3, rồi kéo xuống L6.'], ['ct', 'H3:L6', '=IF(B3=B$2,2,0)', 'IF']],
+      ['Cộng điểm', 'Ở **M3:M6**, cộng điểm năm câu.', ['`=SUM(H3:L3)`'], ['ct', 'M3:M6', '=SUM(H3:L3)', 'SUM']],
+      ['Xếp hạng', 'Ở **N3:N6**, xếp hạng theo điểm bằng **RANK**.', ['RANK(điểm của bạn, cả cột điểm đã khoá).', '`=RANK(M3,$M$3:$M$6)`'], ['ct', 'N3:N6', '=RANK(M3,$M$3:$M$6)', 'RANK']],
+      ['Câu nào sai?', 'Dùng **Conditional Formatting** tô màu những ô bằng 0 ở **H3:L6**.', ['Less Than 1 là đủ.'], ['dk', 'H3:L6', 'lt', 1]],
+    ]),
+    X('dx-hoi-thao', 3, 'Bảng tổng sắp hội thao', 'Tính huy chương và sắp xếp đội dẫn đầu.', ['Phép nhân nhiều cột', 'Sort', 'Biểu đồ cột'], 'Hội thao có năm lớp. Vàng 3 điểm, bạc 2 điểm, đồng 1 điểm. Loa trường đang chờ em đọc lớp nhất.', O(`Lớp|Vàng|Bạc|Đồng|Tổng điểm
+6A|2|1|3
+6B|4|2|1
+7A|1|4|2
+7B|3|3|4
+8A|2|2|2`), [
+      ['Điểm từng lớp', 'Ở **E2:E6**, tính vàng × 3 + bạc × 2 + đồng.', ['Nhân trước, cộng sau. Excel cũng làm đúng thứ tự đó.', '`=B2*3+C2*2+D2`'], ['ct', 'E2:E6', '=B2*3+C2*2+D2']],
+      ['Lớp nhất lên đầu', 'Sắp xếp **A1:E6** theo **Tổng điểm** từ lớn tới nhỏ.', ['Bấm vào một ô ở cột E, Data > Sort Z to A.'], ['sx', 'E2:E6', 1, 'A2:E6']],
+      ['Biểu đồ', 'Vẽ **biểu đồ cột** từ **A1:D6** để thấy số huy chương, rồi đặt tên.', ['Chọn A1:D6, Insert > Column Chart.'], ['bd', 'column', 'A1:D6'], ['tenbd']],
+      ['Bục vinh danh', 'In đậm và tô nền hàng của lớp đứng nhất **A2:E2**.', ['Sau khi sắp xếp, lớp nhất nằm ở hàng 2.'], ['dd', 'A2:E2', 'b nen']],
+    ]),
+    X('dx-the-hoc-sinh', 4, 'Tra cứu thẻ học sinh', 'Gõ mã, thông tin hiện ra nhờ INDEX và MATCH.', ['MATCH', 'INDEX', 'Data Validation', 'IFERROR'], 'Thư viện cần một ô tra cứu: chọn mã thẻ, tên và lớp hiện ngay. VLOOKUP không tra ngược được, INDEX và MATCH thì được.', O(`Họ tên|Lớp|Mã thẻ|Sách đang mượn||Mã cần tìm|TV03
+Minh An|6A|TV01|2||Nằm ở dòng
+Bảo Ngọc|7B|TV02|0||Họ tên
+Gia Huy|6A|TV03|1||Lớp
+Thu Hà|8A|TV04|3||Sách đang mượn
+Quốc Bảo|7A|TV05|1`, { colW: { A: 120, D: 130, F: 130, G: 110 } }), [
+      ['Tìm dòng', 'Ở ô **G2**, dùng **MATCH** tìm mã ở **G1** nằm ở dòng thứ mấy trong **C2:C6**.', ['MATCH(cái cần tìm, vùng tìm, 0). Số 0 nghĩa là phải giống hệt.', '`=MATCH(G1,C2:C6,0)`'], ['ct', 'G2', '=MATCH(G1,C2:C6,0)', 'MATCH']],
+      ['Lấy họ tên', 'Ở ô **G3**, dùng **INDEX** lấy tên ở **A2:A6**, đúng dòng vừa tìm.', ['`=INDEX(A2:A6,G2)`'], ['ct', 'G3', '=INDEX(A2:A6,G2)', 'INDEX']],
+      ['Lớp và sách', 'Làm tương tự ở **G4** cho lớp và **G5** cho số sách.', ['Chỉ đổi vùng lấy: B2:B6 và D2:D6.'], ['ct', 'G4', '=INDEX(B2:B6,G2)', 'INDEX'], ['ct', 'G5', '=INDEX(D2:D6,G2)', 'INDEX']],
+      ['Chọn thay vì gõ', 'Đặt **Data Validation** kiểu **List** cho **G1**, lấy danh sách mã thẻ.', ['Allow chọn List, Source gõ TV01,TV02,TV03,TV04,TV05.'], ['kt', 'G1:G1', 'list', ['TV01', 'TV02', 'TV03', 'TV04', 'TV05']]],
+      ['Thử mã khác', 'Đổi **G1** thành `TV04` và xem cả thẻ đổi theo.', ['Bấm mũi tên ở ô G1 hoặc gõ TV04.'], ['gt', 'G1', 'TV04']],
+      ['Trông như tấm thẻ', 'Kẻ khung **F1:G5** và tô nền **F1:F5**.', ['All Borders rồi Fill Color.'], ['dd', 'F1:G5', 'vien'], ['dd', 'F1:F5', 'nen']],
+    ]),
+    X('dx-hoi-cho', 4, 'Sổ bán hàng hội chợ', 'Cộng theo hai điều kiện bằng SUMIFS.', ['SUMIFS', 'COUNTIFS', 'Biểu đồ cột'], 'Hội chợ xuân có hai buổi và ba gian hàng. Ban tổ chức hỏi: gian nào bán tốt buổi sáng, gian nào buổi chiều?', O(`Buổi|Gian|Tiền||Gian|Sáng|Chiều|Cả ngày
+Sáng|Trò chơi|150000||Trò chơi
+Sáng|Đồ ăn|320000||Đồ ăn
+Chiều|Đồ ăn|280000||Đồ thủ công
+Sáng|Đồ thủ công|90000||Tổng
+Chiều|Trò chơi|210000
+Chiều|Đồ thủ công|170000
+Sáng|Đồ ăn|180000
+Chiều|Trò chơi|130000
+Sáng|Trò chơi|70000`, { colW: { A: 70, B: 110, E: 110 } }), [
+      ['Một ô trước đã', 'Ở ô **F2**, cộng tiền của gian **E2** trong buổi **F1** bằng **SUMIFS**.', ['SUMIFS(vùng cộng, vùng 1, điều kiện 1, vùng 2, điều kiện 2).', '`=SUMIFS($C$2:$C$10,$B$2:$B$10,$E2,$A$2:$A$10,F$1)`'], ['ct', 'F2', '=SUMIFS($C$2:$C$10,$B$2:$B$10,$E2,$A$2:$A$10,F$1)', 'SUMIFS']],
+      ['Phủ cả bảng', 'Chép ra **F2:G4**.', ['$E2 giữ cột, F$1 giữ hàng, nên kéo hướng nào cũng đúng.'], ['ct', 'F2:G4', '=SUMIFS($C$2:$C$10,$B$2:$B$10,$E2,$A$2:$A$10,F$1)', 'SUMIFS']],
+      ['Cả ngày và tổng', 'Cộng ngang ở **H2:H4**, cộng dọc ở **F5:H5**.', ['`=SUM(F2:G2)` và `=SUM(F2:F4)`'], ['ct', 'H2:H4', '=SUM(F2:G2)', 'SUM'], ['ct', 'F5:H5', '=SUM(F2:F4)', 'SUM']],
+      ['So sánh hai buổi', 'Vẽ **biểu đồ cột** từ **E1:G4** và đặt tên.', ['Hai màu cột là hai buổi.'], ['bd', 'column', 'E1:G4'], ['tenbd']],
+      ['Sẵn sàng nộp', 'Cho **F2:H5** có dấu phân cách hàng nghìn, in đậm và tô nền **E1:H1**.', ['Comma Style, Bold, Fill Color.'], ['dd', 'F2:H5', 'so'], ['dd', 'E1:H1', 'b nen']],
+    ]),
   ];
 }
+function THEM_WORD(W, P) {
+  return [
+    W('dw-noi-quy', 1, 'Nội quy phòng máy', 'Danh sách đánh số rõ ràng, dán ở cửa phòng.', ['Numbering', 'Font Size', 'Page Borders'], 'Thầy dạy Tin nhờ em làm lại tờ nội quy. Ai đứng ngoài cửa cũng phải đọc được.', P('NỘI QUY PHÒNG MÁY', 'Rửa tay sạch trước khi vào phòng.', 'Không mang đồ ăn, nước uống vào phòng.', 'Ngồi đúng máy đã được phân.', 'Không tự ý cài phần mềm.', 'Tắt máy, xếp ghế trước khi ra về.'), [
+      ['Tiêu đề to', '`NỘI QUY PHÒNG MÁY`: in đậm, cỡ **28**, đổi màu, căn giữa.', ['Cỡ 28 thì đứng cách ba mét vẫn đọc được.'], ['kc', 'NỘI QUY PHÒNG MÁY', 'dam co:28 mau'], ['can', 'NỘI QUY PHÒNG MÁY', 'center']],
+      ['Đánh số', 'Chuyển năm điều thành **danh sách đánh số**.', ['Bôi đen năm dòng rồi bấm Numbering.'], ['ds', ['Rửa tay sạch', 'Không mang đồ ăn', 'Ngồi đúng máy', 'Không tự ý cài', 'Tắt máy, xếp ghế'], 1]],
+      ['Điều quan trọng', 'In đậm và gạch chân cụm `Không tự ý cài phần mềm`.', ['Chỉ làm nổi một điều thôi. Nổi hết thì không còn gì nổi.'], ['kc', 'Không tự ý cài phần mềm', 'dam gach']],
+      ['Khung trang', 'Thêm khung viền cho trang.', ['Design > Page Borders.'], ['trang', 'pageBorder']],
+    ]),
+    W('dw-cong-thuc', 1, 'Công thức món ăn', 'Nguyên liệu gạch đầu dòng, cách làm đánh số.', ['Bullets', 'Numbering', 'Pictures'], 'Bà dạy em làm trứng hấp. Em ghi lại để sau này không quên.', P('Trứng hấp của bà', 'Nguyên liệu', 'Ba quả trứng gà', 'Một bát nước ấm', 'Một thìa nước mắm', 'Cách làm', 'Đánh tan trứng với nước mắm.', 'Đổ nước ấm vào, khuấy nhẹ.', 'Hấp mười phút, lửa nhỏ.', ''), [
+      ['Tên món', 'Áp dụng kiểu **Title** cho `Trứng hấp của bà`.', ['Bấm vào dòng rồi chọn Title trong nhóm Styles.'], ['kieu', 'Trứng hấp của bà', 'title']],
+      ['Hai phần', 'Áp dụng **Heading 1** cho `Nguyên liệu` và `Cách làm`.', ['Làm từng dòng một.'], ['kieu', 'Nguyên liệu', 'H1'], ['kieu', 'Cách làm', 'H1']],
+      ['Nguyên liệu', 'Chuyển ba nguyên liệu thành danh sách **gạch đầu dòng**.', ['Thứ tự không quan trọng nên dùng Bullets.'], ['ds', ['Ba quả trứng', 'Một bát nước', 'Một thìa nước mắm']]],
+      ['Các bước', 'Chuyển ba bước thành danh sách **đánh số**.', ['Làm sai thứ tự là hỏng món, nên dùng Numbering.'], ['ds', ['Đánh tan trứng', 'Đổ nước ấm', 'Hấp mười phút'], 1]],
+      ['Ảnh món ăn', 'Chèn một ảnh ở cuối.', ['Insert > Pictures, chọn ảnh Food trong Stock Images.'], ['anh']],
+    ]),
+    W('dw-tim-do', 1, 'Thông báo tìm đồ thất lạc', 'Một tờ giấy ngắn mà ai cũng dừng lại đọc.', ['Font', 'Highlight bằng màu', 'Pictures'], 'Chú mèo của bạn Ngọc đi lạc từ tối qua. Em giúp bạn làm tờ thông báo.', P('TÌM MÈO LẠC', 'Mèo vàng, mắt tròn, đeo vòng cổ xanh.', 'Lạc ở cổng trường chiều thứ ba.', 'Ai thấy xin báo cho bạn Ngọc lớp 6A hoặc bác bảo vệ.'), [
+      ['Ba chữ gọi người', '`TÌM MÈO LẠC`: in đậm, cỡ **48**, đổi màu, căn giữa.', ['Gõ 48 vào ô Font Size rồi nhấn Enter.'], ['kc', 'TÌM MÈO LẠC', 'dam co:48 mau'], ['can', 'TÌM MÈO LẠC', 'center']],
+      ['Đặc điểm', 'Dòng `Mèo vàng, mắt tròn`: cỡ **20**, căn giữa.', ['Người đọc cần biết mèo trông thế nào trước.'], ['kc', 'Mèo vàng, mắt tròn', 'co:20'], ['can', 'Mèo vàng, mắt tròn', 'center']],
+      ['Ảnh chú mèo', 'Chèn ảnh chú mèo.', ['Stock Images có ảnh Cat.'], ['anh']],
+      ['Liên hệ ai', 'In đậm `bạn Ngọc lớp 6A` và căn giữa dòng đó.', ['Đừng ghi địa chỉ nhà lên tờ giấy dán nơi công cộng.'], ['kc', 'bạn Ngọc lớp 6A', 'dam'], ['can', 'Ai thấy xin báo', 'center']],
+    ]),
+    W('dw-to-roi', 2, 'Tờ rơi câu lạc bộ', 'Trang ngang ba cột, gấp lại là thành tờ rơi.', ['Landscape', 'Columns', 'WordArt', 'Shapes'], 'Câu lạc bộ Robot mời thành viên mới. Tờ rơi gấp ba phần nên phải chia ba cột.', P('Chúng mình làm gì?', 'Lắp robot, lập trình và thi đấu cùng các trường bạn.', 'Sinh hoạt khi nào?', 'Chiều thứ tư và sáng thứ bảy, tại phòng Tin học.', 'Cần gì để tham gia?', 'Chỉ cần tò mò. Linh kiện câu lạc bộ cho mượn.'), [
+      ['Nằm ngang, ba cột', 'Đổi sang **Landscape** và chia **ba cột**.', ['Layout > Orientation, rồi Layout > Columns > Three.'], ['trang', 'orient', 'landscape'], ['trang', 'cols', 3]],
+      ['Tên câu lạc bộ', 'Chèn **WordArt** ghi `CLB Robot`.', ['Đặt con trỏ ở đầu văn bản trước khi chèn.'], ['wa', 'CLB Robot']],
+      ['Ba câu hỏi', 'Áp dụng **Heading 1** cho ba câu hỏi.', ['Câu hỏi làm người đọc muốn xem câu trả lời.'], ['kieu', 'Chúng mình làm gì?', 'H1'], ['kieu', 'Sinh hoạt khi nào?', 'H1'], ['kieu', 'Cần gì để tham gia?', 'H1']],
+      ['Hình và ảnh', 'Chèn một ảnh và một hình **ngôi sao**.', ['Insert > Pictures, Insert > Shapes.'], ['anh'], ['hinh', 'star']],
+      ['Màu giấy', 'Chọn màu nền trang thật nhạt.', ['Design > Page Color.'], ['trang', 'pageColor']],
+    ]),
+    W('dw-nhat-ki-doc', 2, 'Nhật kí đọc sách', 'Bảng ghi sách đã đọc và điều em nhớ nhất.', ['Table', 'Shading', 'Title'], 'Thử thách tháng này: ba cuốn sách. Mỗi cuốn để lại một câu em nhớ.', P('Nhật kí đọc sách của em', 'Tháng này em đặt mục tiêu đọc ba cuốn.', '', 'Cuốn em thích nhất'), [
+      ['Tên sổ', 'Áp dụng kiểu **Title** cho dòng đầu.', ['Nhóm Styles ở thẻ Home.'], ['kieu', 'Nhật kí đọc sách', 'title']],
+      ['Kẻ bảng', 'Ở dòng trống, chèn bảng **3 cột, 4 hàng**. Hàng đầu ghi `Tên sách`, `Tác giả`, `Điều em nhớ`.', ['Insert > Table 3x4.'], ['bangW', 4, 3], ['ob', 0, ['Tên sách', 'Tác giả', 'Điều em nhớ']]],
+      ['Ba cuốn sách', 'Điền ba cuốn em đã đọc hoặc muốn đọc.', ['Cột cuối viết ngắn, một ý là đủ.'], ['dayb', 3]],
+      ['Tô hàng đầu', 'Tô nền cho hàng đầu.', ['Shading ở thẻ Table Design.'], ['nenb']],
+      ['Cuốn thích nhất', 'Áp dụng **Heading 1** cho `Cuốn em thích nhất` và viết ít nhất hai câu dưới đó.', ['Vì sao em thích? Nhân vật nào?'], ['kieu', 'Cuốn em thích nhất', 'H1'], ['themdoan', 'Cuốn em thích nhất', 60]],
+    ]),
+    W('dw-huong-dan', 2, 'Hướng dẫn cho em nhỏ', 'Viết các bước để bạn lớp 3 tự làm được.', ['Heading', 'Numbering', 'Bold'], 'Em lớp 7 viết cho bạn lớp 3: cách tạo mật khẩu mạnh. Viết sao cho bạn ấy không phải hỏi lại.', P('Cách tạo mật khẩu mạnh', 'Chuẩn bị', 'Một tờ giấy nháp và một phút yên tĩnh.', 'Các bước', 'Nghĩ ra một câu em dễ nhớ.', 'Lấy chữ đầu của mỗi từ.', 'Thêm vài con số và một dấu đặc biệt.', 'Giữ kín, chỉ nói với bố mẹ.', 'Lưu ý'), [
+      ['Tên bài', 'Áp dụng **Title** cho dòng đầu.', ['Chọn Title trong Styles.'], ['kieu', 'Cách tạo mật khẩu mạnh', 'title']],
+      ['Ba phần', 'Áp dụng **Heading 1** cho `Chuẩn bị`, `Các bước`, `Lưu ý`.', ['Ba dòng ngắn đứng riêng một mình.'], ['kieu', 'Chuẩn bị', 'H1'], ['kieu', 'Các bước', 'H1'], ['kieu', 'Lưu ý', 'H1']],
+      ['Bốn bước', 'Chuyển bốn bước thành danh sách **đánh số**.', ['Bôi đen bốn dòng dưới Các bước.'], ['ds', ['Nghĩ ra một câu', 'Lấy chữ đầu', 'Thêm vài con số', 'Giữ kín'], 1]],
+      ['Chữ cần nhớ', 'In đậm và đổi màu cụm `Giữ kín`.', ['Chỉ bôi đen hai chữ đó.'], ['kc', 'Giữ kín', 'dam mau']],
+      ['Viết lưu ý', 'Dưới `Lưu ý`, viết ít nhất hai câu.', ['Ví dụ: không dùng ngày sinh, không dùng chung một mật khẩu.'], ['themdoan', 'Lưu ý', 50]],
+    ]),
+    W('dw-de-cuong', 3, 'Đề cương ôn tập', 'Chia chương bằng Heading, có mục lục và số trang.', ['Heading 1, 2', 'Table of Contents', 'Page Number'], 'Sắp thi học kì. Một đề cương gọn giúp cả tổ ôn đúng chỗ.', P('Đề cương Tin học học kì 1', 'Chương 1. Máy tính và em', 'Phần cứng', 'CPU, RAM, ổ cứng, màn hình, bàn phím, chuột.', 'Phần mềm', 'Hệ điều hành quản lý máy. Phần mềm ứng dụng giúp em làm việc.', 'Chương 2. Mạng máy tính', 'Internet là gì?', 'Mạng của các mạng, nối máy tính trên toàn thế giới.', 'An toàn trên mạng', 'Giữ kín mật khẩu, không mở liên kết lạ.'), [
+      ['Tên đề cương', 'Áp dụng **Title** cho dòng đầu.', ['Styles > Title.'], ['kieu', 'Đề cương Tin học', 'title']],
+      ['Hai chương', 'Áp dụng **Heading 1** cho hai dòng `Chương 1` và `Chương 2`.', ['Chương là bậc lớn nhất.'], ['kieu', 'Chương 1. Máy tính', 'H1'], ['kieu', 'Chương 2. Mạng', 'H1']],
+      ['Bốn mục nhỏ', 'Áp dụng **Heading 2** cho `Phần cứng`, `Phần mềm`, `Internet là gì?`, `An toàn trên mạng`.', ['Heading 2 nằm trong Heading 1.'], ['kieu', 'Phần cứng', 'H2'], ['kieu', 'Phần mềm', 'H2'], ['kieu', 'Internet là gì?', 'H2'], ['kieu', 'An toàn trên mạng', 'H2']],
+      ['Số trang', 'Thêm số trang, đầu trang ghi `Tổ 1 lớp 6A`.', ['Insert > Page Number, Insert > Header.'], ['dautrang', 'Tổ 1 lớp 6A'], ['sotrang']],
+      ['Mục lục', 'Chèn mục lục tự động.', ['References > Table of Contents. Có đủ Heading thì mục lục mới đầy.'], ['mucluc']],
+    ]),
+    W('dw-bien-ban', 3, 'Biên bản họp lớp', 'Văn bản trang trọng có bảng phân công.', ['Căn lề', 'Table', 'Numbering', 'Header'], 'Lớp họp chuẩn bị hội chợ xuân. Thư kí ghi lại để không ai quên việc của mình.', P('BIÊN BẢN HỌP LỚP', 'Lớp 7A, ngày 10 tháng 1', 'Nội dung đã thống nhất', 'Gian hàng bán nước chanh và bánh quy.', 'Mỗi tổ trực một tiếng.', 'Tiền lãi góp vào quỹ sách của lớp.', 'Phân công', '', 'Thư kí'), [
+      ['Tên biên bản', '`BIÊN BẢN HỌP LỚP`: in đậm, cỡ **20**, căn giữa. Dòng ngày tháng căn giữa và in nghiêng.', ['Ctrl+E để căn giữa.'], ['kc', 'BIÊN BẢN HỌP LỚP', 'dam co:20'], ['can', 'BIÊN BẢN HỌP LỚP', 'center'], ['can', 'Lớp 7A, ngày 10', 'center'], ['kc', 'Lớp 7A, ngày 10 tháng 1', 'nghieng']],
+      ['Ba điều thống nhất', 'Chuyển ba điều thành danh sách **đánh số**.', ['Người đọc sau này sẽ nói "theo điều 2".'], ['ds', ['Gian hàng bán', 'Mỗi tổ trực', 'Tiền lãi góp'], 1]],
+      ['Bảng phân công', 'Dưới `Phân công`, chèn bảng **3 cột, 4 hàng**, hàng đầu ghi `Việc`, `Người làm`, `Hạn`. Điền ba việc.', ['Việc không có hạn thường bị quên.'], ['bangW', 4, 3], ['ob', 0, ['Việc', 'Người làm', 'Hạn']], ['dayb', 3]],
+      ['Tô hàng đầu', 'Tô nền hàng đầu của bảng.', ['Shading.'], ['nenb']],
+      ['Chữ kí và đầu trang', 'Căn phải dòng `Thư kí`. Đầu trang ghi `Lớp 7A`.', ['Align Right, rồi Insert > Header.'], ['can', 'Thư kí', 'right'], ['dautrang', 'Lớp 7A']],
+    ]),
+    W('dw-ban-tin', 3, 'Bản tin tháng của lớp', 'Hai cột, có ảnh, bảng lịch và đầu trang.', ['Columns', 'Table', 'Pictures', 'Header'], 'Mỗi tháng lớp em gửi phụ huynh một trang tin. Một trang thôi, nhưng phải có đủ chuyện vui và việc sắp tới.', P('Chuyện trong tháng', 'Đội văn nghệ vừa giành giải Nhì với tiết mục múa trống. Cả lớp đã tập suốt ba tuần.', 'Gương sáng', 'Bạn Gia Huy nhặt được chiếc điện thoại và trả lại cho bác bảo vệ.', 'Lịch tháng tới', ''), [
+      ['Tên bản tin', 'Chèn **WordArt** ghi `Tin lớp 7A`.', ['Đặt con trỏ ở đầu văn bản.'], ['wa', 'Tin lớp 7A']],
+      ['Ba chuyên mục', 'Áp dụng **Heading 1** cho ba chuyên mục.', ['Chuyện trong tháng, Gương sáng, Lịch tháng tới.'], ['kieu', 'Chuyện trong tháng', 'H1'], ['kieu', 'Gương sáng', 'H1'], ['kieu', 'Lịch tháng tới', 'H1']],
+      ['Hai cột', 'Chia văn bản thành **hai cột**.', ['Layout > Columns > Two.'], ['trang', 'cols', 2]],
+      ['Lịch', 'Dưới `Lịch tháng tới`, chèn bảng **2 cột, 4 hàng**, hàng đầu ghi `Ngày`, `Việc`. Điền ba việc.', ['Họp phụ huynh, thi giữa kì, tham quan...'], ['bangW', 4, 2], ['ob', 0, ['Ngày', 'Việc']], ['dayb', 3], ['nenb']],
+      ['Ảnh và đầu trang', 'Chèn một ảnh. Đầu trang ghi `Bản tin tháng 1`.', ['Ảnh Festival trong Stock Images hợp với tin văn nghệ.'], ['anh'], ['dautrang', 'Bản tin tháng 1']],
+    ]),
+    W('dw-ki-yeu', 4, 'Cuốn kỉ yếu nhỏ', 'Tài liệu nhiều phần: bìa, mục lục, bảng, ảnh, khung.', ['Title', 'Heading', 'Table of Contents', 'Page Borders', 'Table'], 'Cuối năm, cả lớp muốn một cuốn kỉ yếu tự làm. Em là tổng biên tập.', P('Kỉ yếu lớp 9A', 'Bốn năm, một mái trường', 'Lời mở đầu', 'Những gương mặt', '', 'Chuyện còn nhớ', 'Lời hẹn'), [
+      ['Trang bìa', 'Dòng đầu dùng **Title** và căn giữa. `Bốn năm, một mái trường`: in nghiêng, căn giữa.', ['Áp dụng kiểu trước, căn giữa sau.'], ['kieu', 'Kỉ yếu lớp 9A', 'title'], ['can', 'Kỉ yếu lớp 9A', 'center'], ['kc', 'Bốn năm, một mái trường', 'nghieng'], ['can', 'Bốn năm, một mái', 'center']],
+      ['Bốn phần', 'Áp dụng **Heading 1** cho `Lời mở đầu`, `Những gương mặt`, `Chuyện còn nhớ`, `Lời hẹn`.', ['Mục lục sẽ lấy từ bốn dòng này.'], ['kieu', 'Lời mở đầu', 'H1'], ['kieu', 'Những gương mặt', 'H1'], ['kieu', 'Chuyện còn nhớ', 'H1'], ['kieu', 'Lời hẹn', 'H1']],
+      ['Viết ba đoạn', 'Viết dưới `Lời mở đầu`, `Chuyện còn nhớ` và `Lời hẹn`, mỗi phần ít nhất hai câu.', ['Kể một chuyện thật, có tên người và nơi chốn.'], ['themdoan', 'Lời mở đầu', 60], ['themdoan', 'Chuyện còn nhớ', 60], ['themdoan', 'Lời hẹn', 60]],
+      ['Bảng gương mặt', 'Dưới `Những gương mặt`, chèn bảng **3 cột, 5 hàng**, hàng đầu ghi `Tên`, `Biệt danh`, `Ước mơ`. Điền bốn bạn.', ['Hỏi bạn trước khi ghi biệt danh nhé.'], ['bangW', 5, 3], ['ob', 0, ['Tên', 'Biệt danh', 'Ước mơ']], ['dayb', 4], ['nenb']],
+      ['Ảnh và khung', 'Chèn ảnh cả lớp và thêm khung trang.', ['Ảnh Friends trong Stock Images.'], ['anh'], ['trang', 'pageBorder']],
+      ['Mục lục, số trang', 'Chèn mục lục tự động và số trang.', ['References > Table of Contents, Insert > Page Number.'], ['mucluc'], ['sotrang']],
+    ]),
+  ];
+}
+function THEM_PPT(Q, T, N, bai, cuoi) {
+  return [
+    Q('dp-thu-cung', 1, 'Thú cưng của em', 'Ba trang về một người bạn bốn chân.', ['Pictures', 'Theme', 'Bullets'], 'Giờ Tiếng Anh, mỗi bạn kể về một con vật mình yêu. Hình ảnh sẽ kể giúp em một nửa.', bai([T('', ''), N(''), N('')]), [
+      ['Trang đầu', 'Trang 1: tiêu đề là tên thú cưng, dòng phụ ghi tên em. Chèn ảnh.', ['Chưa nuôi con gì thì kể về con vật em muốn nuôi.'], ['td', 1], ['phu', 1], ['ap', 1]],
+      ['Bạn ấy thế nào', 'Trang 2 có tiêu đề `Tính cách` và ít nhất 3 ý.', ['Hay ngủ, sợ nước, thích cá...'], ['td', 2, 'Tính cách'], ['y', 2, 3]],
+      ['Em chăm ra sao', 'Trang 3 có tiêu đề `Em chăm sóc` và ít nhất 3 ý.', ['Ăn, tắm, chơi, khám bệnh.'], ['td', 3, 'Em chăm sóc'], ['y', 3, 3]],
+      ['Chọn áo', 'Chọn một **Theme**.', ['Thẻ Design.'], ['chude']],
+      cuoi[1],
+    ]),
+    Q('dp-mon-an', 1, 'Món ngon quê em', 'Mời cả lớp nếm thử bằng mắt.', ['Pictures', 'Bố cục', 'Transitions'], 'Lớp có bạn từ nhiều vùng. Mỗi bạn giới thiệu một món quê mình.', bai([T('Món ngon quê em', ''), N('Nguyên liệu'), N('Cách ăn ngon nhất')]), [
+      ['Món gì, của ai', 'Dòng phụ ở trang 1 ghi tên món và tên em. Chèn ảnh món ăn.', ['Ảnh Food trong Stock Images.'], ['phu', 1], ['ap', 1]],
+      ['Nguyên liệu', 'Trang 2 có ít nhất 4 ý.', ['Mỗi nguyên liệu một dòng.'], ['y', 2, 4]],
+      ['Cách ăn', 'Trang 3 có ít nhất 2 ý.', ['Ăn lúc nào? Chấm với gì?'], ['y', 3, 2]],
+      ['Chủ đề', 'Chọn một **Theme** màu ấm.', ['Màu ấm như cam, đỏ làm người xem thấy đói.'], ['chude']],
+      cuoi[0], cuoi[1],
+    ]),
+    Q('dp-cam-on', 1, 'Lời cảm ơn thầy cô', 'Tấm thiệp biết chuyển động.', ['Animations', 'Format Background', 'Pictures'], 'Ngày 20 tháng 11, màn hình lớp sẽ chiếu lời cảm ơn của em.', bai([T('', ''), N('Em nhớ mãi')]), [
+      ['Lời chào', 'Trang 1: tiêu đề có `Cảm ơn` và tên thầy hoặc cô. Dòng phụ ghi tên em.', ['Ví dụ: Cảm ơn cô Lan.'], ['td', 1, 'Cảm ơn'], ['phu', 1]],
+      ['Kỉ niệm', 'Trang 2 có ít nhất 2 ý về điều em nhớ.', ['Một việc nhỏ, cụ thể, sẽ cảm động hơn lời khen chung chung.'], ['y', 2, 2]],
+      ['Nền và ảnh', 'Đổi nền cả hai trang, chèn ảnh ở trang 2.', ['Ảnh Lotus hoặc Classroom trong Stock Images.'], ['nen', 1], ['nen', 2], ['ap', 2]],
+      ['Chữ xuất hiện', 'Thêm **Animation** cho một đối tượng ở trang 1 và một ở trang 2.', ['Chọn đối tượng trước, rồi chọn hiệu ứng.'], ['hu', 1], ['hu', 2]],
+      cuoi[1],
+    ]),
+    Q('dp-he-mat-troi', 2, 'Chuyến bay qua Hệ Mặt Trời', 'Mỗi trang là một hành tinh.', ['New Slide', 'Shapes', 'Transitions'], 'Em là cơ trưởng. Tàu sẽ dừng ở ba hành tinh, mỗi nơi một phút.', bai([T('Chuyến bay qua Hệ Mặt Trời', 'Mời hành khách thắt dây an toàn')], 'dark'), [
+      ['Ba điểm dừng', 'Thêm ba trang: `Sao Hoả`, `Sao Mộc`, `Trái Đất`.', ['Ctrl+M để thêm trang.'], ['st', 4], ['td', 2, 'Sao Hoả'], ['td', 3, 'Sao Mộc'], ['td', 4, 'Trái Đất']],
+      ['Thông tin', 'Trang 2, 3, 4 mỗi trang ít nhất 2 ý. Không trang nào quá 4 ý.', ['Màu gì? To hay nhỏ? Có gì lạ?'], ['y', 2, 2], ['y', 3, 2], ['y', 4, 2], ['ngan', 4]],
+      ['Hình tròn hành tinh', 'Trang 2 và 3, mỗi trang thêm một hình có ghi tên hành tinh.', ['Insert > Shapes > Oval. Giữ Shift khi kéo để hình tròn đều.'], ['hp', 2, 1, 1], ['hp', 3, 1, 1]],
+      ['Về nhà', 'Trang 4 chèn ảnh Trái Đất.', ['Ảnh Earth trong Stock Images.'], ['ap', 4]],
+      cuoi[0], cuoi[1],
+    ]),
+    Q('dp-phan-loai-rac', 2, 'Phân loại rác thật dễ', 'Ba thùng, ba màu, ai nhìn cũng nhớ.', ['Shapes', 'Màu sắc', 'Animations'], 'Trường đặt ba thùng rác mới nhưng nhiều bạn vẫn bỏ nhầm. Em làm bài chiếu ở sảnh.', bai([T('Phân loại rác thật dễ', 'Ba thùng, ba màu'), N('Rác nào vào thùng nào?'), N('Ba việc làm từ hôm nay')]), [
+      ['Ảnh mở đầu', 'Chèn ảnh ở trang 1 và chọn một **Theme**.', ['Ảnh Recycling trong Stock Images.'], ['ap', 1], ['chude']],
+      ['Ba thùng', 'Ở trang 2, thêm ba hình ghi tên ba loại rác, mỗi hình một màu.', ['Hữu cơ, tái chế, còn lại.'], ['hp', 2, 3, 1]],
+      ['Giải thích', 'Trang 2 có ít nhất 3 ý: mỗi loại một ví dụ.', ['Vỏ chuối, chai nhựa, túi bẩn.'], ['y', 2, 3]],
+      ['Việc làm ngay', 'Trang 3 có ít nhất 3 ý.', ['Bắt đầu bằng động từ: Mang, Rửa, Gấp.'], ['y', 3, 3]],
+      ['Hiện lần lượt', 'Ở trang 2, ít nhất ba đối tượng có **Animation**.', ['Từng thùng hiện ra một, người xem kịp đọc.'], ['hu', 2, 3]],
+      cuoi[1],
+    ]),
+    Q('dp-thoi-gian-bieu', 2, 'Một ngày của em', 'Vẽ dòng thời gian bằng hình khối.', ['Shapes', 'Căn hàng', 'Notes'], 'Một ngày có 24 giờ. Vẽ ra mới biết thời gian đi đâu.', bai([T('Một ngày của em', ''), N('Dòng thời gian'), N('Điều em muốn đổi')]), [
+      ['Giới thiệu', 'Dòng phụ trang 1 ghi tên và lớp của em.', ['Bấm vào "Click to add subtitle".'], ['phu', 1]],
+      ['Bốn mốc', 'Ở trang 2, vẽ bốn hình có chữ: sáng, trưa, chiều, tối làm gì.', ['Vẽ một hình, sao chép ba lần, kéo cho thẳng hàng.'], ['hp', 2, 4, 1]],
+      ['Nói về từng mốc', 'Trang 2 có ít nhất 2 ý, và ghi chú điều em sẽ nói.', ['Ghi chú nằm dưới trang chiếu.'], ['y', 2, 2], ['gc', 2]],
+      ['Điều muốn đổi', 'Trang 3 có ít nhất 2 ý.', ['Ngủ sớm hơn? Đọc sách thay vì xem điện thoại?'], ['y', 3, 2]],
+      ['Chủ đề', 'Chọn một **Theme**.', ['Thẻ Design.'], ['chude']],
+      cuoi[1],
+    ]),
+    Q('dp-album', 3, 'Album ảnh biết kể chuyện', 'Năm trang, ít chữ, nhiều hình.', ['Pictures', 'Transitions', 'Animations'], 'Lớp vừa đi tham quan. Album chiếu cuối năm phải làm mọi người nhớ lại và cười.', bai([T('Chuyến đi của chúng mình', 'Một ngày, năm khoảnh khắc')]), [
+      ['Bốn khoảnh khắc', 'Thêm bốn trang, mỗi trang đặt một tiêu đề ngắn.', ['Tiêu đề như tên một cảnh phim.'], ['st', 5], ['td', 2], ['td', 3], ['td', 4], ['td', 5]],
+      ['Ảnh cho từng trang', 'Chèn ảnh vào trang 2, 3, 4, 5.', ['Ảnh là nhân vật chính, hãy để ảnh to.'], ['ap', 2], ['ap', 3], ['ap', 4], ['ap', 5]],
+      ['Một câu kể', 'Mỗi trang 2 tới 5 có ít nhất 1 ý, và không quá 2 ý.', ['Ít chữ thì mọi người nhìn ảnh.'], ['y', 2, 1], ['y', 3, 1], ['y', 4, 1], ['y', 5, 1], ['ngan', 2]],
+      ['Chuyển động nhẹ', 'Trang 2 và 3 có **Animation** cho một đối tượng. Chọn **Theme**.', ['Fade là đủ. Hiệu ứng xoay tít dễ làm chóng mặt.'], ['hu', 2], ['hu', 3], ['chude']],
+      cuoi[0], cuoi[1],
+    ]),
+    Q('dp-ban-do', 3, 'Bản đồ bấm được', 'Bấm một miền, mở trang về miền đó.', ['Shapes', 'Link to Slide', 'Bố cục'], 'Giờ Địa lí, em làm một bản đồ ba miền. Người xem bấm vào đâu thì tới đó.', bai([T('Đi khắp ba miền', 'Bấm một miền để lên đường'), N('Miền Bắc'), N('Miền Trung'), N('Miền Nam')]), [
+      ['Ba nút', 'Ở trang 1, thêm ba hình ghi `Bắc`, `Trung`, `Nam`.', ['Ba màu khác nhau cho dễ phân biệt.'], ['hp', 1, 3, 1]],
+      ['Đường đi', 'Gắn ba nút tới trang 2, 3, 4 bằng **Link to Slide**.', ['Chọn từng hình, Insert > Link to Slide.'], ['lk', 1, 3]],
+      ['Mỗi miền có gì', 'Trang 2, 3, 4 mỗi trang ít nhất 2 ý và một ảnh.', ['Một món ăn, một cảnh đẹp.'], ['y', 2, 2], ['y', 3, 2], ['y', 4, 2], ['ap', 2], ['ap', 3], ['ap', 4]],
+      ['Nút về bản đồ', 'Trang 2, 3, 4 có một hình gắn liên kết về trang 1.', ['Làm ở trang 2 rồi sao chép.'], ['lk', 2, 1], ['lk', 3, 1], ['lk', 4, 1]],
+      ['Chủ đề', 'Chọn một **Theme** rồi nhấn **F5** bấm thử cả ba nút.', ['Nút nào không chạy thì quay lại gắn liên kết.'], ['chude'], ['chieu']],
+    ]),
+    Q('dp-khoa-hoc', 3, 'Báo cáo thí nghiệm', 'Kể lại thí nghiệm theo đúng bốn bước khoa học.', ['Cấu trúc bài', 'Notes', 'Shapes'], 'Ba chậu đậu, bảy ngày. Em trình bày trước ban giám khảo hội thi Khoa học.', bai([T('Cây đậu cần gì để lớn?', ''), N('Câu hỏi và dự đoán'), N('Cách làm'), N('Kết quả'), N('Kết luận')]), [
+      ['Trang bìa', 'Dòng phụ ghi tên nhóm. Chèn ảnh ở trang 1.', ['Ảnh Seedling trong Stock Images.'], ['phu', 1], ['ap', 1]],
+      ['Câu hỏi, cách làm', 'Trang 2 và 3 mỗi trang ít nhất 2 ý.', ['Dự đoán sai cũng không sao, cứ ghi thật.'], ['y', 2, 2], ['y', 3, 2]],
+      ['Kết quả bằng hình', 'Ở trang 4, thêm ba hình ghi số đo của ba chậu, và ít nhất 2 ý.', ['12 cm, 14 cm, 9 cm chẳng hạn.'], ['hp', 4, 3, 1], ['y', 4, 2]],
+      ['Kết luận', 'Trang 5 có ít nhất 2 ý. Không trang nào quá 4 ý.', ['Trả lời đúng câu hỏi ở trang 2.'], ['y', 5, 2], ['ngan', 4]],
+      ['Chuẩn bị nói', 'Viết ghi chú cho trang 3 và 4. Chọn **Theme**.', ['Ghi con số cần nhớ.'], ['gc', 3], ['gc', 4], ['chude']],
+      cuoi[0], cuoi[1],
+    ]),
+    Q('dp-phieu-luu', 4, 'Trò chơi phiêu lưu', 'Sáu trang, hai ngã rẽ, một kho báu.', ['Link to Slide', 'Shapes', 'Animations', 'Format Background'], 'PowerPoint cũng làm được trò chơi. Người chơi chọn đường, chọn sai thì quay lại.', bai([T('Kho báu Đảo Rùa', 'Bấm để lên đường'), N('Ngã ba đầu tiên'), N('Hang tối'), N('Cây cầu treo'), N('Lạc đường!'), N('Kho báu!')]), [
+      ['Kể chuyện', 'Trang 2, 3, 4 mỗi trang ít nhất 1 câu tả cảnh.', ['Người chơi nhìn thấy gì, nghe thấy gì?'], ['y', 2, 1], ['y', 3, 1], ['y', 4, 1]],
+      ['Ngã ba', 'Ở trang 2, thêm hai hình: một dẫn tới trang 3, một dẫn tới trang 4.', ['Vẽ hình, gõ chữ, rồi Link to Slide.'], ['hp', 2, 2, 1], ['lk', 2, 2]],
+      ['Hai cửa nữa', 'Trang 3 và trang 4, mỗi trang hai hình có liên kết: một đúng (trang 6), một sai (trang 5).', ['Sao chép hai hình từ trang 2 rồi đổi chữ, đổi liên kết.'], ['hp', 3, 2, 1], ['lk', 3, 2], ['hp', 4, 2, 1], ['lk', 4, 2]],
+      ['Chơi lại', 'Trang 5 và 6 có hình gắn liên kết về trang 1.', ['Người chơi không bao giờ bị kẹt.'], ['lk', 5, 1], ['lk', 6, 1]],
+      ['Không khí', 'Đổi nền trang 3, 5 và 6. Trang 6 chèn ảnh và thêm **Animation**.', ['Hang thì tối, kho báu thì sáng.'], ['nen', 3], ['nen', 5], ['nen', 6], ['ap', 6], ['hu', 6]],
+      ['Chơi thử', 'Nhấn **F5** và thử mọi con đường.', ['Nhờ một bạn chơi thử mà không giải thích gì.'], ['chieu']],
+    ]),
+  ];
+}
+// Nội dung thật cho sản phẩm mẫu. y: ý từng trang, ap: tranh (key trong sample-images.js), hp: chữ trên hình, toi: trang đích của liên kết, hang: hàng của bảng Word, doan: đoạn viết thêm
+const MAU_ND = {
+  'dx-tra-sua': { bd: 'Doanh thu từng món' }, 'dx-dashboard': { bd: 'Doanh thu theo nhóm' }, 'dx-du-lich': { bd: 'Dự tính và thực chi' }, 'dx-thoi-tiet': { bd: 'Nhiệt độ trong tuần' }, 'dx-heo-dat': { bd: 'Heo đất lớn dần' }, 'dx-khao-sat': { bd: 'Môn học yêu thích' }, 'dx-hoi-thao': { bd: 'Huy chương từng lớp' }, 'dx-hoi-cho': { bd: 'Buổi sáng và buổi chiều' },
+  'dw-thoi-khoa-bieu': { hang: [['1', 'Chào cờ', 'Toán', 'Tiếng Anh', 'Ngữ văn', 'Toán'], ['2', 'Toán', 'Ngữ văn', 'Tin học', 'Lịch sử', 'Mĩ thuật'], ['3', 'Ngữ văn', 'Khoa học', 'Thể dục', 'Tiếng Anh', 'Âm nhạc'], ['4', 'Tiếng Anh', 'Tin học', 'Toán', 'Khoa học', 'Sinh hoạt lớp'], ['5', 'Địa lí', 'Công nghệ', 'Ngữ văn', 'Toán', 'Thể dục']] },
+  'dw-thiep-sinh-nhat': { anh: 'banhkem' }, 'dw-bao-tuong': { anh: 'lop', coanh: 80, doan: { 'Điều em muốn nói': 'Em cảm ơn thầy cô đã kiên nhẫn giảng lại bài cho em tới lần thứ ba. Sau này, dù đi đâu, em vẫn sẽ nhớ căn phòng có ô cửa sổ nhìn ra cây bàng.' } },
+  'dw-cv': { ten: 'Lê Thu Hà', hang: [['2025', 'Giải Nhì Tin học trẻ cấp trường'], ['2026', 'Trưởng nhóm làm báo tường lớp 7A']] }, 'dw-menu': { hang: [['Cơm sườn nướng', '35.000'], ['Cơm gà luộc', '40.000'], ['Canh chua cá', '30.000'], ['Trà đá', '3.000']] },
+  'dw-bao-cao': { doan: { 'Kết luận': 'Cây đậu cần ánh sáng để có lá xanh và thân khoẻ. Thiếu sáng, cây vẫn cao lên nhưng thân yếu và dễ đổ. Lần sau nhóm em sẽ thử thêm với lượng nước khác nhau.' } }, 'dw-tap-chi': { anh: 'robot', coanh: 80 },
+  'dw-cong-thuc': { anh: 'doan' }, 'dw-tim-do': { anh: 'meo' }, 'dw-to-roi': { anh: 'robot', coanh: 80 },
+  'dw-nhat-ki-doc': { hang: [['Dế Mèn phiêu lưu kí', 'Tô Hoài', 'Đi để biết mình còn nhỏ'], ['Góc sân và khoảng trời', 'Trần Đăng Khoa', 'Vườn nhà cũng là thơ'], ['Đất rừng phương Nam', 'Đoàn Giỏi', 'Rừng nuôi con người']], doan: { 'Cuốn em thích nhất': 'Em thích Dế Mèn vì lúc đầu chú rất kiêu căng, sau đó biết nhận lỗi. Em cũng từng như vậy với em trai mình.' } },
+  'dw-huong-dan': { doan: { 'Lưu ý': 'Đừng dùng ngày sinh hay tên của em. Mỗi tài khoản nên có một mật khẩu riêng. Nếu lỡ cho ai biết, hãy đổi ngay.' } },
+  'dw-bien-ban': { hang: [['Mua chanh và đường', 'Tổ 1', '15/1'], ['Làm bánh quy', 'Tổ 2', '17/1'], ['Trang trí gian hàng', 'Tổ 3', '18/1']] },
+  'dw-ban-tin': { anh: 'sukien', coanh: 90, hang: [['6/2', 'Họp phụ huynh'], ['14/2', 'Thi giữa kì'], ['22/2', 'Tham quan bảo tàng']] },
+  'dw-ki-yeu': { anh: 'banbe', hang: [['Minh An', 'An cờ vua', 'Kĩ sư phần mềm'], ['Bảo Ngọc', 'Ngọc mít ướt', 'Nhà văn'], ['Gia Huy', 'Huy chân dài', 'Cầu thủ'], ['Thu Hà', 'Hà chăm chỉ', 'Bác sĩ']], doan: { 'Lời mở đầu': 'Chúng mình vào lớp 6 với những chiếc cặp to hơn người. Bốn năm sau, cặp vẫn thế, chỉ có chúng mình lớn lên.', 'Chuyện còn nhớ': 'Hôm mất điện giữa giờ kiểm tra, cả lớp ngồi im trong tối rồi bật cười. Cô Lan thắp nến và kể chuyện cho tới lúc có đèn.', 'Lời hẹn': 'Mười năm nữa, hẹn gặp ở gốc bàng sân trường. Ai đến muộn phải hát một bài.' } },
+  'dp-ban-than': { chude: 'sunset', td: { 1: 'Xin chào, em là Minh An' }, phu: { 1: 'Lớp 6A, câu lạc bộ Tin học' }, y: { 2: ['Lập trình trò chơi nhỏ', 'Đá bóng chiều thứ bảy', 'Chơi với mèo Mướp'], 3: ['Làm ra phần mềm giúp người già', 'Đi thăm vịnh Hạ Long cùng bố mẹ'] }, ap: { 2: 'meo' } },
+  'dp-truong-em': { y: { 3: ['24 phòng học có quạt và máy chiếu', 'Hai phòng Tin học, 48 máy', 'Thư viện mở cả giờ ra chơi'], 4: ['Hội thao mỗi tháng ba', 'Câu lạc bộ Robot, Cờ vua, Múa', 'Ngày hội đọc sách'] }, ap: { 1: 'banbe', 3: 'lop' } },
+  'dp-danh-lam': { chude: 'green', y: { 2: ['Hơn 1.900 đảo lớn nhỏ', 'Di sản thiên nhiên thế giới'], 3: ['Phố cổ bên sông Hoài', 'Đèn lồng sáng cả phố mỗi tối'], 4: ['Chợ nổi họp từ tờ mờ sáng', 'Vựa lúa lớn nhất cả nước'] }, ap: { 2: 'halong', 3: 'hoian', 4: 'ruong' }, gc: { 2: 'Hỏi cả lớp: ai đã từng đi thuyền ở Hạ Long?' } },
+  'dp-san-pham': { chude: 'blue', y: { 2: ['Sáng nào cũng có bạn quên sách', 'Quên một lần là mất cả buổi học'], 3: ['Cặp đọc nhãn dán trên từng cuốn', 'Thiếu cuốn nào, đèn sáng cuốn đó'] }, hp: { 4: ['Cơ bản 250.000', 'Có đèn 320.000'] }, ap: { 1: 'cap' } },
+  'dp-o-chu': { chude: 'dark', hp: { 1: ['1', '2', '3', '4'] }, toi: { 1: [2, 3, 4, 5] } }, 'dp-do-vui': { hp: { 2: ['Bộ não', 'Trái tim', 'Đôi chân'] }, toi: { 2: [3, 4, 4], 4: [2] }, nut: { 4: 'Thử lại' }, nen: { 3: '#d9f2d0' } },
+  'dp-truyen-tranh': { y: { 2: ['Chiếc ví nằm giữa sân trường, không thấy ai quanh đó.', 'Bên trong có tiền và một tấm thẻ học sinh.'], 3: ['Chủ nhân là một em lớp 1 đang khóc ở cổng.', 'Em ấy ôm Tí thật chặt. Cả hai thành bạn.'], 4: ['Tối đó Tí không ngủ được.', 'Sáng hôm sau, Tí mang ví tới phòng bảo vệ.'] }, ap: { 2: 'banbe' }, hp: { 2: ['Trả lại', 'Giữ lấy'] }, toi: { 2: [3, 4] }, nut: { 3: 'Đọc lại', 4: 'Đọc lại' } },
+  'dp-an-toan': { chude: 'blue', td: { 2: 'Giữ kín mật khẩu', 3: 'Không bấm liên kết lạ', 4: 'Có chuyện thì nói ngay' }, y: { 2: ['Chỉ bố mẹ được biết', 'Không dùng ngày sinh'], 3: ['Quà miễn phí thường là bẫy', 'Không chắc thì hỏi người lớn'], 4: ['Ai làm em sợ, hãy chụp lại', 'Kể cho bố mẹ hoặc thầy cô'] }, gc: { 1: 'Chào các em lớp 3, hỏi: ai đã từng lên mạng?', 4: 'Nhắc lại ba lời khuyên một lần nữa.' } },
+  'dp-quang-cao': { nen: { 1: '#ffd27a', 2: '#ffe9b8', 3: '#ffb74d' }, ap: { 1: 'nuocep', 2: 'nuocep' }, hp: { 3: ['Ghé quầy số 2'] } },
+  'dp-khoi-nghiep': { chude: 'green', td: { 1: 'Vườn Trên Mái' }, phu: { 1: 'Nhóm Mầm Xanh, lớp 7A' }, y: { 2: ['Căng tin mua rau từ xa', 'Mái nhà trường nóng và bỏ trống'], 3: ['Trồng rau trong thùng xốp cũ', 'Mỗi lớp chăm một luống'], 4: ['Căng tin trường', 'Phụ huynh đón con buổi chiều'], 5: ['Đất, hạt giống: 600.000 đồng', 'Thùng xốp xin miễn phí'] }, hp: { 6: ['Tuần 1: xin phép', 'Tuần 2: trồng', 'Tuần 6: thu hoạch'] }, gc: { 1: 'Giới thiệu tên từng bạn trong nhóm.', 3: 'Cho xem ảnh luống rau thử ở lớp.' } },
+  'dp-thu-cung': { chude: 'wood', td: { 1: 'Mướp, cô mèo lười' }, phu: { 1: 'Nguyễn Minh An, lớp 6A' }, y: { 2: ['Ngủ mười sáu tiếng một ngày', 'Sợ máy hút bụi', 'Chỉ nghe lời lúc đói'], 3: ['Cho ăn sáng và tối', 'Chải lông mỗi cuối tuần', 'Đưa đi tiêm phòng hằng năm'] }, ap: { 1: 'meo' } },
+  'dp-mon-an': { chude: 'sunset', phu: { 1: 'Bún bò Huế, Trần Bảo Ngọc' }, y: { 2: ['Bún sợi to', 'Bắp bò và giò heo', 'Sả, ớt, mắm ruốc', 'Rau sống, hoa chuối'], 3: ['Ăn thật nóng vào sáng sớm', 'Vắt thêm một miếng chanh'] }, ap: { 1: 'doan' } },
+  'dp-cam-on': { td: { 1: 'Cảm ơn cô Lan' }, phu: { 1: 'Học trò nhỏ: Gia Huy' }, y: { 2: ['Cô ở lại giảng bài tới khi trời tối', 'Cô nhớ em bị dị ứng đậu phộng'] }, nen: { 1: '#ffe3ea', 2: '#fff6dc' }, ap: { 2: 'hoasen' } },
+  'dp-he-mat-troi': { y: { 2: ['Đất có gỉ sắt nên màu đỏ', 'Có ngọn núi cao gấp đôi Everest'], 3: ['To nhất Hệ Mặt Trời', 'Vết Đỏ Lớn là một cơn bão'], 4: ['Nơi duy nhất ta biết có sự sống', 'Ba phần tư bề mặt là nước'] }, hp: { 2: ['Sao Hoả'], 3: ['Sao Mộc'] }, ap: { 4: 'traidat' } },
+  'dp-phan-loai-rac': { chude: 'green', y: { 2: ['Vỏ chuối, lá cây: hữu cơ', 'Chai nhựa, giấy, lon: tái chế', 'Túi bẩn, khăn giấy: còn lại'], 3: ['Rửa hộp sữa trước khi bỏ', 'Gấp giấy cho gọn', 'Nhắc bạn bằng lời vui vẻ'] }, hp: { 2: ['Hữu cơ', 'Tái chế', 'Còn lại'] }, ap: { 1: 'rac' } },
+  'dp-thoi-gian-bieu': { chude: 'blue', phu: { 1: 'Lê Thu Hà, lớp 7B' }, y: { 2: ['Học ở trường sáu tiếng', 'Chỉ có ba mươi phút vận động'], 3: ['Ngủ trước mười giờ tối', 'Đi bộ tới trường thay vì đi xe'] }, hp: { 2: ['Sáng: đi học', 'Trưa: nghỉ', 'Chiều: đá cầu', 'Tối: làm bài'] }, gc: { 2: 'Chỉ vào từng ô và kể một việc thật hôm qua.' } },
+  'dp-album': { chude: 'wood', td: { 2: 'Xuất phát', 3: 'Ôi, biển!', 4: 'Bữa trưa ồn ào', 5: 'Trên đường về' }, y: { 2: ['Sáu giờ sáng, ai cũng tỉnh như sáo.'], 3: ['Huy là người đầu tiên bị ướt.'], 4: ['Mười hai bát phở, hết trong năm phút.'], 5: ['Cả xe ngủ, trừ bác tài.'] }, ap: { 2: 'banbe', 3: 'bien', 4: 'doan', 5: 'ruong' } },
+  'dp-ban-do': { chude: 'green', y: { 2: ['Phở Hà Nội', 'Vịnh Hạ Long'], 3: ['Mì Quảng', 'Phố cổ Hội An'], 4: ['Hủ tiếu Mỹ Tho', 'Đồng lúa miền Tây'] }, ap: { 2: 'halong', 3: 'hoian', 4: 'ruong' }, hp: { 1: ['Bắc', 'Trung', 'Nam'] }, toi: { 1: [2, 3, 4] }, nut: { 2: 'Về bản đồ', 3: 'Về bản đồ', 4: 'Về bản đồ' } },
+  'dp-khoa-hoc': { chude: 'green', phu: { 1: 'Nhóm Hạt Mầm, lớp 7A' }, y: { 2: ['Cây có cần ánh sáng không?', 'Chúng em đoán: cây trong tối sẽ chết'], 3: ['Ba chậu: nắng, trong nhà, tủ tối', 'Tưới như nhau trong bảy ngày'], 4: ['Chậu ngoài nắng có lá xanh nhất', 'Chậu trong tối lá vàng'], 5: ['Cây cần ánh sáng để khoẻ', 'Cây trong tối chưa chết, chúng em đoán sai'] }, hp: { 4: ['Nắng: 12 cm', 'Trong nhà: 14 cm', 'Tối: 9 cm'] }, ap: { 1: 'caydau' }, gc: { 3: 'Nói rõ vì sao tưới nước như nhau.', 4: 'Cho xem ba chậu cây thật.' } },
+  'dp-phieu-luu': { chude: 'wood', y: { 2: ['Gió thổi từ hang đá. Xa xa có tiếng nước chảy.'], 3: ['Tối om. Có hai lối: một lối ẩm, một lối khô.'], 4: ['Cầu lắc lư. Bên trái có dây thừng, bên phải không.'] }, hp: { 2: ['Vào hang', 'Ra cầu treo'], 3: ['Lối khô', 'Lối ẩm'], 4: ['Bám dây', 'Chạy thật nhanh'] }, toi: { 2: [3, 4], 3: [6, 5], 4: [6, 5] }, nut: { 5: 'Thử lại', 6: 'Chơi lại' }, nen: { 3: '#d8d2e6', 5: '#f3d6d0', 6: '#ffe9a8' }, ap: { 6: 'cup' } },
+};
 if (typeof module !== 'undefined') module.exports = { DuAn, DUAN_EXCEL, DUAN_WORD, DUAN_PPT };

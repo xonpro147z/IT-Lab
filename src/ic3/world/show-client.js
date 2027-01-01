@@ -26,7 +26,7 @@ export function createShowView(C, fx) {
       act: () => B.ring(),
     },
     race: {
-      make: (h) => { const b = createRace3D(h, { view: 'me' }), c = document.createElement('canvas'); c.width = c.height = 220; c.className = 'sx-map'; c.setAttribute('aria-hidden', 'true'); h.appendChild(c); b.map = c; return b; },
+      make: (h, s) => { const b = createRace3D(h, { view: 'me', map: s.race.map }), c = document.createElement('canvas'); c.width = c.height = 220; c.className = 'sx-map'; c.setAttribute('aria-hidden', 'true'); h.appendChild(c); b.map = c; return b; },
       set(s, w) { if (s.teams) teams = s.teams; B.setSeats(seats, s.me.pid); B.set(s.pos, { phase: s.phase, wait: w, qi: s.qi, max: s.race.max, teams: s.me.team !== undefined, paused: s.paused, left: w ? 1 : 0, top: s.phase === 'end' ? s.players.slice(0, 3).map((p) => p.pid) : [] }); },
       strip: (s) => `<span class="big"><b>${s.me.score}</b> m</span><span>Hạng <b>${s.me.rank}</b>/${s.n}</span>${s.me.team !== undefined ? `<span class="sx-tm" style="--c:${TEAM[s.me.team][1]}">${TEAM[s.me.team][0]}</span>` : ''}${s.me.late ? '<span>Em vào muộn, xe xuất phát từ cuối đoàn</span>' : s.race.last && s.phase !== 'end' ? '<span>Câu cuối trước vạch đích</span>' : ''}`,
       say(s) { const L = s.me.last || {}; if (L.ok) return fx.correct({ gain: `+${L.pts} m`, streak: s.me.streak, note: 'Tăng tốc!' }); fx.wrong({ title: L.none ? 'Hết giờ' : 'Chưa đúng', note: 'Câu này xe chưa được tăng tốc' }); },
@@ -38,7 +38,7 @@ export function createShowView(C, fx) {
   const is = (m) => !!M[m];
   function apply(s, waiting) {
     if (s.seats) seats = s.seats; const first = !B; if (B && mode !== s.mode) close(); S = s; mode = s.mode;
-    if (!B) { host = document.createElement('div'); host.className = 'ar-stage'; $('#arenaUI').prepend(host); B = M[mode].make(host); document.body.classList.add('showon'); seen = ''; const wait = document.createElement('div'); wait.className = 'sx-load'; wait.textContent = 'Đang dựng sân thi đấu'; host.appendChild(wait); B.ready.then(() => wait.remove()).catch(() => { wait.textContent = 'Không tải được sân 3D, em vẫn thi bình thường'; }); }
+    if (!B) { host = document.createElement('div'); host.className = 'ar-stage'; $('#arenaUI').prepend(host); B = M[mode].make(host, s); document.body.classList.add('showon'); seen = ''; const wait = document.createElement('div'); wait.className = 'sx-load'; wait.textContent = 'Đang dựng sân thi đấu'; host.appendChild(wait); B.ready.then(() => wait.remove()).catch(() => { wait.textContent = 'Không tải được sân 3D, em vẫn thi bình thường'; }); }
     M[mode].set(s, waiting); const b = $('#sxBar'); const h = `<div class="sx-l"><b>${s.phase === 'lobby' ? esc(s.title) : s.phase === 'end' ? 'Kết quả' : `Câu ${Math.max(1, s.qi + 1)}/${s.total}`}</b></div>${s.phase === 'lobby' ? `<span>Mã phòng ${s.code}</span><span>${s.n} bạn đã vào sân</span>` : M[mode].strip(s)}`; if (b && b.dataset.k !== h) { b.dataset.k = h; b.querySelector('.sx-in').innerHTML = h; }
     if (first && s.phase === 'end') seen = 'end';
   }

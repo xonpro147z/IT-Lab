@@ -6,13 +6,13 @@ const BASE = 100, FAST = 20, STREAK = 20, MAX = BASE + FAST + STREAK;
 const shown = (A, p) => p.score - (A.phase === 'question' && p.answers[A.qi] ? p.answers[A.qi].pts : 0);
 module.exports = {
   id: 'race', name: 'Đua xe kiến thức', MAX, intro: 8500,
-  create(A) { A.race = { win: null, best: 0 }; },
+  create(A, d = {}) { const m = d.opt && d.opt.map; A.race = { win: null, best: 0, map: typeof m === 'string' && /^[a-z]{2,12}$/.test(m) ? m : 'bay' }; },
   join(A, p) { p.late = A.phase !== 'lobby' || undefined; },
   start(A) { for (const p of A.players.values()) p.late = undefined; },
   points(A, p, pts) { if (!pts) return 0; const quick = Math.max(0, Math.min(1, (pts - (p.streak >= 3 ? 100 : 0) - 500) / 500)); return BASE + Math.round(FAST * quick) + Math.min(STREAK, 5 * Math.max(0, p.streak - 1)); },
   reveal(A) { A.race.best = Math.max(0, ...[...A.players.values()].map((p) => (p.answers[A.qi] ? p.answers[A.qi].pts : 0))); },
   // pos: quãng đường đã công bố, cùng thứ tự với seats
-  pub(A) { const L = [...A.players.values()].slice(0, 80); return { race: { max: A.qs.length * MAX, last: A.qi === A.qs.length - 1 || undefined, win: A.phase === 'end' ? A.race.win : undefined }, seats: L.map((p) => [p.pid, p.name, p.look, p.class, p.team]), pos: L.map((p) => shown(A, p)), st: L.map((p) => 2 + (p.answers[A.qi] ? 1 : 0)).join('') }; },
+  pub(A) { const L = [...A.players.values()].slice(0, 80); return { race: { map: A.race.map, max: A.qs.length * MAX, last: A.qi === A.qs.length - 1 || undefined, win: A.phase === 'end' ? A.race.win : undefined }, seats: L.map((p) => [p.pid, p.name, p.look, p.class, p.team]), pos: L.map((p) => shown(A, p)), st: L.map((p) => 2 + (p.answers[A.qi] ? 1 : 0)).join('') }; },
   me: (A, p) => ({ late: p.late, win: A.phase === 'end' ? module.exports.win(A, p) : undefined }),
   row: (A, p) => ({ late: !!p.late }),
   end(A) {

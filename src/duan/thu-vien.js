@@ -1,4 +1,4 @@
-// Thư viện dự án (97 dự án của 7 môn) và Góc của em (những gì em đã làm, đọc từ thl.duan). Không tạo dữ liệu mới.
+// Thư viện dự án (127 dự án của 7 môn) và Góc của em (những gì em đã làm, đọc từ thl.duan). Không tạo dữ liệu mới.
 import * as PY from './kho-py.js'; import * as CPP from './kho-cpp.js'; import * as WEB from './kho-web.js';
 import { DU_AN as SC } from '../scratch/du-an.js'; import { biaDuAn } from '../scratch/bia.js'; import { byteSVG } from '../ic3/learn/byte.js';
 const $ = (s, r = document) => r.querySelector(s), esc = Duan.esc, app = $('#app'), ds = (m) => Object.values(m).find(Array.isArray), of = (L, a) => L.map((e, i) => ({ id: e.id, app: a, t: e.title, kn: e.skills || [], lv: e.lv || Math.min(4, 1 + Math.floor(i / 3)), n: e.tasks.length, chuyen: e.chuyen || e.intro }));

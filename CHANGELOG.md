@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2.26.0 – Trò chơi dựng lại, Office dễ dùng hơn
+- **PowerPoint**: bấm một lần là gõ được. Xoá chữ bằng Backspace không còn làm mất khung chữ. Muốn xoá cả khung thì bấm vào viền khung rồi nhấn Delete.
+- **62 dự án Office** từ dễ đến khó: 22 Excel, 20 Word, 20 PowerPoint (trước có 32). Cả thư viện giờ có 127 dự án. Sản phẩm mẫu được sửa bố cục và có nội dung, tranh thật. Thêm 21 tranh minh hoạ.
+- **Câu ghép nối**: kéo thẻ vào ô, hoặc bấm thẻ rồi bấm ô, đổi chỗ được. Chưa ghép đủ thì chưa chốt được.
+- **Đỉnh cao tinh thông** làm lại: mười ngọn núi nổi tiếng, trạm nghỉ với ba món giấu kín, đồ hỗ trợ, ba trò nhỏ, lở tuyết, câu sai quay lại tới khi đúng, danh hiệu cuối trận.
+- **Hacker** làm lại: mỗi em giữ một mật khẩu, trả lời đúng để mở một trong ba ổ dữ liệu, đoán mật khẩu của bạn để lấy ₿, bị hack thì sửa máy.
+- **Đấu trường năng lượng** làm lại cho dễ hiểu: trả lời đúng có quả cầu, bấm vào tháp để bắn, tháp đổi màu theo đội. Bỏ phần đi lại, tám kỹ năng và kiểu chơi cá nhân.
+- **Đua xe kiến thức** có chín đường đua, tám đường mới dài từ 1 đến 1,4 km, hơn ba lần đường cũ: Vịnh Hạ Long, ruộng bậc thang Sa Pa, sa mạc kim tự tháp, Bắc Cực, thành phố đêm, núi lửa, xứ kẹo ngọt, ngân hà.
+- Ba trò Đỉnh cao, Hacker, Năng lượng dùng tranh dựng sẵn nên không cần card đồ hoạ.
+
 ## 2.25.0 – Học bằng dự án, trang chủ chín hòn đảo
 - **97 dự án có Byte hướng dẫn**: 31 Scratch, 12 Python, 12 trang web, 10 C++, 10 Word, 12 Excel, 10 PowerPoint. Dự án nào cũng có sản phẩm mẫu, từng bước, gợi ý nhiều tầng, máy chạy thử rồi chỉ đúng chỗ sai.
 - **Trang chủ mới**: chín hòn đảo, Byte gợi ý việc tiếp theo, việc thầy cô giao, nhiệm vụ, thử thách trong ngày, sản phẩm và huy hiệu gần đây. Có nền sáng, nền tối và chế độ nhẹ cho máy yếu.

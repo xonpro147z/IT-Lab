@@ -6,7 +6,7 @@ const Q = [
   { id: 'c', t: 'yesno', s: ['s1', 's2'], a: [true, false] }, { id: 'd', t: 'match', L: ['l1', 'l2'], R: ['r1', 'r2'], a: [1, 0] },
   { id: 'e', t: 'order', items: ['1', '2', '3'] }, { id: 'f', t: 'drop', o: ['m', 'n'], a: 0 }, { id: 'g', t: 'hot', a: 'k' },
 ];
-const CASES = [[1, 0, null], [[2, 0], [0, 1], [0]], [[true, false], [false, false]], [[1, 0], [0, 1], [1, null]], [[0, 1, 2], [1, 0, 2]], [0, 1], [{ id: 'k' }, { id: 'z' }]];
+const CASES = [[1, 0, null], [[2, 0], [0, 1], [0]], [[true, false], [false, false], []], [[1, 0], [0, 1], [1, null], [1], []], [[0, 1, 2], [1, 0, 2], []], [0, 1], [{ id: 'k' }, { id: 'z' }]];
 test('isCorrect khớp qrender.js', async () => {
   const qr = await import('../../src/ic3/qrender.js');
   Q.forEach((q, i) => CASES[i].forEach((a) => assert.strictEqual(isCorrect(q, a), qr.isCorrect(q, { ans: a }), q.t + ' ' + JSON.stringify(a))));

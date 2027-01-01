@@ -96,10 +96,10 @@ Việc tiếp theo: mục "chưa làm" trong `KNOWN_ISSUES.md`.
 | Thiết lập của thầy cô | `FIELDS` trong `src/ic3/modes-hub.js` |
 | Màn thầy cô | `src/ic3/play-teacher.js`, cuối `modes.css` |
 | Màn học sinh | `src/ic3/world/play-client.js`, `play.css` |
-| Sân 3D | `src/ic3/world/grid3d.js`, `summit3d.js`, `vault3d.js`, `energy3d.js`, `tug3d.js` |
+| Sân 3D | `src/ic3/world/grid3d.js`, `summit3d.js`, `vault3d.js`, `tug3d.js` |
 | Mô hình | `tools/blender-architecture/play5.py`, rồi `python3 build.py play5` |
 
-Bản đồ Đấu trường có ở hai nơi: `quiz/energy.js` và `energy3d.js`. Đổi một bên thì bài thử `play5ui.test.js` sẽ báo.
+Đấu trường năng lượng, Đỉnh cao và Hacker vẽ bằng tranh dựng sẵn (`world/energy2d.js`, `peak2d.js`, `hack2d.js`, tranh ở `art/peaks`, kết xuất bằng `tools/blender-peaks`). Chỗ chín bệ tháp trong `energy2d.js` lấy từ `room.py dao`. Đường đua: số liệu ở `ic3/race-tracks.js`, cảnh ở `world/race-maps.js`.
 
 ---
 # Bản trước

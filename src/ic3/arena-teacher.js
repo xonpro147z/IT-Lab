@@ -12,8 +12,7 @@ import { FLOW, formName, ctlBar, bindCtl, teamLobby, bindTeams, playShell, playL
 import { five, fiveBody, fiveLive, fiveEnd, fiveLobby, bindFive, dropFive } from './play-teacher.js';
 import { stageShow, dropShow, bellRing, bellBody, bellHud, bellSide, bellEnd, raceHud, raceSide, raceEnd, history } from './show-teacher.js';
 let ST = null, timer = 0, lastPhaseKey = '', ctx = null;
-import { createMountain } from './world/mountain.js';
-let MT = null; // cảnh núi trên bảng giáo viên (giữ qua các lần cập nhật)
+
 const UNIT = { hacker: '₿', cafe: '💰', mastery: 'điểm', bell: 'điểm', race: 'm', classic: 'điểm', team: 'điểm', tug: 'điểm' };
 
 export function paneArena(c) {
@@ -22,7 +21,7 @@ export function paneArena(c) {
   T.arena('state').then((s) => { ST = s; render(); });
   let half = false; timer = setInterval(async () => {
     if (!document.querySelector('#arenaPane')) { clearInterval(timer); dropFive(); return; }
-    half = !half; if (half && !(ST && ST.mode === 'energy' && ST.phase === 'play')) return; // Đấu trường năng lượng hỏi máy chủ nhanh gấp đôi để nhân vật đi mượt
+    half = !half; if (half) return;
     if (ST && (ST.phase === 'question' || ST.phase === 'play')) { ST = await T.arena('state'); render(true); }
     else tickClock();
   }, 250);
@@ -134,14 +133,9 @@ function updateLive() {
   if (ST.phase === 'play') {
     tickClock();
     const pl = $('#arPlay'), tot = ST.total;
-    const tbl = `<table class="tbl"><tr><th>#</th><th>Học sinh</th><th>Đã làm</th><th>Đúng</th><th>Chính xác</th>${ST.mode === 'cafe' ? '<th>Món trong kho</th><th>Khách đã phục vụ</th>' : ''}${ST.mode === 'hacker' ? '<th>Hack thành công / hỏng</th><th>Máy đào · Tường lửa</th>' : ''}<th>${UNIT[ST.mode]}</th></tr>${players.slice(0, 30).map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.answeredN}</td><td>${p.correct}</td><td class="${p.answeredN >= 4 && p.correct / p.answeredN < 0.5 ? 'warn' : ''}">${p.answeredN ? Math.round((p.correct / p.answeredN) * 100) + '%' : '–'}</td>${ST.mode === 'cafe' ? `<td>${p.stock}</td><td>${p.served || 0}</td>` : ''}${ST.mode === 'hacker' ? `<td>${p.hacks || 0} / ${p.hackFail || 0}</td><td>${(p.up && p.up.miner) || 0} · ${(p.up && p.up.fw) || 0}</td>` : ''}<td><b>${p.score}</b></td></tr>`).join('')}</table>`;
-    if (pl && ST.mode === 'mastery') { // cùng cảnh núi với máy học sinh, thấy cả lớp
-      if (!pl.querySelector('.armt canvas') || !MT) { pl.innerHTML = '<div class="armt"><canvas></canvas></div><div id="arMtTbl"></div>'; MT = createMountain(pl.querySelector('canvas'), { map: ST.map }); }
-      const need = ST.need || tot; MT.update({ climbers: players.map((p) => ({ pid: p.pid, name: p.name, t: (p.mast || 0) / need, done: p.done, pic: portraitURL(p.look) })) });
-      const h = `<table class="tbl"><tr><th>#</th><th>Học sinh</th><th>Độ cao</th><th>Trạm</th><th>Đã làm</th><th>Sai</th><th>Làm lại</th><th>Đúng lần đầu</th><th>Tinh thông</th><th>Điểm</th></tr>${players.slice(0, 60).map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}${p.done ? ' 🚩' : ''}</td><td><div class="arh"><i style="width:${Math.min(100, ((p.mast || 0) / need) * 100)}%"></i></div>${p.mast || 0}/${need}</td><td>${'⛺'.repeat(p.cp || 0) || '–'}</td><td>${p.answeredN}</td><td>${p.wrongN || 0}</td><td>${p.retryN || 0}</td><td class="${p.firstN >= 4 && p.firstOk / p.firstN < 0.5 ? 'warn' : ''}">${p.firstN ? Math.round((p.firstOk / p.firstN) * 100) + '%' : '–'}</td><td>${tot ? Math.round(((p.mast || 0) / tot) * 100) + '%' : '–'}</td><td><b>${p.score}</b></td></tr>`).join('')}</table>`;
-      const t = $('#arMtTbl'); if (t && t.dataset.k !== h) { t.dataset.k = h; t.innerHTML = h; }
-    } else if (pl) { MT = null; pl.innerHTML = tbl; }
-    const r = $('#arRank'); if (r) r.innerHTML = ST.teams ? ST.teams.map((t) => `<li><span class="nm" style="color:${t.color}">● ${esc(t.name)}</span><b>${t.avg}</b></li>`).join('') : players.slice(0, 10).map((p) => `<li><span class="pav">${portrait(p.look, 30)}</span><span class="nm">${esc(p.name)}</span><b>${ST.mode === 'mastery' ? p.mast + '/' + tot : p.score}</b></li>`).join('');
+    const tbl = `<table class="tbl"><tr><th>#</th><th>Học sinh</th><th>Đã làm</th><th>Đúng</th><th>Chính xác</th>${ST.mode === 'cafe' ? '<th>Món trong kho</th><th>Khách đã phục vụ</th>' : ''}<th>${UNIT[ST.mode]}</th></tr>${players.slice(0, 30).map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.answeredN}</td><td>${p.correct}</td><td class="${p.answeredN >= 4 && p.correct / p.answeredN < 0.5 ? 'warn' : ''}">${p.answeredN ? Math.round((p.correct / p.answeredN) * 100) + '%' : '–'}</td>${ST.mode === 'cafe' ? `<td>${p.stock}</td><td>${p.served || 0}</td>` : ''}<td><b>${p.score}</b></td></tr>`).join('')}</table>`;
+    if (pl) pl.innerHTML = tbl;
+    const r = $('#arRank'); if (r) r.innerHTML = ST.teams ? ST.teams.map((t) => `<li><span class="nm" style="color:${t.color}">● ${esc(t.name)}</span><b>${t.avg}</b></li>`).join('') : players.slice(0, 10).map((p) => `<li><span class="pav">${portrait(p.look, 30)}</span><span class="nm">${esc(p.name)}</span><b>${p.score}</b></li>`).join('');
   }
   if (ST.phase === 'question' || ST.phase === 'reveal') {
     tickClock();

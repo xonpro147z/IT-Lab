@@ -5,7 +5,7 @@ ic3main.js → lan.js ── HTTP, 0,2 đến 0,5 giây ──→ arena-client.j
    │   └ quiz/engine.js (MODES)                      ├ flow-client.js   Thông thường, Nhóm, Kiểm tra
    │       ├ play.js   dòng câu hỏi chung            ├ show-client.js   Rung chuông, Đua xe
    │       └ grid, duel, summit, safe, energy        └ play-client.js   năm trò 2.21.1
-   ├ quiz/keep.js  bản lưu và nhật ký trên đĩa            └ grid3d, tug3d, summit3d, vault3d, energy3d
+   ├ quiz/keep.js  bản lưu và nhật ký trên đĩa            └ grid3d, tug3d, summit3d, vault3d, energy2d
    └ quiz/report.js  báo cáo, Excel                            └ showkit.js → minikit.js (một WebGLRenderer)
 arena-teacher.js → play-teacher.js (màn chiếu, dùng lại cùng các sân 3D)
 ```
