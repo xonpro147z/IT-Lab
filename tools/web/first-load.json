@@ -61,7 +61,6 @@
 "/src/ic3/world/garden-back.js",
 "/src/ic3/world/garden-grow.js",
 "/src/ic3/world/garden.js",
-"/src/ic3/world/hack-fix.js",
 "/src/ic3/world/hack.js",
 "/src/ic3/world/hero.js",
 "/src/ic3/world/home-data.js",
@@ -91,8 +90,6 @@
 "/src/ic3/world/models/isle/kit2.glb",
 "/src/ic3/world/models/isle/life.glb",
 "/src/ic3/world/modes.js",
-"/src/ic3/world/mountain.js",
-"/src/ic3/world/mt-games.js",
 "/src/ic3/world/nature.js",
 "/src/ic3/world/nav.js",
 "/src/ic3/world/npc.js",
@@ -185,5 +182,14 @@
 "/src/web/touch.css",
 "/src/web/touch.js",
 "/src/web/web.css",
-"/web/platform.js"
+"/web/platform.js",
+"/src/ic3/world/place.js",
+"/src/ic3/world/place-kit.js",
+"/src/ic3/world/dests.js",
+"/src/ic3/world/films.js",
+"/src/ic3/world/tet.js",
+"/src/ic3/world/tb-ludo.js",
+"/src/ic3/world/tb-caro.js",
+"/src/ic3/world/tb-quan.js",
+"/src/ic3/world/place.css"
 ]

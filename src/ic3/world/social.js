@@ -56,7 +56,7 @@ export function createSocial(C) {
     const list = [...others.values()].sort((a, b) => a.av.position.distanceToSquared(myPos) - b.av.position.distanceToSquared(myPos));
     for (const o of list) {
       const av = o.av, u = av.userData, st = o.st;
-      const near = visible && shown < 24 && av.position.distanceTo(myPos) < 90; av.visible = near; if (near) shown++;
+      const near = visible && !Array.isArray(st.in) && shown < 24 && av.position.distanceTo(myPos) < 90; av.visible = near; if (near) shown++;
       const before = av.position.clone(), pl = C.place && C.place(o.id); if (pl) { o.tgt.x = pl[0]; o.tgt.z = pl[1]; if (pl.length > 2) o.tgt.y = pl[2]; } // đang nắm tay em
       if (av.position.distanceTo(o.tgt) > 12) av.position.copy(o.tgt); else av.position.lerp(o.tgt, Math.min(1, dt * (pl ? 14 : via === 'lan' ? 10 : 4)));
       let d = (pl && pl.length > 3 ? pl[3] : st.f || 0) - av.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); av.rotation.y += d * Math.min(1, dt * 8);

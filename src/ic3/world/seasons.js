@@ -1,11 +1,13 @@
 // 🎄💐 Đảo theo mùa: Giáng sinh (tuyết, cây thông đèn nhấp nháy, quà, ông già Noel, nhạc Jingle Bells)
 // và Ngày Nhà giáo Việt Nam 20/11 (cổng hoa tri ân, cánh hoa rơi, bảng lời chúc gửi thầy cô).
-// Chế độ do admin chọn ('auto' | 'xmas' | 'teacher' | 'none'); 'auto' theo ngày trên máy.
+// Chế độ do admin chọn ('auto' | 'xmas' | 'tet' | 'teacher' | 'none'); 'auto' theo ngày trên máy.
 import * as THREE from 'three';
+import { createTet, isTet } from './tet.js';
 
 export function seasonOf(mode, d = new Date()) {
-  if (mode === 'xmas' || mode === 'teacher') return mode;
+  if (mode === 'xmas' || mode === 'teacher' || mode === 'tet') return mode;
   if (mode === 'none') return null;
+  if (isTet(d)) return 'tet';
   const m = d.getMonth() + 1, day = d.getDate();
   if (m === 11 && day >= 15 && day <= 21) return 'teacher';
   if (m === 12 && day >= 10) return 'xmas';
@@ -172,9 +174,10 @@ export function createSeason(kind, C) {
       };
     }
   }
+  if (kind === 'tet') createTet(C, root, ups, scene, fall);
   return {
     kind,
-    want: (w) => (kind === 'xmas' ? 'xmas' : kind === 'teacher' && w !== 'festival' && w !== 'rain' ? 'teacher' : w),
+    want: (w) => (kind === 'tet' ? (w === 'festival' || w === 'rain' || w === 'library' ? w : 'tet') : kind === 'xmas' ? 'xmas' : kind === 'teacher' && w !== 'festival' && w !== 'rain' ? 'teacher' : w),
     update(dt, t, st, p) { for (const f of ups) f(dt, t, st, p); },
   };
 }

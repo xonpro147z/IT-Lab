@@ -1,4 +1,6 @@
-# Bàn giao 2.24.3
+# Bàn giao 2.27.0
+**2.27.0:** nơi có cảnh riêng: `place.js` (khung), `place-kit.js` (vật liệu, hình khối, cây cối), `pl-*.js` (từng nơi), `dests.js` (nhìn từ ngoài). Bàn chơi: luật ở `tb-*.js`, bàn 3D ở `tb3d.js`, nút bấm ở `HUD` trong `tb-view.js`. Phim: `films.js`. Tết: `tet.js`. Vị trí trong phòng gửi qua `st.in`. Tượng dựng bằng `tools/blender-places/tuong.py`.
+
 **2.24.3:** `createPace`, `floorOf` trong `perf.js`; `fxKey` đổi để quên mức thấp đã nhớ nhầm.
 
 **2.24.2:** `post` là null khi TOUCH; nhịp vẽ ở đầu `loop()`; màn chờ mở qua `ldOpen()`; `web.js` `model()` nén GLB.

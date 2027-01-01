@@ -36,6 +36,7 @@ export const ISLAND_R = 92;
 export const ROAD_R = 42; // đường vòng cho xe
 export const ISLANDS = [{ x: 0, z: 0, r: ISLAND_R }, ISLAND2, ISLAND2B, HOMEI];
 import { createCarousel, SPOT } from './carousel.js';
+import { buildDests, DESTS } from './dests.js';
 export const ZONES = {
   study: { name: 'Khu ôn luyện', icon: '📚', pos: [-20, -15], color: '#ffcf3f' },
   arena: { name: 'Đấu trường', icon: '⚔️', pos: [22, -16], color: '#e53935' },
@@ -58,6 +59,7 @@ export const ZONES = {
   camp: { name: 'Lửa trại', icon: '🔥', pos: [126, -118], color: '#ff7043' },
   stadium: { name: 'Sân bóng đá', icon: '🥅', pos: [148, -114], color: '#43a047' },
   carousel: { name: 'Đu quay', icon: '🎠', pos: [SPOT.x, SPOT.z], color: '#1f9aa8' },
+  ...Object.fromEntries(Object.entries(DESTS).map(([id, [x, z, , name, icon, color]]) => [id, { name, icon, pos: [x, z], color }])),
   park: { name: 'Sân chơi', icon: '🛝', pos: [-52, -44], color: '#4dd0e1' },
   home: { name: 'Về IT Island', icon: '🏠', pos: [0, 88], color: '#43a047' },
   house: { name: 'Nhà của em', icon: '🏡', pos: [HOMEI.x, HOMEI.z], color: '#ff8a65' },
@@ -454,7 +456,7 @@ export function buildWorld(scene) {
   buildDragon(W, { root, dyn, mesh, mat, label }); buildPlayhouse({ root, mesh, mat, col, label, seat, textTex, pos: ZONES.games.pos }, W);
   buildGates({ root, mesh, mat, col, label, zones: ZONES }, W);
   W.root = root; W.dyn = dyn; W.mat = mat;
-  W.carousel = createCarousel(W, dyn); label('carousel', 'Đu quay', '🎠', SPOT.x, 9.4, SPOT.z);
+  buildDests(W, { root: dyn, label, col }); W.carousel = createCarousel(W, dyn); label('carousel', 'Đu quay', '🎠', SPOT.x, 9.4, SPOT.z);
   W.ground = buildTerrain(W, { root, scene, R: ISLAND_R, lanes, roadR: ROAD_R, keep, beach });
   keep.push([HOME_BRIDGE.a[0], HOME_BRIDGE.a[1], 8]); lane(HOME_BRIDGE.a[0] * 0.78, HOME_BRIDGE.a[1] * 0.78, HOME_BRIDGE.a[0], HOME_BRIDGE.a[1], 2.8);
   plantWorld(W, { root, dyn, scene, mesh, mat, col, wallCol, seat, label, rnd, keep, lanes, R: ISLAND_R, roadR: ROAD_R, beach });

@@ -1,4 +1,6 @@
-# Vấn đề đã biết (2.26.0)
+# Vấn đề đã biết (2.27.0)
+
+**2.27.0 chưa thử:** Windows, macOS, iPad, máy 2 GB RAM, 48 máy thật, tốc độ khung hình trên máy có card đồ hoạ. Đã thử hai học sinh thật trên máy chủ web (Chrome, Linux, không card đồ hoạ). Nhạc và chuông chỉ kiểm tra là phát được, chưa có người nghe thử. Mã phòng chiếu và bàn riêng chỉ để tránh vào nhầm, không phải khoá bảo mật. Mỗi lớp có tối đa tám bàn trong quán cùng lúc. Ma Sói tối đa 12 người. Ngày Tết âm lịch ghi sẵn tới năm 2035.
 
 **2.26.0 chưa thử:** Windows, macOS, iPad, máy 2 GB RAM, 48 máy thật, tốc độ khung hình của tám đường đua mới trên máy có card đồ hoạ. Hacker lấy 20% số ₿ của bạn bị hack vì tài liệu gốc không công bố tỉ lệ; thầy cô đổi được ở phần thiết lập. Trò nhỏ ở trạm nghỉ của Đỉnh cao do máy em tự báo kết quả, tối đa 150 điểm và không đổi độ cao. Phòng thi mở dở từ bản cũ của ba trò làm lại thì nên kết thúc trước khi cập nhật.
 

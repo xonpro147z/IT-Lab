@@ -6,7 +6,9 @@ const KEY = 'thl.ic3.feed', DAY = 86400000, $ = (s, r = document) => r.querySele
 export const okPost = (p) => Array.isArray(p) && typeof p[0] === 'string' && /^[a-z0-9]{4,14}$/.test(p[0]) && Number.isInteger(p[1]) && !!CAPTIONS[p[1]] && Number.isInteger(p[2]) && !!BG[p[2]] && Number.isFinite(p[3]) && Number.isInteger(p[4]) && p[4] >= 0;
 const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'vừa xong' : m < 60 ? `${m} phút trước` : m < 1440 ? `${Math.floor(m / 60)} giờ trước` : `${Math.floor(m / 1440)} ngày trước`; };
 // bạn đang ở đâu / làm gì, để biết chỗ nào đông vui
+const TRONG = { chua: ['chua', 'Chùa Sen'], vuon: ['chua', 'Hậu viên chùa'], quan: ['quan', 'Quán Rùa'], soi: ['soi', 'Làng Ma Sói'], rap: ['rap', 'Rạp phim'], chieu: ['rap', 'Phòng chiếu'] };
 export function whereIs(st, zones, games) {
+  if (Array.isArray(st.in) && Object.hasOwn(TRONG, st.in[0])) { const [z, n] = TRONG[st.in[0]]; return { z, t: st.tb && games[st.tb.g] ? `Chơi ${games[st.tb.g].name} ở ${n}` : `Đang ở ${n}` }; }
   if (st.tb && games[st.tb.g]) return { z: 'games', t: `Đang chơi ${games[st.tb.g].name}` }; if (st.rm) return { z: 'arena', t: 'Đang trong phòng Đấu trường' };
   let b = null, bd = 20; for (const [id, z] of Object.entries(zones)) { const d = Math.hypot(st.x - z.pos[0], st.z - z.pos[1]); if (d < bd) { bd = d; b = id; } } return b ? { z: b, t: `Đang ở ${zones[b].name}` } : { z: '', t: 'Đang dạo quanh đảo' };
 }

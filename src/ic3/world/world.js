@@ -44,6 +44,8 @@ document.querySelectorAll('[data-ico]').forEach((e) => (e.innerHTML = ico(e.data
 import { createArena } from './arena-client.js';
 import { createModes } from './modes.js';
 import { createTables, GAMES as TABLES } from './tables.js';
+import { createPlaces } from './place.js';
+import { DESTS } from './dests.js';
 import { createRT } from './rt.js';
 import { createLobby } from './lobby.js';
 import { createPhone, whereIs } from './phone.js';
@@ -420,7 +422,7 @@ function highFive() {
 }
 function onSocialEvent(ev, o) {
   const who = (o && o.n) || ev.n || 'Một bạn';
-  if (modes && modes.onEvent(ev)) return; if (tables && tables.onEvent(ev)) return; if (phone && phone.onEvent(ev)) return;
+  if (modes && modes.onEvent(ev)) return; if (places && places.onEvent(ev)) return; if (tables && tables.onEvent(ev)) return; if (phone && phone.onEvent(ev)) return;
   if (ev.type === 'drg') { if (W.dragon) W.dragon.show(); return; } if (people.onEvent(ev, o)) return;
   if (ev.type === 'hi5') { emote('highfive', 1600); if (o) P.face = Math.atan2(o.av.position.x - P.pos.x, o.av.position.z - P.pos.z); toast(`🙌 ${who} đập tay với em!`); markDaily('hi5'); }
   if (ev.type === 'gift' && ev.data && ITEMS[ev.data.item]) { farm.give(ev.data.item); const it = ITEMS[ev.data.item]; toast(`🎁 ${who} tặng em 1 ${it.icon} ${it.name}!`, 3600); audio.sfx('gift'); setTimeout(() => emote('heart', 2000), 700); drawBagBtn(); }
@@ -431,10 +433,10 @@ const social = createSocial({
   place: (id) => people.place(id) || acts.place(id), onSnow: (q, id) => people.fly(q, id),
   THREE, scene, api, esc, toast, makeAvatar, animate, setRiding, disposeAvatar, tagFor: (av, h) => tagFor(av, h, false), dropTag,
   getMe: () => (me ? { id: worldId(), name: me.name, class: me.class, look: netLook() } : null),
-  getState: () => { const r = (v) => Math.round(v * 100) / 100; return { x: r(P.pos.x), z: r(P.pos.z), y: r(P.y + (P.baseY || 0)), f: r(P.face), p: player ? player.userData.pose : 'idle', r: riding ? player.userData.L.ride : '', fl: player && player.userData.fly ? 1 : 0, ch: P.chat, g: r(P.ground), nt: P.notes.length ? P.notes : undefined, fw: secret && secret.last() ? secret.last() : undefined , rm: modes ? modes.hostState() : undefined, tb: tables ? tables.state() : undefined, fp: phone && !(tables && tables.busy) ? phone.state() : undefined, i: [stats().lv, farm.stats.h || 0, farm.stats.f || 0, Math.floor(performance.now() / 60000), countFish(me.fish)], ...people.state() }; },
+  getState: () => { const r = (v) => Math.round(v * 100) / 100; return { x: r(P.pos.x), z: r(P.pos.z), y: r(P.y + (P.baseY || 0)), f: r(P.face), p: player ? player.userData.pose : 'idle', r: riding ? player.userData.L.ride : '', fl: player && player.userData.fly ? 1 : 0, ch: P.chat, g: r(P.ground), nt: P.notes.length ? P.notes : undefined, fw: secret && secret.last() ? secret.last() : undefined , rm: modes ? modes.hostState() : undefined, tb: tables ? tables.state() : undefined, in: places ? places.state() : undefined, fp: phone && !(tables && tables.busy) ? phone.state() : undefined, i: [stats().lv, farm.stats.h || 0, farm.stats.f || 0, Math.floor(performance.now() / 60000), countFish(me.fish)], ...people.state() }; },
   myPos: () => P.pos, bubble, onEvent: onSocialEvent, audio, onFireworks: (x, z) => secret && secret.show(x, z, true),
 });
-let seasonId = null, season = null, quests = null, turtle = null, secret = null, sea = null, fwView = null, pets = null, petUI = null, petsReady = false, modes = null, tables = null, phone = null, minis = null, fx = null, sealife = null; // fwView: camera ngẩng lên xem pháo hoa
+let seasonId = null, season = null, quests = null, turtle = null, secret = null, sea = null, fwView = null, pets = null, petUI = null, petsReady = false, modes = null, tables = null, places = null, phone = null, minis = null, fx = null, sealife = null; // fwView: camera ngẩng lên xem pháo hoa
 
 // ---------- hoạt động: ngồi, xích đu, cầu trượt, câu cá, vỏ sò, đá bóng, piano ----------
 const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -477,6 +479,10 @@ const ACT = {
   pcbench: { ic: '🛠️', t: 'Bàn lắp ráp máy tính', s: 'Tháo lắp linh kiện PC trong 3D', b: 'Lắp ráp' },
   arena: { ic: '⚔️', t: 'Đấu trường', s: 'Nhập mã phòng thầy cô cho để thi đấu', b: 'Vào thi đấu', red: true },
   ...Object.fromEntries(Object.entries(MINI).map(([k, g]) => [k, { ic: g.ic, t: g.name, s: g.tagline, b: 'Vào chơi' }])),
+  chua: { ic: 'bell', t: 'Chùa Sen', s: 'Nơi yên tĩnh: dâng hương, treo lời ước, ngồi tĩnh tâm', b: 'Vào chùa' },
+  quan: { ic: 'glass', t: 'Quán Rùa', s: 'Cờ vua, tỉ phú, cá ngựa, caro, ô ăn quan, bài màu', b: 'Vào quán' },
+  rap: { ic: 'tv', t: 'Rạp phim', s: 'Xem hoạt hình cùng các bạn', b: 'Vào rạp' },
+  soi: { ic: 'wolf', t: 'Làng Ma Sói', s: 'Ngồi quanh lửa, tìm sói trong làng', b: 'Vào làng' },
   games: { ic: '🎲', t: 'Nhà trò chơi', s: 'Bài Màu, Cờ vua, Tỉ phú Đảo, Ma Sói', b: 'Vào chơi' },
   closet: { ic: '👕', t: 'Tủ đồ thời trang', s: 'Thay tóc, áo, mũ, cánh, hiệu ứng, xe', b: 'Thay đồ' },
   board: { ic: '🏆', t: 'Bảng vàng', s: 'Xếp hạng XP và gõ phím của lớp em', b: 'Xem bảng' },
@@ -537,6 +543,7 @@ function act(t) {
   if (id === 'closet') openCloset();
   if (id === 'arena') modes.openHub();
   if (MINI[id]) { if (riding) toggleRide(false); return minis.open(id); }
+  if (DESTS[id]) { if (riding) toggleRide(false); if (arena.active()) return toast('Em đang ở trong Đấu trường, rời phòng trước nhé.'); stopEmote(); return places.open(id); }
   if (id === 'games') { if (riding) toggleRide(false); tables.hub(); }
   if (id === 'board') showBoard();
   if (id === 'garage') openGarage();
@@ -838,7 +845,7 @@ function spread() {
 // ---------- bản đồ nhỏ (theo người chơi) & bản đồ lớn ----------
 const mini = $('#mini'), mg = mini.getContext('2d');
 // tên ngắn trên bản đồ
-const SHORT = { games: 'Nhà trò chơi', race: 'Đường đua', mix: 'Pha màu', push: 'Phao Lăn', carousel: 'Đu quay', house: 'Nhà của em', study: 'Ôn luyện', arena: 'Đấu trường', closet: 'Tủ đồ', board: 'Bảng vàng', farm: 'Nông trại', zoo: 'Chuồng thú', garage: 'Trạm xe', stage: 'Sân khấu', beach: 'Bãi biển', field: 'Sân mini', lab: 'Phòng máy', school: 'Dãy A', hall: 'Nhà thi đấu', court: 'Bóng rổ', camp: 'Lửa trại', stadium: 'Sân bóng', park: 'Sân chơi', home: 'Cổng' };
+const SHORT = { chua: 'Chùa Sen', quan: 'Quán Rùa', rap: 'Rạp phim', soi: 'Làng Ma Sói', games: 'Nhà trò chơi', race: 'Đường đua', mix: 'Pha màu', push: 'Phao Lăn', carousel: 'Đu quay', house: 'Nhà của em', study: 'Ôn luyện', arena: 'Đấu trường', closet: 'Tủ đồ', board: 'Bảng vàng', farm: 'Nông trại', zoo: 'Chuồng thú', garage: 'Trạm xe', stage: 'Sân khấu', beach: 'Bãi biển', field: 'Sân mini', lab: 'Phòng máy', school: 'Dãy A', hall: 'Nhà thi đấu', court: 'Bóng rổ', camp: 'Lửa trại', stadium: 'Sân bóng', park: 'Sân chơi', home: 'Cổng' };
 // ảnh nền đảo chính vẽ từ địa hình thật (đồi, rừng, suối, đường), dựng một lần
 let terrImg = null;
 function terrainImage() {
@@ -1316,6 +1323,7 @@ function updateAudio(dt, st) {
   const x = P.pos.x, z = P.pos.z, r = Math.hypot(x, z), u = player.userData, L = u.L;
   const inLab = x > LAB.x0 && x < LAB.x1 && z > LAB.z0 && z < LAB.z1, inside = inLab || insideHouse();
   const near = (id, rr) => { const p = ZONES[id].pos; return Math.hypot(x - p[0], z - p[1]) < rr; };
+  if (places && places.on) { const A = places.amb(); audio.room(false); audio.setListener(x, z, cam.yaw); return audio.update(dt, { want: places.track(), force: true, rain: 0, wind: 0, shore: 0, fall: 0, fire: 0, day: 0, night: 0, stream: 0, park: 0, ...A, ride: '', mps: 0, jet: false, step: 0, onGround: true, surf: '', animals: [], duck: 1, game: true, inside: false, pc: 0, ph: 0, swim: false, others: [] }); }
   audio.room(arena.quiet()); const mst = minis && minis.isOpen ? minis.scene() : ''; let want = 'main', force = true;
   if (mst) want = mst; else if (arena.active()) want = arena.blocking() ? 'quiz' : 'festival'; else if (!OVS.study.hidden || document.querySelector('.md-ov:not([hidden])')) want = OVS.study.hidden ? 'quiz' : 'library'; else if (document.querySelector('.tb-ov:not([hidden])')) want = 'library';
   else if ((force = false)) ; // hết các chỗ đổi nhạc ngay; từ đây là theo khu vực
@@ -1455,7 +1463,7 @@ function loop(now) {
   W.mannequins.forEach((m) => animate(m, dt));
   if (mark && mark.visible) { mark.userData.t += dt; mark.scale.setScalar(1 + (mark.userData.t % 1) * 0.8); mark.material.opacity = Math.max(0, 0.9 - (mark.userData.t % 1)); }
   // không vẽ đảo khi bị che kín (màn Ôn luyện, Office, lập trình…); hộp thoại mờ phủ lên thì chỉ vẽ ~12 khung/giây – nhìn không khác, máy đỡ nóng
-  const cover = !OVS.study.hidden || !OVS.frame.hidden || (lastDraw && arena.covers()) || (lastDraw && (closet || garageView || document.querySelector('.home-ov,.md-ov.solo,.md-ov.tug3,.tb-ov'))), /* cửa sổ che kín đảo và tự vẽ 3D riêng: giữ nguyên hình đảo phía sau, khỏi vẽ hai cảnh */ dim = !cover && (!OVS.modal.hidden || !OVS.map.hidden || !OVS.login.hidden);
+  const cover = !OVS.study.hidden || !OVS.frame.hidden || (lastDraw && arena.covers()) || (lastDraw && (closet || garageView || document.querySelector('.home-ov,.md-ov.solo,.md-ov.tug3,.tb-ov,.pl-ov'))), /* cửa sổ che kín đảo và tự vẽ 3D riêng: giữ nguyên hình đảo phía sau, khỏi vẽ hai cảnh */ dim = !cover && (!OVS.modal.hidden || !OVS.map.hidden || !OVS.login.hidden);
   drawn = !cover && !dim; // chỉ chấm điểm tốc độ khi đang vẽ đảo thật
   if (!cover && (!dim || now - lastDraw > 80)) { lastDraw = now; shadowN++; renderer.shadowMap.needsUpdate = FX.sh > 0 && (shadowN % FX.sh === 0 || dim); /* bóng không cần tính mỗi khung */ if (lamps) lamps.update(now, cam.look); if (stream) stream.tick(now, cam.look, seeRange(), vn === 'top' ? 0 : 0.011); const r0 = performance.now(); drawScene(cam.focus ? 0.5 : 1); perfTick(now, performance.now() - r0); }
   if (cover && PF.el && now - PF.t0 > 1000) { const q = arena.stage(); if (q) { PF.t0 = now; PF.n = PF.rms = 0; PF.last = { stage: true, fps: Math.round(1000 / q.ms), ...q }; PF.el.textContent = `${GPU}\nSân thi: ${PF.last.fps} khung/s\n${q.calls} lần vẽ · ${(q.tris / 1000).toFixed(0)}k tam giác\n${q.geo} hình · ${q.tex} ảnh\nmức ${q.tier} · độ nét ${q.pr.toFixed(2)}`; } }
@@ -1481,7 +1489,8 @@ modes = createModes({ note: (q, ok) => { if (ok || !q.id || !me) return; loadMe(
   addXP: (x) => { gainXP('arena', x, 'Đấu trường'); markDaily('arena'); }, onWin: (t, n) => { loadMe(); (me.arenaWins = me.arenaWins || []).push({ name: t, n, t: Date.now() }); saveMe(); toast('🥇 Chiến thắng! Bằng khen đã được treo trong Nhà của em.', 4500); }, lock: (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } } });
 const gameLock = (v) => { P.lock = v; if (v) { P.path = null; P.vel.set(0, 0, 0); } else refocus(); }, gameEnd = (win, name) => { const got = gainXP('table', win ? 15 : 8, name); if (window.THLXP) { THLXP.bump('table', 1, me); saveMe(); drawQuest(); } return got; };
 minis = createMini({ esc, ico, store, audio, key: () => meKey, look: () => myLook(), lock: gameLock, onEnd: gameEnd, toast, why: (g) => rt.why(g), together: () => lobby && lobby.together(), playWith: (g) => lobby.playWith(g) });
-tables = createTables({ esc, toast, modal, social, ico, portrait, audio, look: () => myLook(), getMe: () => (me ? { id: worldId(), name: me.name } : null), lock: gameLock, onEnd: gameEnd, mini: MINI, openMini: (k) => minis.open(k), why: () => rt.why(), playWith: (g) => lobby.playWith(g) });
+tables = createTables({ esc, toast, modal, social, ico, portrait, audio, look: () => myLook(), getMe: () => (me ? { id: worldId(), name: me.name } : null), lock: (v) => gameLock(v || !!(places && places.on)), d3: (t) => !!(places && ((places.id === 'quan' && t.b[0] === 'q') || (places.id === 'soi' && t.b === 'soi'))), onEnd: gameEnd, mini: MINI, openMini: (k) => minis.open(k), why: () => rt.why(), playWith: (g) => lobby.playWith(g) });
+places = createPlaces({ esc, ico, toast, audio, social, portrait, tables, modal, look: () => myLook(), me: () => ({ id: worldId(), name: me.name }), lock: gameLock, say: (i) => { P.chat = [i, Date.now()]; }, onOut: () => { if (me) drawActs(); } });
 lobby = createLobby({ arena, rt, esc, ico, toast, modal, portrait, audio, minis, social, store, key: () => meKey, look: () => myLook(), lock: gameLock, onEnd: gameEnd, bubble, emote: (p, ms) => emote(p, ms), selfie: () => openSelfie(), study: () => { if (!arena.active()) openStudy(); }, quitTables: () => tables.quit(), fields: W.fields, level: () => (me ? levelInfo(me.xp).lv : 0), sparkle: (p) => vfx.level(p.x, p.y, p.z),
   walkTo: (x, z) => { if (!arena.active()) walkTo(x, z, null); }, goTo: (z) => goTo(z), zone: (z) => ZONES[z] && ZONES[z].name, where: () => whereIs({ x: P.pos.x, z: P.pos.z }, ZONES, TABLES).z, plaza: () => { if (arena.active()) return; acts.standUp(); walkTo((Math.random() - 0.5) * 8, 7 + Math.random() * 4, null); },
   teleport: (x, z, f) => { if (riding) toggleRide(false); acts.standUp(); P.path = null; P.vel.set(0, 0, 0); P.pos.x = x; P.pos.z = z; P.face = f; cam.yaw = f + Math.PI; },
@@ -1490,9 +1499,9 @@ setInterval(() => { if (me) lobby.tick(); }, 2000);
 phone = createPhone({ esc, ico, store, social, toast, portrait, zones: ZONES, games: TABLES, key: () => meKey, getMe: () => me, look: () => myLook(), rooms: () => tables.rooms(), join: (id) => tables.join(id), goTo: (id) => goTo(id), walkTo: (x, z) => walkTo(x, z, null), goal: () => classGoal, refreshGoal: (cb) => loadGoal().then(cb), quest: (id) => goQuest(id), clock: () => { const l = sky.label(), h = +l.clock.slice(0, 2), t = l.weather.toLowerCase(); return { clock: l.clock, weather: l.weather, icon: /mưa|giông/.test(t) ? 'rain' : /tuyết/.test(t) ? 'snow' : /mây|âm u|sương/.test(t) ? 'cloud' : h >= 18 || h < 5 ? 'moon' : 'sun', part: h >= 5 && h < 16 ? 'sang' : h >= 16 && h < 18 ? 'chieu' : 'toi' }; },
   run: (k) => ({ friends: () => people.list(), map: openMap, camera: openSelfie, album: showAlbum, closet: () => openCloset(), myhome: () => openMyHome(), board: () => showBoard(), pet: () => petUI && petUI.open(), settings: () => settings.open(), me: () => openMe(), bag: () => openBag(), study: () => goTo('study'), hub: () => tables.hub(), play: () => lobby.hub() })[k]() });
 W.onDragon = () => { for (const o of social.list()) if (Math.hypot(o.x - P.pos.x, o.z - P.pos.z) < 90) social.send(o.id, 'drg'); };
-setInterval(() => { if (!me) return; tables.update(); }, 250); setInterval(() => { if (me) phone.ingest(); }, 3000);
+setInterval(() => { if (!me) return; if (places.on && arena.active()) places.close(); tables.update(); }, 250); setInterval(() => { if (me) phone.ingest(); }, 3000);
 pets = createPets({ scene, W, P, getMe: () => me, saveMe, toast, esc, audio, camera, tagFor: (av, h) => tagFor(av, h, false), dropTag, bubble, player: () => player, walkTo, collide: (p, r) => collide(p, r), ground: (x, z, y) => groundAt(x, z, y), water: (x, z) => !!(W.swim && inSwim(W.swim, x, z) && seabed(Math.hypot(x, z), ISLAND_R) < -0.35), riding: () => riding, rideSpeed: () => (riding && player ? RIDE_SPEED[player.userData.L.ride] || 12 : 0),
-  away: () => arena.active() || (minis && minis.isOpen) || (tables && tables.busy) || !!document.querySelector('.md-ov:not([hidden])') || (acts.busy() && acts.spin() >= 0), calm: () => document.body.classList.contains('calm'), players: () => social.list().map((o) => social.get(o.id)).filter(Boolean), accSlot: (a) => PET_ACC[a], onLevel: (p, a) => { audio.sfx('achieve'); toast(`${p.name} quý em hơn rồi: ${a.name}`, 3500); if (petUI) petUI.draw(); } });
+  away: () => arena.active() || places.on || (minis && minis.isOpen) || (tables && tables.busy) || !!document.querySelector('.md-ov:not([hidden])') || (acts.busy() && acts.spin() >= 0), calm: () => document.body.classList.contains('calm'), players: () => social.list().map((o) => social.get(o.id)).filter(Boolean), accSlot: (a) => PET_ACC[a], onLevel: (p, a) => { audio.sfx('achieve'); toast(`${p.name} quý em hơn rồi: ${a.name}`, 3500); if (petUI) petUI.draw(); } });
 visit = createVisit({ rt, esc, toast, audio, getMe: () => me, save: () => saveMe(), lv: () => levelInfo(me.xp).lv, wallet: () => wallet, openHome: (v) => openMyHome(v), busy: () => arena.active() || (minis && minis.isOpen) || (tables && tables.busy) || !!(rt.room && rt.room.ph === 'play') || !$('#ovStudy').hidden || !!(visit && visit.home), accOf: (a) => Object.fromEntries(String(a || '').split('.').filter((x) => PET_ACC[x]).map((x) => [PET_ACC[x], x])) });
 petUI = createPetUI({ pets, wallet: () => wallet, getMe: () => me, lv: () => levelInfo(me.xp).lv, toast, esc, audio, modal, photo: () => openSelfie(), study: () => goTo('study') });
 npcs = createNPCs({ W, nav, P, scene, esc, night: () => W.fireLight || 0, tagFor: (av, h) => tagFor(av, h, false), bubble, balls: () => acts.balls() });
@@ -1504,7 +1513,7 @@ async function boot() {
   try { env = finishEnv(W, { renderer, scene, R: ISLAND_R }); if (env) env.detail(FX.det); } catch (e) { console.warn('Môi trường mới:', e); }
   if (LIGHT2) { // gộp mọi đèn vào một ảnh: đèn đường vàng ấm, mỗi khu một sắc
     const Z = (id, h, r, k) => (ZONES[id] ? [[ZONES[id].pos[0], ZONES[id].pos[1], h, r, k]] : []), SCH = [[118, -178, '#fff0d0', 20, 0.4], [138, -178, '#fff0d0', 20, 0.4], [158, -178, '#fff0d0', 20, 0.4]];
-    bakeLamps([...W.lamps.map((l) => [l.x, l.z, '#ffdc96', 9.5, 1.15]), ...Z('study', '#7fd0ff', 15, 0.55), ...Z('arena', '#ff9a4a', 24, 0.6), ...Z('games', '#c98bff', 15, 0.7), ...Z('stage', '#ff7fc4', 18, 0.7), ...Z('board', '#ffd76a', 11, 0.7), ...Z('closet', '#ff9ec7', 12, 0.55), ...Z('garage', '#8fe0ff', 13, 0.5), ...Z('farm', '#ffc070', 18, 0.45), ...Z('carousel', '#ffb3e6', 14, 0.7), ...Z('house', '#ffc98a', 14, 0.7), [-98, 18, '#ffb866', 9, 0.8], [-107, 18, '#ffb866', 10, 1], [-86, 18, '#ffb866', 8, 0.7], ...SCH], SEAS.uBox.value);
+    bakeLamps([...W.lamps.map((l) => [l.x, l.z, '#ffdc96', 9.5, 1.15]), ...Z('study', '#7fd0ff', 15, 0.55), ...Z('arena', '#ff9a4a', 24, 0.6), ...Z('games', '#c98bff', 15, 0.7), ...Object.entries(DESTS).flatMap(([id, d]) => Z(id, d[5], 17, 0.75)), ...Z('stage', '#ff7fc4', 18, 0.7), ...Z('board', '#ffd76a', 11, 0.7), ...Z('closet', '#ff9ec7', 12, 0.55), ...Z('garage', '#8fe0ff', 13, 0.5), ...Z('farm', '#ffc070', 18, 0.45), ...Z('carousel', '#ffb3e6', 14, 0.7), ...Z('house', '#ffc98a', 14, 0.7), [-98, 18, '#ffb866', 9, 0.8], [-107, 18, '#ffb866', 10, 1], [-86, 18, '#ffb866', 8, 0.7], ...SCH], SEAS.uBox.value);
   }
   if (water2() || sky2()) try { // đo bờ biển và độ cao mái một lần, trước khi cảnh được chia để nạp dần
     const land = (x, z) => !(W.river && Math.hypot(x, z) > ISLAND_R - 6 && W.river.riverY(x, z)[0] < 2.4) && ISLANDS.some((I) => Math.hypot(x - I.x, z - I.z) < I.r - 1.5) || (Math.hypot(x, z) < ISLAND_R + 6.1 && Math.abs(Math.atan2(z, -x)) < Math.PI * 0.2);
@@ -1535,4 +1544,4 @@ loadMe();
 })();
 window.__setView = setView; window.__snd = audio; window.__vfx = vfx; window.__reward = { reward, flyXP, hooray, announceUnlocks }; window.__ppl = people; window.__modes = () => modes;
 window.__openGarage = () => openGarage();
-window.__world = { visit: () => visit, petUI: () => petUI, wallet: () => wallet, openMyHome, draw: drawScene, L2: { dev: LD, grade, PRESETS, setPreset, state: LS }, hemi, sun, view, SEA2: () => SEAS, fx: () => fx, sealife: () => sealife, post, fxLv: () => FX, camera, env: () => env, mini: () => minis, rt, lobby: () => lobby, tables: () => tables, phone: () => phone, applyFx, stream: () => stream, _W: W, garden, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };
+window.__world = { places: () => places, visit: () => visit, petUI: () => petUI, wallet: () => wallet, openMyHome, draw: drawScene, L2: { dev: LD, grade, PRESETS, setPreset, state: LS }, hemi, sun, view, SEA2: () => SEAS, fx: () => fx, sealife: () => sealife, post, fxLv: () => FX, camera, env: () => env, mini: () => minis, rt, lobby: () => lobby, tables: () => tables, phone: () => phone, applyFx, stream: () => stream, _W: W, garden, pets: () => pets, modes: () => modes, hAt: (x, z) => W.hAt(x, z), river: () => W.river, occD: (x, z) => W.occD(x, z), THREE_V: THREE.Vector3, navUp, npcs: () => npcs, secret: () => secret, sea: () => sea, renderer, sky, audio, acts, get me() { return me; }, P, cam, W, act, goTo, walkTo, arena, openCloset, scene, farm, social, nav, emote, toggleRide, openMap, openGarage, get player() { return player; }, get riding() { return riding; } };

@@ -3,7 +3,7 @@
 import { ico } from './ci.js';
 export const CATS = { learn: ['Học tập', '#2d7fd6'], play: ['Vui chơi', '#d8432f'], use: ['Dịch vụ', '#c07a00'], go: ['Di chuyển', '#6a55c9'], poi: ['Khám phá', '#5d7a45'] };
 const OF = { study: 'learn', school: 'learn', lab: 'learn', hall: 'learn', closet: 'use', board: 'use', farm: 'use', zoo: 'use', house: 'use', garage: 'go', home: 'go' };
-const DESC = { beach: 'Cát, sóng, ghế nằm. Có cá heo ngoài khơi', field: 'Đá bóng cùng các bạn', court: 'Ném bóng rổ, bấm E để ném', stadium: 'Sân cỏ lớn có khán đài', camp: 'Quây quần bên lửa vào buổi tối', carousel: 'Ngồi đu quay cùng tối đa 16 bạn', park: 'Cầu trượt, xích đu, bập bênh', farm: 'Trồng rau, tưới nước, thu hoạch', zoo: 'Cho gà, bò, heo, cừu, thỏ ăn' };
+const DESC = { beach: 'Cát, sóng, ghế nằm. Có cá heo ngoài khơi', field: 'Đá bóng cùng các bạn', court: 'Ném bóng rổ, bấm E để ném', stadium: 'Sân cỏ lớn có khán đài', camp: 'Quây quần bên lửa vào buổi tối', carousel: 'Ngồi đu quay cùng tối đa 16 bạn', park: 'Cầu trượt, xích đu, bập bênh', chua: 'Sân chùa yên tĩnh, dâng hương, ngồi tĩnh tâm, vườn sau núi', quan: 'Tám bàn cờ: cờ vua, tỉ phú, cá ngựa, caro, ô ăn quan, bài màu', rap: 'Mở phòng chiếu, xem hoạt hình cùng lớp', soi: 'Ngồi quanh lửa chơi Ma Sói', farm: 'Trồng rau, tưới nước, thu hoạch', zoo: 'Cho gà, bò, heo, cừu, thỏ ăn' };
 export const catOf = (id) => OF[id] || 'play';
 const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 // chọn ghim nào được hiện, tên nào được hiện. P: [{x, y, r, w, pri, must}] toạ độ điểm ảnh → [{pin, name}]

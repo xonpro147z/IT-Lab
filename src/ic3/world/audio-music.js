@@ -33,6 +33,9 @@ const MAIN = [[67, 1], [64, 0.5], [67, 0.5], [69, 1], [67, 1], [64, 1], [62, 0.5
   [67, 1], [64, 0.5], [67, 0.5], [69, 1], [67, 1], [64, 1], [62, 0.5], [60, 0.5], [62, 2], [60, 1], [62, 0.5], [64, 0.5], [67, 1], [64, 1], [60, 3], [0, 1],
   [69, 1.5], [72, 0.5], [69, 1], [67, 1], [64, 1], [67, 1], [64, 2], [65, 1.5], [69, 0.5], [67, 1], [65, 1], [62, 3], [0, 1],
   [67, 1], [64, 0.5], [67, 0.5], [69, 1], [67, 1], [64, 1], [62, 0.5], [64, 0.5], [60, 2], [62, 1], [64, 0.5], [62, 0.5], [60, 1], [55, 1], [60, 3], [0, 1]];
+const CHUA = [[62, 3], [65, 1], [67, 2], [65, 2], [62, 4], [0, 4], [60, 2], [62, 2], [65, 3], [67, 1], [69, 4], [0, 4], [72, 2], [69, 2], [67, 3], [65, 1], [67, 4], [0, 4], [65, 2], [62, 1], [60, 1], [62, 4], [0, 8]];
+const TET = [[72, 1], [74, .5], [76, .5], [74, 1], [72, 1], [69, 1], [72, 1], [67, 1.5], [64, .5], [62, .5], [64, .5], [67, 1], [69, .5], [72, .5], [69, 1], [67, 2], [64, 1], [0, 1], [72, 1], [74, .5], [76, .5], [79, 1], [76, 1], [74, 1], [72, .5], [69, .5], [72, 1.5], [0, .5], [69, .5], [72, .5], [74, 1], [76, .5], [74, .5], [69, 1], [67, 1.5], [64, .5], [60, 1.5], [0, .5],
+  [76, 1], [79, 1], [81, .5], [79, .5], [76, 1], [74, .5], [76, .5], [79, 1], [74, 1.5], [0, .5], [72, .5], [74, .5], [76, .5], [79, .5], [76, 1], [72, 1], [74, 1.5], [72, .5], [69, 1.5], [0, .5], [79, 1], [76, .5], [74, .5], [72, 1], [69, 1], [67, 1], [69, .5], [72, .5], [74, 1.5], [72, .5], [69, .5], [67, .5], [64, 1], [62, 1], [67, 1], [72, 3], [0, 1]].map(([n, b]) => [n && n - 12, b]);
 export const TRACKS = {
   morning: { name: 'Buổi sáng trên đảo', gain: 1.1, bpm: 104, root: 60, scale: MAJ, prog: [0, 4, 5, 3], lead: 'marimba', comp: 'uke', beat: 'shaker', bass: 'pop' },
   farm: { name: 'Nông trại vui vẻ', gain: 0.9, bpm: 116, root: 67, scale: MAJ, prog: [0, 3, 0, 4], lead: 'whistle', comp: 'strum', beat: 'country', bass: 'walk' },
@@ -56,6 +59,13 @@ export const TRACKS = {
   library: { name: 'Góc học bài', gain: 0.83, bpm: 74, root: 60, scale: MAJ, prog: [3, 2, 1, 4], sev: true, swing: 0.22, lead: 'vibraphone', comp: 'epiano', beat: 'lofi', bass: 'lofi', calm: true },
   race: { name: 'Đường đua Bo Mạch', gain: 0.77, bpm: 148, root: 62, scale: MAJ, prog: [0, 3, 5, 4], lead: 'xylo', comp: 'stab', beat: 'dance', bass: 'octave', game: true },
   quiz: { name: 'Đấu trường kiến thức', gain: 0.8, bpm: 118, root: 57, scale: MIN, prog: [0, 5, 2, 6], lead: 'marimba', comp: 'pulse', beat: 'tick', bass: 'octave', game: true },
+  // ---------- 2.27: chùa, quán, làng, rạp, Tết. Giai điệu chùa và Tết phỏng theo bản nháp của Gemini, phối lại bằng nhạc cụ có sẵn ----------
+  chua: { name: 'Sân chùa', gain: 0.92, bpm: 56, root: 50, scale: MIN, prog: [0, 0, 3, 0, 6, 3, 0, 0], lead: 'whistle', comp: 'pad', beat: 'none', bass: 'long', calm: true, song: CHUA },
+  quan: { name: 'Quán Rùa', gain: 0.84, bpm: 82, root: 65, scale: MAJ, prog: [3, 2, 1, 0], sev: true, swing: 0.2, lead: 'kalimba', comp: 'epiano', beat: 'lofi', bass: 'lofi', calm: true },
+  soi: { name: 'Đêm trăng làng Sói', gain: 1.02, bpm: 70, root: 52, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, 5, 3, 4], lead: 'vibraphone', comp: 'pad', beat: 'none', bass: 'long' },
+  rap: { name: 'Sảnh rạp', gain: 0.78, bpm: 116, root: 63, scale: MAJ, prog: [0, 5, 1, 4], sev: true, swing: 0.24, lead: 'vibraphone', comp: 'epiano', beat: 'soft', bass: 'walk' },
+  phim: { name: 'Nhạc nền phim', gain: 0.55, bpm: 104, root: 60, scale: MAJ, prog: [0, 3, 1, 4], lead: 'xylo', comp: 'pulse', beat: 'soft', bass: 'pop' },
+  tet: { name: 'Xuân về trên đảo', gain: 0.84, bpm: 118, root: 60, scale: MAJ, prog: [0, 5, 1, 4, 0, 4, 5, 0, 0, 4, 0, 5, 0, 5, 4, 0], lead: 'harp', comp: 'strum', beat: 'tet', bass: 'pop', pad: true, song: TET },
   loading: { name: 'Chuẩn bị', gain: 1.24, bpm: 92, root: 67, scale: MAJ, prog: [0, 3], lead: 'kalimba', comp: 'none', beat: 'none', bass: 'long', game: true },
 };
 // câu nhạc ngắn cho lúc thắng, lên cấp…: [nhạc cụ, nốt, phách, độ to]. Một phách = 0,125 giây

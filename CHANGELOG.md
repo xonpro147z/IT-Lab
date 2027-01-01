@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2.27.0 – Chùa Sen, Quán Rùa, Làng Ma Sói, Rạp phim và Tết
+- **Chùa Sen**: cổng tam quan, sân gạch, ao sen, cây bồ đề, lầu chuông, chính điện. Vào chùa thì đi chậm, khoác áo lam, có nhạc chùa, tiếng mõ và chuông. Em dâng hương, treo lời ước, quét lá, cho cá ăn, đọc bia, ngồi tĩnh tâm theo nhịp thở. Phía sau có hậu viên: cầu cong, thác nước, thư các, 108 bậc đá lên Cổng Mây.
+- **Quán Rùa**: tám bàn tròn, mỗi bàn một trò: Cờ vua, Tỉ phú Đảo, Cờ cá ngựa, Cờ caro, Ô ăn quan, Bài Màu. Bàn cờ dựng 3D, các bạn ngồi quanh bàn. Bạn khác vào chơi cùng, hoặc đứng xem và thấy đúng bàn đang chơi. Có bàn riêng cần mã. Không thích 3D thì bấm Bàn phẳng.
+- **Ba trò mới**: Cờ cá ngựa, Cờ caro, Ô ăn quan, chơi với bạn hoặc bạn ảo.
+- **Làng Ma Sói**: cả làng ngồi quanh đống lửa, trời đổi theo đêm, ngày, lúc bỏ phiếu. Chọn bạn bằng cách bấm vào nhân vật.
+- **Rạp phim**: mở phòng chiếu, chọn một trong sáu phim hoạt hình ngắn và sáu khung cảnh, cả phòng xem cùng một giây. Phim có sẵn trong máy, không cần Internet.
+- **Tết Nguyên đán**: cổng chào, mai, đào, đèn lồng, múa lân, bánh chưng, ông đồ cho chữ, phong bao lời chúc và nhạc xuân. Tự bật từ 20 ngày trước mùng Một tới mùng 11, hoặc quản trị chọn ở Chủ đề theo mùa.
+- **Đu quay** dựng lại: mái vỏ sò, tám tranh thú, ghế vỏ sò, ba vòng đèn ấm đổi sắc chầm chậm vào buổi tối.
+- Sửa: em vào bàn đúng lúc ván vừa bắt đầu thì được xem, không còn bị kẹt ở màn chờ.
+
 ## 2.26.0 – Trò chơi dựng lại, Office dễ dùng hơn
 - **PowerPoint**: bấm một lần là gõ được. Xoá chữ bằng Backspace không còn làm mất khung chữ. Muốn xoá cả khung thì bấm vào viền khung rồi nhấn Delete.
 - **62 dự án Office** từ dễ đến khó: 22 Excel, 20 Word, 20 PowerPoint (trước có 32). Cả thư viện giờ có 127 dự án. Sản phẩm mẫu được sửa bố cục và có nội dung, tranh thật. Thêm 21 tranh minh hoạ.
