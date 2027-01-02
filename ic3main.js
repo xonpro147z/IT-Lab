@@ -199,6 +199,7 @@ function init({ teacher: teacherApp } = {}) {
   ipcMain.handle('ic3:sky', async () => { if (!student.status().connected) return null; try { const r = await student.request('GET', '/api/cfg', null, 3000); return (r && r.ok && r.sky) || null; } catch { return undefined; } });
   // chế độ âm thanh của lớp: null = không có lệnh hoặc đã rời lớp (máy trả thiết lập riêng của em), undefined = mạng chập chờn, giữ nguyên
   ipcMain.handle('ic3:aud', async () => { if (!student.status().connected) return null; try { const r = await student.request('GET', '/api/cfg', null, 3000); return (r && r.ok && r.aud) || null; } catch { return undefined; } });
+  ipcMain.handle('ic3:film', async () => { if (!student.status().connected) return 'on'; try { const r = await student.request('GET', '/api/cfg', null, 3000); return (r && r.ok && r.film) || 'on'; } catch { return undefined; } });
   ipcMain.handle('ic3:setHost', (_e, host) => student.setManualHost(host));
   // ----- đấu trường (học sinh) -----
   // Đấu trường: ưu tiên mạng LAN của phòng máy; không có thì đi qua Internet (Firebase)
@@ -312,6 +313,7 @@ function init({ teacher: teacherApp } = {}) {
   reg('ic3:t:sky', (_e, v) => { guard(); if (v !== undefined) { teacher.cfg.sky = v && (v.time || v.weather) ? { time: /^[a-z]{3,9}$/.test(v.time) ? v.time : '', weather: /^[a-z]{3,9}$/.test(v.weather) ? v.weather : '' } : null; teacher.saveCfg(); } return { ok: true, sky: teacher.cfg.sky || null }; });
   // âm thanh của cả lớp: cùng đường với bầu trời (tài khoản giáo viên đã đăng nhập → LAN của lớp). max là phần trăm 10–100
   reg('ic3:t:aud', (_e, v) => { guard(); if (v !== undefined) { teacher.cfg.aud = v && ['study', 'quiet', 'event', 'phone'].includes(v.m) ? { m: v.m, max: Math.max(0.1, Math.min(1, Number(v.max) || 1)) } : null; teacher.saveCfg(); } return { ok: true, aud: teacher.cfg.aud || null }; });
+  reg('ic3:t:film', (_e, v) => { guard(); if (v === 0 || v === 1) { teacher.cfg.film = v; teacher.saveCfg(); } return { ok: true, film: teacher.cfg.film === 0 ? 0 : 1 }; }); // cho học sinh chiếu phim từ liên kết
   // điều khiển trò chơi nhiều người của lớp: chỉ chạy trong ứng dụng giáo viên đã đăng nhập, học sinh không có đường gọi
   teacher.scope = () => scope();
   reg('ic3:t:live', (_e, op, arg) => { guard(); if (!teacher.running && !['plan', 'unplan', 'state'].includes(op)) return { ok: false, msg: 'Máy chủ lớp đang tắt. Bật ở Trang chủ trước.' }; const sc = scope(), lv = teacher.live(); lv.only = sc.all ? null : new Set(accounts.list(sc).list.map((a) => classKey(a.school, a.cls))); const r = lv.op(String(op), arg || {}); return op === 'state' ? { ...r, off: !teacher.running } : r; });

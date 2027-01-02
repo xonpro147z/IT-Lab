@@ -18,7 +18,7 @@ export const heroParts = () => LIB;
 
 const Z = { SKIN: 0, TOP: 1, TRIM: 2, BOT: 3, BOTD: 4, SHOE: 5, SOLE: 6, ACC: 7, HAIR: 8, RED: 9, WHITE: 10, INK: 11, GOLD: 12, EYEW: 13, IRO: 14, IRI: 15, PUP: 16, LASH: 17, LID: 18, GLINT: 19, BROW: 20 };
 const ROUGH = [0.58, 0.8, 0.72, 0.82, 0.84, 0.5, 0.74, 0.6, 0.44, 0.7, 0.55, 0.4, 0.26, 0.16, 0.12, 0.1, 0.08, 0.5, 0.58, 0.1, 0.6]; // theo bảng vật liệu của Antigravity
-const COLLAR = ['uniform', 'polo', 'shirt', 'flannel', 'hawaii', 'blouse', 'suit', 'tuxedo', 'doctor'], SHORT = ['tee', 'uniform', 'jersey', 'polo', 'overalls', 'dress', 'princess', 'hawaii', 'sailor', 'cheongsam'], BARE = ['dress', 'tank', 'princess', 'cheongsam'], SKIRTS = ['skirt', 'tutu', 'pleated', 'longskirt', 'mini', 'checkskirt'], GOWN = ['dress', 'princess', 'gown', 'cheongsam'];
+const COLLAR = ['uniform', 'polo', 'shirt', 'flannel', 'hawaii', 'blouse', 'suit', 'tuxedo', 'doctor', 'giaohang', 'phicong', 'bongda', 'hoaday'], SHORT = ['tee', 'uniform', 'jersey', 'polo', 'overalls', 'dress', 'princess', 'hawaii', 'sailor', 'cheongsam', 'bongda', 'hoaday', 'satin', 'yemtho', 'yem', 'giaohang', 'aolam'], BARE = ['dress', 'tank', 'princess', 'cheongsam', 'dobien'], SKIRTS = ['skirt', 'tutu', 'pleated', 'longskirt', 'mini', 'checkskirt'], GOWN = ['dress', 'princess', 'gown', 'cheongsam', 'hoaday', 'satin', 'yemtho'];
 const HAIR3 = { side: ['hair_side', 1], short: ['hair_side', -1], bob: ['hair_bob', 1], pony: ['hair_pony', 1] }, SHUT = { sleepy: 3, star: 3, heart: 3, robot: 3, wink: 1, tongue: 1 }; // mặt nào vẽ mắt bằng nét thay cho mắt khối: 1 = một bên, 3 = cả hai
 export const heroShoe = (id) => id === 'sneaker' || id === 'hightop';
 // danh sách bộ phận của một bộ đồ: [tên, có soi gương sang bên kia không, chiều]
@@ -27,7 +27,7 @@ function pick(L, hatted) {
   const h = !hatted && HAIR3[L.hair]; if (h) o.push([h[0], 0, h[1]]);
   o.push([L.top === 'hoodie' ? 'torso_hoodie' : COLLAR.includes(L.top) ? 'torso_shirt' : 'torso_tee']); if (L.top === 'uniform') o.push(['scarf']);
   if (BARE.includes(L.top)) o.push(['arm', 1]); else if (SHORT.includes(L.top)) o.push(['sleeve_short', 1], ['arm', 1]); else o.push(['sleeve_long', 1], ['hand', 1]);
-  const bare = SKIRTS.includes(L.bottom) || GOWN.includes(L.top); if (bare) o.push(['leg', 1]); else { o.push(['pelvis']); if (L.bottom === 'shorts') o.push(['shorts', 1], ['leg', 1]); else o.push(['pants', 1]); }
+  const bare = SKIRTS.includes(L.bottom) || GOWN.includes(L.top); if (bare) o.push(['leg', 1]); else { o.push(['pelvis']); if (['shorts', 'chaybo', 'jeanngan', 'quanbong'].includes(L.bottom) && !['yem', 'aolam'].includes(L.top)) o.push(['shorts', 1], ['leg', 1]); else o.push(['pants', 1]); }
   if (heroShoe(L.shoes)) o.push(['shoe', 1]); if (L.back === 'bag') o.push(['backpack']); return o;
 }
 const c0 = new THREE.Color();

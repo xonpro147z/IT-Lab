@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { stage } from './perf.js';
 import { makeAvatar, animate, disposeAvatar } from './avatar.js';
-import { shirtGeo, sleeveGeo } from './mascot.js';
+import { cloth, rad } from './mascot-do.js';
 import { createKeys } from './keys.js';
-import { CHAT } from './social.js';
+import { CHAT, sayCls } from './social.js';
 import { LOW, calm } from './minikit.js';
 import { palette, batch, H2 } from './place-kit.js';
 
@@ -14,12 +14,14 @@ export const PLACE = { chua: 'Chùa Sen', vuon: 'Hậu viên chùa', quan: 'Quá
 export const inPlace = (st) => Array.isArray(st && st.in) && Object.hasOwn(PLACE, st.in[0]) && st.in.slice(1, 4).every(Number.isFinite) ? st.in : null;
 const SIT = ['sit', 'sit2', 'play'], ALLOW = ['idle', 'wave', 'clap', 'bow', 'cheer', 'heart', 'dance', 'sad', ...SIT];
 
-// áo lam đi chùa: khoác ngoài, không đổi bộ đồ của em
+// áo lam đi chùa: áo dài tay lỡ, cổ chéo, đai và viền trắng, xếp ly nhẹ. Khoác ngoài, không đổi bộ đồ của em.
 const RG = {}, RM = {};
-function robe(av, [c, d] = ['#8396b4', '#6c7f9f']) {
-  const u = av.userData, geo = (k, f) => RG[k] || (RG[k] = f()), mt = (k) => RM[k] || (RM[k] = new THREE.MeshStandardMaterial({ color: k, roughness: 0.95, side: THREE.DoubleSide })), add = (par, g, m, y = 0) => { const e = new THREE.Mesh(g, mt(m)); e.position.y = y; e.castShadow = true; e.userData.keep = true; par.add(e); return e; }, g = new THREE.Group(); u.body.add(g);
-  if (u.wide) { add(g, geo('ao', shirtGeo), c).scale.set(1.05, 1.01, 1.05); [-1, 1].forEach((s, i) => add(u.arms[i], geo('tay' + s, () => sleeveGeo(s)), c).scale.setScalar(1.1)); }
-  add(g, geo(u.wide ? 'vay' : 'than', () => new THREE.LatheGeometry((u.wide ? [[0.5, 0.95], [0.6, 0.8], [0.66, 0.5], [0.74, 0.14], [0.7, 0.12]] : [[0.3, 1.66], [0.44, 1.5], [0.5, 1.1], [0.56, 0.7], [0.66, 0.18], [0.62, 0.16]]).map((q) => new THREE.Vector2(...q)), 26)), c).scale.z = u.wide ? 0.95 : 0.8; add(g, geo('dai', () => new THREE.TorusGeometry(0.6, 0.035, 8, 30).rotateX(H2)), d, u.wide ? 0.82 : 0.95).scale.set(u.wide ? 1 : 0.86, 1, u.wide ? 0.95 : 0.7); return g;
+function robe(av, [c, d] = ['#8a9ab2', '#eef1f6']) {
+  const u = av.userData, w = !!u.wide, K = w ? 'w' : 'n', geo = (k, f) => RG[K + k] || (RG[K + k] = f()), mt = (k) => RM[k] || (RM[k] = new THREE.MeshStandardMaterial({ color: k, roughness: 0.95, side: THREE.DoubleSide })), g = new THREE.Group(), add = (par, gg, m) => { const e = new THREE.Mesh(gg, mt(m)); e.castShadow = true; e.userData.keep = true; par.add(e); return e; }, kz = w ? 0.87 : 0.78, hem = w ? 0.4 : 0.34, top = w ? 1.8 : 1.7; u.body.add(g);
+  add(g, geo('ao', () => cloth(w, top, hem)), c); add(g, geo('dai', () => cloth(w, 0.97, 0.9, 0.014, 2)), d); add(g, geo('gau', () => cloth(w, hem + 0.1, hem + 0.075, 0.008, 1)), d); add(g, geo('gau2', () => cloth(w, hem + 0.045, hem, 0.008, 1)), d);
+  add(g, geo('co', () => { const tape = (s, over) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const t = i / 8, y = top - 0.02 - t * (top - 0.98), a = s * (0.95 - t * 1.25), r = rad(w, y) + 0.012 + over; return new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r * kz); })), 24, 0.026, 6); const A = tape(1, 0.014), B = tape(-1, 0), P = new Float32Array([...A.attributes.position.array, ...B.attributes.position.array]), n = A.attributes.position.count, G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setIndex([...A.index.array, ...[...B.index.array].map((i) => i + n)]); G.computeVertexNormals(); return G; }), d);
+  [-1, 1].forEach((s, i) => { const arm = u.arms && u.arms[i]; if (!arm) return; const tay = (y0, y1, o) => { const L = new THREE.CylinderGeometry(w ? 0.19 + o : 0.17 + o, w ? 0.285 + o : 0.235 + o, 1, 26, 4, true), p = L.attributes.position, len = y0 - y1; for (let j = 0; j < p.count; j++) { const t = 0.5 - p.getY(j), k = (w ? 0.19 : 0.17) + (w ? 0.095 : 0.065) * ((y0 - (y0 - t * len) + (0.05 - y0)) / 0.62) + o, a = Math.atan2(p.getX(j), p.getZ(j)); p.setXYZ(j, Math.sin(a) * k, y0 - t * len, Math.cos(a) * k); } if (w) L.rotateZ(0.26 * s).translate(0.02 * s, 0, 0); L.computeVertexNormals(); return L; }; add(arm, geo('tay' + s, () => tay(0.05, -0.57, 0)), c); add(arm, geo('lot' + s, () => tay(-0.5, -0.57, 0.01)), d); });
+  return g;
 }
 
 export function createPlaces(C) { // C: { esc, ico, toast, audio, social, look, me, tables, lock, say, modal, chatAt, onIn, calm }
@@ -39,21 +41,23 @@ export function createPlaces(C) { // C: { esc, ico, toast, audio, social, look, 
 
   function make(id, def, from, arg) {
     const el = document.createElement('div'); el.className = `pl-ov pl-${id}${matchMedia('(pointer: coarse)').matches ? ' cham' : ''}`; el.innerHTML = `<canvas></canvas><div class="pl-tags"></div><header class="pl-top"><button class="pl-out" data-pl="out">${ico('undo', 22)}<span>${def.outText || 'Về đảo'}</span></button><b>${esc(def.name)}</b><span class="pl-n"></span></header><div class="pl-info" aria-live="polite"></div><div class="pl-act"></div><div class="pl-emo">${(def.emo || ['wave', 'clap', 'heart']).map((e) => `<button data-emo="${e}" aria-label="${{ wave: 'Vẫy tay', clap: 'Vỗ tay', heart: 'Bắn tim', bow: 'Cúi chào', cheer: 'Ăn mừng', dance: 'Nhảy' }[e]}">${ico({ wave: 'hand', clap: 'smile', heart: 'heart', bow: 'people', cheer: 'star', dance: 'mic' }[e], 24)}</button>`).join('')}<button data-pl="chat" aria-label="Nói">${ico('chat', 24)}</button></div><div class="pl-chat" hidden>${CHAT.map((c, i) => ((def.solemn && /Haha|Đấu|Nông/.test(c)) ? '' : `<button data-say="${i}">${esc(c)}</button>`)).join('')}</div><div class="pl-pad" aria-hidden="true"><i></i></div>`;
-    document.body.appendChild(el); const slot = el.querySelector('canvas'), r = stage(THREE, 'phong', slot), cv = r.domElement, lo = LOW(); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = def.exposure || 1; r.shadowMap.enabled = !lo; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setPixelRatio(Math.min(devicePixelRatio || 1, lo ? 1 : 1.5));
+    document.body.appendChild(el); const slot = el.querySelector('canvas'), r = stage(THREE, 'phong', slot), cv = r.domElement, lo = LOW(); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.LinearToneMapping; r.toneMappingExposure = def.exposure || 1; r.shadowMap.enabled = !lo; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setPixelRatio(Math.min(devicePixelRatio || 1, lo ? 1 : 1.5));
     const sc = new THREE.Scene(), L = def.light, hemi = new THREE.HemisphereLight(L.hemi[0], L.hemi[1], L.hemi[2]), sun = new THREE.DirectionalLight(L.sun[0], L.sun[1]), dir = new THREE.Vector3(...L.dir); sc.add(hemi, sun, sun.target); sun.castShadow = !lo; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.04; const sp = L.span || 18; Object.assign(sun.shadow.camera, { left: -sp, right: sp, top: sp, bottom: -sp, near: 1, far: 90 });
     if (def.sky) { sc.background = new THREE.Color(def.sky[1]); if (def.fog) sc.fog = new THREE.Fog(def.fog[2] || def.sky[1], def.fog[0], def.fog[1]); const d = new THREE.Mesh(new THREE.SphereGeometry(240, 28, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(def.sky[0]).convertLinearToSRGB() }, b: { value: new THREE.Color(def.sky[1]).convertLinearToSRGB() }, c: { value: new THREE.Color(def.sky[2] || def.sky[1]).convertLinearToSRGB() }, st: { value: def.stars || 0 }, t: { value: 0 } }, vertexShader: 'varying vec3 n; void main(){ n = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `uniform vec3 a, b, c; uniform float st, t; varying vec3 n; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main(){ float y = n.y; vec3 q = mix(c, b, smoothstep(-0.02, 0.16, y)); q = mix(q, a, smoothstep(0.1, 0.62, y)); vec2 u = n.xz / max(0.14, y + 0.12) * 1.1 + t * 0.006; float k = ns(u) * 0.55 + ns(u * 2.1) * 0.3 + ns(u * 4.3) * 0.15; float m = smoothstep(0.5, 0.78, k) * smoothstep(0.02, 0.2, y); q = mix(q, mix(c, vec3(1.0), 0.28), m * 0.5); if (st > 0.0) { vec2 w = vec2(atan(n.x, n.z) * 60.0, y * 90.0), i = floor(w); float s = h(i); if (s > 0.965 && y > 0.1) { float d = length(fract(w) - 0.5); q += vec3(1.0, 0.95, 0.85) * smoothstep(0.16, 0.0, d) * st * (1.0 - m) * (0.55 + 0.45 * sin(t * 2.0 + s * 900.0)); } } gl_FragColor = vec4(q, 1.0); }` })); d.renderOrder = -1; d.frustumCulled = false; sc.add(d); sc.userData.dome = d; } else sc.background = new THREE.Color(def.bg || '#1b1512');
     const cam = new THREE.PerspectiveCamera(50, 1, 0.15, 500), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
     const q = (R = { id, def, el, cv, r, sc, cam, sun, hemi, alive: true, avs: [], ends: [], ups: [], box: [], cir: [], spots: [], seats: [], tags: [], mates: new Map(), t: 0, raf: 0, lock: false, focus: null, info: '', emoT: 0, arg });
     // ---------- đồ nghề cho từng nơi ----------
-    const mat = palette(), P = Object.assign(q, { THREE, C, mat, lo, B: batch(sc, mat), calm,
+    const mat = palette(), late = [], P = Object.assign(q, { THREE, C, mat, lo, B: batch(sc, mat), calm,
+      // một mặt tường cùng đồ treo trên nó: máy quay lùi ra sau tường thì mặt đó ẩn đi, nhờ vậy nhìn được cả phòng
+      side(nx, ny, nz, d) { const g = new THREE.Group(), b = batch(g, mat); sc.add(g); late.push(b); b.g = g; q.ups.push(() => (g.visible = cam.position.x * nx + cam.position.y * ny + cam.position.z * nz < d)); return b; },
       wall: (x0, z0, x1, z1, hi = 1) => q.box.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), hi]), post: (x, z, rr) => q.cir.push([x, z, rr]),
       spot: (o) => { q.spots.push(o); return o; }, seat: (x, y, z, face, o = {}) => { const s = { x, y, z, face, ...o, i: q.seats.length }; q.seats.push(s); return s; }, up: (f) => q.ups.push(f), end: (f) => q.ends.push(f),
       avatar(Lk, name, s = 1, ao) { const a = makeAvatar({ ...Lk, ride: 'none', aura: 'none' }, { name }); a.scale.setScalar(s); q.avs.push(a); sc.add(a); if (def.robe) a.userData.robe = robe(a, ao); return a; }, drop(a) { const i = q.avs.indexOf(a); if (i >= 0) q.avs.splice(i, 1); sc.remove(a); disposeAvatar(a); }, animate,
       tag(html, x, y, z, { cls = '', far = 40, on = null } = {}) { const e = document.createElement(on ? 'button' : 'div'); e.className = 'pl-tag ' + cls; e.innerHTML = html; if (on) e.onclick = on; $('.pl-tags').appendChild(e); const t = { e, p: new THREE.Vector3(x, y, z), far, show: true }; q.tags.push(t); return t; }, untag(t) { const i = q.tags.indexOf(t); if (i >= 0) q.tags.splice(i, 1); t.e.remove(); },
       hud(h) { if (q.info !== h) { q.info = h; $('.pl-info').innerHTML = h; } }, go: open, close, exit, me: A, pick, sit, stand, emote, send: (t, d) => { for (const o of q.mates.values()) social.send(o.id, t, d); }, others: () => [...q.mates.values()], $ });
     var A; A = { x: 0, z: 0, y: 0, face: 0, vx: 0, vz: 0, pose: 'idle', seat: null, tx: null, then: null, yaw: 0, pitch: def.pitch || 0.34, dist: def.dist || 7.5 }; q.me = A;
-    def.build(P, from, arg); P.B.flush(); const s0 = (def.spawns && def.spawns[from]) || def.spawn; A.x = s0[0]; A.z = s0[1]; for (let i = 0; i < 12; i++) { const x = s0[0] + (Math.random() - 0.5) * 2.6, z = s0[1] + (Math.random() - 0.5) * 2; if (ok(x, z) && ![...social.others()].some((o) => { const p = inPlace(o.st); return p && p[0] === id && Math.hypot(p[1] - x, p[2] - z) < 0.9; })) { A.x = x; A.z = z; break; } } // vào cùng lúc thì không đứng đè lên nhau
+    def.build(P, from, arg); P.B.flush(); for (const b of late) b.flush(b.g); const s0 = (def.spawns && def.spawns[from]) || def.spawn; A.x = s0[0]; A.z = s0[1]; for (let i = 0; i < 12; i++) { const x = s0[0] + (Math.random() - 0.5) * 2.6, z = s0[1] + (Math.random() - 0.5) * 2; if (ok(x, z) && ![...social.others()].some((o) => { const p = inPlace(o.st); return p && p[0] === id && Math.hypot(p[1] - x, p[2] - z) < 0.9; })) { A.x = x; A.z = z; break; } } // vào cùng lúc thì không đứng đè lên nhau
      A.face = s0[2]; A.yaw = s0[2] + Math.PI; A.y = floor(A.x, A.z, 99);
     A.av = P.avatar(C.look(), C.me().name); C.onIn && C.onIn(id);
     // ---------- điều khiển ----------
@@ -82,7 +86,7 @@ export function createPlaces(C) { // C: { esc, ico, toast, audio, social, look, 
   function act() { const s = R.near; if (R.me.seat && !(s && s.sitting)) return stand(); if (s) { R.me.tx = null; s.fn(); } }
 
   // ---------- bong bóng và tên ----------
-  function bubble(av, text) { const q = R; if (!text || !av) return; const t = q.tag(esc(text), 0, 0, 0, { cls: 'say' }); t.av = av; t.dy = 0.55; setTimeout(() => q.alive && q.untag(t), 3600); }
+  function bubble(av, text) { const q = R; if (!text || !av) return; const t = q.tag(esc(text), 0, 0, 0, { cls: sayCls(av.userData.L) }); t.av = av; t.dy = 0.55; setTimeout(() => q.alive && q.untag(t), 3600); }
   function syncMates(q) {
     const seen = new Set(); for (const o of social.others()) { const p = inPlace(o.st); if (!p || p[0] !== q.id || (q.def.room && p[6] !== q.def.room(q))) continue; if (seen.size > 30) break; seen.add(o.id); let m = q.mates.get(o.id); const pose = ALLOW.includes(p[4]) ? p[4] : 'idle', sig = JSON.stringify(o.L);
       if (m && m.sig !== sig) { q.untag(m.t); q.drop(m.av); q.mates.delete(o.id); m = null; }
@@ -114,7 +118,7 @@ export function createPlaces(C) { // C: { esc, ico, toast, audio, social, look, 
   function draw(q, dt) {
     const { cv, r, cam } = q, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const pr = r.getPixelRatio(); if (cv.width !== Math.floor(w * pr) || cv.height !== Math.floor(h * pr)) r.setSize(w, h, false); if (Math.abs(cam.aspect - w / h) > 1e-4) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
     const D = q.sc.userData.dome; if (D) { D.position.copy(cam.position); D.material.uniforms.t.value = q.t; } const at = q.def.still || [LK.x, 0, LK.z], g = ((q.def.light.span || 18) * 2) / 2048; q.sun.target.position.set(Math.round(at[0] / g) * g, at[1], Math.round(at[2] / g) * g); q.sun.position.copy(q.sun.target.position).add(V.set(...q.def.light.dir));
-    gov(q, dt); r.render(q.sc, cam);
+    gov(q, dt); r.render(q.sc, cam); if (q.late) q.late();
     for (const t of q.tags) { if (t.av) { V.copy(t.av.position); V.y += (SIT.includes(t.av === q.me.av ? q.me.pose : 'x') ? 1.75 : 2.35) + (t.dy || 0); } else V.copy(t.p); const d = V.distanceTo(cam.position); V.project(cam); const on = t.show && d < t.far && V.z < 1 && Math.abs(V.x) < 1.05 && Math.abs(V.y) < 1.05 && !(q.focus && q.focus.clean && !t.keep); if (on) t.e.style.transform = `translate(-50%,-100%) translate(${((V.x + 1) / 2) * w}px,${((1 - V.y) / 2) * h}px)`; if (t.on !== on) { t.on = on; t.e.style.display = on ? '' : 'none'; } }
   }
   // giữ nhịp: chậm quá lâu thì bớt độ nét rồi tắt bóng

@@ -25,8 +25,9 @@ test('Tết: chế độ tự bật quanh mùng Một các năm, không đè lê
 });
 test('Các nơi mới: không chat tự do, không mở trang ngoài, không dính tới Coin, dữ liệu phòng chiếu sai thì bỏ', async () => {
   for (const f of ['place.js', 'pl-chua.js', 'pl-vuon.js', 'pl-quan.js', 'pl-soi.js', 'pl-rap.js', 'pl-chieu.js', 'films.js', 'dests.js']) { const s = read(f); assert.doesNotMatch(s, /https?:\/\/(?!www\.w3\.org)|<textarea|getUserMedia|<iframe|addXP|wallet/, f); }
-  const s = read('pl-rap.js'), g = new Function('FILMS', 'CAPS', s.match(/const whole = .*/)[0] + '\n' + s.match(/export const okInfo = .*/)[0].replace('export ', '') + '\nreturn okInfo')(Array(6), [8, 16, 24]);
-  assert.ok(g([2, 1, 16, 0, 1, 1, 12.5])); for (const v of [null, [9, 1, 16, 0, 1, 1, 1], [2, 1, 999, 0, 1, 1, 1], ['<b>', 1, 16, 0, 1, 1, 1], [2, 1, 16, 0, 1, 1, NaN]]) assert.ok(!g(v));
+  const s = read('pl-rap.js'), L = (n) => s.match(new RegExp('^(?:export )?const ' + n + ' = .*', 'm'))[0].replace('export ', ''), { okSrc } = await load('xem');
+  const g = new Function('FILMS', 'CAPS', 'GENRE', 'okSrc', L('whole') + '\n' + L('okInfo') + '\nreturn okInfo')(Array(6), [4, 8, 12, 16, 24], Array(7), okSrc), V = (o) => Object.assign([2, 1, 16, 0, 1, 1, 12.5, '', 0, 0, 0], o);
+  assert.ok(g(V({}))); assert.ok(g(V({ 0: -1, 7: 'ydQw4w9WgXcQ' }))); for (const v of [null, V({ 0: 9 }), V({ 2: 999 }), V({ 0: '<b>' }), V({ 6: NaN }), V({ 0: -1 }), V({ 7: 'ydQw4w9WgXcQ' }), V({ 0: -1, 7: 'vhttp://a.vn/x.mp4' }), V({ 0: -1, 7: 'vhttps://a.vn/x.html' }), [2, 1, 16, 0, 1, 1, 1]]) assert.ok(!g(v), JSON.stringify(v));
 });
 test('Bàn chơi: người xem không nhận phần riêng và không đi được nước nào; bàn riêng sai mã bị mời ra', () => {
   const s = read('tables.js'); assert.match(s, /!joined \|\| joined\.seat < 0\) return/); assert.match(s, /joined && !joined\.w\) \{ const i = joined\.seat, need/); assert.match(s, /host\.pw && i < 0 && String\(d\.pw\) !== host\.pw/); assert.doesNotMatch(s.match(/function state\(\)[\s\S]*?\n  \}/)[0], /pw: host\.pw/);

@@ -72,7 +72,7 @@ let rung = 0; function ring(q, tell) { const now = Date.now(); if (now - rung < 
 
 // ---------- sân ----------
 export const CHUA = {
-  name: 'Chùa Sen', solemn: true, robe: true, speed: 3.5, dist: 7.2, far: 12, pitch: 0.24, spawn: [0, 17.2, Math.PI], spawns: { vuon: [15.4, -4.4, -0.5] }, emo: ['bow', 'wave'], track: 'chua', amb: { night: 0.7, day: 0.1, wind: 0.25, stream: 0.25, park: 0.4 }, outText: 'Ra cổng chùa',
+  name: 'Chùa Sen', solemn: true, robe: true, speed: 3.5, dist: 9.6, far: 14, pitch: 0.27, fov: 44, spawn: [0, 14.6, Math.PI], spawns: { vuon: [15.4, -4.4, -0.5] }, emo: ['bow', 'wave'], track: 'chua', amb: { night: 0.7, day: 0.1, wind: 0.25, stream: 0.25, park: 0.4 }, outText: 'Ra cổng chùa',
   sky: ['#232a5c', '#c98a8e', '#f3b98a'], stars: 0.7, fog: [34, 120, '#8f7d92'], light: { hemi: ['#a9b4e6', '#6a5a4c', 1.25], sun: ['#ffc491', 1.55], dir: [-14, 17, 20], span: 20 }, exposure: 1.06,
   area: (x, z) => x > -21 && x < 21 && z > HB && z < 23.3,
   floor: (x, z) => (Math.abs(x) < HX + 1.2 && z < HZ + 0.9 ? FY + 0.05 : Math.abs(x) < 3.7 && z < HZ + 2.5 ? Math.ceil((HZ + 2.5 - z) / 0.5) * 0.3 : 0.06),

@@ -3,7 +3,7 @@
 const crypto = require('crypto'); const LIFE = 5 * 3600e3, CODE = 3 * 60e3;
 // việc điều hành lớp. Không có: mật khẩu, tài khoản, xoá kết quả, mở tệp hay hộp thoại trên máy chính, cấu hình mạng
 const any = () => true, ops = (...L) => (a) => L.includes(a && a.op);
-const ALLOW = { 'ic3:t:hasPassword': any, 'ic3:t:acct:status': any, 'ic3:t:info': any, 'ic3:t:results': any, 'ic3:t:lib': any, 'ic3:t:live': any, 'ic3:t:rt': any, 'ic3:t:arena': any, 'ic3:t:help': any, 'ic3:t:sky': any, 'ic3:t:aud': any, 'ic3:t:acc:list': any, 'ic3:t:match': ops('list', 'get'), 'ic3:t:eco': ops('list', 'grant', 'undo', 'approve') };
+const ALLOW = { 'ic3:t:hasPassword': any, 'ic3:t:acct:status': any, 'ic3:t:info': any, 'ic3:t:results': any, 'ic3:t:lib': any, 'ic3:t:live': any, 'ic3:t:rt': any, 'ic3:t:arena': any, 'ic3:t:help': any, 'ic3:t:sky': any, 'ic3:t:aud': any, 'ic3:t:film': any, 'ic3:t:acc:list': any, 'ic3:t:match': ops('list', 'get'), 'ic3:t:eco': ops('list', 'grant', 'undo', 'approve') };
 const strip = (ch, r) => (ch === 'ic3:t:acc:list' && r && r.list ? { school: r.school, list: r.list.map(({ pw, h, dob, ...a }) => a) } : r); // mật khẩu, ngày sinh học sinh không rời máy chính
 class Pair {
   // rpc(ch, args): gọi đúng hàm của app giáo viên · on(): thầy cô đã đăng nhập trên máy chính chưa · media: đường dẫn ảnh đề trên máy chính, đổi thành /media/

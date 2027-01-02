@@ -1,4 +1,6 @@
 # Bàn giao cho AI tiếp theo
+**2.28.0:** đọc đầu `docs/HANDOFF.md`. Gemini vẽ 7 hình bìa trò chơi và soát `xem.js` (sáu góp ý, nhận năm). Codex soát `yt-embed.js` (hai góp ý: một sai, một ghi vào `KNOWN_ISSUES`).
+
 **2.27.0:** thêm nơi mới thì viết `pl-<tên>.js` theo mẫu `pl-rap.js`, khai trong `DEF` và `PLACE` của `place.js`. Thêm trò trên bàn: luật `tb-*.js` (make, move, turn, bot, pub, priv), bàn 3D trong `tb3d.js`, nút trong `HUD` của `tb-view.js`, rồi chạy `test/unit/ban227.test.js`. Gemini viết nháp bố cục và nhạc chùa, giai điệu Tết, lời biển đọc, lời chúc, lời thoại sáu phim; Claude dựng cảnh, viết mã, chỉnh lời và kiểm thử.
 
 **2.26.0:** đọc đầu `docs/KNOWN_ISSUES.md`. Sửa Đỉnh cao, Hacker, Năng lượng thì sửa luật ở `quiz/` trước, chạy `node tools/quiz/load-self.js --only mastery,hacker,energy`. Thêm đường đua: thêm mục vào `src/ic3/race-tracks.js`, ảnh vào `art/race/`, bài thử `play5ui` tự kiểm đường có đè lên nhau không.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeRide, makeAvatar, disposeAvatar, sanitize } from './avatar.js';
+import { makeRide, makeAvatar, disposeAvatar, sanitize, animate } from './avatar.js';
 import { MODEL_RIDES, rideReady } from './rides3.js';
 function initTR() {
   if (!TR) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 144; const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.SRGBColorSpace; const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#8a96a3', 1.7)); const d = new THREE.DirectionalLight('#fff4e2', 1.9); d.position.set(4, 6, 5); sc.add(d); const d2 = new THREE.DirectionalLight('#cfe3ff', 0.8); d2.position.set(-5, 3, -4); sc.add(d2); TR = { r, sc, cm: new THREE.PerspectiveCamera(28, 4 / 3, 0.1, 100) }; }
@@ -26,13 +26,13 @@ const CROP = { head: [1.72, 2.86, 0.62, 0.32], hat: [1.85, 3.45, 0.95, 0.35], ac
 const PRINTS = ['tee', 'hoodie', 'jacket', 'jersey', 'polo', 'sweater'];
 function avThumb(cat, id, L) {
   const P = { ...L, aura: 'none', ride: 'none', back: 'none', hand: 'none', badge: 'off' }; if (cat !== 'head') { P[cat] = id; if (cat !== 'hat') P.hat = 'none'; if (cat === 'animal') P.acc = 'none'; } if (cat === 'print' && !PRINTS.includes(P.top)) P.top = 'tee';
-  if (cat === 'bottom' || cat === 'shoes') P.top = 'tee'; if (cat === 'shoes') P.bottom = 'pants';
-  if (cat !== 'head' && cat !== 'animal') P.animal = 'none'; const pet = P.animal !== 'none';
+  const sw = { top: 'wear', print: 'wear', bottom: 'legw', shoes: 'feet' }[cat], pet = P.animal !== 'none', bong = pet && !['head', 'animal', 'hair', 'face'].includes(cat); // thú bông: chụp cả người đang mặc món đó
+  if (bong) { if (cat === 'wear' || cat === 'legw' || cat === 'feet') delete P[id]; if (sw) P[sw] = 'on'; if (cat === 'top') { P.legw = P.feet = 'off'; P.acc = 'none'; } if (cat === 'bottom') P.feet = 'off'; } else { if (cat === 'bottom' || cat === 'shoes') P.top = 'tee'; if (cat === 'shoes') P.bottom = 'pants'; if (cat !== 'head' && cat !== 'animal') P.animal = 'none'; }
   const k = cat + JSON.stringify(P); if (thumbs.has(k)) return thumbs.get(k);
   let url = '';
   try {
-    initTR(); const sq = cat === 'head' || cat === 'animal'; TR.r.setSize(sq ? 160 : 192, sq ? 160 : 144, false); TR.cm.aspect = sq ? 1 : 4 / 3; TR.cm.updateProjectionMatrix();
-    const [y0, y1, hw, rot, ox = 0] = pet ? [1.5, 3.3, 0.9, 0.25] : CROP[cat === 'animal' ? 'head' : cat], av = makeAvatar(P); av.rotation.y = rot; TR.sc.add(av);
+    initTR(); const sq = cat === 'head' || cat === 'animal' || bong || cat === 'walk'; TR.r.setSize(sq ? 160 : 192, sq ? 160 : 144, false); TR.cm.aspect = sq ? 1 : 4 / 3; TR.cm.updateProjectionMatrix();
+    const [y0, y1, hw, rot, ox = 0] = cat === 'walk' ? [0, pet ? 3.1 : 2.8, 1.1, 1.1] : bong ? (cat === 'hat' ? [1.45, 3.45, 1.2, 0.3] : cat === 'shoes' || cat === 'feet' ? [0, 1.5, 0.8, 0.45] : cat === 'hand' ? [0.1, 3, 1.15, 0.5] : [0, 2.95, 1.05, cat === 'back' ? 2.7 : 0.3]) : pet && cat !== 'hair' && cat !== 'face' ? [1.5, 3.3, 0.9, 0.25] : CROP[cat === 'animal' ? 'head' : cat], av = makeAvatar(P); if (cat === 'walk') { Object.assign(av.userData, { speed: 1, mps: 4, ph: 1.25 }); animate(av, 0.016); } av.rotation.y = rot; TR.sc.add(av);
     const f = Math.tan(THREE.MathUtils.degToRad(14)), dist = Math.max((y1 - y0) / 2 / f, hw / f / TR.cm.aspect) + 0.4, cy = (y0 + y1) / 2;
     TR.cm.position.set(ox, cy + dist * 0.12, dist); TR.cm.lookAt(ox, cy, 0);
     TR.r.render(TR.sc, TR.cm); url = TR.r.domElement.toDataURL('image/png'); TR.sc.remove(av); disposeAvatar(av);
@@ -119,7 +119,8 @@ export function portrait(look = {}, size = 44) {
 export function itemIcon(cat, id, L = {}, size = 58) {
   const svg = (inner) => `<svg viewBox="0 0 48 48" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
   if (id === 'none' && ['acc', 'back', 'hand', 'print'].includes(cat)) return svg('<path d="M15 15l18 18M33 15L15 33" stroke="#9aa3b5" stroke-width="4" stroke-linecap="round"/>');
-  if (['animal', 'hat', 'top', 'print', 'bottom', 'shoes', 'acc', 'back', 'hand'].includes(cat)) { const u = avThumb(cat, id, L); return u ? img3d(u) : svg(''); }
+  if (['animal', 'hat', 'top', 'print', 'bottom', 'shoes', 'acc', 'back', 'hand', 'walk'].includes(cat) || (['wear', 'legw', 'feet'].includes(cat) && L.animal && L.animal !== 'none')) { const u = avThumb(cat, id, L); return u ? img3d(u) : svg(''); }
+  if (cat === 'dice') { const [a, b, c] = { none: ['#fffaf0', '#b3261e', '#d9cdb8'], xanhbien: ['#4a9ae8', '#ffffff', '#2c6fb8'], dolua: ['#e5404a', '#ffe9a8', '#a82630'], gosoi: ['#c99258', '#4a2c16', '#96642f'], duahau: ['#ff6b78', '#2a2024', '#3f9a50'] }[id] || ['#fff', '#333', '#ccc']; return svg(`<g transform="translate(4 3)"><path d="M20 2 37 11v19L20 40 3 30V11z" fill="${c}"/><path d="M20 2 37 11 20 20 3 11z" fill="${a}"/><path d="M3 11l17 9v20L3 30z" fill="${a}" opacity=".82"/><path d="M20 2 37 11v19L20 40 3 30V11zM3 11l17 9 17-9M20 20v20" fill="none" stroke="#1c2a44" stroke-width="1.6" stroke-linejoin="round"/><g fill="${b}"><ellipse cx="20" cy="11" rx="3.2" ry="1.9"/><ellipse cx="8" cy="20" rx="1.7" ry="2.4"/><ellipse cx="15" cy="30" rx="1.7" ry="2.4"/><ellipse cx="25" cy="32" rx="1.7" ry="2.4"/><ellipse cx="28.5" cy="25.5" rx="1.7" ry="2.4"/><ellipse cx="32" cy="19" rx="1.7" ry="2.4"/></g></g>`); }
   if (cat === 'aura') {
     const ac = L.auraColor || '#ffe066';
     const AU = { none: ['', '✖️'], glow: [ac, '✨'], sparkle: ['#ffffff', '✨'], hearts: ['#ff7eb6', '💗'], leaves: ['#7cb342', '🍃'], bubbles: ['#80d8ff', '🫧'], stars: ['#ffd400', '⭐'], ice: ['#81d4fa', '❄️'], fire: ['#ff6d00', '🔥'], electric: ['#40c4ff', '⚡'], rainbow: ['url(#ar)', '🌈'], galaxy: ['#7c4dff', '🌌'], divine: ['#ffd54f', '🌟'], pixels: ['#4fd6c0', '🟨'], notes: ['#a58aff', '🎵'] };

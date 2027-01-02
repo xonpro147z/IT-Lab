@@ -1,5 +1,7 @@
 // IT Island – gặp bạn bè: thấy các bạn cùng lớp đang ở trên đảo, biểu cảm, câu nói soạn sẵn, đập tay, tặng quà.
 // Trong phòng máy: đi qua máy giáo viên (mạng LAN). Ở nhà: qua Firebase (nếu thầy cô đã bật), mỗi đảo tối đa 12 bạn.
+// lớp CSS của bong bóng chat theo đồ của người nói
+export const sayCls = (L) => { const k = (v) => (/^[a-z]{2,8}$/.test(v) && v !== 'none' ? v : ''); return `say${L && k(L.bubble) ? ' sb-' + k(L.bubble) : ''}${L && k(L.bframe) ? ' sf-' + k(L.bframe) : ''}`; };
 export const CHAT = ['Xin chào! 👋', 'Chơi cùng không?', 'Đi ôn luyện nào! 📚', 'Giỏi quá! 👏', 'Cảm ơn bạn! 💖', 'Đợi mình với!', 'Ra Nông trại nhé 🥕', 'Thi Đấu trường không? ⚔️', 'Xem bộ đồ mới của mình nè ✨', 'Haha 😂', 'Cố lên! 💪', 'Hẹn gặp lại! 👋'];
 export const EMOTES = [['wave', '👋', 'Vẫy tay'], ['dance', '💃', 'Nhảy'], ['clap', '👏', 'Vỗ tay'], ['heart', '❤️', 'Bắn tim'], ['cheer', '🙌', 'Ăn mừng'], ['sad', '😢', 'Buồn']];
 

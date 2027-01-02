@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('desktop', {
     season: () => ipcRenderer.invoke('ic3:season'),
     sky: () => ipcRenderer.invoke('ic3:sky'),
     aud: () => ipcRenderer.invoke('ic3:aud'),
+    film: () => ipcRenderer.invoke('ic3:film'),
     exportOutbox: (items) => ipcRenderer.invoke('ic3:exportOutbox', items),
     arenaJoin: (d) => ipcRenderer.invoke('ic3:arena:join', d),
     arenaState: (code, pid, rv, need) => ipcRenderer.invoke('ic3:arena:state', { code, pid, rv, need }),
@@ -90,6 +91,7 @@ contextBridge.exposeInMainWorld('desktop', {
       season: (v) => ipcRenderer.invoke('ic3:t:season', v),
       sky: (v) => ipcRenderer.invoke('ic3:t:sky', v),
       aud: (v) => ipcRenderer.invoke('ic3:t:aud', v),
+      film: (v) => ipcRenderer.invoke('ic3:t:film', v),
       eco: (op, arg) => ipcRenderer.invoke('ic3:t:eco', { op, arg }),
       live: (op, arg) => ipcRenderer.invoke('ic3:t:live', op, arg), // lớp học trực tiếp
       rt: (op, arg) => ipcRenderer.invoke('ic3:t:rt', { op, arg }),

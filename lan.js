@@ -547,7 +547,7 @@ class TeacherServer {
     const PROTECT = ['/api/sets', '/api/result', '/api/arena/join', '/api/world', '/api/rank', '/api/live', '/api/help'];
     if (needAuth && PROTECT.includes(u.pathname)) return json(401, { ok: false, auth: true, msg: 'Phiên đăng nhập LAN không hợp lệ – hãy đăng nhập lại.' });
     if (req.method === 'GET' && u.pathname === '/api/sets') { const L = this.publicLib(), my = ses && ses.k; return json(200, { ok: true, ...L, sets: L.sets.filter((x) => (!this.arena || this.arena.phase === 'end' || !this.arena.setId || x.id !== this.arena.setId) /* đang thi bằng đề này: không phát bản ôn luyện có đáp án */ && (!my || !Array.isArray(x.cls) || !x.cls.length || x.cls.map(cidOf).includes(my))).map((x) => (isOfficial(x) ? hideAnswers(x) : x)) }); } // chỉ đề giao cho lớp em (đề không chọn lớp: cả phòng)
-    if (req.method === 'GET' && u.pathname === '/api/cfg') return json(200, { ok: true, season: this.cfg.season || 'auto', sky: this.cfg.sky || null, aud: this.cfg.aud || null });
+    if (req.method === 'GET' && u.pathname === '/api/cfg') return json(200, { ok: true, season: this.cfg.season || 'auto', sky: this.cfg.sky || null, aud: this.cfg.aud || null, film: this.cfg.film === 0 ? 'off' : 'on' });
     if (req.method === 'GET' && u.pathname.startsWith('/media/')) {
       const f = u.pathname.slice(7); const p = path.join(this.mediaDir, f);
       if (!MEDIA_RE.test(f) || !fs.existsSync(p)) return json(404, { ok: false });

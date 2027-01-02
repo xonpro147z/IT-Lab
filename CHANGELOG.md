@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2.28.0 – Quán Rùa dựng lại, rạp chiếu phim từ liên kết, cửa hàng mới
+- **Sửa lỗi nặng**: trong quán, chùa, rạp, mọi bảng chọn nằm khuất sau cảnh 3D, em không vào được bàn chơi, không gọi được nước, ra khỏi quán bảng mới hiện. Nút Bàn phẳng cũng bị khuất. Nay hiện đúng chỗ.
+- **Quán Rùa** dựng lại: bàn nỉ đỏ, thảm xanh, quầy gỗ, tủ nước, kệ trò chơi, máy quay lùi ra và nhìn chếch xuống bàn. Bấm vào bàn là ra bảng Chọn trò chơi có hình từng trò, danh sách tám bàn và công tắc bàn riêng. Cờ Tỉ phú có mặt bàn biển, nhà và cây nổi.
+- **Chùa Sen**: áo lam may lại thành áo thật có cổ chéo, đai, gấu áo, tay áo. Máy quay lùi xa hơn.
+- **Rạp phim**: sảnh mới, bảng Tạo phòng chiếu: dán liên kết YouTube hoặc tệp video https, chọn khung cảnh, sức chứa, ai điều khiển, giờ chiếu. Cả phòng dừng, chạy, tua cùng nhau. Vẫn còn sáu hoạt hình có sẵn để xem khi không có mạng.
+- **Giáo viên**: thẻ Rạp phim trên đảo, cho hoặc không cho học sinh dán liên kết. Tắt thì phòng đang chiếu từ liên kết đóng lại.
+- **Cửa hàng, Tủ đồ** dựng lại theo nhóm: Quần áo, Phụ kiện, Đi lại, Chat, Xúc xắc, Nội thất, có bộ sưu tập và khung xem thử. Nhân vật thú mặc được áo, quần, giày, ảnh món đồ chụp trên chính nhân vật của em.
+- **Món mới**: 12 áo và váy, 3 quần, 2 giày, 2 mũ, 3 món đeo cổ, 3 dáng đi, 5 bong bóng chat, 5 khung chat, 4 bộ xúc xắc. Chỉ để đẹp, không thêm lợi thế. Giá món cũ giữ nguyên.
+- Sửa: Ô ăn quan báo nhầm “Hết dân” ở đầu ván.
+
 ## 2.27.0 – Chùa Sen, Quán Rùa, Làng Ma Sói, Rạp phim và Tết
 - **Chùa Sen**: cổng tam quan, sân gạch, ao sen, cây bồ đề, lầu chuông, chính điện. Vào chùa thì đi chậm, khoác áo lam, có nhạc chùa, tiếng mõ và chuông. Em dâng hương, treo lời ước, quét lá, cho cá ăn, đọc bia, ngồi tĩnh tâm theo nhịp thở. Phía sau có hậu viên: cầu cong, thác nước, thư các, 108 bậc đá lên Cổng Mây.
 - **Quán Rùa**: tám bàn tròn, mỗi bàn một trò: Cờ vua, Tỉ phú Đảo, Cờ cá ngựa, Cờ caro, Ô ăn quan, Bài Màu. Bàn cờ dựng 3D, các bạn ngồi quanh bàn. Bạn khác vào chơi cùng, hoặc đứng xem và thấy đúng bàn đang chơi. Có bàn riêng cần mã. Không thích 3D thì bấm Bàn phẳng.

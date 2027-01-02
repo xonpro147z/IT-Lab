@@ -7,7 +7,7 @@ const PX = 0, PZ = -1, RX = 8.6, RZ = 6.2, lake = (x, z, k = 1) => { const a = M
 const BW = 1.25, BL = 7.2, bridgeY = (z) => { const t = (z - PZ) / BL; return Math.abs(t) > 1 ? 0 : 1.7 * Math.cos(t * H2) ** 1.0; }, onB = (x, z) => Math.abs(x) < BW + 0.12 && Math.abs(z - PZ) < BL;
 const stairY = (z) => Math.max(0, Math.min(TOP, Math.ceil((SZ - z) / STEP) * RISE)), onS = (x, z) => Math.abs(x - SX) < 2 && z < SZ + 0.3 && z > END - 5.6, LIB = [-14.5, -7];
 export const VUON = {
-  name: 'Hậu viên chùa', solemn: true, robe: true, speed: 3.6, dist: 7.4, far: 13, pitch: 0.26, spawn: [0, 9.6, Math.PI], emo: ['bow', 'wave'], track: 'chua', amb: { stream: 0.8, park: 0.6, wind: 0.2, night: 0.3 }, out: ['chua'], outText: 'Về sân chùa',
+  name: 'Hậu viên chùa', solemn: true, robe: true, speed: 3.6, dist: 9.6, far: 14, pitch: 0.28, fov: 44, spawn: [0, 9.6, Math.PI], emo: ['bow', 'wave'], track: 'chua', amb: { stream: 0.8, park: 0.6, wind: 0.2, night: 0.3 }, out: ['chua'], outText: 'Về sân chùa',
   sky: ['#4a78b8', '#a9cbe0', '#ffe4c0'], fog: [40, 150, '#bcd2d8'], light: { hemi: ['#d6e8ff', '#6e7a54', 1.5], sun: ['#ffe2b0', 2.1], dir: [-16, 22, 14], span: 20 },
   area: (x, z) => onS(x, z) ? Math.abs(x - SX) < (z < END ? 4 : 1.75) : (Math.abs(x - SX) < 4 && z < END && z > END - 5.4) || (x > -20 && x < 20 && z > -10.5 && z < 15.5 && (!lake(x, z, 1.06) || onB(x, z))),
   floor: (x, z, y) => (onB(x, z) && !(y < 0.1 && Math.abs(z - PZ) < BL - 1.4) ? bridgeY(z) + 0.1 : onS(x, z) || (z < END + 0.2 && Math.abs(x - SX) < 4) ? stairY(z) + 0.06 : Math.abs(x - LIB[0]) < 4 && Math.abs(z - LIB[1]) < 3.4 ? 0.45 : 0.06),

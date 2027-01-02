@@ -547,7 +547,14 @@ async function skyCard() {
   const HR = [['', 'Học sinh tự chọn'], ['dawn', 'Bình minh'], ['morning', 'Buổi sáng'], ['noon', 'Buổi trưa'], ['afternoon', 'Buổi chiều'], ['sunset', 'Hoàng hôn'], ['night', 'Buổi tối']], WT = [['', 'Học sinh tự chọn'], ['clear', 'Nắng đẹp'], ['cloudy', 'Nhiều mây'], ['rain', 'Mưa'], ['fog', 'Sương mù']], op = (L, v) => L.map(([k, n]) => `<option value="${k}" ${k === (v || '') ? 'selected' : ''}>${n}</option>`).join('');
   $('#pane').insertAdjacentHTML('beforeend', `<div class="card" id="skyC" style="margin-top:12px"><h3>Bầu trời trên đảo trong tiết học</h3><div class="filters"><label>Thời gian<select id="skT">${op(HR, cur.time)}</select></label><label>Thời tiết<select id="skW">${op(WT, cur.weather)}</select></label></div><p class="muted" style="font-size:13px">Áp dụng cho máy học sinh đang nối mạng LAN với máy này, sau khoảng 20 giây. Hết tiết, chọn lại “Học sinh tự chọn”.</p></div>`);
   let was = [$('#skT').value, $('#skW').value]; $('#skT').onchange = $('#skW').onchange = async () => { if (!(await sure('Đổi bầu trời cho cả lớp?', `Áp dụng cho mọi máy học sinh đang nối với máy này (${info.online.length} em đang online).`, 'Đổi cho cả lớp'))) { [$('#skT').value, $('#skW').value] = was; return; } was = [$('#skT').value, $('#skW').value]; const x = await T.sky({ time: $('#skT').value, weather: $('#skW').value }); toast(x && x.ok ? 'Đã đặt bầu trời cho cả lớp' : 'Chưa lưu được'); };
-  audCard();
+  audCard().then(filmCard);
+}
+// Rạp phim: học sinh được dán liên kết YouTube hay không. Tắt thì phòng đang chiếu từ liên kết cũng đóng, hoạt hình có sẵn vẫn xem được
+async function filmCard() {
+  if (!T.film || $('#filmC')) return; const r = await T.film().catch(() => null); if (!r || !$('#pane') || $('#filmC')) return; let on = r.film;
+  $('#pane').insertAdjacentHTML('beforeend', `<div class="card" id="filmC" style="margin-top:12px"><h3>Rạp phim trên đảo</h3><div class="aud-m" role="radiogroup" aria-label="Chiếu phim từ liên kết">${[[1, 'Cho dán liên kết', 'Học sinh tự chọn video YouTube hoặc tệp video để xem chung'], [0, 'Chỉ hoạt hình có sẵn', 'Không mở liên kết ngoài, phòng đang chiếu từ liên kết sẽ đóng']].map(([k, n, d]) => `<button type="button" role="radio" data-f="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div><p class="muted" style="font-size:13px">Máy học sinh đang nối với máy này nhận sau khoảng 10 giây.</p></div>`);
+  const L = document.querySelectorAll('#filmC [data-f]'), paint = () => L.forEach((b) => { const a = +b.dataset.f === on; b.classList.toggle('on', a); b.setAttribute('aria-checked', a); }); paint();
+  L.forEach((b) => (b.onclick = async () => { const x = await T.film(+b.dataset.f).catch(() => null); if (!x || !x.ok) return toast('Chưa lưu được'); on = x.film; paint(); toast(on ? 'Học sinh được dán liên kết phim' : 'Chỉ còn hoạt hình có sẵn'); }));
 }
 // âm thanh trên đảo cho cả lớp. Chỉ làm nhỏ đi hoặc tắt trong ứng dụng, không đụng tới loa của máy và không bật lại tiếng em đã tắt
 async function audCard() {

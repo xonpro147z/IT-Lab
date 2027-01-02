@@ -8,7 +8,7 @@ const R0 = 4.1, seatN = (t) => Math.max(6, t ? t.P.length : 6), ang = (t, i) => 
 // ba bầu trời: đêm, ngày, lúc bỏ phiếu: [trên, giữa, chân trời, sương, trời/đất, mạnh, nắng, mạnh]
 const MOOD = { n: ['#0b1338', '#26306e', '#4a4a86', '#232a5a', '#8fa0e6', '#2c2a44', 0.85, '#aebcff', 0.9], d: ['#4d93d6', '#a8d6ee', '#ffe9c0', '#bcd6d8', '#e4f0ff', '#7d7a58', 1.5, '#ffe9bd', 2.1], v: ['#3d4a8c', '#e08a6a', '#ffc88a', '#b98572', '#ffd6b8', '#6e5a4c', 1.1, '#ff9f5a', 1.7] };
 export const SOI = {
-  name: 'Làng Ma Sói', spawn: [0, 7.4, Math.PI], speed: 4.6, dist: 8, far: 13, pitch: 0.28, emo: ['wave', 'clap', 'heart', 'dance'], sky: [MOOD.n[0], MOOD.n[1], MOOD.n[2]], stars: 1, fog: [26, 90, MOOD.n[3]], light: { hemi: [MOOD.n[4], MOOD.n[5], MOOD.n[6]], sun: [MOOD.n[7], MOOD.n[8]], dir: [12, 18, -9], span: 17 }, track: (q) => (q.mood && q.mood !== 'n' ? 'quan' : 'soi'), amb: { night: 1, wind: 0.5, fire: 1 }, step: 'stepGrass',
+  name: 'Làng Ma Sói', spawn: [0, 7.4, Math.PI], speed: 4.6, dist: 10.4, far: 15, pitch: 0.32, fov: 44, emo: ['wave', 'clap', 'heart', 'dance'], sky: [MOOD.n[0], MOOD.n[1], MOOD.n[2]], stars: 1, fog: [26, 90, MOOD.n[3]], light: { hemi: [MOOD.n[4], MOOD.n[5], MOOD.n[6]], sun: [MOOD.n[7], MOOD.n[8]], dir: [12, 18, -9], span: 17 }, track: (q) => (q.mood && q.mood !== 'n' ? 'quan' : 'soi'), amb: { night: 1, wind: 0.5, fire: 1 }, step: 'stepGrass',
   area: (x, z) => Math.hypot(x, z) < 14.6, room: () => roomOf(), cage: [-14, 0.3, -12, 14, 30, 12.1],
   build(q) {
     const { B, mat, C } = q, { tables, esc, ico } = C, r = rng(99); roomOf = () => { const t = tables.view(); return t && t.b === 'soi' ? t.c : ''; };

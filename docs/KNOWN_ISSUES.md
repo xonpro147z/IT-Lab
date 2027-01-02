@@ -1,4 +1,6 @@
-# Vấn đề đã biết (2.27.0)
+# Vấn đề đã biết (2.28.0)
+
+**2.28.0 chưa thử:** YouTube thật bên trong ứng dụng (mới thử giao thức nhúng trên trình duyệt và thử ứng dụng với trang YouTube giả lập), mạng trường chặn YouTube, Windows, macOS, iPad, 48 máy thật, tốc độ khung hình trên máy có card đồ hoạ. Phim có chủ không cho nhúng thì YouTube từ chối, ứng dụng báo để chọn phim khác. Ứng dụng không lọc được nội dung video: thầy cô tắt liên kết ở thẻ Rạp phim trên đảo khi cần. Dán liên kết tệp video thì máy của cả phòng nối thẳng tới nơi chứa tệp. Hai máy lệch nhau khoảng 2 đến 3 giây khi thử trên máy không có card đồ hoạ. Máy còn bản 2.27 không thấy phòng chiếu của bản 2.28.
 
 **2.27.0 chưa thử:** Windows, macOS, iPad, máy 2 GB RAM, 48 máy thật, tốc độ khung hình trên máy có card đồ hoạ. Đã thử hai học sinh thật trên máy chủ web (Chrome, Linux, không card đồ hoạ). Nhạc và chuông chỉ kiểm tra là phát được, chưa có người nghe thử. Mã phòng chiếu và bàn riêng chỉ để tránh vào nhầm, không phải khoá bảo mật. Mỗi lớp có tối đa tám bàn trong quán cùng lúc. Ma Sói tối đa 12 người. Ngày Tết âm lịch ghi sẵn tới năm 2035.
 

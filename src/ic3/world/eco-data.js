@@ -31,9 +31,16 @@ export const PRICES = {
 };
 // Đồ chỉ có ở Cửa hàng (mới từ 2.17): [giá, tên, mô tả]
 export const SHOP = {
-  hat: { propeller: [150, 'Mũ chong chóng', 'Chong chóng quay khi em chạy'], turtlecap: [220, 'Mũ mai rùa', 'Mũ mai rùa của Đảo Rùa Đồng'] },
-  acc: { roundglass: [60, 'Kính gọng tròn', 'Kính gọng tròn'], pixelglass: [100, 'Kính điểm ảnh', 'Kính điểm ảnh của game thủ'] },
-  shoes: { lightup: [230, 'Giày phát sáng', 'Đế giày phát sáng'] },
+  // từ 2.28: quần áo mới, mặc được cho cả bạn học sinh và thú bông
+  top: { bongda: [200, 'Áo bóng đá sọc', 'Áo bóng đá sọc dọc có số'], hoaday: [300, 'Váy hoa nhí', 'Váy hoa nhí có nơ cổ'], yem: [350, 'Yếm jean', 'Yếm jean có túi ngực'], aoni: [350, 'Áo nỉ trơn', 'Áo nỉ bo tay ấm áp'], dobien: [350, 'Bộ đi biển', 'Áo sọc và phao bơi'], giaohang: [450, 'Rùa giao hàng', 'Đồng phục đội Rùa Giao Hàng'], phache: [450, 'Tạp dề pha chế', 'Tạp dề của Quán Rùa'], cuuhoa: [450, 'Lính cứu hoả', 'Áo cứu hoả có vạch phản quang'], phicong: [450, 'Phi công', 'Sơ mi phi công, cầu vai vạch vàng'], yemtho: [500, 'Váy yếm Thỏ Bông', 'Váy yếm có mặt thỏ'], satin: [650, 'Đầm nơ satin', 'Đầm satin bóng có nơ to'], aolam: [300, 'Áo lam', 'Áo lam đi chùa, tay lỡ viền trắng'] },
+  bottom: { chaybo: [200, 'Quần chạy bộ', 'Quần chạy bộ hai sọc trắng'], jeanngan: [250, 'Quần jean ngắn', 'Quần jean ngắn lơ vê'], quanbong: [300, 'Quần bóng đá', 'Quần bóng đá cùng bộ áo sọc'] },
+  walk: { oaive: [250, 'Oai vệ', 'Ưỡn ngực, sải bước dài'], ronren: [400, 'Rón rén', 'Khom người đi nhẹ từng bước'] },
+  bubble: { bacha: [100, 'Bạc hà', 'Bong bóng chat xanh bạc hà'], hongdao: [200, 'Hồng đào', 'Bong bóng chat hồng đào'], may: [300, 'Mây trôi', 'Bong bóng chat có mây'], keosoc: [350, 'Kẹo sọc', 'Bong bóng chat sọc kẹo'], tuyet: [450, 'Tuyết rơi', 'Bong bóng chat có bông tuyết'] },
+  bframe: { kep: [150, 'Viền kép', 'Khung chat viền kép'], no: [300, 'Nơ hồng', 'Khung chat có nơ hồng'], la: [350, 'Lá xanh', 'Khung chat có lá'], taimeo: [450, 'Tai mèo', 'Khung chat có tai mèo'], keogay: [500, 'Kẹo gậy', 'Khung chat kẹo gậy'] },
+  dice: { xanhbien: [100, 'Xanh biển', 'Xúc xắc xanh biển. Chỉ đổi hình, không đổi may rủi'], dolua: [150, 'Đỏ may mắn', 'Xúc xắc đỏ. Chỉ đổi hình, không đổi may rủi'], gosoi: [250, 'Gỗ sồi', 'Xúc xắc gỗ. Chỉ đổi hình, không đổi may rủi'], duahau: [300, 'Dưa hấu', 'Xúc xắc dưa hấu. Chỉ đổi hình, không đổi may rủi'] },
+  hat: { thuythu: [200, 'Mũ thuỷ thủ', 'Mũ thuỷ thủ viền xanh'], kysu: [300, 'Mũ kỹ sư', 'Mũ bảo hộ có đèn'], propeller: [150, 'Mũ chong chóng', 'Chong chóng quay khi em chạy'], turtlecap: [220, 'Mũ mai rùa', 'Mũ mai rùa của Đảo Rùa Đồng'] },
+  acc: { khansoc: [80, 'Khăn sọc', 'Khăn quàng sọc'], khantam: [90, 'Khăn tam giác', 'Khăn tam giác thắt cổ'], chuong: [120, 'Chuông đồng', 'Vòng cổ chuông đồng'], roundglass: [60, 'Kính gọng tròn', 'Kính gọng tròn'], pixelglass: [100, 'Kính điểm ảnh', 'Kính điểm ảnh của game thủ'] },
+  shoes: { dausua: [450, 'Giày dâu sữa', 'Giày búp bê gắn quả dâu'], comnon: [650, 'Giày cốm non', 'Bốt xanh cốm gắn lá'], lightup: [230, 'Giày phát sáng', 'Đế giày phát sáng'] },
   back: { satchel: [240, 'Cặp đi học', 'Cặp đi học hai quai'], turtlepack: [420, 'Ba lô rùa con', 'Ba lô chú rùa con'] },
   print: { chip: [90, 'Con chip', 'Hình con chip CPU'], turtle: [90, 'Chú rùa', 'Hình chú rùa'] },
   hand: { mouse: [120, 'Chuột máy tính', 'Chuột máy tính'], lantern: [260, 'Đèn lồng ông sao', 'Đèn lồng ông sao'] },
