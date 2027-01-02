@@ -2,7 +2,7 @@
 const { test } = require('node:test'), assert = require('assert'), os = require('os'), fs = require('fs'), path = require('path'), { TeacherServer } = require('../../lan.js'); const dirs = []; test.after(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const Q = (n) => Array.from({ length: n }, (_, i) => ({ id: 'q' + i, t: 'one', q: 'Câu ' + i, o: ['a', 'b', 'c', 'd'], a: i % 4, e: '' })); let seq = 1;
 function room(o, n = 2) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-')); dirs.push(dir); const T = new TeacherServer(dir, () => {}); T.arenaCreate({ title: 'x', dur: 10, qs: Q(6), ...o }); const P = Array.from({ length: n }, (_, i) => T.arenaJoin({ code: T.arena.code, name: 'Em ' + i, class: '7A' }).pid); T.arenaNext(); T.arena.qStart = Date.now() - 10; return { dir, T, P }; }
-const ans = (T, pid, ok = true) => { const m = T.arenaStudentState(T.arena.code, pid).me, a = T.arena.qs[m.cur].a; return T.arenaAnswer({ code: T.arena.code, pid, qi: ++seq, ans: { k: 'a', i: m.cur, n: m.qn, a: ok ? a : (a + 1) % 4 } }); };
+const ans = (T, pid, ok = true) => { const m = T.arenaStudentState(T.arena.code, pid).me, a = (T.arena.qs[m.cur] || {}).a; if (a === undefined) return { ok: false }; /* Hacker trúng rương được hack: đang chọn bạn, chưa có câu mới */ return T.arenaAnswer({ code: T.arena.code, pid, qi: ++seq, ans: { k: 'a', i: m.cur, n: m.qn, a: ok ? a : (a + 1) % 4 } }); };
 const strip = (A) => JSON.stringify([...A.players.values()]);
 for (const mode of ['solo', 'mastery', 'group', 'tug', 'hacker', 'cafe']) test(`${mode}: tắt nóng ngay sau khi báo nhận thì mở lại y nguyên`, () => {
   const X = room({ mode }); if (mode === 'hacker') for (const p of X.T.arena.players.values()) p.pw = p.pwOpts[0]; X.T.arenaKeep(true);

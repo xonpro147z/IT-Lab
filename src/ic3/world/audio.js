@@ -4,6 +4,7 @@
 import { TRACKS, STING, composeMelody, degToMidi, midiHz, clamp } from './audio-music.js';
 import { BUSES, readCfg, readClass, gains, director, admit, rpmOf, strideOf, soft } from './audio-mix.js';
 import { createBank } from './audio-bank.js';
+import { banFx, BAN_KIND, BAN_CAP } from './audio-ban.js';
 export { TRACKS };
 
 // o: { tier: 0 máy 2 GB, 1 yếu, 2 khá trở lên; ctx: OfflineAudioContext khi kết xuất bằng công cụ }
@@ -156,7 +157,7 @@ export function createAudio(store, o = {}) {
   function sweep() { const t = ctx.currentTime; for (let i = V.length - 1; i >= 0; i--) if (V[i].end < t) { V[i].out.disconnect(); if (V[i].tail) V[i].tail.disconnect(); V.splice(i, 1); } for (let i = old.length - 1; i >= 0; i--) if (old[i][1] < t) { old[i][0].disconnect(); old.splice(i, 1); } }
   function voice(bus, prio, pos, maxD, run, trim = 1) {
     if (!ctx || (!live() && !off)) return false; if (!off && ctx.state !== 'running') return false; /* chưa có thao tác nào: không dồn tiếng lại rồi bật ra một lượt */ if (!G[bus] || !busOn(bus)) return false; sweep(); let gain = 1, pan = 0, far = 0;
-    if (pos) { const dx = pos.x - listener.x, dz = pos.z - listener.z, d = Math.hypot(dx, dz); if (d > maxD) return false; far = d / maxD; gain = Math.pow(1 - far, 1.6); pan = clamp((Math.cos(listener.yaw) * dx - Math.sin(listener.yaw) * dz) / 14, -0.8, 0.8); }
+    if (pos && 'pan' in pos) { pan = clamp(pos.pan, -0.8, 0.8); gain = pos.vol ?? 1; } else if (pos) { const dx = pos.x - listener.x, dz = pos.z - listener.z, d = Math.hypot(dx, dz); if (d > maxD) return false; far = d / maxD; gain = Math.pow(1 - far, 1.6); pan = clamp((Math.cos(listener.yaw) * dx - Math.sin(listener.yaw) * dz) / 14, -0.8, 0.8); }
     const k = admit(V, MAXV, prio); if (k === null) return false; const t = ctx.currentTime; if (k >= 0) { const q = V.splice(k, 1)[0]; q.out.gain.cancelScheduledValues(t); q.out.gain.setTargetAtTime(0, t, 0.008); old.push([q.out, t + 0.06]); if (q.tail) old.push([q.tail, t + 0.06]); }
     const out = ctx.createGain(); out.gain.value = gain * trim; let tail = null; if (pos) { tail = ctx.createStereoPanner(); tail.pan.value = pan; if (far > 0.35 && tier === 2) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 9000 - far * 7000; out.connect(f); f.connect(tail); } else out.connect(tail); tail.connect(B[bus]); } else out.connect(B[bus]);
     endT = 0; run(out, t + 0.008); V.push({ out, tail, prio, end: Math.max(endT, t + 0.05) + 0.12 }); return true;
@@ -244,10 +245,11 @@ export function createAudio(store, o = {}) {
   };
   // nhóm và mức ưu tiên từng hiệu ứng: [bus, ưu tiên]. Không ghi = [mini, 2]
   const KIND = {}; for (const [b, p, L] of [['ui', 3, 'hover click confirm back cancel open close toggle toggleOff slider error page tick xp shutter equip boot pop'], ['note', 4, 'notify success unlock gameUnlock level achieve victory star gift join turn schoolBell goldBell coin'], ['chr', 2, 'jump land sit seat stand flap swim splash hi5 highfive wave dance clap heart cheer sad creak whee door shell harvest plant water'], ['veh', 2, 'mount carStart bikeBell dismount skid bump'], ['weather', 2, 'thunder'], ['amb', 0, 'gull frog rustle typing'], ['mini', 4, 'bite count go whistle hurry goal right wrong'], ['teacher', 5, 'teacher'], ['note', 4, 'chuong khanh pour rooster howl'], ['note', 1, 'mo trong'], ['chr', 1, 'floor stone rug sand stepGrass']]) for (const n of L.split(' ')) KIND[n] = [b, p];
+  Object.assign(FX, banFx({ S, N, run, noise, osc, env, INST, ctx: () => ctx })); Object.assign(KIND, BAN_KIND);
   FX.teacher = (o, t) => run('vibraphone', o, t, [72, 76, 79], 0.22, 0.6);
-  const TRIM = { click: 1.6, tick: 1.8, reel: 3, chip: 2.4, dice: 1.7, kick: 1.6, bump: 2, bounce: 1.6, tension: 1.4, sit: 0.6, seat: 0.6, equip: 0.7, card: 0.6, dance: 0.45, thunder: 0.62, boot: 0.6, schoolBell: 0.75, harvest: 0.75, splash: 0.75, dismount: 0.7, page: 0.7 }; // cân theo số đo ở tools/audio (docs/AUDIO_REPORT.md)
+  const TRIM = { click: 1.6, tick: 1.8, reel: 3, chip: 2.4, dice: 1.7, kick: 1.6, bump: 2, bounce: 1.6, tension: 1.4, sit: 0.6, seat: 0.6, equip: 0.7, card: 0.6, dance: 0.45, thunder: 0.62, boot: 0.6, schoolBell: 0.75, harvest: 0.75, splash: 0.75, dismount: 0.7, page: 0.7, bThue: 0.7, bCup: 0.8, bNo: 0.85, bGiay: 1.8, bNguoc: 1.5, bDanh: 1.3, bChuoi: 1.4, bQuan: 1.5, bCaro: 1.4, bDienMat: 1.4, bBom: 1.5, bSoi: 1.3, bLac: 1.3 }; // cân theo số đo ở tools/audio (docs/AUDIO_REPORT.md)
   const LONG = { goldBell: 3.6, level: 2.2, achieve: 1.6, victory: 2.8, goal: 2, teacher: 3 }; // đang phát thì nhạc nền nhỏ lại
-  const CAPS = { thunder: 'Tiếng sấm', whistle: 'Tiếng còi', bite: 'Cá cắn câu', schoolBell: 'Chuông trường', goldBell: 'Tiếng chuông vàng', teacher: 'Thầy cô gọi cả lớp', join: 'Có bạn vào đảo', level: 'Lên cấp', unlock: 'Mở khoá đồ mới', goal: 'Vào lưới', splash: 'Tiếng nước', hurry: 'Sắp hết giờ', turn: 'Tới lượt em', gull: 'Tiếng hải âu', frog: 'Tiếng ếch', skid: 'Tiếng phanh', count: 'Đếm ngược', victory: 'Nhạc chiến thắng', notify: 'Có thông báo' };
+  const CAPS = { thunder: 'Tiếng sấm', whistle: 'Tiếng còi', bite: 'Cá cắn câu', schoolBell: 'Chuông trường', goldBell: 'Tiếng chuông vàng', teacher: 'Thầy cô gọi cả lớp', join: 'Có bạn vào đảo', level: 'Lên cấp', unlock: 'Mở khoá đồ mới', goal: 'Vào lưới', splash: 'Tiếng nước', hurry: 'Sắp hết giờ', turn: 'Tới lượt em', gull: 'Tiếng hải âu', frog: 'Tiếng ếch', skid: 'Tiếng phanh', count: 'Đếm ngược', victory: 'Nhạc chiến thắng', notify: 'Có thông báo', ...BAN_CAP };
 
   // ---------- bước chân và xe ----------
   const STEP = { grass: ['grass', 0.24, 'step'], sand: ['sand', 0.2, 'stepSand'], dirt: ['dirt', 0.2, 'step'], wood: ['wood', 0.2, 'stepRoad'], brick: ['stone', 0.21, 'stepRoad'], stone: ['stone', 0.21, 'stepRoad'], road: ['stone', 0.19, 'stepRoad'], floor: ['floor', 0.18, 'step'], water: ['wade', 0.18, 'stepSand'] }, RATE = { brick: 1.08, road: 0.92 };
@@ -284,10 +286,11 @@ export function createAudio(store, o = {}) {
     // hoạt động của lớp xin tắt nhạc hoặc tắt hết tiếng. Chỉ có tác dụng khi đang trong phòng, không đụng thiết lập riêng của em
     room(v) { const k = v === 'all' ? 2 : v === 'music' ? 1 : 0; if (k === roomQ) return; roomQ = k; applyVol(); },
     unlock, frame(v) { frame = v; tell(); }, onCaption(f) { onCap = f; },
-    sfx(name, pos, maxD) {
+    // pos: chỗ trong cảnh { x, z } hoặc đã tính sẵn { pan, vol }; n: số đi kèm của tiếng bàn chơi
+    sfx(name, pos, maxD, n) {
       const f = FX[name]; if (!f) return false; const now = ms(), gap = name === 'hover' ? 110 : KIND[name] && KIND[name][0] === 'ui' ? 60 : 40; if (now - (lastSfx[name] ?? -1e9) < gap) return false; lastSfx[name] = api.at = now;
-      if (cfg.cap && onCap && CAPS[name] && (!pos || Math.hypot(pos.x - listener.x, pos.z - listener.z) < (maxD || 28))) onCap(CAPS[name]); // phụ đề hiện cả khi đang tắt tiếng
-      const [b, p] = KIND[name] || ['mini', 2]; if (!voice(b, p, pos, maxD || 28, f, TRIM[name] || 1)) return false; if (LONG[name]) api.duck(0.35, LONG[name]); return true;
+      if (cfg.cap && onCap && CAPS[name] && (!pos || 'pan' in pos || Math.hypot(pos.x - listener.x, pos.z - listener.z) < (maxD || 28))) onCap(CAPS[name]); // phụ đề hiện cả khi đang tắt tiếng
+      const [b, p] = KIND[name] || ['mini', 2]; if (!voice(b, p, pos, maxD || 28, n === undefined ? f : (o, t) => f(o, t, n), TRIM[name] || 1)) return false; if (LONG[name]) api.duck(0.35, LONG[name]); return true;
     },
     duck(k, sec) { if (!ctx) return; duck.k = k; duck.until = ctx.currentTime + sec; level(B.music.gain, G.music * busOn('music') * duck.music * k, 0.06); },
     animal(kind, pos) { if (ANIMAL[kind]) voice('amb', 1, pos, 34, (g, t) => { const h = ctx.createGain(); h.gain.value = 0.7; h.connect(g); ANIMAL[kind](h, t); }); },
@@ -330,7 +333,7 @@ export function createAudio(store, o = {}) {
     },
     // ---------- cho công cụ và kiểm thử ----------
     sim(v) { sim = v || {}; }, solo(b, v) { if (v === undefined) delete solo[b]; else solo[b] = v; applyVol(); }, get muted() { return G.silent; }, get gains() { return G; },
-    tapNode() { return tap; }, busNode: (b) => B[b], context: () => ctx, ready: (kinds, insts) => (init(), bank.warm(kinds, insts)), layer: (k, v) => ctx && setLayer(k, v), stopAll() { if (!ctx) return; for (const q of V) { q.out.gain.cancelScheduledValues(0); q.out.gain.setTargetAtTime(0, ctx.currentTime, 0.01); q.end = ctx.currentTime + 0.1; } stopMusic(0.1); D.reset(); },
+    tapNode() { return tap; }, busNode: (b) => B[b], context: () => ctx, ready: (kinds, insts) => (init() ? bank.warm(kinds, insts) : Promise.resolve()), layer: (k, v) => ctx && setLayer(k, v), stopAll() { if (!ctx) return; for (const q of V) { q.out.gain.cancelScheduledValues(0); q.out.gain.setTargetAtTime(0, ctx.currentTime, 0.01); q.end = ctx.currentTime + 0.1; } stopMusic(0.1); D.reset(); },
     stats: () => ({ state: ctx ? ctx.state : 'none', voices: V.length, max: MAXV, sources: alive, made, layers: Object.keys(lay), engines: ENG.size, ends: V.map((q) => +(q.end - (ctx ? ctx.currentTime : 0)).toFixed(1)), track: M.cur, timer: !!M.timer, waiting: old.length, tier, bank: bank.stats }),
   };
   return api;

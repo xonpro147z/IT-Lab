@@ -1,4 +1,8 @@
-# Vấn đề đã biết (2.28.0)
+# Vấn đề đã biết (2.30.0)
+
+**2.30.0 chưa thử:** nghe bằng tai trên loa thật. Tiếng và nhạc mới chỉ đo bằng số (độ to, đỉnh, vỡ tiếng) và kiểm việc phát đúng lúc trên trình duyệt. Chưa thử Windows, macOS, iPad, cả phòng 48 máy cùng mở loa.
+
+**2.29.0 chưa thử:** Windows, macOS, iPad, điện thoại thật (mới giả lập cỡ màn 390x844 và 844x390), 48 máy thật, tốc độ khung hình trên máy có card đồ hoạ. Cờ Tỉ phú so với trang mẫu khi ngồi xem một ván thật; màn của người đang chơi bên đó chưa nhìn được vì tài khoản khách không mở bàn được, nên góc ngồi của em là suy từ góc xem. Chưa gặp bàn UNO nào đang chơi để so hình, Bài Màu dựng theo luật đã đọc. Máy cũ và mới không chơi chung Tỉ phú, Bài Màu, Ô ăn quan: cả lớp cập nhật cùng lúc. Bảng mua đất che góc Xuất phát trên màn hình thấp.
 
 **2.28.0 chưa thử:** YouTube thật bên trong ứng dụng (mới thử giao thức nhúng trên trình duyệt và thử ứng dụng với trang YouTube giả lập), mạng trường chặn YouTube, Windows, macOS, iPad, 48 máy thật, tốc độ khung hình trên máy có card đồ hoạ. Phim có chủ không cho nhúng thì YouTube từ chối, ứng dụng báo để chọn phim khác. Ứng dụng không lọc được nội dung video: thầy cô tắt liên kết ở thẻ Rạp phim trên đảo khi cần. Dán liên kết tệp video thì máy của cả phòng nối thẳng tới nơi chứa tệp. Hai máy lệch nhau khoảng 2 đến 3 giây khi thử trên máy không có card đồ hoạ. Máy còn bản 2.27 không thấy phòng chiếu của bản 2.28.
 

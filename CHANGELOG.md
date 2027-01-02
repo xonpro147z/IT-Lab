@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 2.30.0 – Âm thanh bàn chơi
+- **Hơn 50 tiếng riêng cho bàn chơi**, thay các tiếng mượn tạm. Trước đây đóng băng kêu tiếng khánh chùa, hết tiền kêu tiếng cửa kẽo kẹt.
+- **Tỉ phú**: lắc và gieo xúc xắc, bước chân cao dần, đóng dấu mua đất, búa xây nhà, khách sạn, vòng quay lách cách chậm dần rồi dừng đúng lúc kim dừng, máy bay, sóng biển, động đất, mất điện, lá chắn, lên ngôi đăng cai, hết tiền.
+- **Bài Màu**: chia bài, đánh bài, đổi màu (mỗi màu một hợp âm), đóng băng, tia sét, trượt vỏ chuối, hộp quà, bom, trứng nở, còn một lá.
+- **Ô ăn quan**: bốc và rải sỏi từng viên, ăn càng nhiều tiếng càng rộn. **Cờ vua, caro, cá ngựa**: đặt quân, ăn quân, chiếu, phong cấp, đá ngựa, về chuồng.
+- **Ném đồ**: hoa, giấy, pháo giấy, bom nước kêu lúc chạm vào bạn.
+- Tiếng ở bên nào thì nghe bên đó. Năm giây cuối của lượt em có nhịp giục.
+- **Bốn bài nhạc mới** cho bàn chơi, giai điệu viết riêng. Rời bàn thì về nhạc của quán. Trong quán thỉnh thoảng có tiếng ly tách, máy pha.
+- Chuông báo lượt kêu sau khi bạn trước đi xong, không chen ngang.
+
+## 2.29.0 – Bàn cờ Tỉ phú, Bài Màu và các trò trong quán làm lại
+- **Tỉ phú Đảo** vẽ lại cả bàn. Bàn hình thoi, Xuất phát ở góc gần em, nút hình lớp giấy đổi sang nhìn từ trên xuống. Chữ trên ô luôn xoay cho em đọc được. Mỗi nhóm thành phố có nền, cây và công trình riêng. Nhà sơn theo màu chủ, tiền thuê in to trên ô. Giữa bàn có bảng giờ, con số đếm bước khi quân đi, khay tiền có tiền giấy và thỏi vàng.
+- **Luật Tỉ phú mới**: 32 ô, hai bản đồ (Vòng quanh thế giới, Xuyên Việt), ba chế độ 8, 15, 25 phút, vòng quay 22 thẻ, Giải vô địch nhân tiền thuê, Du lịch, Đảo hoang, mua lại đất giá gấp đôi, bán đất trả nợ, ba cách thắng ngay. 2 đến 4 người.
+- **Bài Màu** có luật và hình lá mới: sáu lá mỗi bạn, dồn +2, vỏ chuối, hộp quà, tia sét, bom hẹn giờ, trứng bất ngờ, dọn tay. Bạn bị đóng băng thành khối băng, trúng chuối thì ngã, bom bay tới thì rung người.
+- **Ngồi vào bàn là nhìn bằng mắt mình**: thấy hai tay mình cầm quân, rải sỏi, lắc xúc xắc; các bạn quanh bàn cũng đưa tay. Kéo chuột hoặc bấm mũi tên để nhìn quanh. Giữ nút xúc xắc càng lâu thì gieo càng mạnh.
+- **Bấm vào bạn** để tặng hoa, ném giấy, bắn pháo giấy, ném bom nước. Cả bàn đều thấy.
+- **Ô ăn quan** chọn hướng rải ngay trên ô, sỏi rải từng viên, ba mức máy Dễ, Vừa, Khó.
+- **Giao diện bàn chơi**: thẻ mỗi bạn ở bốn góc mang màu ghế, đồng hồ lượt trên ảnh đại diện, nút ở góc phải, một dòng nhật ký, bảng xếp hạng cuối ván. Dùng được trên điện thoại dọc và ngang.
+- Hết giờ ba lượt liền thì bạn ảo chơi thay để bàn không bị treo.
+- Sửa: bạn vào quán lúc bàn khác đang chơi bị lỗi khung hình.
+
 ## 2.28.0 – Quán Rùa dựng lại, rạp chiếu phim từ liên kết, cửa hàng mới
 - **Sửa lỗi nặng**: trong quán, chùa, rạp, mọi bảng chọn nằm khuất sau cảnh 3D, em không vào được bàn chơi, không gọi được nước, ra khỏi quán bảng mới hiện. Nút Bàn phẳng cũng bị khuất. Nay hiện đúng chỗ.
 - **Quán Rùa** dựng lại: bàn nỉ đỏ, thảm xanh, quầy gỗ, tủ nước, kệ trò chơi, máy quay lùi ra và nhìn chếch xuống bàn. Bấm vào bàn là ra bảng Chọn trò chơi có hình từng trò, danh sách tám bàn và công tắc bàn riêng. Cờ Tỉ phú có mặt bàn biển, nhà và cây nổi.

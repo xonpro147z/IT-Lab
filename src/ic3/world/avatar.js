@@ -757,6 +757,15 @@ function grab(u, G, st = 0) {
     arm.quaternion.setFromUnitVectors(DOWN, vD.normalize().applyQuaternion(qB));
   });
 }
+// tay với tới điểm cho trước trong thế giới (bàn chơi, bốc sỏi). goals: [tay phải, tay trái]. far: tay được kéo dài tối đa bao nhiêu lần
+const vA = new THREE.Vector3(), qW = new THREE.Quaternion();
+export function reach(av, goals, far = 1.75, lean = true) {
+  const u = av.userData; if (!u.armL) { u.armL = u.arms.map((a) => { const b = new THREE.Box3(), m = new THREE.Box3(); a.updateWorldMatrix(true, true); const inv = a.matrixWorld.clone().invert(); a.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(m.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld.clone().premultiply(inv))); } }); return Math.max(0.3, -b.min.y); }); u.armS = u.arms.map((a) => a.scale.y); }
+  // với xa quá tầm tay thì chồm người tới
+  if (lean) { let d = 0; goals.forEach((g, i) => { vS.copy(u.arms[i].position).applyMatrix4(u.body.matrixWorld); d = Math.max(d, g ? vS.distanceTo(g) / (u.armL[i] * u.armS[i]) - 1.35 : 0); }); u.lean = (u.lean || 0) + (Math.min(1, d * 0.9) - (u.lean || 0)) * 0.16; u.body.rotation.x += u.lean * 0.34; u.body.position.z = u.lean * 0.55; u.neck.rotation.x += u.lean * 0.12; }
+  u.body.updateWorldMatrix(true, false); u.body.getWorldQuaternion(qW).invert(); const ws = u.body.getWorldScale(vA).y;
+  u.arms.forEach((a, i) => { const g = goals[i]; if (!g) return void (a.scale.y = u.armS[i]); vS.copy(a.position).applyMatrix4(u.body.matrixWorld); vD.copy(g).sub(vS); const k = vD.length() / (u.armL[i] * u.armS[i] * ws); a.scale.y = u.armS[i] * Math.max(0.72, Math.min(far, k)); a.quaternion.setFromUnitVectors(DOWN, vD.normalize().applyQuaternion(qW)); });
+}
 export function animate(av, dt) {
   const u = av.userData; u.t += dt; const t = u.t;
   const sp = u.speed, R = u.ride;

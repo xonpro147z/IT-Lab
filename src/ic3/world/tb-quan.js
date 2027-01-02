@@ -19,10 +19,12 @@ function next(S) {
 function fin(S) { const [a, b] = S.m; S.win = a === b ? [0, 1] : [a > b ? 0 : 1]; }
 export default {
   ic: 'seed', name: 'Ô ăn quan', d: 'Bốc một ô dân rồi rải lần lượt từng quân. Hết quân mà gặp ô trống thì ăn cả ô kế tiếp. Ai được nhiều quân hơn thì thắng.', min: 2, max: 2, sec: 40,
-  make: (n, rnd = Math.random) => ({ rnd, c: Array.from({ length: 12 }, (_, k) => (k % 6 ? 5 : 0)), q: [1, 1], m: [0, 0], t: rnd() < 0.5 ? 0 : 1, l: null, tk: 0, b: -1, win: null, r: '' }),
+  opts: [['lv', 'Bạn ảo', [['de', 'Dễ'], ['vua', 'Vừa'], ['kho', 'Khó']]]],
+  make: (n, rnd = Math.random, now = 0, o = {}) => ({ rnd, lv: o.lv, wt: 0, c: Array.from({ length: 12 }, (_, k) => (k % 6 ? 5 : 0)), q: [1, 1], m: [0, 0], t: rnd() < 0.5 ? 0 : 1, l: null, tk: 0, b: -1, win: null, r: '' }),
   turn: (S) => (S.win ? [] : [S.t]), end: (S) => S.win,
-  move(S, i, m) { if (S.win || !m) return false; if (m.a === 'x') { S.win = [1 - i]; S.r = 'x'; S.tk++; return true; } const k = m.k, d = m.d; if (i !== S.t || !Number.isInteger(k) || !mine(i, k) || !S.c[k] || (d !== 1 && d !== -1)) return false; S.l = [i, k, d, S.c.join('.'), S.q.join('')]; const r = sow(S.c, S.q, k, d); S.c = r.c; S.q = r.q; S.m[i] += r.got; S.l.push(r.got); next(S); return true; },
-  bot(S, i) { let best = null, bv = -1e9; for (let k = 0; k < 12; k++) if (mine(i, k) && S.c[k]) for (const d of [1, -1]) { const r = sow(S.c, S.q, k, d); let foe = 0; for (let j = 0; j < 12; j++) if (mine(1 - i, j) && r.c[j]) for (const e of [1, -1]) foe = Math.max(foe, sow(r.c, r.q, j, e).got); const v = r.got - foe * 0.7 + S.rnd() * 1.5; if (v > bv) { bv = v; best = { k, d }; } } return best; },
+  move(S, i, m) { if (S.win || !m) return false; if (m.a === 'x') { S.win = [1 - i]; S.r = 'x'; S.tk++; return true; } const k = m.k, d = m.d; if (i !== S.t || !Number.isInteger(k) || !mine(i, k) || !S.c[k] || (d !== 1 && d !== -1)) return false; S.l = [i, k, d, S.c.join('.'), S.q.join('')]; const r = sow(S.c, S.q, k, d); S.wt = 500 + r.st.reduce((a, [v]) => a + { l: 340, d: 215, c: 720 }[v], 0); S.c = r.c; S.q = r.q; S.m[i] += r.got; S.l.push(r.got); next(S); return true; },
+  bot(S, i) { let best = null, bv = -1e9; for (let k = 0; k < 12; k++) if (mine(i, k) && S.c[k]) for (const d of [1, -1]) { const r = sow(S.c, S.q, k, d); let foe = 0; for (let j = 0; j < 12; j++) if (mine(1 - i, j) && r.c[j]) for (const e of [1, -1]) foe = Math.max(foe, sow(r.c, r.q, j, e).got); const v = S.lv === 'de' ? S.rnd() * 9 + r.got * 0.4 : r.got - foe * (S.lv === 'kho' ? 0.95 : 0.7) + S.rnd() * (S.lv === 'kho' ? 0.2 : 1.5); if (v > bv) { bv = v; best = { k, d }; } } return best; },
+  wait: (S) => S.wt,
   pub: (S) => ({ c: S.c, q: S.q, m: S.m, t: S.win ? -1 : S.t, l: S.l || undefined, k: S.tk, b: S.b === S.tk ? 1 : undefined, r: S.r || undefined, e: S.win || undefined }),
   priv: () => null,
 };

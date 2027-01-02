@@ -1,4 +1,8 @@
 # Bàn giao cho AI tiếp theo
+**2.30.0:** thêm tiếng thì viết trong `audio-ban.js`, chạy `test/unit/ban230.test.js` và `tools/audio/check.py`.
+
+**2.29.0:** đọc đầu `docs/HANDOFF.md`. Gemini vẽ hình 22 thẻ vòng quay, Codex gợi ý vài ký hiệu lá bài (bom, sét, băng). Đổi luật `tb-tycoon.js` hoặc `tb-cards.js` thì chạy `node --test test/unit/tables.test.js`: nó chơi thử 440 ván và đối chiếu phần máy khách dựng lại.
+
 **2.28.0:** đọc đầu `docs/HANDOFF.md`. Gemini vẽ 7 hình bìa trò chơi và soát `xem.js` (sáu góp ý, nhận năm). Codex soát `yt-embed.js` (hai góp ý: một sai, một ghi vào `KNOWN_ISSUES`).
 
 **2.27.0:** thêm nơi mới thì viết `pl-<tên>.js` theo mẫu `pl-rap.js`, khai trong `DEF` và `PLACE` của `place.js`. Thêm trò trên bàn: luật `tb-*.js` (make, move, turn, bot, pub, priv), bàn 3D trong `tb3d.js`, nút trong `HUD` của `tb-view.js`, rồi chạy `test/unit/ban227.test.js`. Gemini viết nháp bố cục và nhạc chùa, giai điệu Tết, lời biển đọc, lời chúc, lời thoại sáu phim; Claude dựng cảnh, viết mã, chỉnh lời và kiểm thử.

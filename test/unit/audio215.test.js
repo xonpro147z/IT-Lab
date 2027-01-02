@@ -26,7 +26,7 @@ test('Kho mẫu: danh sách khớp tệp thật, nhẹ hơn 4 MB, mọi tệp c�
 });
 test('Một AudioContext cho cả đảo; không tải âm từ Internet; mỗi tên hiệu ứng được gọi đều tồn tại', () => {
   const files = fs.readdirSync(W).filter((f) => f.endsWith('.js')), all = files.map((f) => [f, src(f)]); assert.deepEqual(all.filter(([, s]) => /new \(?(window\.)?(webkit)?AudioContext/.test(s)).map(([f]) => f), ['audio.js']);
-  const a = src('audio.js'); assert.doesNotMatch(a + src('audio-bank.js') + src('audio-music.js'), /https?:/); const fx = a.slice(a.indexOf('  const FX = {'), a.indexOf('  // nhóm và mức ưu tiên')), names = new Set([...fx.matchAll(/(?:^|[\s,{])(\w+): (?:\(o, t|sting\()/g)].map((m) => m[1])); names.add('teacher');
+  const a = src('audio.js'); assert.doesNotMatch(a + src('audio-bank.js') + src('audio-music.js'), /https?:/); const fx = a.slice(a.indexOf('  const FX = {'), a.indexOf('  // nhóm và mức ưu tiên')), names = new Set([...fx.matchAll(/(?:^|[\s,{])(\w+): (?:\(o, t|sting\()/g)].map((m) => m[1])); names.add('teacher'); for (const m of src('audio-ban.js').matchAll(/\b(b[A-Z]\w*): \(o, t/g)) names.add(m[1]);
   for (const [f, s] of all) if (!/^audio/.test(f)) for (const m of s.matchAll(/(?:audio|A|C\.audio|api)\.sfx\('(\w+)'/g)) assert.ok(names.has(m[1]), `${f}: ${m[1]}`);
 });
 test('Lệnh âm thanh của lớp đi qua kiểm tra quyền giáo viên, chỉ nhận giá trị hợp lệ', () => { const m = fs.readFileSync(ROOT + 'ic3main.js', 'utf8'), h = m.slice(m.indexOf("'ic3:t:aud'"), m.indexOf("'ic3:t:setMemes'")); assert.match(h, /guard\(\)/); assert.match(h, /\['study', 'quiet', 'event', 'phone'\]\.includes/); assert.match(fs.readFileSync(ROOT + 'lan.js', 'utf8'), /aud: this\.cfg\.aud \|\| null/); });

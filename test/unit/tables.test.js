@@ -3,17 +3,26 @@ const load = (f) => import('data:text/javascript;base64,' + fs.readFileSync(path
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const SIZE = 900; // trạng thái của bàn phải lọt giới hạn 1500 ký tự của Firebase cùng tên người chơi
 
-test('Bài Màu: 200 ván bạn ảo đều kết thúc, luôn đủ 108 lá, không gửi bài của người khác', async () => {
+test('Bài Màu: 200 ván bạn ảo đều kết thúc, luôn đủ 122 lá (vỏ chuối giấu trong chồng không tính), không gửi bài của người khác', async () => {
   const { default: G } = await load('tb-cards');
-  for (let s = 1; s <= 200; s++) { const n = 2 + (s % 5), S = G.make(n, seeded(s)); let k = 0;
-    while (!G.end(S)) { const i = G.turn(S)[0]; assert.ok(G.move(S, i, G.bot(S, i)), 'nước của bạn ảo phải hợp lệ'); assert.equal(S.deck.length + S.disc.length + S.hands.flat().length, 108); assert.ok(++k < 2000); }
+  for (let s = 1; s <= 200; s++) { const n = 2 + (s % 5), S = G.make(n, seeded(s)); let k = 0; assert.ok(S.hands.every((h) => h.length === 6));
+    while (!G.end(S)) { const i = G.turn(S)[0], m = s % 4 ? G.bot(S, i) : k % 5 ? G.bot(S, i) : G.late(S); assert.ok(G.move(S, i, m), 'nước của bạn ảo phải hợp lệ'); const all = [...S.deck, ...S.disc, ...S.hands.flat()]; assert.equal(all.filter((c) => c !== 'xB').length, 122); assert.ok(!S.hands.flat().includes('xB')); assert.ok(++k < 3000); }
     assert.ok(G.end(S).length); assert.ok(JSON.stringify(G.pub(S)).length < SIZE); }
-  const S = G.make(3, seeded(9)); assert.ok(!('hands' in G.pub(S))); assert.equal(G.move(S, (S.t + 1) % 3, { a: 'd' }), false); assert.equal(G.move(S, S.t, { a: 'n' }), false); assert.equal(G.move(S, S.t, { a: 'p', k: 99 }), false);
+  const S = G.make(3, seeded(9)); assert.ok(!('hands' in G.pub(S)) && !('deck' in G.pub(S))); assert.equal(G.move(S, (S.t + 1) % 3, { a: 'd' }), false); assert.equal(G.move(S, S.t, { a: 'n' }), false); assert.equal(G.move(S, S.t, { a: 'p', k: 99 }), false);
 });
-test('Bài Màu: +2, mất lượt, đảo chiều', async () => {
+test('Bài Màu: +2 dồn được, mất lượt, đảo chiều, chọn màu', async () => {
   const { default: G } = await load('tb-cards'), S = G.make(3, seeded(3)); S.t = 0; S.dir = 1; S.disc = ['r5']; S.col = 'r'; S.hands = [['rD', 'rS', 'rR', 'wC', 'b1'], ['g1', 'g2'], ['g3', 'g4']];
   G.move(S, 0, { a: 'p', k: 0 }); assert.equal(S.hands[1].length, 4); assert.equal(S.t, 2); S.t = 0; G.move(S, 0, { a: 'p', k: 0 }); assert.equal(S.t, 2); S.t = 0; G.move(S, 0, { a: 'p', k: 0 }); assert.equal(S.dir, -1); assert.equal(S.t, 2);
   S.t = 0; assert.equal(G.move(S, 0, { a: 'p', k: 0, c: 'zz' }), false); assert.ok(G.move(S, 0, { a: 'p', k: 0, c: 'b' })); assert.equal(S.col, 'b');
+  const Q = G.make(3, seeded(3)); Object.assign(Q, { t: 0, dir: 1, disc: ['r5'], col: 'r', hands: [['rD', 'b1'], ['gD', 'r2', 'g2'], ['g3', 'g4']] }); G.move(Q, 0, { a: 'p', k: 0 }); assert.equal(Q.t, 1); assert.equal(Q.pen, 2); assert.equal(G.move(Q, 1, { a: 'p', k: 1 }), false, 'đang bị dồn thì chỉ đánh được +2'); assert.ok(G.move(Q, 1, { a: 'p', k: 0 })); assert.equal(Q.hands[2].length, 6); assert.equal(Q.pen, 0);
+});
+test('Bài Màu: vỏ chuối, hộp quà, tia sét, bom, trứng, dọn tay', async () => {
+  const { default: G } = await load('tb-cards'), mk = (h) => Object.assign(G.make(3, seeded(7)), { t: 0, dir: 1, disc: ['r5'], col: 'r', hands: [h, ['g1', 'g2'], ['g3', 'g4']] });
+  let S = mk(['rB', 'b1']); G.move(S, 0, { a: 'p', k: 0 }); assert.equal(S.deck.filter((c) => c === 'xB').length, 1); S.deck = S.deck.filter((c) => c !== 'xB').concat('xB'); G.move(S, 1, { a: 'd' }); assert.equal(S.hands[1].length, 6, 'trượt chuối: bốc một lá và thêm ba lá'); assert.equal(S.t, 2);
+  S = mk(['rG', 'b1']); assert.equal(G.move(S, 0, { a: 'p', k: 0 }), false); assert.equal(G.move(S, 0, { a: 'p', k: 0, to: 0 }), false); assert.ok(G.move(S, 0, { a: 'p', k: 0, to: 2 })); assert.equal(S.hands[2].length, 4); assert.equal(S.t, 1);
+  S = mk(['wZ', 'b1']); G.move(S, 0, { a: 'p', k: 0, c: 'y' }); assert.ok(S.hands[1].length > 2 && S.hands[1].length <= 8 + 3); assert.equal(S.t, 2);
+  S = mk(['wK', 'b1', 'b2']); G.move(S, 0, { a: 'p', k: 0, c: 'g' }); assert.equal(S.bombs.length, 1); S.bombs = [1]; const n = S.hands[2].length; G.move(S, 1, { a: 'p', k: 0 }); assert.equal(S.hands[2].length, n + 4); assert.equal(S.t, 2);
+  S = mk(['wE', 'b1']); G.move(S, 0, { a: 'p', k: 0, c: 'y' }); assert.match(S.disc.at(-1), /^y[0-9RSDT]$/); S = mk(['rT', 'r1', 'r2', 'b1']); G.move(S, 0, { a: 'p', k: 0 }); assert.deepEqual(S.hands[0], ['b1']);
 });
 test('Cờ vua: số thế cờ sinh ra khớp bảng chuẩn (perft)', async () => {
   const { moves, play, START } = await load('tb-chess'), perft = (G, d) => (d ? moves(G).reduce((a, [f, t]) => { const p = G.b[f].toLowerCase(), k = p === 'p' && (t < 8 || t > 55) ? 0 : perft(play(G, f, t), d - 1); return a + k; }, 0) : 1);
@@ -29,10 +38,18 @@ test('Cờ vua: chiếu hết, hết nước đi, đầu hàng, bạn ảo đi �
   const X = G.make(2, () => 0); G.move(X, 1, { a: 'x' }); assert.deepEqual(G.end(X), [0]);
   const B = G.make(2, seeded(5)); for (let k = 0; k < 60 && !G.end(B); k++) { const i = G.turn(B)[0]; assert.ok(G.move(B, i, G.bot(B, i))); }
 });
-test('Tỉ phú: 200 ván đều kết thúc, không ai âm tiền, chủ ô luôn còn trong bàn', async () => {
-  const { default: G } = await load('tb-tycoon');
-  for (let s = 1; s <= 200; s++) { const n = 2 + (s % 5), S = G.make(n, seeded(s)); let k = 0; while (!G.end(S)) { const i = G.turn(S)[0]; assert.ok(G.move(S, i, G.bot(S, i))); assert.ok(S.m.every((m) => m >= 0 && Number.isInteger(m)), S.m.join()); assert.ok(S.o.every((o) => o < 0 || !S.out[o])); assert.ok(++k < 3000); } assert.ok(G.end(S).length); assert.ok(JSON.stringify(G.pub(S)).length < SIZE); }
+test('Tỉ phú: 240 ván (2 đến 4 người, hai bản đồ, ba chế độ) đều kết thúc, không ai âm tiền, máy khách dựng lại đúng ô được chọn', async () => {
+  const { default: G, targets, rent } = await load('tb-tycoon');
+  for (let s = 1; s <= 240; s++) { const S = G.make(2 + (s % 3), seeded(s), 0, { mode: ['nhanh', 'chuan', 'daigia'][s % 3], map: s % 2 ? 'the' : 'viet' }); let k = 0, now = 0;
+    while (!G.end(S)) { const i = G.turn(S)[0]; now += 3000 + G.wait(S) / 2; assert.ok(G.move(S, i, G.bot(S, i), now), S.ph); assert.ok(S.m.every((m) => m >= 0 && Number.isInteger(m)), S.m.join()); assert.ok(S.o.every((o) => o < 0 || !S.out[o])); const p = G.pub(S, now), F = G.from(p); assert.ok(JSON.stringify(p).length < SIZE); assert.deepEqual(targets(F, S.t), targets(S, S.t)); S.o.forEach((o, q) => assert.equal(rent(F, q), rent(S, q))); assert.ok(++k < 4000); } assert.ok(G.end(S).length); }
   const S = G.make(2, seeded(2)); assert.equal(G.move(S, 0, { a: 'y' }), false); assert.equal(G.move(S, 1, { a: 'r' }), false);
+});
+test('Tỉ phú: mua lại giá gấp đôi, bán đất trả nợ nửa giá, thắng ngay khi đủ ba nhóm màu hay mọi bãi biển', async () => {
+  const { default: G, rent, spent, KINDS, GROUP_OF } = await load('tb-tycoon'), two = (f) => { const S = G.make(2, () => 0.5); f(S); return S; };
+  let S = two((S) => { S.o[3] = 1; S.lv[3] = 2; S.ph = 'o'; S.pos[0] = 3; }); const c = 2 * spent(3, 2); assert.ok(G.move(S, 0, { a: 'y' })); assert.equal(S.o[3], 0); assert.equal(S.m[0], 2000 - c); assert.equal(S.m[1], 2000 + c);
+  S = two((S) => { S.ph = 'r'; S.pos[0] = 23 - 8; S.m[0] = 30; S.o[23] = 1; S.lv[23] = 2; S.o[31] = 0; S.o[29] = 0; S.o[27] = 0; S.o[26] = 0; }); const r = rent(S, 23); assert.ok(G.move(S, 0, { a: 'r' })); assert.equal(S.ph, 's'); assert.equal(G.move(S, 0, { a: 't', k: 23 }), false); assert.ok(G.move(S, 0, { a: 't', k: 31 })); while (S.ph === 's') assert.ok(G.move(S, 0, G.bot(S, 0))); assert.equal(S.m[1], 2000 + r);
+  const win = (own, k) => two((S) => { own.forEach((q) => (S.o[q] = 0)); S.ph = 'b'; S.pos[0] = k; }), g = (n) => KINDS.map((x, k) => (x === 'p' && GROUP_OF[k] === n ? k : -1)).filter((k) => k >= 0), need = [...g(0), ...g(3), ...g(6)], beach = KINDS.map((x, k) => (x === 'b' ? k : -1)).filter((k) => k >= 0);
+  for (const [L, why] of [[need, 'n'], [beach, 'b']]) { const S2 = win(L.slice(1), L[0]); assert.ok(G.move(S2, 0, { a: 'y', n: 0 })); assert.deepEqual(G.end(S2), [0]); assert.equal(S2.why, why); }
 });
 test('Ma Sói: mọi cỡ làng đều có hồi kết, vai được giữ kín, luật bảo vệ', async () => {
   const { default: G, wolvesOf } = await load('tb-wolf'); const W = { v: 0, w: 0 };

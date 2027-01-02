@@ -1,4 +1,8 @@
-# Bàn giao 2.28.0
+# Bàn giao 2.30.0
+**2.30.0:** `audio-ban.js` chứa mọi tiếng bàn chơi (tên bắt đầu bằng `b`). Bàn 3D gọi `my.snd(tên, ghế hoặc chỗ trên bàn, số đi kèm)`. Nhạc từng trò: bảng `NHAC` trong `pl-quan.js`, bài ở `audio-music.js`. Đổi thời gian vòng quay thì sửa cả `twQuay` trong `place.css` và `wheelTicks`.
+
+**2.29.0:** bàn 3D tách tệp: `tb3-kit.js` (đồ nghề), `tb3-ty.js` (Tỉ phú), `tb3-bai.js` (Bài Màu), `tb3-quan.js` (Ô ăn quan), `tb3d.js` (cờ vua, caro, cá ngựa, nơi đăng ký). `tb-ngoi.js`: góc nhìn khi ngồi (bảng `CAM`), hai tay, ném đồ, vòng quay. `tb-fx.js`: hiệu ứng. `tb-the.js`: hình 22 thẻ và hình lá bài. Luật gửi kèm `f` (việc vừa xảy ra) và `k` (số nước), bàn 3D diễn lại `f` rồi chốt theo số liệu của luật. Đổi cách xoay chữ của ô Tỉ phú: hàm `frame` trong `tb3-ty.js`.
+
 **2.28.0:** `xem.js` (liên kết phim, trình phát, giữ nhịp), `yt-embed.js` (Referer cho khung YouTube trong Electron), `mascot-do.js` (áo quần cho nhân vật thú), `tb-cover.js` (hình bìa trò chơi). Hộp thoại khi ở nơi có cảnh riêng phải nằm trên 62 (`body.in-place` trong `place.css`). Món mới: thêm giá vào `eco-data.js`, tên vào `avatar.js`, hình vào `mascot-do.js` hoặc `game.css` (`sb-`, `sf-`), rồi chạy `test/unit/ban228.test.js`.
 
 **2.27.0:** nơi có cảnh riêng: `place.js` (khung), `place-kit.js` (vật liệu, hình khối, cây cối), `pl-*.js` (từng nơi), `dests.js` (nhìn từ ngoài). Bàn chơi: luật ở `tb-*.js`, bàn 3D ở `tb3d.js`, nút bấm ở `HUD` trong `tb-view.js`. Phim: `films.js`. Tết: `tet.js`. Vị trí trong phòng gửi qua `st.in`. Tượng dựng bằng `tools/blender-places/tuong.py`.

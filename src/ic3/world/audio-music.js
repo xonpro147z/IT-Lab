@@ -36,6 +36,8 @@ const MAIN = [[67, 1], [64, 0.5], [67, 0.5], [69, 1], [67, 1], [64, 1], [62, 0.5
 const CHUA = [[62, 3], [65, 1], [67, 2], [65, 2], [62, 4], [0, 4], [60, 2], [62, 2], [65, 3], [67, 1], [69, 4], [0, 4], [72, 2], [69, 2], [67, 3], [65, 1], [67, 4], [0, 4], [65, 2], [62, 1], [60, 1], [62, 4], [0, 8]];
 const TET = [[72, 1], [74, .5], [76, .5], [74, 1], [72, 1], [69, 1], [72, 1], [67, 1.5], [64, .5], [62, .5], [64, .5], [67, 1], [69, .5], [72, .5], [69, 1], [67, 2], [64, 1], [0, 1], [72, 1], [74, .5], [76, .5], [79, 1], [76, 1], [74, 1], [72, .5], [69, .5], [72, 1.5], [0, .5], [69, .5], [72, .5], [74, 1], [76, .5], [74, .5], [69, 1], [67, 1.5], [64, .5], [60, 1.5], [0, .5],
   [76, 1], [79, 1], [81, .5], [79, .5], [76, 1], [74, .5], [76, .5], [79, 1], [74, 1.5], [0, .5], [72, .5], [74, .5], [76, .5], [79, .5], [76, 1], [72, 1], [74, 1.5], [72, .5], [69, 1.5], [0, .5], [79, 1], [76, .5], [74, .5], [72, 1], [69, 1], [67, 1], [69, .5], [72, .5], [74, 1.5], [72, .5], [69, .5], [67, .5], [64, 1], [62, 1], [67, 1], [72, 3], [0, 1]].map(([n, b]) => [n && n - 12, b]);
+// ngũ cung Việt, viết riêng cho bàn Ô ăn quan (8 ô nhịp)
+const DINH = [[62, 1], [64, 0.5], [67, 0.5], [69, 1.5], [67, 0.5], [71, 1], [69, 0.5], [67, 0.5], [64, 2], [67, 1], [69, 0.5], [71, 0.5], [74, 1], [71, 0.5], [69, 0.5], [67, 3], [0, 1], [71, 1], [74, 0.5], [71, 0.5], [69, 1], [67, 1], [64, 0.5], [67, 0.5], [69, 1], [64, 1], [62, 1], [64, 1], [67, 0.5], [64, 0.5], [62, 1], [59, 1], [62, 3], [0, 1]];
 export const TRACKS = {
   morning: { name: 'Buổi sáng trên đảo', gain: 1.1, bpm: 104, root: 60, scale: MAJ, prog: [0, 4, 5, 3], lead: 'marimba', comp: 'uke', beat: 'shaker', bass: 'pop' },
   farm: { name: 'Nông trại vui vẻ', gain: 0.9, bpm: 116, root: 67, scale: MAJ, prog: [0, 3, 0, 4], lead: 'whistle', comp: 'strum', beat: 'country', bass: 'walk' },
@@ -65,6 +67,11 @@ export const TRACKS = {
   soi: { name: 'Đêm trăng làng Sói', gain: 1.02, bpm: 70, root: 52, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, 5, 3, 4], lead: 'vibraphone', comp: 'pad', beat: 'none', bass: 'long' },
   rap: { name: 'Sảnh rạp', gain: 0.78, bpm: 116, root: 63, scale: MAJ, prog: [0, 5, 1, 4], sev: true, swing: 0.24, lead: 'vibraphone', comp: 'epiano', beat: 'soft', bass: 'walk' },
   phim: { name: 'Nhạc nền phim', gain: 0.55, bpm: 104, root: 60, scale: MAJ, prog: [0, 3, 1, 4], lead: 'xylo', comp: 'pulse', beat: 'soft', bass: 'pop' },
+  // ---------- 2.30: nhạc bàn chơi, giai điệu viết riêng ----------
+  ban_ty: { name: 'Một vòng thế giới', gain: 0.9, bpm: 112, root: 65, scale: MAJ, prog: [0, 3, 4, 0, 5, 3, 1, 4], lead: 'marimba', comp: 'strum', beat: 'shaker', bass: 'walk' },
+  ban_bai: { name: 'Ván bài vui', gain: 0.62, bpm: 126, root: 62, scale: MAJ, prog: [0, 5, 1, 4], sev: true, swing: 0.24, lead: 'vibraphone', comp: 'epiano', beat: 'soft', bass: 'walk' },
+  ban_quan: { name: 'Sỏi rơi sân đình', gain: 0.43, bpm: 88, root: 62, scale: MAJ, prog: [0, 0, 5, 0, 3, 4, 0, 0], lead: 'whistle', comp: 'arp', beat: 'tet', bass: 'long', song: DINH },
+  ban_co: { name: 'Nước cờ thong thả', gain: 1.6, bpm: 72, root: 60, scale: MAJ, prog: [0, 2, 3, 4], sev: true, lead: 'kalimba', comp: 'arp', beat: 'none', bass: 'long', calm: true },
   tet: { name: 'Xuân về trên đảo', gain: 0.84, bpm: 118, root: 60, scale: MAJ, prog: [0, 5, 1, 4, 0, 4, 5, 0, 0, 4, 0, 5, 0, 5, 4, 0], lead: 'harp', comp: 'strum', beat: 'tet', bass: 'pop', pad: true, song: TET },
   loading: { name: 'Chuẩn bị', gain: 1.24, bpm: 92, root: 67, scale: MAJ, prog: [0, 3], lead: 'kalimba', comp: 'none', beat: 'none', bass: 'long', game: true },
 };
